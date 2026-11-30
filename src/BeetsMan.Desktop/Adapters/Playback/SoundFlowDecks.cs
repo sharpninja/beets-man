@@ -4,7 +4,9 @@ using SoundFlow.Abstracts;
 using SoundFlow.Backends.MiniAudio;
 using SoundFlow.Codecs.FFMpeg;
 using SoundFlow.Components;
-using SoundFlow.Providers;
+using SoundFlow.Enums;
+using SoundFlow.Metadata;
+using SoundFlow.Metadata.Models;
 using SoundFlow.Structs;
 using NativePlaybackState = SoundFlow.Enums.PlaybackState;
 
@@ -205,14 +207,29 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, ID
         }
     }
 
+    /// <summary>Opens a floating-point decoder and aligns the resulting channels and sample clock with the mixer.</summary>
+    /// <remarks>2026-11-26: Keep FFmpeg PCM, duration, seeking, and hardware gain correct for FR-PLAYER-001#ac-transport and ac-mix.</remarks>
     private SoundPlayer OpenPlayer(string path)
     {
         var stream = File.OpenRead(path);
         try
         {
-            var provider = new StreamDataProvider(engine, format, stream);
-            try { return new SoundPlayer(engine, format, provider); }
-            catch { provider.Dispose(); throw; }
+            var read = SoundMetadataReader.Read(stream, new ReadOptions
+            {
+                ReadTags = false, ReadAlbumArt = false, DurationAccuracy = DurationAccuracy.FastEstimate
+            });
+            var metadata = read.IsSuccess ? read.Value : null;
+            stream.Position = 0;
+            var floatFormat = format with { Format = SampleFormat.F32 };
+            var decoder = metadata is not null
+                ? engine.CreateDecoder(stream, metadata.FormatIdentifier, floatFormat)
+                : engine.CreateDecoder(stream, out _, floatFormat);
+            try
+            {
+                var provider = new MixerAudioProvider(decoder, stream, metadata, floatFormat);
+                return new SoundPlayer(engine, floatFormat, provider);
+            }
+            catch { decoder.Dispose(); throw; }
         }
         catch
         {

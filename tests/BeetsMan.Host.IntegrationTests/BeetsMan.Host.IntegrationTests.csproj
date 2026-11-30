@@ -14,8 +14,11 @@
     <ProjectReference Include="../../src/BeetsMan.Desktop/BeetsMan.Desktop.csproj" />
     <!-- 2026-11-26: Keep C4 and production mapping inputs in the portable TEST-RECORDS-002 binary for TR-RECORDS-ARCH-001#ac-litedb-c4-entities. -->
     <EmbeddedResource Include="../../docs/architecture/litedb-entities.dsl" LogicalName="LiteDbParity.Model" />
+    <EmbeddedResource Include="../../docs/architecture/direct-peer-entities.dsl" LogicalName="LiteDbParity.DirectPeerModel" />
     <EmbeddedResource Include="LiteDbC4Mappings.txt" LogicalName="LiteDbParity.Mappings" />
     <EmbeddedResource Include="LiteDbC4Relationships.txt" LogicalName="LiteDbParity.Relationships" />
+    <!-- 2026-11-27: Bind the approved offline playlist decision checks to TEST-RECORDS-002. -->
+    <Compile Include="../Shared/PlaylistConflictResolutionAssertions.cs" Link="PlaylistConflictResolutionAssertions.cs" />
     <EmbeddedResource Include="../../src/BeetsMan.Desktop/Adapters/Persistence/LiteDb*.cs" LogicalName="LiteDbParity.Desktop.%(Filename)" />
     <EmbeddedResource Include="../../src/BeetsMan.Host/Adapters/Persistence/LiteDb*.cs" LogicalName="LiteDbParity.Host.%(Filename)" />
     <Compile Include="../Shared/HostPlaylistAssertions.cs" Link="HostPlaylistAssertions.cs" />
@@ -25,6 +28,8 @@
     <Compile Include="../Shared/BeetsConfigurationAssertions.cs" Link="BeetsConfigurationAssertions.cs" />
     <Compile Include="../Shared/ImportDefaultsEntryAssertions.cs" Link="ImportDefaultsEntryAssertions.cs" />
     <Compile Include="../Shared/PlaylistHttpAssertions.cs" Link="PlaylistHttpAssertions.cs" />
+    <!-- 2026-11-27: Use the common native TLS certificate fixture for TEST-RECORDS-002. -->
+    <Compile Include="../Shared/LoopbackHttpsFixture.cs" Link="LoopbackHttpsFixture.cs" />
     <Compile Include="../Shared/PlaylistReconnectAssertions.cs" Link="PlaylistReconnectAssertions.cs" />
     <Compile Include="../Shared/DevicePlaylistStageAssertions.cs" Link="DevicePlaylistStageAssertions.cs" />
     <Compile Include="../Shared/ImportUploadAssertions.cs" Link="ImportUploadAssertions.cs" />

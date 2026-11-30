@@ -26,6 +26,8 @@ public static class DeviceExportCommandEndpoints
         StagedDeviceExportWorkflow workflow, CancellationToken token) => HostLibraryMutation.RunAsync<PublishDeviceExportRequest, DeviceExportCommandResult>(
         libraryId, context, verifier, (scope, caller, command, ct) => PublishResultAsync(workflow, scope, caller, command, ct), "export-publish", token);
 
+    /// <summary>Returns the reviewed plan, including exact playlist references computed for the registered receiver.</summary>
+    /// <remarks>2026-11-26: Use the same reference formatter as publication for FR-FILESYNC-001#ac-playlist-drop.</remarks>
     private static async Task<HostOutcome<PrepareDeviceExportResponse>> PrepareResultAsync(StagedDeviceExportWorkflow workflow,
         Guid libraryId, AuthenticatedHostInstance caller, PrepareDeviceExportRequest command, CancellationToken token)
     {
@@ -40,7 +42,20 @@ public static class DeviceExportCommandEndpoints
             .ConfigureAwait(false);
         if (result is not HostOutcome<PreparedDeviceExportPublication>.Success { Value: var preview })
             return result.PropagateFailure<PrepareDeviceExportResponse>();
-        return new HostOutcome<PrepareDeviceExportResponse>.Success(new(command.OperationId, preview.Plan,
+        var comparer = preview.Destination.CaseSensitivePaths ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
+        var projected = preview.Plan with
+        {
+            Entries = [.. preview.Plan.Entries.Select(entry => entry is ExportEntry.Playlist playlist
+                ? playlist with
+                {
+                    Tracks = [.. playlist.Tracks.Select(track => track with
+                    {
+                        PlaylistRelativePath = PlaylistExportPlanner.RelativeToPlaylist(playlist.Destination, track.Destination, comparer)
+                    })]
+                }
+                : entry)]
+        };
+        return new HostOutcome<PrepareDeviceExportResponse>.Success(new(command.OperationId, projected,
             [.. preview.Operations.Select(MapChange)], [.. preview.Issues.Select(issue => new ExportPreviewIssue(issue.Code, issue.Path))],
             preview.RemovalProposal?.Paths ?? []) { ReassignsProfile = preview.PreviousProfile is not null });
     }

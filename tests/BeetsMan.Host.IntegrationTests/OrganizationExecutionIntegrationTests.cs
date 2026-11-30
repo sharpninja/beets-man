@@ -30,6 +30,7 @@ public sealed partial class PlaylistHttpsIntegrationTests
     /// <summary>Copies approved media, restarts after native repointing, and publishes the exact path once.</summary>
     /// <remarks>2026-11-24: Bind TEST-BEETS-002 for FR-BEETS-001#ac-edit and ac-recover and FR-RECORDS-001#ac-replicate.</remarks>
     /// <remarks>2026-11-26: Allow native settlement time and stop the resumed host before cleanup for TEST-BEETS-002 and FR-LIBRARY-002#ac-batch-commit.</remarks>
+    /// <remarks>2026-11-27: Apply the shared native TEST-BEETS-002 recovery deadline to both single-job and batch interruption.</remarks>
     [Theory]
     [InlineData(false, false)]
     [InlineData(true, false)]
@@ -122,7 +123,7 @@ public sealed partial class PlaylistHttpsIntegrationTests
             preview = await Preview(client, harbor, 42);
             previewReadOnly = !File.Exists(Music(destination)) && await NativePath(harborNative, source) == source && (await Feed(client, 42)).Revisions.IsEmpty;
             receipt = await Approve(client, preview.PlanId, command);
-            await interrupted.Task.WaitAsync(TimeSpan.FromSeconds(20), Token);
+            await interrupted.Task.WaitAsync(beets is null ? TimeSpan.FromSeconds(20) : NativeRecoveryDeadline, Token);
             running = await Job(client, receipt.JobId, Token);
             nativeDuring = await NativePath(harborNative, source);
             emptyDuring = (await Feed(client, 42)).Revisions.IsEmpty;
@@ -201,7 +202,7 @@ public sealed partial class PlaylistHttpsIntegrationTests
         async Task<ImportJobSnapshot> Terminal(HttpClient client, Guid id)
         {
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(Token);
-            limit.CancelAfter(TimeSpan.FromSeconds(20));
+            limit.CancelAfter(beets is null ? TimeSpan.FromSeconds(20) : NativeRecoveryDeadline);
             while (true)
             {
                 var job = await Job(client, id, limit.Token);
@@ -304,7 +305,7 @@ public sealed partial class PlaylistHttpsIntegrationTests
                     Assert.Empty((await Feed(client, 42)).Revisions);
                 }
                 await SubmitBatch(client, approved);
-                await interrupted.Task.WaitAsync(TimeSpan.FromSeconds(20), Token);
+                await interrupted.Task.WaitAsync(beets is null ? TimeSpan.FromSeconds(20) : NativeRecoveryDeadline, Token);
                 var runningStatus = await BatchStatus(client, approved.OperationId, terminal: false);
                 privateCheckpoint = runningStatus.Phase == BatchPublicationPhase.Running && (await Feed(client, 42)).Revisions.IsEmpty &&
                     await NativePath(harborNative, source) == destination && audioDeletes.Count == 0 &&
@@ -412,7 +413,7 @@ public sealed partial class PlaylistHttpsIntegrationTests
         async Task<ApprovedLibraryBatchStatus> BatchStatus(HttpClient client, Guid operation, bool terminal)
         {
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(Token);
-            limit.CancelAfter(TimeSpan.FromSeconds(beets is null ? 25 : 60));
+            limit.CancelAfter(beets is null ? TimeSpan.FromSeconds(25) : NativeRecoveryDeadline);
             ApprovedLibraryBatchStatus? status = null;
             try
             {

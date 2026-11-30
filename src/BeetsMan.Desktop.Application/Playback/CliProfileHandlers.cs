@@ -7,6 +7,9 @@ namespace BeetsMan.Desktop.Application.Playback;
 /// <remarks>2026-11-25: Keep CLI executable configuration local for FR-CLI-001#ac-profiles and TR-CLI-ARCH-001.</remarks>
 public interface ICliProfileStore
 {
+    /// <summary>Lists readable local profile metadata without launching a process.</summary>
+    Task<Outcome<CliProfileCatalog>> ListAsync(CancellationToken token);
+
     /// <summary>Reads a saved profile, or null when the identity is absent.</summary>
     Task<Outcome<CliProfileDraft?>> ReadAsync(Guid profileId, CancellationToken token);
 
@@ -17,15 +20,19 @@ public interface ICliProfileStore
 /// <summary>Handles profile editing, structural validation, and revisioned local saves without launching a worker.</summary>
 /// <remarks>2026-11-25: Bind FR-CLI-001#ac-profiles, TR-CLI-ARCH-001, and TEST-CLI-001 to typed application requests.</remarks>
 public sealed class CliProfileHandlers(ICliProfileStore store) : IQueryHandler<GetCliProfile, CliProfileDraft>,
-    IQueryHandler<ValidateCliProfile, CliProfileValidation>, ICommandHandler<SaveCliProfile, CliProfileReceipt>
+    IQueryHandler<ListCliProfiles, CliProfileCatalog>, IQueryHandler<ValidateCliProfile, CliProfileValidation>, ICommandHandler<SaveCliProfile, CliProfileReceipt>
 {
     internal const int SupportedSchema = 1;
     private static readonly CliPlaybackAction[] TransportActions = [CliPlaybackAction.Play, CliPlaybackAction.Pause, CliPlaybackAction.Stop];
     private static readonly TransportStatus[] TransportStates = [TransportStatus.Playing, TransportStatus.Paused, TransportStatus.Stopped];
 
-    /// <summary>Registers the profile query, validation query, and save command.</summary>
+    /// <summary>Registers the profile listing, read, validation, and save requests.</summary>
     public RequestDispatcher.Builder Register(RequestDispatcher.Builder builder) => builder.RegisterQuery<GetCliProfile, CliProfileDraft>(this)
-        .RegisterQuery<ValidateCliProfile, CliProfileValidation>(this).RegisterCommand<SaveCliProfile, CliProfileReceipt>(this);
+        .RegisterQuery<ListCliProfiles, CliProfileCatalog>(this).RegisterQuery<ValidateCliProfile, CliProfileValidation>(this)
+        .RegisterCommand<SaveCliProfile, CliProfileReceipt>(this);
+
+    /// <inheritdoc />
+    public Task<Outcome<CliProfileCatalog>> HandleAsync(ListCliProfiles request, RequestContext context, CancellationToken token) => store.ListAsync(token);
 
     /// <inheritdoc />
     public async Task<Outcome<CliProfileDraft>> HandleAsync(GetCliProfile request, RequestContext context, CancellationToken token)
@@ -71,6 +78,8 @@ public sealed class CliProfileHandlers(ICliProfileStore store) : IQueryHandler<G
             issues.Add(new("invalid-cli-profile-id"));
         if (profile.SchemaVersion != SupportedSchema)
             issues.Add(new("unsupported-cli-schema"));
+        if (profile.DisplayName is not null && !NonBlankText(profile.DisplayName, 120))
+            issues.Add(new("invalid-cli-profile-name", nameof(profile.DisplayName)));
         if (!Enum.IsDefined(profile.Mode))
             issues.Add(new("invalid-cli-invocation-mode"));
         if (!NonBlankText(profile.Executable, 4096) || !IsArguments(profile.Arguments) || profile.Arguments.Any(IsPlaceholder))

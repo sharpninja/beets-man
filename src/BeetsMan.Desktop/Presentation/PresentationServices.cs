@@ -1,5 +1,7 @@
 using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.Library;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace BeetsMan.Desktop.Presentation;
 
@@ -18,7 +20,8 @@ public readonly record struct PresentationScope(Guid OwnerId, long Epoch);
 public readonly record struct RequestStamp(PresentationScope Scope, Guid CorrelationId, long Sequence);
 
 /// <summary>Shares the application entry points and presentation write gates across ViewModels.</summary>
-public sealed class PresentationServices(IRequestDispatcher dispatcher, IUiScheduler scheduler, Guid? originInstanceId = null)
+public sealed class PresentationServices(IRequestDispatcher dispatcher, IUiScheduler scheduler, Guid? originInstanceId = null,
+    ILogger? logger = null)
 {
     private readonly HashSet<Guid> writes = [];
 
@@ -27,6 +30,10 @@ public sealed class PresentationServices(IRequestDispatcher dispatcher, IUiSched
 
     /// <summary>Gets the scheduler for bound state.</summary>
     public IUiScheduler Scheduler { get; } = scheduler;
+
+    /// <summary>Gets the active desktop diagnostics logger for presentation failures.</summary>
+    /// <remarks>2026-11-26: Preserve scoped exceptions for FR-CONFIG-001#ac-logs.</remarks>
+    internal ILogger Logger { get; } = logger ?? NullLogger.Instance;
 
     internal event Action<Guid>? WriteChanged;
     internal event Action<LibraryBatchMode>? BatchModeChanged;
@@ -47,7 +54,12 @@ public sealed class PresentationServices(IRequestDispatcher dispatcher, IUiSched
     {
         if (!writes.Add(owner))
             return false;
-        WriteChanged?.Invoke(owner);
+        try { WriteChanged?.Invoke(owner); }
+        catch
+        {
+            writes.Remove(owner);
+            throw;
+        }
         return true;
     }
 

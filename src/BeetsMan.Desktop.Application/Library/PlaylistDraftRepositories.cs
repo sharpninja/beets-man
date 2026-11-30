@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using BeetsMan.Desktop.Application.Dispatch;
+using BeetsMan.Desktop.Application.Replication;
 
 namespace BeetsMan.Desktop.Application.Library;
 
@@ -8,14 +9,26 @@ namespace BeetsMan.Desktop.Application.Library;
 public readonly record struct OperationKey(Guid OriginInstanceId, Guid OperationId);
 
 /// <summary>Distinguishes a pending save, a completed receipt, and a conflict requiring resolution.</summary>
-public enum PendingPlaylistSaveStatus { Pending, Accepted, Conflicted, Rejected }
+public enum PendingPlaylistSaveStatus { Pending, Accepted, Conflicted, Rejected, Resolved }
 
 /// <summary>Stores the exact ordered playlist and expected versions for a replayable save operation.</summary>
 /// <remarks>2026-11-24: Record the source queue for FR-PLAYER-001#ac-queue-autosave and FR-RECORDS-001#ac-offline.</remarks>
 public sealed record PendingPlaylistSave(OperationKey Key, Guid DraftId, long DraftRevision, PlaylistVersion? BasePlaylist,
     string Name, ImmutableArray<PlaylistEntry> Entries, PendingPlaylistSaveStatus Status, PlaylistSavedReceipt? Receipt = null,
     string? ConflictCode = null, long? ActualHostRevision = null, ImmutableArray<ValidationIssue> Issues = default,
-    QueuePlaylistSaveSource? QueueSource = null);
+    QueuePlaylistSaveSource? QueueSource = null)
+{
+    /// <summary>Gets the originating library on a save created by a conflict decision.</summary>
+    /// <remarks>2026-11-27: Scope playlist replay under FR-RECORDS-001#ac-offline.</remarks>
+    public Guid? ResolutionLibraryId { get; init; }
+
+    /// <summary>Gets the original decision when this operation reapplies a reviewed conflict.</summary>
+    /// <remarks>2026-11-27: Preserve the exact decision across replay for FR-RECORDS-001#ac-offline.</remarks>
+    public ResolveReplicaConflict? ResolutionIntent { get; init; }
+
+    /// <summary>Gets the recorded decision operation that settled this earlier proposal.</summary>
+    public Guid? ResolutionOperationId { get; init; }
+}
 
 /// <summary>Identifies the originating playback queue and the prior save whose revision must be observed.</summary>
 /// <remarks>2026-11-24: Preserve the intent and dependency chain for FR-PLAYER-001#ac-queue-autosave and FR-RECORDS-001#ac-offline.</remarks>

@@ -25,6 +25,7 @@ public sealed class PluginWorkerFactory(LocalPluginPackages packages) : IPluginW
     };
 
     /// <inheritdoc />
+    /// <remarks>2026-11-26: Begin observed worker activity with the validated handshake for FR-PLUGINS-001#ac-recovery.</remarks>
     public async Task<Outcome<IPluginWorker>> StartAsync(InstalledPluginPackage registration, CancellationToken token)
     {
         var package = registration.Package;
@@ -118,10 +119,15 @@ public sealed class PluginWorkerFactory(LocalPluginPackages packages) : IPluginW
         private int disposed;
         private int closed;
         private string? failure;
+        private long lastResponseTicks = DateTime.UtcNow.Ticks;
 
         public ImmutableArray<PluginContribution> Contributions { get; } = contributions;
         public ImmutableArray<string> Visualizations { get; } = visualizations;
         public string? FailureCode => Volatile.Read(ref failure);
+
+        /// <inheritdoc />
+        /// <remarks>2026-11-26: Expose the last validated reply for SCR24 and FR-PLUGINS-001#ac-recovery.</remarks>
+        public DateTimeOffset? LastResponseAt => new DateTimeOffset(Volatile.Read(ref lastResponseTicks), TimeSpan.Zero);
 
         public bool HasExited
         {
@@ -173,6 +179,8 @@ public sealed class PluginWorkerFactory(LocalPluginPackages packages) : IPluginW
             }, token, skipWhenBusy: true);
         }
 
+        /// <summary>Runs one worker exchange and records activity after validating the response.</summary>
+        /// <remarks>2026-11-26: Exclude timed out and invalid replies from SCR24 activity for FR-PLUGINS-001#ac-recovery.</remarks>
         private async Task<Outcome<TResult>> ExchangeAsync<TResult>(object request, Func<string, TResult> decode, CancellationToken token,
             bool skipWhenBusy = false)
         {
@@ -200,7 +208,9 @@ public sealed class PluginWorkerFactory(LocalPluginPackages packages) : IPluginW
                     var line = await process.ReadAsync(stopAtLine: true, deadline).ConfigureAwait(false);
                     if (line is null)
                         return FailExchange<TResult>("plugin-worker-exited", true);
-                    return new Outcome<TResult>.Success(decode(line));
+                    var response = decode(line);
+                    Volatile.Write(ref lastResponseTicks, DateTime.UtcNow.Ticks);
+                    return new Outcome<TResult>.Success(response);
                 }
                 catch (OperationCanceledException) when (deadline.IsCancellationRequested)
                 {

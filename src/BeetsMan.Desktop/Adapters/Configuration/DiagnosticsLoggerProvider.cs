@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Globalization;
 using BeetsMan.Desktop.Application.Configuration;
 using BeetsMan.Desktop.Application.Dispatch;
@@ -101,7 +102,7 @@ public sealed class DiagnosticsLoggerProvider : ILoggerProvider, ISupportExterna
             disposed = true;
     }
 
-    private void Record(string category, LogLevel level, EventId eventId)
+    private void Record(string category, LogLevel level, EventId eventId, Exception? exception)
     {
         lock (gate)
         {
@@ -113,7 +114,7 @@ public sealed class DiagnosticsLoggerProvider : ILoggerProvider, ISupportExterna
                 windowStart = now;
                 eventsInWindow = 0;
             }
-            if (eventsInWindow >= eventsPerSecond)
+            if (eventsInWindow >= eventsPerSecond && level != LogLevel.Critical)
                 return;
             eventsInWindow++;
 
@@ -131,13 +132,28 @@ public sealed class DiagnosticsLoggerProvider : ILoggerProvider, ISupportExterna
                 }
             }, scope);
             var entry = new DiagnosticEntry(clock.GetUtcNow(), level.ToString(), category,
-                eventId.Id.ToString(CultureInfo.InvariantCulture), scope.CorrelationId, scope.PluginId, scope.PluginVersion);
+                eventId.Id.ToString(CultureInfo.InvariantCulture), scope.CorrelationId, scope.PluginId, scope.PluginVersion)
+            { Exception = exception is null ? null : Describe(exception) };
             if (entries.Count == BufferSize)
                 entries.Dequeue();
             entries.Enqueue((++position, entry));
             rolling?.Append(entry);
         }
     }
+
+    /// <summary>Records exception type and bounded method names without user values or file locations.</summary>
+    /// <remarks>2026-11-26: Keep exception diagnostics useful and redacted for FR-CONFIG-001#ac-logs.</remarks>
+    private static DiagnosticException Describe(Exception exception)
+    {
+        var frames = new StackTrace(exception, fNeedFileInfo: false).GetFrames()
+            .Take(24).Select(frame => frame.GetMethod())
+            .Where(method => method is not null)
+            .Select(method => SafeName(method!.DeclaringType?.FullName + "." + method.Name)).ToImmutableArray();
+        return new(SafeName(exception.GetType().FullName ?? exception.GetType().Name), exception.HResult, frames);
+    }
+
+    private static string SafeName(string value) => new(value.Take(220).Select(character =>
+        char.IsAsciiLetterOrDigit(character) || character is '.' or '_' or '-' or '+' or '`' or '<' or '>' ? character : '_').ToArray());
 
     private LogLevel ResolveLevel(string category)
     {
@@ -190,7 +206,7 @@ public sealed class DiagnosticsLoggerProvider : ILoggerProvider, ISupportExterna
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         {
             if (IsEnabled(logLevel))
-                owner.Record(category, logLevel, eventId);
+                owner.Record(category, logLevel, eventId, exception);
         }
     }
 }

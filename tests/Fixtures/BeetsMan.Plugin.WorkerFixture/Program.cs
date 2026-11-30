@@ -1,19 +1,20 @@
 using System.Text.Json;
 
 // 2026-11-25: Exercise the host's actual message reader with independent replies for TEST-PLUGINS-002.
-var mode = (await File.ReadAllTextAsync("mode.txt")).Trim();
-var raw = await Console.In.ReadLineAsync() ?? throw new InvalidDataException("Missing greeting.");
+// 2026-11-28: Keep TEST-PLUGINS-002 wire tokens ordinal and avoid capturing a context in the console fixture.
+var mode = (await File.ReadAllTextAsync("mode.txt").ConfigureAwait(false)).Trim();
+var raw = await Console.In.ReadLineAsync().ConfigureAwait(false) ?? throw new InvalidDataException("Missing greeting.");
 using var greeting = JsonDocument.Parse(raw);
 var hello = greeting.RootElement;
-if (hello.GetProperty("protocol").GetInt32() != 1 || hello.GetProperty("kind").GetString() != "hello" ||
-    hello.GetProperty("pluginId").GetString() != "example.visualizer" || hello.GetProperty("version").GetString() != "1.0.0")
+if (hello.GetProperty("protocol").GetInt32() != 1 || hello.GetProperty("kind").GetString() is not "hello" ||
+    hello.GetProperty("pluginId").GetString() is not "example.visualizer" || hello.GetProperty("version").GetString() is not "1.0.0")
     return 11;
-if (mode == "exit")
+if (mode is "exit")
     return 17;
-if (mode == "timeout")
-    await Task.Delay(TimeSpan.FromSeconds(30));
-if (mode == "report-pid")
-    await File.WriteAllTextAsync("worker.pid", Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+if (mode is "timeout")
+    await Task.Delay(TimeSpan.FromSeconds(30)).ConfigureAwait(false);
+if (mode is "report-pid")
+    await File.WriteAllTextAsync("worker.pid", Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture)).ConfigureAwait(false);
 
 switch (mode)
 {
@@ -27,53 +28,53 @@ switch (mode)
         Console.WriteLine(JsonSerializer.Serialize(new
         {
             protocol = 1, kind = "ready",
-            requestId = mode == "wrong-id" ? Guid.NewGuid() : hello.GetProperty("requestId").GetGuid(),
-            pluginId = "example.visualizer", version = mode == "wrong-version" ? "2.0.0" : "1.0.0",
+            requestId = mode is "wrong-id" ? Guid.NewGuid() : hello.GetProperty("requestId").GetGuid(),
+            pluginId = "example.visualizer", version = mode is "wrong-version" ? "2.0.0" : "1.0.0",
             contributions = mode switch
             {
                 "actions" => new[] { new { contributionId = "pause", kind = "action" }, new { contributionId = "note", kind = "action" } },
                 "panel" => new[] { new { contributionId = "listening-notes", kind = "panel" }, new { contributionId = "save-note", kind = "action" } },
                 "panel-no-action" => new[] { new { contributionId = "listening-notes", kind = "panel" } },
                 "visualization" => new object[] { new { contributionId = "levels", kind = "visualization", telemetryProtocol = 1 } },
-                _ => new[] { new { contributionId = mode == "undeclared" ? "unknown" : "levels", kind = "visualization" } }
+                _ => new[] { new { contributionId = mode is "undeclared" ? "unknown" : "levels", kind = "visualization" } }
             }
         }));
         break;
 }
-if (mode == "exit-after-ready")
-    await Task.Delay(TimeSpan.FromMilliseconds(600));
-else if (mode == "actions")
+if (mode is "exit-after-ready")
+    await Task.Delay(TimeSpan.FromMilliseconds(600)).ConfigureAwait(false);
+else if (mode is "actions")
 {
-    while (await Console.In.ReadLineAsync() is { } actionLine)
+    while (await Console.In.ReadLineAsync().ConfigureAwait(false) is { } actionLine)
     {
         using var document = JsonDocument.Parse(actionLine);
         var call = document.RootElement;
         var name = call.GetProperty("contributionId").GetString();
-        if (call.GetProperty("kind").GetString() != "invoke" || call.GetProperty("operationId").GetGuid() == Guid.Empty)
+        if (call.GetProperty("kind").GetString() is not "invoke" || call.GetProperty("operationId").GetGuid() == Guid.Empty)
             return 21;
         var input = call.GetProperty("arguments").GetProperty("input").GetString();
-        if (input == "timeout")
-            await Task.Delay(TimeSpan.FromSeconds(30));
+        if (input is "timeout")
+            await Task.Delay(TimeSpan.FromSeconds(30)).ConfigureAwait(false);
         Console.WriteLine(JsonSerializer.Serialize(new
         {
             protocol = 1, kind = "result", requestId = call.GetProperty("requestId").GetGuid(),
             pluginId = "example.visualizer", version = "1.0.0", contributionId = name,
-            message = input == "literal note ; $(example)" ? "Paused by approved action" : "Worker result",
-            hostAction = input == "unauthorized" ? "settings.write" : "playback.pause"
+            message = input is "literal note ; $(example)" ? "Paused by approved action" : "Worker result",
+            hostAction = input is "unauthorized" ? "settings.write" : "playback.pause"
         }));
     }
 }
-else if (mode == "panel")
+else if (mode is "panel")
 {
     // 2026-11-25: Capture the actual worker input for FR-PLUGINS-001#ac-visualize.
-    while (await Console.In.ReadLineAsync() is { } actionLine)
+    while (await Console.In.ReadLineAsync().ConfigureAwait(false) is { } actionLine)
     {
         using var document = JsonDocument.Parse(actionLine);
         var call = document.RootElement;
-        if (call.GetProperty("kind").GetString() != "invoke" || call.GetProperty("operationId").GetGuid() == Guid.Empty ||
-            call.GetProperty("contributionId").GetString() != "save-note")
+        if (call.GetProperty("kind").GetString() is not "invoke" || call.GetProperty("operationId").GetGuid() == Guid.Empty ||
+            call.GetProperty("contributionId").GetString() is not "save-note")
             return 22;
-        await File.WriteAllTextAsync("panel-arguments.json", call.GetProperty("arguments").GetRawText());
+        await File.WriteAllTextAsync("panel-arguments.json", call.GetProperty("arguments").GetRawText()).ConfigureAwait(false);
         Console.WriteLine(JsonSerializer.Serialize(new
         {
             protocol = 1, kind = "result", requestId = call.GetProperty("requestId").GetGuid(),
@@ -82,27 +83,27 @@ else if (mode == "panel")
         }));
     }
 }
-else if (mode == "visualization")
+else if (mode is "visualization")
 {
     // 2026-11-25: Validate real messages and reply with current, stale, and timed-out frames for TEST-PLUGINS-002.
     var count = 0;
-    while (await Console.In.ReadLineAsync() is { } frameLine)
+    while (await Console.In.ReadLineAsync().ConfigureAwait(false) is { } frameLine)
     {
         using var document = JsonDocument.Parse(frameLine);
         var call = document.RootElement;
         var sequence = call.GetProperty("sequence").GetInt64();
         var waveform = call.GetProperty("waveform");
         var spectrum = call.GetProperty("spectrum");
-        if (call.GetProperty("kind").GetString() != "visualize" || call.GetProperty("protocol").GetInt32() != 1 ||
-            call.GetProperty("contributionId").GetString() != "levels" || call.GetProperty("pluginId").GetString() != "example.visualizer" ||
-            call.GetProperty("version").GetString() != "1.0.0" || call.GetProperty("sampleRate").GetInt32() != 48000 ||
+        if (call.GetProperty("kind").GetString() is not "visualize" || call.GetProperty("protocol").GetInt32() != 1 ||
+            call.GetProperty("contributionId").GetString() is not "levels" || call.GetProperty("pluginId").GetString() is not "example.visualizer" ||
+            call.GetProperty("version").GetString() is not "1.0.0" || call.GetProperty("sampleRate").GetInt32() != 48000 ||
             waveform.GetArrayLength() != 64 || waveform[0].GetSingle() != -0.25f ||
             spectrum.GetArrayLength() != 32 || spectrum[0].GetSingle() != 0.375f)
             return 23;
         count++;
-        await File.WriteAllTextAsync($"visualization-{count}.json", frameLine);
+        await File.WriteAllTextAsync($"visualization-{count}.json", frameLine).ConfigureAwait(false);
         if (count == 3)
-            await Task.Delay(TimeSpan.FromSeconds(30));
+            await Task.Delay(TimeSpan.FromSeconds(30)).ConfigureAwait(false);
         Console.WriteLine(JsonSerializer.Serialize(new
         {
             protocol = 1, kind = "frame", requestId = call.GetProperty("requestId").GetGuid(),
@@ -114,7 +115,7 @@ else if (mode == "visualization")
     }
 }
 else
-    await Console.In.ReadLineAsync();
+    await Console.In.ReadLineAsync().ConfigureAwait(false);
 return 0;
 
 namespace BeetsMan.Plugin.WorkerFixture

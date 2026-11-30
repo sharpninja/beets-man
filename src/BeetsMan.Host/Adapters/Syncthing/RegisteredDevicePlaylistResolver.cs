@@ -17,6 +17,17 @@ public interface IRegisteredSyncthingTokenProvider
 public sealed class RegisteredDeviceExportPresence(SyncthingReceiverInventory inventory, IRegisteredSyncthingTokenProvider credentials,
     ISyncthingExportSenderRegistry? senders = null) : IHostDeviceExportPresence, IAndroidShareStatus
 {
+    /// <summary>Reads the approved PC receiver's local index for the selected catalog paths.</summary>
+    /// <remarks>2026-11-27: Verify PC share membership for SCR41 under FR-FILESYNC-001#ac-mirror and ac-safety.</remarks>
+    internal async Task<HostOutcome<ImmutableDictionary<string, bool>>> ReadPcMirrorAsync(RegisteredPcMirror target,
+        IEnumerable<string> relativePaths, CancellationToken token)
+    {
+        var credential = await credentials.GetTokenAsync(target.LibraryId, target.PeerId, token).ConfigureAwait(false);
+        return string.IsNullOrWhiteSpace(credential) ? new HostOutcome<ImmutableDictionary<string, bool>>.Unavailable("mirror-credentials-unavailable") :
+            await inventory.ReadAsync(new(target.ReceiverEndpoint, target.ReceiverDeviceId, target.FolderId, target.ReceiverRoot,
+                target.SenderDeviceId), relativePaths, credential, token).ConfigureAwait(false);
+    }
+
     /// <inheritdoc />
     public async Task<HostOutcome<ImmutableDictionary<string, bool>>> ReadAsync(RegisteredAndroidExport target,
         IEnumerable<string> paths, CancellationToken token)

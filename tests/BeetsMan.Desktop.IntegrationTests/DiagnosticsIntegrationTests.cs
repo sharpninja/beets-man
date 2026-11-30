@@ -35,6 +35,32 @@ public sealed partial class CONFIGAcceptanceTests
         DiagnosticsAssertions.VerifyRedaction(File.ReadAllText(Assert.Single(files)));
     }
 
+    /// <summary>Preserves the exception type, method and request identity without writing private exception messages.</summary>
+    /// <remarks>2026-11-26: Verify rolling log exception redaction for FR-CONFIG-001#ac-logs.</remarks>
+    [Fact]
+    public async Task ExceptionDetailsAreRedactedAndWrittenToRollingDiagnostics()
+    {
+        var settings = Defaults();
+        using var provider = new DiagnosticsLoggerProvider(settings, clock);
+        var logger = provider.CreateLogger("Desktop.Presentation");
+        var correlation = Guid.NewGuid();
+        using var scope = logger.BeginScope(new DiagnosticScope(correlation));
+        var error = Assert.Throws<InvalidOperationException>(ThrowPrivateException);
+        logger.LogError(new EventId(5600), error, "A presentation request failed");
+        var token = TestContext.Current.CancellationToken;
+        var response = await provider.HandleAsync(new GetDiagnostics(new(CorrelationId: correlation)), new(Guid.NewGuid(), null), token);
+        var entry = Assert.Single(Assert.IsType<Outcome<DiagnosticsPage>.Success>(response).Value.Entries);
+        var failure = Assert.IsType<DiagnosticException>(entry.Exception);
+        Assert.Equal(typeof(InvalidOperationException).FullName, failure.Type);
+        Assert.Equal(error.HResult, failure.HResult);
+        Assert.Contains(failure.Frames, frame => frame.Contains(nameof(ThrowPrivateException), StringComparison.Ordinal));
+        var persisted = File.ReadAllText(Assert.Single(Directory.GetFiles(settings.RollingLog!.Directory)));
+        Assert.Contains(nameof(ThrowPrivateException), persisted, StringComparison.Ordinal);
+        Assert.DoesNotContain(DiagnosticsAssertions.PrivateTitle, persisted, StringComparison.Ordinal);
+
+        static void ThrowPrivateException() => throw new InvalidOperationException(DiagnosticsAssertions.PrivateTitle);
+    }
+
     [Fact]
     public void RollingFilesKeepTheLatestSegmentsAcrossRestart()
     {

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.HostLibrary;
 using BeetsMan.Desktop.Application.Library;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -23,15 +24,22 @@ public sealed partial class HostLibraryViewModel : PresentationViewModel
     [ObservableProperty] private HostLibraryState? library;
     [ObservableProperty] private HostLibraryConfiguration? configuration;
     [ObservableProperty] private ImportSourceSelection? sourceSelection;
+    [ObservableProperty] private int copiedSourceCount;
+    [ObservableProperty] private bool isUploadingCopies;
     [ObservableProperty] private LibraryJobReceipt? acceptedJob;
     [ObservableProperty] private LibraryBatchMode? batchMode;
     [ObservableProperty] private LibraryBatchStageReceipt? stagedChange;
     [ObservableProperty] private LibraryJobStatus? job;
+    [ObservableProperty] private LibraryJobsPage? jobHistory;
+    [ObservableProperty] private bool isReadingJobHistory;
+    [ObservableProperty] private bool jobHistoryUnavailable;
     [ObservableProperty] private OrganizePlan? organizePlan;
     [ObservableProperty] private RemovalPlan? removalPlan;
 
     private Guid uploadSelectionToken;
     private Guid uploadOperationId;
+    private InitializeHostLibrary? attemptedInitialization;
+    private Guid initializationOperationId;
     private ChooseImportAction? attemptedReview;
     private Guid reviewOperationId;
     private RetryLibraryJob? attemptedRetry;
@@ -54,11 +62,33 @@ public sealed partial class HostLibraryViewModel : PresentationViewModel
     private Task OpenLibraryAsync(CancellationToken token) => ReadAsync(new GetHostLibraryState(libraryId), "library",
         result => Library = result, token, AcceptsLibrary);
 
+    /// <summary>Submits the reviewed host paths and reuses their operation when a previous response is uncertain.</summary>
+    /// <remarks>2026-11-26: Bind the SCR35 retry to the same initialization reservation for FR-BEETS-001#ac-open and ac-recover.</remarks>
     [RelayCommand]
-    private Task InitializeLibraryAsync(HostLibrarySettings settings, CancellationToken token) => Library is { IsOnline: true, CanEdit: true, IsInitialized: false } current
-        ? WriteAsync(new InitializeHostLibrary(libraryId, settings, current.Revision), result => Library = result, token, AcceptsLibrary,
-            blocksInteraction: true)
-        : Task.CompletedTask;
+    private Task InitializeLibraryAsync(HostLibrarySettings settings, CancellationToken token)
+    {
+        if (!CanWrite || Library is not { IsOnline: true, CanEdit: true, IsInitialized: false } current)
+            return Task.CompletedTask;
+        if (attemptedInitialization is not { } previous || previous.ExpectedRevision != current.Revision ||
+            !SameInitialization(previous.ApprovedSettings, settings))
+        {
+            attemptedInitialization = new(libraryId, settings, current.Revision);
+            initializationOperationId = Guid.NewGuid();
+        }
+        return WriteAsync(attemptedInitialization, result =>
+        {
+            Library = result;
+            if (result.IsInitialized)
+                attemptedInitialization = null;
+        }, token, AcceptsLibrary, blocksInteraction: true, operationId: initializationOperationId);
+    }
+
+    /// <summary>Compares the approved profile by value after a host re-read replaces its collections.</summary>
+    private static bool SameInitialization(HostLibrarySettings previous, HostLibrarySettings current) =>
+        (previous with { EnabledPluginIds = current.EnabledPluginIds, ImportDefaults = current.ImportDefaults }) == current &&
+        previous.EnabledPluginIds.AsSpan().SequenceEqual(current.EnabledPluginIds.AsSpan()) &&
+        previous.ImportDefaults.Count == current.ImportDefaults.Count &&
+        previous.ImportDefaults.All(item => current.ImportDefaults.TryGetValue(item.Key, out var value) && item.Value == value);
 
     [RelayCommand]
     private Task OpenConfigurationAsync(CancellationToken token) => ReadConfigurationAsync(token);
@@ -76,25 +106,47 @@ public sealed partial class HostLibraryViewModel : PresentationViewModel
     [RelayCommand]
     private Task PickSourcesAsync(CancellationToken token) => WriteAsync(new SelectImportSources(Scope.OwnerId), result => SourceSelection = result, token);
 
+    /// <summary>Stages the files from an explicit desktop drop through the opaque source selector.</summary>
+    /// <remarks>2026-11-26: Bind the SCR36 drop surface for FR-BEETS-001#ac-import.</remarks>
+    [RelayCommand]
+    private Task DropSourcesAsync(ImmutableArray<string> paths, CancellationToken token) => !paths.IsDefaultOrEmpty
+        ? WriteAsync(new SelectImportSources(Scope.OwnerId) { DroppedPaths = paths }, result => SourceSelection = result, token) : Task.CompletedTask;
+
     /// <summary>Reuses the upload operation when the selected sources have an uncertain host result.</summary>
     /// <remarks>2026-11-24: Recover the same guided-import receipt for FR-BEETS-001#ac-import and ac-recover.</remarks>
     [RelayCommand(CanExecute = nameof(CanUpload))]
-    private Task UploadCopiesAsync(CancellationToken token)
+    private async Task UploadCopiesAsync(CancellationToken token)
     {
         if (!CanUpload() || SourceSelection is not { } selection)
-            return Task.CompletedTask;
+            return;
         if (uploadSelectionToken != selection.SelectionToken || uploadOperationId == Guid.Empty)
         {
             uploadSelectionToken = selection.SelectionToken;
             uploadOperationId = Guid.NewGuid();
+            CopiedSourceCount = 0;
         }
-        return WriteAsync(new UploadImportSources(libraryId, selection.SelectionToken), result =>
+        IsUploadingCopies = true;
+        try
         {
-            ApplyReceipt(result);
-            if (SourceSelection == selection)
-                SourceSelection = null;
-        }, token, result => result.LibraryId == libraryId, operationId: uploadOperationId);
+            await WriteAsync(new UploadImportSources(libraryId, selection.SelectionToken), result =>
+            {
+                ApplyReceipt(result);
+                if (SourceSelection == selection)
+                    SourceSelection = null;
+            }, token, result => result.LibraryId == libraryId, operationId: uploadOperationId);
+        }
+        finally { IsUploadingCopies = false; }
     }
+
+    /// <summary>Applies an acknowledged copy count to the exact in-flight import and source selection.</summary>
+    /// <remarks>2026-11-26: Fence late, foreign and decreasing copy observations for FR-BEETS-001#ac-import.</remarks>
+    internal Task ReceiveImportProgressAsync(ImportCopyProgress progress) => PostAsync(Scope, () =>
+    {
+        if (IsUploadingCopies && progress.LibraryId == libraryId && progress.OperationId == uploadOperationId &&
+            SourceSelection is { } current && current.SelectionToken == uploadSelectionToken && progress.Total == current.Names.Length &&
+            progress.Copied > CopiedSourceCount && progress.Copied <= progress.Total)
+            CopiedSourceCount = progress.Copied;
+    });
 
     [RelayCommand(CanExecute = nameof(CanChooseImportMatch))]
     private Task ChooseImportMatchAsync(Guid matchId, CancellationToken token) => CanChooseImportMatch(matchId)
@@ -109,6 +161,60 @@ public sealed partial class HostLibraryViewModel : PresentationViewModel
     [RelayCommand]
     private Task InspectJobAsync(Guid jobId, CancellationToken token) => ReadAsync(new GetLibraryJob(jobId), "job", ApplyJob, token,
         result => result.JobId == jobId && AcceptsJob(result));
+
+    /// <summary>Loads a page of durable jobs without disturbing an active upload or its foreground feedback.</summary>
+    /// <remarks>2026-11-26: Recover SCR38 across window launches for FR-BEETS-001#ac-recover.</remarks>
+    [RelayCommand]
+    private async Task LoadJobsAsync(Guid? afterJobId, CancellationToken token)
+    {
+        var previous = JobHistory;
+        if (!IsActive || IsReadingJobHistory || afterJobId is not null && afterJobId != previous?.NextAfterJobId)
+            return;
+        IsReadingJobHistory = true;
+        try
+        {
+            var applied = await ReadAsync(new ListLibraryJobs(libraryId, afterJobId), "job-history", page =>
+                JobHistory = afterJobId is null || previous is null ? page : page with { Jobs = previous.Jobs.AddRange(page.Jobs) },
+                token, page => AcceptsJobHistory(page, afterJobId, previous), preserveFailure: true);
+            if (IsActive && !token.IsCancellationRequested)
+                JobHistoryUnavailable = !applied;
+        }
+        finally { IsReadingJobHistory = false; }
+    }
+
+    /// <summary>Checks that a result stays in this library and appends unique job identities.</summary>
+    /// <remarks>2026-11-26: Discard mismatched and repeating history pages for FR-BEETS-001#ac-recover.</remarks>
+    private bool AcceptsJobHistory(LibraryJobsPage page, Guid? afterJobId, LibraryJobsPage? previous)
+    {
+        if (page.LibraryId != libraryId || page.Jobs.IsDefault || page.Jobs.Any(row => row.Status.LibraryId != libraryId ||
+            row.Status.JobId == Guid.Empty || row.Status.JobId == afterJobId || row.Status.Revision <= 0) ||
+            page.NextAfterJobId is { } next && page.Jobs.LastOrDefault()?.Status.JobId != next)
+            return false;
+        var ids = page.Jobs.Select(row => row.Status.JobId).ToHashSet();
+        return ids.Count == page.Jobs.Length && (afterJobId is null || previous is null ||
+            !previous.Jobs.Any(row => ids.Contains(row.Status.JobId)));
+    }
+
+    /// <summary>Follows the selected running job without replacing foreground failures.</summary>
+    /// <remarks>2026-11-26: Keep background phase reads scoped to the current job for FR-BEETS-001#ac-recover.</remarks>
+    internal Task RefreshJobAsync(Guid jobId, CancellationToken token) => ReadAsync(new GetLibraryJob(jobId), "job-refresh", ApplyJob, token,
+        result => Job?.JobId == jobId && result.JobId == jobId && AcceptsJob(result), preserveFailure: true);
+
+    /// <summary>Refreshes host access without discarding the selected job's feedback.</summary>
+    /// <remarks>2026-11-26: Enable recovery for a job opened directly from SCR39 under FR-BEETS-001#ac-recover.</remarks>
+    internal Task RefreshJobAccessAsync(CancellationToken token) => ReadAsync(new GetHostLibraryState(libraryId), "library",
+        result => Library = result, token, AcceptsLibrary, preserveFailure: true);
+
+    /// <summary>Follows a host job acknowledged by another owner in the same library.</summary>
+    /// <remarks>2026-11-26: Show accepted tag jobs in SCR38 under FR-BEETS-001#ac-edit and ac-recover.</remarks>
+    internal bool FollowAcceptedJob(LibraryJobReceipt receipt)
+    {
+        if (!IsActive || receipt.LibraryId != libraryId || receipt.JobId == Guid.Empty || receipt.Revision <= 0 || receipt.LocalBatch is not null)
+            return false;
+        if (Job?.JobId != receipt.JobId || Job.Revision < receipt.Revision)
+            Job = new(receipt.JobId, receipt.LibraryId, receipt.Revision, LibraryJobPhase.Accepted);
+        return true;
+    }
 
     /// <summary>Resubmits an uncertain retry using the same job revision and operation ID.</summary>
     /// <remarks>2026-11-24: Recover the durable guided retry receipt for FR-BEETS-001#ac-recover.</remarks>
@@ -129,13 +235,15 @@ public sealed partial class HostLibraryViewModel : PresentationViewModel
     }
 
     /// <summary>Replaces the prior organize preview with the result for this selection.</summary>
+    /// <remarks>2026-11-27: Display only the exact SCR40 proposal for FR-BEETS-001#ac-edit.</remarks>
     [RelayCommand]
     private Task PreviewOrganizeAsync(CatalogTrackSelection selection, CancellationToken token)
     {
         OrganizePlan = null;
         ClearFailure();
         return ReadAsync(new GetOrganizePlan(libraryId, selection.TrackIds, selection.CatalogRevision), "organize",
-            result => OrganizePlan = result, token, result => result.LibraryId == libraryId && result.CatalogRevision == selection.CatalogRevision);
+            result => OrganizePlan = result, token, result => result.PlanId != Guid.Empty && result.LibraryId == libraryId &&
+                result.CatalogRevision == selection.CatalogRevision && !result.TrackIds.IsDefault && result.TrackIds.SequenceEqual(selection.TrackIds));
     }
 
     /// <summary>Confirms the displayed moves with the same identity after an uncertain reply.</summary>
@@ -149,14 +257,15 @@ public sealed partial class HostLibraryViewModel : PresentationViewModel
         }, token, result => result.LibraryId == libraryId, operationId: organizeOperationId) : Task.CompletedTask;
 
     /// <summary>Replaces the prior removal preview when the selection or requested removal mode changes.</summary>
+    /// <remarks>2026-11-27: Display only the exact SCR41 proposal for FR-BEETS-001#ac-edit.</remarks>
     [RelayCommand]
     private Task PreviewRemovalAsync(RemovalSelection selection, CancellationToken token)
     {
         RemovalPlan = null;
         ClearFailure();
         return ReadAsync(new GetRemovalPlan(libraryId, selection.Tracks.TrackIds, selection.Mode, selection.Tracks.CatalogRevision), "removal",
-            result => RemovalPlan = result, token, result => result.LibraryId == libraryId && result.Mode == selection.Mode &&
-                result.CatalogRevision == selection.Tracks.CatalogRevision);
+            result => RemovalPlan = result, token, result => result.PlanId != Guid.Empty && result.LibraryId == libraryId && result.Mode == selection.Mode &&
+                result.CatalogRevision == selection.Tracks.CatalogRevision && !result.TrackIds.IsDefault && result.TrackIds.SequenceEqual(selection.Tracks.TrackIds));
     }
 
     /// <summary>Confirms removal only for the displayed plan and the explicitly chosen mode.</summary>
@@ -187,7 +296,12 @@ public sealed partial class HostLibraryViewModel : PresentationViewModel
 
     partial void OnLibraryChanged(HostLibraryState? value) => OnWriteAvailabilityChanged();
     partial void OnConfigurationChanged(HostLibraryConfiguration? value) => ApplyConfigurationCommand.NotifyCanExecuteChanged();
-    partial void OnSourceSelectionChanged(ImportSourceSelection? value) => UploadCopiesCommand.NotifyCanExecuteChanged();
+    partial void OnSourceSelectionChanged(ImportSourceSelection? value)
+    {
+        if (value is not null && value.SelectionToken != uploadSelectionToken)
+            CopiedSourceCount = 0;
+        UploadCopiesCommand.NotifyCanExecuteChanged();
+    }
     partial void OnBatchModeChanged(LibraryBatchMode? value) => OnWriteAvailabilityChanged();
     partial void OnJobChanged(LibraryJobStatus? value) => OnWriteAvailabilityChanged();
 
@@ -211,6 +325,21 @@ public sealed partial class HostLibraryViewModel : PresentationViewModel
     private bool CanConfirmMoves() => CanConfirmMaintenance && OrganizePlan is { } plan && !plan.Moves.IsDefaultOrEmpty;
     private bool CanConfirmRemoval(RemovalApproval? approval) => CanConfirmMaintenance && approval is not null &&
         RemovalPlan is { } plan && plan.PlanId == approval.PlanId && plan.Mode == approval.Mode;
+
+    /// <summary>Discards the current reviewed proposal and its confirmation identity.</summary>
+    /// <remarks>2026-11-27: Close STB18 without modifying the catalog for FR-BEETS-001#ac-edit.</remarks>
+    internal void DiscardMaintenancePreview()
+    {
+        OrganizePlan = null;
+        RemovalPlan = null;
+        ClearFailure();
+    }
+
+    /// <summary>Reads the admitted job without replacing the selection in Library Jobs.</summary>
+    /// <remarks>2026-11-27: Observe STB18 publication for FR-BEETS-001#ac-recover.</remarks>
+    internal Task ObserveMaintenanceJobAsync(LibraryJobReceipt receipt, long minimumRevision, Action<LibraryJobStatus> observe,
+        CancellationToken token) => ReadAsync(new GetLibraryJob(receipt.JobId), "maintenance-job", observe, token,
+        result => result.JobId == receipt.JobId && result.LibraryId == libraryId && result.Revision >= minimumRevision, preserveFailure: true);
 
     /// <summary>Applies the local batch setting whenever its scope receives an updated mode.</summary>
     public Task ReceiveBatchModeAsync(LibraryBatchMode incoming) => PostAsync(Scope, () => ApplyBatchMode(incoming));
@@ -256,7 +385,8 @@ public sealed partial class HostLibraryViewModel : PresentationViewModel
     private bool AcceptsConfiguration(HostLibraryConfiguration incoming) => incoming.LibraryId == libraryId && incoming.Revision >= (Configuration?.Revision ?? 0);
     private bool AcceptsJob(LibraryJobStatus incoming) => incoming.LibraryId == libraryId &&
         (Job?.JobId != incoming.JobId || incoming.Revision >= Job.Revision) &&
-        (AcceptedJob?.JobId != incoming.JobId || incoming.Revision >= AcceptedJob.Revision);
+        (AcceptedJob?.JobId != incoming.JobId || incoming.Revision >= AcceptedJob.Revision) &&
+        (JobHistory is null || !JobHistory.Jobs.Any(item => item.Status.JobId == incoming.JobId && item.Status.Revision > incoming.Revision));
 
     private void ApplyJob(LibraryJobStatus incoming) => Job = incoming;
     /// <summary>Projects the local stage or the accepted host job as reported by the handler.</summary>
@@ -280,7 +410,7 @@ public sealed partial class HostLibraryViewModel : PresentationViewModel
 /// <summary>Owns an editable track tag draft and its accepted host job.</summary>
 /// <remarks>2026-11-24: Bind revision-scoped tag edits and preserve the input under FR-BEETS-001#ac-edit and ac-recover.</remarks>
 /// <remarks>2026-11-24: Project a local tag stage separately from a host job for FR-LIBRARY-002#ac-batch-local.</remarks>
-public sealed partial class TagEditViewModel(PresentationServices services, Guid ownerId)
+public sealed partial class TagEditViewModel(PresentationServices services, Guid ownerId, Guid? libraryId = null)
     : PresentationViewModel(services, ownerId)
 {
     [ObservableProperty] private TrackTagSnapshot? track;
@@ -290,6 +420,39 @@ public sealed partial class TagEditViewModel(PresentationServices services, Guid
     [ObservableProperty] private LibraryJobStatus? job;
     private EditTrackTags? attemptedEdit;
     private Guid tagOperationId;
+    private DirectPeerCatalogTarget? selectedCatalog;
+
+    protected override DirectPeerCatalogTarget? CatalogForRequest(object request) => selectedCatalog;
+
+    /// <summary>Starts a fresh tag editor scope for the selected catalog.</summary>
+    /// <remarks>2026-11-30: Discard stale same-ID track results for FR-PEERSYNC-001#ac-committed-records.</remarks>
+    internal void SelectCatalog(DirectPeerCatalogTarget? target)
+    {
+        if (selectedCatalog == target)
+            return;
+        selectedCatalog = target;
+        ResetDraft();
+    }
+
+    /// <summary>Discards the prior dialog draft and fences its outstanding reads.</summary>
+    /// <remarks>2026-11-26: Give each SCR39 open a fresh revision for FR-BEETS-001#ac-edit.</remarks>
+    internal void ResetDraft()
+    {
+        Activate(Scope.OwnerId);
+        ClearFailure();
+        Track = null;
+        Changes = ImmutableDictionary<string, string?>.Empty;
+        AcceptedJob = null;
+        StagedEdit = null;
+        Job = null;
+        attemptedEdit = null;
+    }
+
+    /// <summary>Reads published values without replacing any foreground tag draft or showing a local overlay as a host result.</summary>
+    /// <remarks>2026-11-26: Confirm the published SCR38 metadata for FR-BEETS-001#ac-edit.</remarks>
+    internal Task<bool> ReadPublishedTagsAsync(Guid trackId, long revision, Action<TrackTagSnapshot> apply, CancellationToken token) =>
+        ReadAsync(new GetTrackTags(trackId), $"published-tags-{trackId:N}", apply, token,
+            snapshot => snapshot.TrackId == trackId && snapshot.CatalogRevision >= revision && snapshot.OverlayBatchId is null, preserveFailure: true);
 
     [RelayCommand]
     private Task OpenAsync(Guid trackId, CancellationToken token) => ReadAsync(new GetTrackTags(trackId), "tag-track", result =>
@@ -328,7 +491,10 @@ public sealed partial class TagEditViewModel(PresentationServices services, Guid
             Job = null;
             if (result.LocalBatch is { } stage)
                 Services.PresentBatchStage(stage);
-        }, token, _ => Track?.TrackId == captured.TrackId, operationId: tagOperationId);
+        }, token, result => Track?.TrackId == captured.TrackId &&
+            ((selectedCatalog?.LocalCatalogId ?? libraryId) is not { } selectedLibrary || result.LibraryId == selectedLibrary) &&
+            (result.LocalBatch is { } stage ? stage.OperationId == tagOperationId : result.JobId != Guid.Empty && result.Revision > 0),
+            blocksInteraction: true, operationId: tagOperationId);
     }
 
     /// <summary>Applies the matching tag job's progress and exposes its publication revision.</summary>

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="690" viewBox="0 0 1120 690" role="img" aria-labelledby="title" data-screen-id="SCR08" data-state-id="SCR08.STB03-25" data-storyboard-id="STB03" data-step-id="STB03-25">
+  <title id="title">Library: Group by opens with None, Artist, Album, Genre, and Year.</title>
+  <g font-family="Liberation Sans,sans-serif">
+    <use href="../../shared/music-groups.svg#library" />
+    <use href="../../shared/music-groups.svg#library-header" />
+    <g transform="translate(0 262)"><use href="../../shared/library-grid.svg#song-branch-signal" />
+    </g>
+    <g transform="translate(0 305)"><use href="../../shared/library-grid.svg#song-harbor-lights" />
+      <rect x="732" y="7" width="44" height="30" fill="#ffffff" />
+      <text x="736" y="26" fill="#202724" font-size="12">Rock</text>
+    </g>
+    <g transform="translate(0 348)"><use href="../../shared/library-grid.svg#song-low-current" />
+      <rect x="732" y="7" width="44" height="30" fill="#ffffff" />
+      <text x="736" y="26" fill="#202724" font-size="12">Indie</text>
+    </g>
+    <g transform="translate(0 391)"><use href="../../shared/library-grid.svg#song-night-crossing" />
+      <rect x="732" y="7" width="44" height="30" fill="#ffffff" />
+      <text x="736" y="26" fill="#202724" font-size="12">Rock</text>
+    </g>
+    <use href="../../shared/music-groups.svg#library-next" />
+    <g transform="translate(570 169)" data-control-id="Library.GroupBy" role="combobox" aria-label="Group by" aria-expanded="true">
+      <use href="../../shared/music-groups.svg#picker" />
+      <text x="76" y="22" fill="#202724" font-size="13">None</text>
+      <use href="../../shared/music-groups.svg#choices" />
+    </g>
+  </g>
+</svg>

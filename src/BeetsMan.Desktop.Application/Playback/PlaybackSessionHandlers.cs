@@ -29,12 +29,15 @@ public interface IPlaybackTransportTarget : IPlaybackSeekTarget
 /// <remarks>2026-11-24: Persist and operate the queue and transport for FR-PLAYER-001#ac-transport and ac-mix.</remarks>
 /// <remarks>2026-11-25: Capture successful deck starts with their checkpoint for FR-RECORDS-001#ac-offline.</remarks>
 /// <remarks>2026-11-25: Report failed engine starts independently of the calling command for FR-SETTINGS-001#ac-precedence.</remarks>
+/// <remarks>2026-11-26: Start the selected queue occurrence for FR-PLAYER-001#ac-transport.</remarks>
 public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, DeckId primaryDeck, IPlaybackSeekTarget backend,
     IPlaybackCheckpointStore? checkpoints = null, QueuePlaylistPublication? queuePlaylists = null,
     LibraryRecordScope? historyScope = null, TimeProvider? clock = null, IPlaybackRestartPreference? restartPreference = null,
-    IPlaybackFadePreference? fadePreference = null, CliPlaybackRegistration? cli = null) :
+    IPlaybackFadePreference? fadePreference = null, CliPlaybackRegistration? cli = null,
+    Func<DirectPeerCatalogTarget, QueuePlaylistPublication>? sharedQueuePlaylists = null, ISharedPlaybackCatalog? sharedPlayback = null) :
     IQueryHandler<GetPlaybackState, PlaybackState>, ICommandHandler<Seek, PlaybackState>, ICommandHandler<Transport, PlaybackState>,
     ICommandHandler<EnqueueTracks, PlaybackState>, ICommandHandler<CueDeck, PlaybackState>,
+    ICommandHandler<PlayQueueEntry, PlaybackState>,
     ICommandHandler<SetQueuePlaybackOptions, PlaybackState>
 {
     private readonly SemaphoreSlim gate = new(1, 1);
@@ -48,6 +51,7 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
     private bool restored;
     private readonly IPlaybackCheckpointStore? checkpointStore = queuePlaylists?.Store ?? checkpoints;
     private readonly QueuePlaylistPublication? playlistPublication = queuePlaylists;
+    private readonly Func<DirectPeerCatalogTarget, QueuePlaylistPublication>? sharedPlaylistPublication = sharedQueuePlaylists;
     private readonly bool initialAutoSave = initialState.Queue.AutoSave;
     private readonly LibraryRecordScope? listeningScope = ValidateHistoryScope(historyScope, queuePlaylists?.Store ?? checkpoints);
     private readonly TimeProvider listeningClock = clock ?? TimeProvider.System;
@@ -88,6 +92,7 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
     public RequestDispatcher.Builder Register(RequestDispatcher.Builder builder) =>
         builder.RegisterQuery<GetPlaybackState, PlaybackState>(this).RegisterCommand<Seek, PlaybackState>(this)
             .RegisterCommand<Transport, PlaybackState>(this).RegisterCommand<EnqueueTracks, PlaybackState>(this)
+            .RegisterCommand<PlayQueueEntry, PlaybackState>(this)
             .RegisterCommand<CueDeck, PlaybackState>(this).RegisterCommand<SetQueuePlaybackOptions, PlaybackState>(this)
             .RegisterCommand<LoadPlaylistQueue, PlaybackState>(this).RegisterCommand<EditQueue, PlaybackState>(this)
             .RegisterCommand<SetQueueAutoSave, PlaybackState>(this)
@@ -103,15 +108,31 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
 
     /// <inheritdoc />
     public Task<Outcome<PlaybackState>> HandleAsync(Seek command, CommandContext context, CancellationToken token) =>
-        RunCommandAsync(command.SessionId, command, context, cancellationToken => ApplySeekAsync(command, cancellationToken), token);
+        RunCommandAsync(command.SessionId, command, context, cancellationToken => MatchesQueueCatalog(context.Request)
+            ? ApplySeekAsync(command, context.Request, cancellationToken) : RejectedQueueScope(), token);
 
     /// <inheritdoc />
     public Task<Outcome<PlaybackState>> HandleAsync(Transport command, CommandContext context, CancellationToken token) =>
-        RunCommandAsync(command.SessionId, command, context, cancellationToken => ApplyTransportAsync(command, cancellationToken), token);
+        RunCommandAsync(command.SessionId, command, context, cancellationToken => MatchesQueueCatalog(context.Request)
+            ? ApplyTransportAsync(command, context.Request, cancellationToken) : RejectedQueueScope(), token);
 
     /// <inheritdoc />
     public Task<Outcome<PlaybackState>> HandleAsync(EnqueueTracks command, CommandContext context, CancellationToken token) =>
         RunCommandAsync(command.SessionId, command, context, cancellationToken => EnqueueAsync(command, context, cancellationToken), token);
+
+    /// <inheritdoc />
+    public Task<Outcome<PlaybackState>> HandleAsync(PlayQueueEntry command, CommandContext context, CancellationToken token) =>
+        RunCommandAsync(command.SessionId, command, context, ct =>
+        {
+            if (!MatchesQueueCatalog(context.Request))
+                return Task.FromResult<Outcome<PlaybackState>>(Conflict("queue-catalog-selection-changed", state.Queue.QueueRevision));
+            if (!CanTransport())
+                return Task.FromResult<Outcome<PlaybackState>>(Invalid("playback-transport-unsupported"));
+            var entry = state.Queue.Entries.FirstOrDefault(item => item.EntryId == command.EntryId);
+            return entry is null
+                ? Task.FromResult<Outcome<PlaybackState>>(Invalid("queue-entry-unavailable"))
+                : StartEntryAsync(entry, TimeSpan.Zero, ct, newOccurrence: true);
+        }, token);
 
     /// <inheritdoc />
     public Task<Outcome<PlaybackState>> HandleAsync(CueDeck command, CommandContext context, CancellationToken token) =>
@@ -121,13 +142,15 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
     public Task<Outcome<PlaybackState>> HandleAsync(SetQueuePlaybackOptions command, CommandContext context, CancellationToken token) =>
         RunCommandAsync(command.SessionId, command, context, cancellationToken => ChangeOptionsAsync(command.Edit, cancellationToken), token);
 
-    private async Task<Outcome<PlaybackState>> ApplySeekAsync(Seek command, CancellationToken token)
+    private async Task<Outcome<PlaybackState>> ApplySeekAsync(Seek command, RequestContext request, CancellationToken token)
     {
         if (!state.Capabilities.HasFlag(PlaybackCapabilities.Seek))
             return new Outcome<PlaybackState>.Invalid([new("playback-seek-unsupported")]);
         var deckId = command.DeckId ?? PrimaryDeck;
         if (!Enum.IsDefined(deckId) || command.ActiveTrackId == Guid.Empty || command.Position < TimeSpan.Zero)
             return new Outcome<PlaybackState>.Invalid([new("invalid-playback-seek")]);
+        if (!MatchesDeckCatalog(request, deckId))
+            return Conflict("deck-catalog-selection-changed", state.Revision);
 
         var deck = state.Decks.FirstOrDefault(item => item.DeckId == deckId);
         var track = command.DeckId.HasValue ? deck?.TrackId : state.ActiveTrackId;
@@ -146,6 +169,9 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
 
     private async Task<Outcome<PlaybackState>> EnqueueAsync(EnqueueTracks command, CommandContext context, CancellationToken token)
     {
+        // 2026-11-30: New track IDs must belong to the current queue's catalog for TR-PEERSYNC-ARCH-001#ac-scoped-effects.
+        if (context.Request.DirectCatalog != playlistBinding?.DirectCatalog)
+            return Conflict("queue-catalog-selection-changed", state.Queue.QueueRevision);
         var operationId = context.OperationId;
         if (operationId == Guid.Empty || !Enum.IsDefined(command.Mode) || command.OrderedTrackIds.IsDefaultOrEmpty ||
             command.OrderedTrackIds.Any(id => id == Guid.Empty))
@@ -185,7 +211,8 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
         var reset = await CancelAutomaticFadeAsync(token).ConfigureAwait(false);
         return reset is Outcome<PlaybackState>.Success
             ? await ChangeAsync(command.DeckId, command.TrackId, TimeSpan.Zero, TransportStatus.Stopped,
-                state.ActiveTrackId == command.TrackId ? state.ActiveQueueEntryId : null, false, token).ConfigureAwait(false) : reset;
+                playlistBinding?.DirectCatalog is null && state.ActiveTrackId == command.TrackId ? state.ActiveQueueEntryId : null,
+                false, token).ConfigureAwait(false) : reset;
     }
 
     private Task<Outcome<PlaybackState>> ChangeOptionsAsync(QueuePlaybackEdit edit, CancellationToken token)
@@ -203,7 +230,7 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
             : CommitAsync(state with { Queue = queue }, false, token);
     }
 
-    private async Task<Outcome<PlaybackState>> ApplyTransportAsync(Transport command, CancellationToken token)
+    private async Task<Outcome<PlaybackState>> ApplyTransportAsync(Transport command, RequestContext request, CancellationToken token)
     {
         if (!CanTransport())
             return Invalid("playback-transport-unsupported");
@@ -220,6 +247,8 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
                 : await StartEntryAsync(entry, TimeSpan.Zero, token, newOccurrence: true).ConfigureAwait(false);
         }
 
+        if ((command.DeckId.HasValue || command.Action != TransportAction.Play) && !MatchesDeckCatalog(request, deckId))
+            return Conflict("deck-catalog-selection-changed", state.Revision);
         var currentDeck = state.Decks.FirstOrDefault(item => item.DeckId == deckId);
         var status = command.Action switch
         {
@@ -238,11 +267,23 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
                 return reset;
         }
         var deck = state.Decks.FirstOrDefault(item => item.DeckId == deckId);
+        // 2026-11-30: Shared transport must use the selected queue, even when a private deck is already ready.
+        if (!command.DeckId.HasValue && status == TransportStatus.Playing && playlistBinding?.DirectCatalog is { } shared &&
+            (state.ActiveQueueEntryId is null || sharedDecks.GetValueOrDefault(deckId)?.Target != shared))
+        {
+            var entry = state.Queue.Entries.FirstOrDefault(item => item.EntryId == state.ActiveQueueEntryId) ?? AdjacentEntry(1);
+            return entry is null ? SharedMediaUnavailable<PlaybackState>() :
+                await StartEntryAsync(entry, state.ActiveQueueEntryId == entry.EntryId ? state.Position : TimeSpan.Zero, token).ConfigureAwait(false);
+        }
         if (!command.DeckId.HasValue && status == TransportStatus.Playing && state.ActiveQueueEntryId is null && playlistBinding is not null &&
             AdjacentEntry(1) is { } fromPlaylist)
             return await StartEntryAsync(fromPlaylist, TimeSpan.Zero, token).ConfigureAwait(false);
+        if (!command.DeckId.HasValue && status == TransportStatus.Playing && playlistBinding is { DirectCatalog: null } && sharedDecks.ContainsKey(deckId))
+            return Invalid("playback-queue-empty");
         if (deck is { Ready: true, TrackId: { } track })
-            return await ChangeAsync(deckId, track, null, status, state.ActiveQueueEntryId, status == TransportStatus.Stopped, token).ConfigureAwait(false);
+            return await ChangeAsync(deckId, track, null, status,
+                sharedDecks.GetValueOrDefault(deckId)?.Target == playlistBinding?.DirectCatalog ? state.ActiveQueueEntryId : null,
+                status == TransportStatus.Stopped, token).ConfigureAwait(false);
 
         if (command.DeckId.HasValue)
             return Invalid("deck-not-prepared");
@@ -274,15 +315,17 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
     {
         var reset = await CancelAutomaticFadeAsync(token).ConfigureAwait(false);
         return reset is Outcome<PlaybackState>.Success
-            ? await ChangeAsync(PrimaryDeck, entry.TrackId, position, TransportStatus.Playing, entry.EntryId, true, token, newOccurrence).ConfigureAwait(false)
+            ? await ChangeAsync(PrimaryDeck, entry.TrackId, position, TransportStatus.Playing, entry.EntryId, true, token, newOccurrence,
+                playlistBinding?.DirectCatalog).ConfigureAwait(false)
             : reset;
     }
 
     private async Task<Outcome<PlaybackState>> ChangeAsync(DeckId deck, Guid track, TimeSpan? position, TransportStatus status,
-        Guid? queueEntry, bool resetFade, CancellationToken token, bool newOccurrence = false)
+        Guid? queueEntry, bool resetFade, CancellationToken token, bool newOccurrence = false, DirectPeerCatalogTarget? catalog = null)
     {
         var target = (IPlaybackTransportTarget)Backend;
-        var result = await target.ChangeAsync(deck, track, position, status, token).ConfigureAwait(false);
+        var result = position is { } start ? await PrepareDeckAsync(target, deck, track, start, status, catalog, token).ConfigureAwait(false) :
+            await target.ChangeAsync(deck, track, null, status, token).ConfigureAwait(false);
         if (status == TransportStatus.Playing)
             ObserveEngineStart(track, result);
         return await ApplyDeckResultAsync(result, deck, track, queueEntry, resetFade, status, newOccurrence).ConfigureAwait(false);
@@ -381,9 +424,13 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
         if (checkpointStore is not null)
         {
             var checkpoint = MakeCheckpoint(next, playlistBinding);
-            var write = pendingPlay is { } play && listeningScope is { } scope
-                ? await ((IPlaybackHistoryCheckpointStore)checkpointStore).SaveCheckpointWithPlayAsync(checkpoint, checkpointRevision, scope, play, token).ConfigureAwait(false)
-                : await checkpointStore.SaveCheckpointAsync(checkpoint, checkpointRevision, token).ConfigureAwait(false);
+            var write = pendingPlay switch
+            {
+                { Catalog: { } catalog } shared => await PersistSharedPlayAsync(catalog, checkpoint, shared.Play, shared.Deck, token).ConfigureAwait(false),
+                { } local when listeningScope is { } scope => await ((IPlaybackHistoryCheckpointStore)checkpointStore)
+                    .SaveCheckpointWithPlayAsync(checkpoint, checkpointRevision, scope, local.Play, token).ConfigureAwait(false),
+                _ => await checkpointStore.SaveCheckpointAsync(checkpoint, checkpointRevision, token).ConfigureAwait(false)
+            };
             if (write is not Outcome<PlaybackCheckpoint>.Success saved)
                 return CopyFailure(write);
             checkpointRevision = saved.Value.CheckpointRevision;
@@ -413,7 +460,7 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
                 {
                     Queue = state.Queue with { Entries = saved.Queue, QueueRevision = saved.QueueRevision, Shuffle = saved.Shuffle, Repeat = saved.Repeat,
                         BackingPlaylist = playlistBinding?.Version, AutoSave = playlistBinding is not null && initialAutoSave,
-                        BackingPlaylistName = playlistBinding?.Name,
+                        BackingPlaylistName = playlistBinding?.Name, DirectCatalog = playlistBinding?.DirectCatalog,
                         SaveStatus = QueueSaveStatus.NotRequested, SaveReceipt = null, BatchSave = null },
                     ActiveQueueEntryId = saved.ActiveEntryId,
                     ActiveTrackId = saved.Queue.FirstOrDefault(entry => entry.EntryId == saved.ActiveEntryId)?.TrackId,

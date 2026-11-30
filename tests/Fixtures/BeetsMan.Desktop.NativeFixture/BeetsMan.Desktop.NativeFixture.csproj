@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- 2026-11-27: Exercise the native desktop with action-only UI automation for TEST-SETTINGS-002#ac-ui-whitespace-desktop. -->
+    <ProjectReference Include="../../../src/BeetsMan.Desktop/BeetsMan.Desktop.csproj" />
+    <Compile Include="../../Shared/LoopbackHttpsFixture.cs" Link="LoopbackHttpsFixture.cs" />
+    <PackageReference Include="SharpNinja.Avalonia.RemoteControl.Server" Version="0.8.0" />
+    <!-- 2026-11-28: Run the same proven assertions through the native fixture for TEST-SETTINGS-002#ac-fluent-settings-desktop. -->
+    <Compile Include="../../Shared/FluentSettingsLayoutAssertions.cs" Link="FluentSettingsLayoutAssertions.cs" />
+    <Compile Include="../../Shared/FluentSettingsInteractionDriver.cs" Link="FluentSettingsInteractionDriver.cs" />
+    <PackageReference Include="Grpc.Net.Client" Version="2.80.0" />
+    <PackageReference Include="xunit.v3.assert" Version="3.2.2" />
+  </ItemGroup>
+</Project>

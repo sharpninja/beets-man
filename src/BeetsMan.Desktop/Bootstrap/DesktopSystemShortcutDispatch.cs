@@ -3,13 +3,14 @@ using BeetsMan.Desktop.Application.Configuration;
 using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.Playback;
 using BeetsMan.Desktop.Presentation;
+using Microsoft.Extensions.Logging;
 
 namespace BeetsMan.Desktop.Bootstrap;
 
 /// <summary>Dispatches owned system playback key events through the active playback session.</summary>
 /// <remarks>2026-11-25: Recheck registration and keep native event processing outside the playback lane for FR-SETTINGS-001#ac-shortcuts.</remarks>
 internal sealed class DesktopSystemShortcutDispatch(ISystemPlaybackShortcutPlatform platform, ShortcutHandlers shortcuts,
-    IRequestDispatcher dispatcher, Guid session, Guid origin, PlaybackViewModel? playback, ShortcutsViewModel? editor)
+    IRequestDispatcher dispatcher, Guid session, Guid origin, PlaybackViewModel? playback, ShortcutsViewModel? editor, ILogger logger)
 {
     private ActivationLane? active;
 
@@ -21,7 +22,7 @@ internal sealed class DesktopSystemShortcutDispatch(ISystemPlaybackShortcutPlatf
         Volatile.Write(ref active, lane);
         platform.Activated += OnActivated;
         platform.RegistrationChanged += OnRegistrationChanged;
-        lane.Work = RunAsync(lane);
+        lane.Work = DesktopFaults.ObserveBackgroundAsync(() => RunAsync(lane), logger, lane.Lifetime.Token);
     }
 
     internal async Task StopAsync()

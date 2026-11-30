@@ -161,6 +161,7 @@ public sealed class PluginWorkerIntegrationTests : IDisposable
     /// <summary>Verifies independent startup, projected failure, restart and recovery suppression in a composed desktop.</summary>
     /// <remarks>2026-11-25: Bind FR-PLUGINS-001#ac-recovery to a real worker exit, versioned diagnostics and responsive workspace routes.</remarks>
     /// <remarks>2026-11-26: Use the real worker fixture in the named FR-PLUGINS-001#ac-recovery case.</remarks>
+    /// <remarks>2026-11-26: Match the actual process response and ILogger correlation to SCR24 for FR-PLUGINS-001#ac-recovery.</remarks>
     internal async Task WorkspaceSupervisesWorkerExitRestartAndRecovery()
     {
         var settings = JsonBootstrapFile.ResolveDefaults(root.FullName, root.FullName);
@@ -195,9 +196,16 @@ public sealed class PluginWorkerIntegrationTests : IDisposable
             }
             var failed = await ObserveAsync(presentation.Extensions, PluginWorkerStatus.Failed);
             PluginWorkerAssertions.VerifyExit(ready, failed);
+            var stopped = Assert.Single(failed.Plugins);
+            var failure = Assert.IsType<PluginWorkerFailure>(stopped.LastFailure);
+            var handshake = Assert.IsType<DateTimeOffset>(Assert.Single(ready.Plugins).LastResponseAt);
+            Assert.Equal(handshake, stopped.LastResponseAt);
+            Assert.True(handshake <= failure.OccurredAt);
+            Assert.Equal("plugin-worker-exited", failure.Code);
             Assert.Empty(Directory.EnumerateDirectories(workers));
             var logs = Success(await route.QueryAsync(new GetDiagnostics(new("Desktop.Plugins", PluginId: Plugin)), request, token));
-            Assert.Contains(logs.Entries, item => item.PluginId == Plugin && item.PluginVersion == Version && item.Code == "5401");
+            Assert.Single(logs.Entries, item => item.PluginId == Plugin && item.PluginVersion == Version && item.Code == "5401" &&
+                item.CorrelationId == failure.CorrelationId);
             var navigation = Success(await Send(route, new NavigateWorkspace(presentation.Shell.Scope.OwnerId, new(Workspace.Sync))));
             Assert.Equal(Workspace.Sync, navigation.Route.Workspace);
             var uninterrupted = Success(await route.QueryAsync(new GetPlaybackState(session), request, token));
@@ -206,7 +214,9 @@ public sealed class PluginWorkerIntegrationTests : IDisposable
             Assert.Equal(TransportStatus.Paused, Success(await Send(route, new Transport(session, TransportAction.Pause))).Status);
             var restart = Success(await Send(route, new RestartPluginWorker(Plugin, Version)));
             Assert.Equal(PluginWorkerStatus.Starting, Assert.Single(restart.Plugins).Worker);
-            await ObserveAsync(presentation.Extensions, PluginWorkerStatus.Ready, restart.Revision);
+            var restarted = Assert.Single((await ObserveAsync(presentation.Extensions, PluginWorkerStatus.Ready, restart.Revision)).Plugins);
+            Assert.Equal(failure, restarted.LastFailure);
+            Assert.True(restarted.LastResponseAt >= failure.OccurredAt);
             var disabled = Success(await Send(route, new SetPluginEnabled(Plugin, Version, false)));
             PluginRegistryAssertions.VerifyInstalled(disabled, Plugin, Version, PluginTrust.Local, false);
             var reenabled = Success(await Send(route, new SetPluginEnabled(Plugin, Version, true)));
@@ -251,6 +261,8 @@ public sealed class PluginWorkerIntegrationTests : IDisposable
     /// <summary>Exercises the built-in and exact negotiated worker visualizations in a headless workspace.</summary>
     /// <remarks>2026-11-25: Bind FR-PLUGINS-001#ac-visualize and ac-recovery, and TEST-PLUGINS-002, to real replies and a timeout.</remarks>
     /// <remarks>2026-11-26: Use the real worker fixture in the named FR-PLUGINS-001#ac-visualize case.</remarks>
+    /// <summary>Verifies exact worker restart reattaches the selected visualization to a fresh audio frame.</summary>
+    /// <remarks>2026-11-26: Prove STB16 recovery with a real process for FR-PLUGINS-001#ac-recovery.</remarks>
     internal async Task WorkerVisualizationUsesFreshAudioWhilePlaybackRemainsResponsive()
     {
         var settings = JsonBootstrapFile.ResolveDefaults(root.FullName, root.FullName);
@@ -322,7 +334,21 @@ public sealed class PluginWorkerIntegrationTests : IDisposable
             $"{displayed.Choice.PluginId}/{displayed.Choice.Version}/{displayed.Choice.ContributionId}",
             displayed.Frame?.Sequence, displayed.Frame!.Values, staleWasProjected, detached.DetachedReason!,
             paused.Status == TransportStatus.Paused && stable.Status == TransportStatus.Paused && stable.ActiveTrackId == track));
-        await ObserveAsync(extensions, PluginWorkerStatus.Failed);
+        var failed = Assert.Single((await ObserveAsync(extensions, PluginWorkerStatus.Failed)).Plugins);
+        Assert.Equal("plugin-worker-timeout", failed.LastFailure?.Code);
+        var restart = Success(await Send(new RestartPluginWorker(Plugin, Version)));
+        Assert.Equal(PluginWorkerStatus.Starting, Assert.Single(restart.Plugins).Worker);
+        var restarted = Assert.Single((await ObserveAsync(extensions, PluginWorkerStatus.Ready, restart.Revision)).Plugins);
+        Assert.NotEqual(Assert.Single(ready.Plugins).ActivationId, restarted.ActivationId);
+        Assert.Equal(failed.LastFailure, restarted.LastFailure);
+        Assert.Equal(TransportStatus.Playing, Success(await Send(new Transport(session, TransportAction.Play))).Status);
+        await UntilAsync(() => extensions.Visualization is { DetachedReason: null, Choice: var restored } && restored == plugin);
+        Assert.Null(extensions.Visualization?.Frame);
+        await Task.Delay(125, token);
+        var afterRestart = output.Publish();
+        await UntilAsync(() => extensions.Visualization?.Frame?.Sequence == afterRestart);
+        Assert.True(afterRestart > pluginSequence);
+        Assert.Equal(track, Success(await route.QueryAsync(new GetPlaybackState(session), context, token)).ActiveTrackId);
         await extensions.SelectVisualizationCommand.ExecuteAsync(VisualizationChoice.Spectrum);
         Assert.Equal(VisualizationChoice.Spectrum, extensions.Visualization?.Choice);
         Assert.Null(extensions.Visualization?.DetachedReason);
@@ -335,6 +361,52 @@ public sealed class PluginWorkerIntegrationTests : IDisposable
             while (!condition())
                 await Task.Delay(10, timeout.Token);
         }
+    }
+
+    /// <summary>Gets a real worker preview while the built-in visualization retains the active output.</summary>
+    /// <remarks>2026-11-26: Verify the read-only SCR25 route for FR-PLUGINS-001#ac-visualize and TEST-PLUGINS-002.</remarks>
+    [Fact]
+    public async Task PreviewsAnExactWorkerWithoutApplyingItsVisualization()
+    {
+        var settings = JsonBootstrapFile.ResolveDefaults(root.FullName, root.FullName);
+        var origin = Guid.NewGuid();
+        var request = new RequestContext(Guid.NewGuid(), origin);
+        using var output = new VisualizationPlaybackOutput();
+        await using var desktop = new DesktopStartup(settings, [], Guid.NewGuid(), origin, _ => output, presentationScheduler: new InlineScheduler());
+        var opened = Success(await desktop.StartAsync(token));
+        var route = Assert.IsAssignableFrom<IRequestDispatcher>(opened.Workspace);
+        var extensions = Assert.IsType<DesktopPresentation>(opened.Presentation).Extensions;
+        var packages = Assert.IsType<LocalPluginPackages>(opened.PluginPackages);
+        var session = Assert.IsType<Guid>(opened.PlaybackSessionId);
+        var candidate = new VisualizationChoice("levels", Plugin, Version);
+        var track = Guid.NewGuid();
+        Success(await Send(new InstallPluginPackage(packages.SelectPackage(CreateArchive("visualization")))));
+        Success(await Send(new SetPluginTrust(Plugin, Version, PluginTrust.Local)));
+        Success(await Send(new SetPluginEnabled(Plugin, Version, true)));
+        await ObserveAsync(extensions, PluginWorkerStatus.Ready);
+        Assert.Equal("plugin-visualization-unavailable", Assert.Single(Assert.IsType<Outcome<VisualizationState>.Invalid>(
+            await Query(new GetVisualizationPreview(session, candidate with { Version = "2.0.0" }))).Issues).Code);
+        Assert.Equal("playback-session-not-found", Assert.Single(Assert.IsType<Outcome<VisualizationState>.Invalid>(
+            await Query(new GetVisualizationPreview(Guid.NewGuid(), candidate))).Issues).Code);
+        Assert.Null(Success(await Query(new GetVisualizationPreview(session, candidate))).Frame);
+
+        Success(await Send(new EnqueueTracks(session, [track], EnqueueMode.PlayNow)));
+        Assert.Equal(VisualizationChoice.Spectrum, Success(await Query(new GetVisualization(session))).Choice);
+        await Task.Delay(125, token);
+        var sequence = output.Publish();
+        var preview = Success(await Query(new GetVisualizationPreview(session, candidate)));
+        Assert.Equal(candidate, preview.Choice);
+        Assert.Equal(sequence, preview.Frame?.Sequence);
+        Assert.Equal(new[] { 0.125f, 0.5f, 0.875f }, preview.Frame!.Values);
+        var active = Success(await Query(new GetVisualization(session)));
+        Assert.Equal(VisualizationChoice.Spectrum, active.Choice);
+        if (active.Frame is { } frame)
+            Assert.Equal(0.375f, frame.Values[0]);
+        Assert.Equal(track, Success(await Query(new GetPlaybackState(session))).ActiveTrackId);
+        Assert.Equal(candidate, Success(await Send(new SelectVisualization(session, candidate))).Choice);
+
+        Task<Outcome<T>> Query<T>(IQuery<T> query) => route.QueryAsync(query, request, token);
+        Task<Outcome<T>> Send<T>(ICommand<T> command) => route.SendAsync(command, new(request, Guid.NewGuid()), token);
     }
 
     [Fact]
@@ -408,7 +480,12 @@ public sealed class PluginWorkerIntegrationTests : IDisposable
             bus.SendAsync(command, new(request, Guid.NewGuid()), token);
     }
 
-    private string CreateArchive(string mode)
+    private string CreateArchive(string mode) => CreateArchive(root, mode);
+
+    /// <summary>Builds an independent package for the actual desktop and worker integration tests.</summary>
+    /// <remarks>2026-11-27: Reuse the controlled archive in the STB06 UI path for TEST-PLUGINS-002.</remarks>
+    /// <remarks>2026-11-28: Allow two exact versions for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
+    internal static string CreateArchive(DirectoryInfo root, string mode, string version = Version)
     {
         var assembly = typeof(WorkerFixtureAssembly).Assembly.Location;
         var binary = Path.GetFileName(assembly);
@@ -417,7 +494,7 @@ public sealed class PluginWorkerIntegrationTests : IDisposable
         using (var manifest = zip.CreateEntry("plugin.json").Open())
             JsonSerializer.Serialize(manifest, new
             {
-                pluginId = Plugin, version = Version, minimumProtocol = 1, maximumProtocol = 1, entryPoint = $"bin/{binary}",
+                pluginId = Plugin, version, minimumProtocol = 1, maximumProtocol = 1, entryPoint = $"bin/{binary}",
                 contributions = mode switch
                 {
                     "actions" => new object[] { new { contributionId = "pause", kind = "action", hostAction = PluginHostActions.PausePlayback },
@@ -466,7 +543,9 @@ public sealed class PluginWorkerIntegrationTests : IDisposable
         }
     }
 
-    private class TestPlaybackOutput : IDesktopPlaybackOutput
+    /// <summary>Runs a controllable playback clock while the tests launch a real extension worker.</summary>
+    /// <remarks>2026-11-27: Share the playback port with the STB06 window test for TEST-PLUGINS-002.</remarks>
+    internal class TestPlaybackOutput : IDesktopPlaybackOutput
     {
         private DeckState? state;
         public Task<Outcome<DeckState>> ChangeAsync(DeckId deck, Guid track, TimeSpan? position, TransportStatus status, CancellationToken token)

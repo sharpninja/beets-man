@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="690" viewBox="0 0 1120 690" role="img" aria-labelledby="title" data-screen-id="SCR08" data-state-id="SCR08.STB03-26" data-storyboard-id="STB03" data-step-id="STB03-26">
+  <title id="title">Library: Tracks displays Artist headings and keeps the filter and Title sort.</title>
+  <g font-family="Liberation Sans,sans-serif">
+    <use href="../../shared/music-groups.svg#library" />
+    <use href="../../shared/music-groups.svg#library-header" />
+    <g transform="translate(0 262)" role="rowgroup" aria-label="Juniper Static"><use href="../../shared/music-groups.svg#library-group" /><text x="234" y="18" fill="#235943" font-size="13" font-weight="700">Juniper Static</text></g>
+    <g transform="translate(0 289)"><use href="../../shared/library-grid.svg#song-low-current" />
+      <rect x="732" y="7" width="44" height="30" fill="#ffffff" />
+      <text x="736" y="26" fill="#202724" font-size="12">Indie</text>
+    </g>
+    <g transform="translate(0 332)" role="rowgroup" aria-label="Lena Vale"><use href="../../shared/music-groups.svg#library-group" /><text x="234" y="18" fill="#235943" font-size="13" font-weight="700">Lena Vale</text></g>
+    <g transform="translate(0 359)"><use href="../../shared/library-grid.svg#song-harbor-lights" />
+      <rect x="732" y="7" width="44" height="30" fill="#ffffff" />
+      <text x="736" y="26" fill="#202724" font-size="12">Rock</text>
+    </g>
+    <g transform="translate(0 402)"><use href="../../shared/library-grid.svg#song-night-crossing" />
+      <rect x="732" y="7" width="44" height="30" fill="#ffffff" />
+      <text x="736" y="26" fill="#202724" font-size="12">Rock</text>
+    </g>
+    <g transform="translate(0 445)"><use href="../../shared/library-grid.svg#song-ridge-line" />
+      <rect x="732" y="7" width="44" height="30" fill="#ffffff" />
+      <text x="736" y="26" fill="#202724" font-size="12">Rock</text>
+    </g>
+    <use href="../../shared/music-groups.svg#library-next" />
+    <g transform="translate(570 169)" data-control-id="Library.GroupBy" role="combobox" aria-label="Group by" aria-expanded="false">
+      <use href="../../shared/music-groups.svg#picker" />
+      <text x="76" y="22" fill="#202724" font-size="13">Artist</text>
+    </g>
+  </g>
+</svg>

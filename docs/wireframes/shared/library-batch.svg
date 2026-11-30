@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 690">
+  <defs>
+    <g id="workspace">
+      <use href="app-chrome.svg#library-workspace-header" />
+      <use href="library.svg#sidebar-tracks" />
+      <use href="transport.svg#library-transport" />
+      <text x="204" y="111" fill="#202724" font-size="27" font-weight="700">Tracks</text>
+      <text x="204" y="140" fill="#4c5953" font-size="13">Music library · Studio host connected</text>
+      <rect x="204" y="169" width="305" height="37" rx="5" fill="#fff" stroke="#d4dbd5" />
+      <text x="217" y="193" fill="#4c5953" font-size="13">Search the library</text>
+      <g transform="translate(0 28)"><use href="library-grid.svg#catalog-scr05" /></g>
+      <use href="library.svg#list-tabs-queue" />
+      <text x="808" y="177" fill="#202724" font-size="18" font-weight="700">Playing next</text>
+      <text x="808" y="204" fill="#4c5953" font-size="12">Harbor Lights is playing</text>
+    </g>
+    <g id="toggle-off" data-control-id="Library.Batch.Toggle" role="switch" aria-label="Batch mode" aria-checked="false">
+      <rect x="204" y="228" width="36" height="20" rx="10" fill="#e9eeea" stroke="#62746a" />
+      <circle cx="214" cy="238" r="7" fill="#62746a" />
+      <text x="248" y="243" font-size="14" fill="#202724">Batch mode</text>
+    </g>
+    <g id="toggle-on" data-control-id="Library.Batch.Toggle" role="switch" aria-label="Batch mode" aria-checked="true">
+      <rect x="204" y="228" width="36" height="20" rx="10" fill="#235943" />
+      <circle cx="230" cy="238" r="7" fill="#fff" />
+      <text x="248" y="243" font-size="14" fill="#202724">Batch mode</text>
+    </g>
+    <g id="workspace-off"><use href="#workspace" /><use href="#toggle-off" /></g>
+    <g id="review-action" data-control-id="Library.Batch.Review" role="button" aria-label="Review changes">
+      <rect x="347" y="220" width="130" height="36" rx="5" fill="#fff" stroke="#d4dbd5" />
+      <text x="412" y="243" text-anchor="middle" fill="#202724" font-size="13">Review changes</text>
+    </g>
+    <g id="dirty">
+      <use href="#workspace" />
+      <use href="#toggle-on" />
+      <use href="#review-action" />
+      <text x="491" y="243" fill="#4c5953" font-size="13" data-control-id="Library.Batch.Status">5 local changes</text>
+    </g>
+    <g id="dialog" data-control-id="Library.Batch.Dialog" role="group" aria-label="Review library changes">
+      <use href="dialogs.svg#scrim" />
+      <rect x="35" y="32" width="1050" height="626" rx="8" fill="#fff" stroke="#d4dbd5" />
+      <text x="57" y="83" fill="#202724" font-size="27" font-weight="700">Review library changes</text>
+    </g>
+    <g id="change-list" data-control-id="Library.Batch.Changes" fill="#202724" font-size="14">
+      <g data-control-id="Library.Batch.Change.1"><text x="57" y="159" font-weight="700">Edit tags · Harbor Lights</text><text x="57" y="181" fill="#4c5953">genre: Jazz → Rock</text></g>
+      <g data-control-id="Library.Batch.Change.2"><text x="57" y="231" font-weight="700">Import copies</text><text x="57" y="253" fill="#4c5953">new-album.flac</text></g>
+      <g data-control-id="Library.Batch.Change.3"><text x="57" y="303" font-weight="700">Organize files</text><text x="57" y="325" fill="#4c5953">Old/Harbor.flac → New/Harbor.flac</text></g>
+      <g data-control-id="Library.Batch.Change.4"><text x="57" y="375" font-weight="700">Delete audio and remove from library</text><text x="57" y="397" fill="#4c5953">Expired track · Old/Expired.flac</text></g>
+      <g data-control-id="Library.Batch.Change.5"><text x="57" y="447" font-weight="700">Save Evening Set (2 tracks)</text><text x="57" y="469" fill="#4c5953">1. Harbor Lights</text><text x="57" y="490" fill="#4c5953">2. Night Crossing</text></g>
+      <path d="M57 202h1006m-1006 72h1006m-1006 72h1006m-1006 72h1006m-1006 92h1006" stroke="#d4dbd5" fill="none" />
+    </g>
+    <g id="review-body"><use href="#dirty" /><use href="#dialog" /><use href="#change-list" /></g>
+    <g id="cancel" data-control-id="Library.Batch.Cancel" role="button" aria-label="Cancel">
+      <rect x="732" y="602" width="90" height="36" rx="5" fill="#fff" stroke="#d4dbd5" />
+      <text x="777" y="625" text-anchor="middle" font-size="14" fill="#202724">Cancel</text>
+    </g>
+    <g id="revert" data-control-id="Library.Batch.Revert" role="button" aria-label="Revert batch">
+      <rect x="830" y="602" width="110" height="36" rx="5" fill="#fff" stroke="#d4dbd5" />
+      <text x="885" y="625" text-anchor="middle" font-size="14" fill="#202724">Revert batch</text>
+    </g>
+    <g id="commit" data-control-id="Library.Batch.Commit" role="button" aria-label="Commit batch">
+      <rect x="948" y="602" width="115" height="36" rx="5" fill="#235943" />
+      <text x="1005" y="625" text-anchor="middle" font-size="14" fill="#fff">Commit batch</text>
+    </g>
+    <g id="review-actions"><use href="#cancel" /><use href="#revert" /><use href="#commit" /></g>
+    <g id="blocked-actions" opacity=".45" aria-disabled="true"><use href="#review-actions" /></g>
+    <g id="wait-pointer" data-cursor="wait" role="img" aria-label="System wait pointer" transform="translate(905 530)">
+      <circle cx="0" cy="0" r="12" fill="#fff" stroke="#235943" stroke-width="3" />
+      <path d="M0 -8V0L5 3" fill="none" stroke="#235943" stroke-width="2" stroke-linecap="round" />
+    </g>
+    <g id="review-pending">
+      <use href="#review-body" />
+      <text x="57" y="113" font-size="14" fill="#4c5953">Resolving the batch…</text>
+      <use href="#blocked-actions" />
+      <use href="#wait-pointer" />
+    </g>
+    <g id="sealed-workspace">
+      <use href="#workspace" /><use href="#toggle-on" /><use href="#review-action" />
+      <text x="491" y="243" fill="#4c5953" font-size="13" data-control-id="Library.Batch.Status">Batch commit pending</text>
+    </g>
+    <g id="sealed-review">
+      <use href="#sealed-workspace" /><use href="#dialog" />
+      <text x="57" y="113" fill="#4c5953" font-size="14">The host is processing the approved batch.</text>
+      <g data-control-id="Library.Batch.Changes" fill="#202724" font-size="14">
+        <g data-control-id="Library.Batch.Change.1"><text x="57" y="159" font-weight="700">Import copies</text><text x="57" y="181" fill="#4c5953">New Album.flac</text></g>
+        <path d="M57 202h1006" fill="none" stroke="#d4dbd5" />
+      </g>
+    </g>
+    <g id="import-heading" data-control-id="Library.Batch.Imports" fill="#202724">
+      <text x="57" y="243" font-size="19" font-weight="700">Import choices</text>
+      <text x="57" y="271" font-size="14">New Album.flac</text>
+    </g>
+    <g id="import-choices" data-control-id="Library.Batch.ImportChoices" role="button" aria-label="Review import choices">
+      <rect x="680" y="602" width="156" height="36" rx="5" fill="#fff" stroke="#d4dbd5" />
+      <text x="758" y="625" text-anchor="middle" font-size="13" fill="#202724">Review import choices</text>
+    </g>
+    <g id="refresh-import" data-control-id="Library.Batch.ImportChoices" role="button" aria-label="Refresh import choices">
+      <rect x="680" y="602" width="156" height="36" rx="5" fill="#fff" stroke="#d4dbd5" />
+      <text x="758" y="625" text-anchor="middle" font-size="13" fill="#202724">Refresh import choices</text>
+    </g>
+    <g id="resume" data-control-id="Library.Batch.Resume" role="button" aria-label="Resume commit">
+      <rect x="844" y="602" width="114" height="36" rx="5" fill="#235943" />
+      <text x="901" y="625" text-anchor="middle" font-size="13" fill="#fff">Resume commit</text>
+    </g>
+    <g id="sealed-revert" data-control-id="Library.Batch.Revert" role="button" aria-label="Revert batch">
+      <rect x="966" y="602" width="97" height="36" rx="5" fill="#fff" stroke="#d4dbd5" />
+      <text x="1014" y="625" text-anchor="middle" font-size="13" fill="#202724">Revert batch</text>
+    </g>
+    <g id="sealed-cancel" data-control-id="Library.Batch.Cancel" role="button" aria-label="Cancel">
+      <rect x="583" y="602" width="89" height="36" rx="5" fill="#fff" stroke="#d4dbd5" />
+      <text x="627" y="625" text-anchor="middle" font-size="13" fill="#202724">Cancel</text>
+    </g>
+    <g id="import-choice-made">
+      <use href="#sealed-review" /><use href="#import-heading" /><use href="#sealed-cancel" />
+      <use href="#refresh-import" /><use href="#resume" /><use href="#sealed-revert" />
+    </g>
+  </defs>
+</svg>

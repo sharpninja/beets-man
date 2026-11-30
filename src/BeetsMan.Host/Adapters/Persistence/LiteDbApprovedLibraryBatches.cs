@@ -49,13 +49,16 @@ public sealed partial class LiteDbHostPlaylistStore : IApprovedLibraryBatchStore
         var playlistWork = PrepareBatchPlaylists(library, request.Entries);
         if (playlistWork is not HostOutcome<PreparedBatchPlaylists>.Success { Value: var playlists })
             return playlistWork.PropagateFailure<ApprovedLibraryBatchStatus>();
+        var ratingWork = PrepareBatchRatings(library, request.Entries, rejectRunning: true);
+        if (ratingWork is not HostOutcome<Dictionary<Guid, int?>>.Success { Value: var ratings })
+            return ratingWork.PropagateFailure<ApprovedLibraryBatchStatus>();
         var tagTargets = new Dictionary<Guid, MaintenanceTrack>();
         var checkedEffects = ReserveNativeBatchEntries(library, caller, request, tagTargets, token);
         if (checkedEffects is not HostOutcome<bool>.Success)
             return checkedEffects.PropagateFailure<ApprovedLibraryBatchStatus>();
 
-        long? publishedRevision = request.Entries.All(entry => entry.Change is ApprovedBatchChange.Playlist)
-            ? PublishBatchPlaylists(library, new(caller.InstanceId, request.OperationId), playlists) : null;
+        long? publishedRevision = request.Entries.All(entry => entry.Change is ApprovedBatchChange.Playlist or ApprovedBatchChange.TrackRating)
+            ? PublishCatalogOnlyBatch(library, new(caller.InstanceId, request.OperationId), playlists, ratings) : null;
         var importCount = request.Entries.Select(entry => entry.Change).OfType<ApprovedBatchChange.Import>().Sum(entry => entry.Files.Length);
         var result = new ApprovedLibraryBatchStatus(library, caller.InstanceId, request.OperationId, request.BatchId,
             request.BatchRevision, request.ReviewId, publishedRevision.HasValue ? BatchPublicationPhase.Published : BatchPublicationPhase.Accepted,
@@ -181,11 +184,19 @@ public sealed partial class LiteDbHostPlaylistStore : IApprovedLibraryBatchStore
             new BatchPublishedPlaylist(item.Operation, item.Playlist, final[item.Playlist].Revision))]));
     }
 
-    private long PublishBatchPlaylists(Guid library, HostOperationKey operation, PreparedBatchPlaylists prepared)
+    /// <summary>Publishes the rated track and playlist effects together for FR-LIBRARY-003#ac-rating-batch and FR-LIBRARY-002#ac-batch-commit.</summary>
+    private long PublishCatalogOnlyBatch(Guid library, HostOperationKey operation, PreparedBatchPlaylists prepared, Dictionary<Guid, int?> ratings)
     {
         var head = ReadFeedHead(database, library);
         var revision = checked(head["CurrentRevision"].AsInt64 + 1);
         var updates = new BsonArray();
+        var tracks = database.GetCollection<BsonDocument>("catalog_tracks");
+        foreach (var (trackId, rating) in ratings)
+        {
+            var track = ReadTagTrack(library, trackId)!;
+            ApplyRating(track, rating);
+            WriteCatalogChange(tracks, track, "Track", revision, updates);
+        }
         WriteBatchPlaylists(prepared, updates);
         AppendFeed(database, head, revision, operation, updates);
         return revision;

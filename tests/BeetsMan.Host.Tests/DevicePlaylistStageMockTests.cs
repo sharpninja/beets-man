@@ -289,7 +289,7 @@ public sealed class DevicePlaylistStageMockTests
         Assert.ThrowsAny<XunitException>(() => StageAssertions.VerifyHostStartup(fixture with { IdleBeforePublication = false }));
         Assert.ThrowsAny<XunitException>(() => StageAssertions.VerifyHostStartup(fixture with { PublicationTrackedReceiver = false }));
         Assert.ThrowsAny<XunitException>(() => StageAssertions.VerifyHostStartup(fixture with { TerminalTransferStoppedPolling = false }));
-        Assert.ThrowsAny<XunitException>(() => StageAssertions.VerifyHostStartup(fixture with { PeerChangeClearedTransfer = false }));
+        Assert.ThrowsAny<XunitException>(() => StageAssertions.VerifyHostStartup(fixture with { PeerChangeIsolatedTransfer = false }));
         Assert.ThrowsAny<XunitException>(() => StageAssertions.VerifyHostStartup(fixture with { ShutdownCancelledTransferRead = false }));
         Assert.ThrowsAny<XunitException>(() => StageAssertions.VerifyHostStartup(fixture with { VerifiedCompletionRaisedAlert = false }));
     }

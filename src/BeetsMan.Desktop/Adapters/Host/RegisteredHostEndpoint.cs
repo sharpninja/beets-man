@@ -20,9 +20,10 @@ internal static class RegisteredHostEndpoint
     }
 
     /// <summary>Sends a scoped command or read to the configured host and verifies its typed response.</summary>
+    /// <remarks>2026-11-26: Allow the caller to distinguish an absent configured peer for FR-FILESYNC-001#ac-mirror and ac-layouts.</remarks>
     internal static async Task<Outcome<TResult>> SendAsync<TWire, TResult>(HttpClient client, IRegisteredHostTokenProvider credentials,
         Guid libraryId, HttpRequestMessage request, Guid origin, string operation, string mismatchCode, Func<TWire, TResult?> project,
-        CancellationToken token) where TWire : class where TResult : class
+        CancellationToken token, string? notFoundCode = null) where TWire : class where TResult : class
     {
         using var message = request;
         var requested = message.RequestUri;
@@ -36,7 +37,7 @@ internal static class RegisteredHostEndpoint
             if (response.RequestMessage?.RequestUri != requested)
                 return new Outcome<TResult>.DependencyFailure($"{operation}-endpoint-changed", false);
             if (!response.IsSuccessStatusCode)
-                return await ReadFailureAsync<TResult>(response, operation, token).ConfigureAwait(false);
+                return await ReadFailureAsync<TResult>(response, operation, notFoundCode, token).ConfigureAwait(false);
             var result = await response.Content.ReadFromJsonAsync<TWire>(token).ConfigureAwait(false);
             return result is not null && project(result) is { } value ? new Outcome<TResult>.Success(value) :
                 new Outcome<TResult>.DependencyFailure(mismatchCode, true);
@@ -53,10 +54,16 @@ internal static class RegisteredHostEndpoint
         }
     }
 
-    private static async Task<Outcome<TResult>> ReadFailureAsync<TResult>(HttpResponseMessage response, string operation, CancellationToken token)
+    /// <summary>Preserves problem codes and recognizes only the caller's opted-in absence response.</summary>
+    /// <remarks>2026-11-26: Surface an unconfigured peer as a typed result for FR-FILESYNC-001#ac-mirror and ac-layouts.</remarks>
+    private static async Task<Outcome<TResult>> ReadFailureAsync<TResult>(HttpResponseMessage response, string operation, string? notFoundCode,
+        CancellationToken token)
     {
         if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
             return new Outcome<TResult>.Invalid([new($"{operation}-access-denied")]);
+        if (response.StatusCode == HttpStatusCode.NotFound && notFoundCode is not null && response.Content.Headers.ContentType?.MediaType == "application/json" &&
+            await response.Content.ReadFromJsonAsync<HostProblem>(token).ConfigureAwait(false) is { Code: var missing } && missing == notFoundCode)
+            return new Outcome<TResult>.Invalid([new(missing)]);
         if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Conflict)
         {
             var problem = await response.Content.ReadFromJsonAsync<HostProblem>(token).ConfigureAwait(false);

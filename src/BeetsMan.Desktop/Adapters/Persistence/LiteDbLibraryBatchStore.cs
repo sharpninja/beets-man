@@ -4,6 +4,7 @@ using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.Library;
 using BeetsMan.Desktop.Application.Persistence;
 using BeetsMan.Desktop.Application.Playback;
+using BeetsMan.Host.Contracts.V1;
 using LiteDB;
 using JsonSerializer = System.Text.Json.JsonSerializer;
 
@@ -36,8 +37,18 @@ public sealed partial class LiteDbDesktopPlaylistStore : IWriteUnitOfWork<ILibra
     /// <inheritdoc />
     Task<Outcome<LibraryBatchStageReceipt>> IQueuePlaylistBatchStore.StageQueueBatchSaveAsync(PlaybackCheckpoint checkpoint, long expectedRevision,
         Func<ILibraryBatchRepository, Outcome<LibraryBatchStageReceipt>> stage, CancellationToken token) => OnLaneAsync(() => Transact(() =>
+        StageQueueBatchSave(checkpoint, expectedRevision, stage, null), token), token);
+
+    /// <summary>Commits one private queue stage in its verified shared catalog.</summary>
+    /// <remarks>2026-11-30: Stage the queue and review entry together for FR-LIBRARY-002#ac-batch-local.</remarks>
+    internal Task<Outcome<LibraryBatchStageReceipt>> StageDirectQueueBatchSaveAsync(DirectPeerCatalogTarget target, PlaybackCheckpoint checkpoint,
+        long expectedRevision, Func<ILibraryBatchRepository, Outcome<LibraryBatchStageReceipt>> stage, CancellationToken token) =>
+        InDirectCatalogAsync(target, true, (_, _, _) => StageQueueBatchSave(checkpoint, expectedRevision, stage, target), token, CatalogEntityKind.Playlist);
+
+    private Outcome<LibraryBatchStageReceipt> StageQueueBatchSave(PlaybackCheckpoint checkpoint, long expectedRevision,
+        Func<ILibraryBatchRepository, Outcome<LibraryBatchStageReceipt>> stage, DirectPeerCatalogTarget? target)
         {
-            if (checkpoint.PlaylistBacking is not { } binding)
+        if (checkpoint.PlaylistBacking is not { } binding || binding.DirectCatalog != target)
                 return new Outcome<LibraryBatchStageReceipt>.Invalid([new("queue-has-no-playlist")]);
             var result = WithBatchRepository(stage);
             if (result is not Outcome<LibraryBatchStageReceipt>.Success { Value: var receipt })
@@ -50,7 +61,7 @@ public sealed partial class LiteDbDesktopPlaylistStore : IWriteUnitOfWork<ILibra
                 Outcome<PlaybackCheckpoint>.Conflict conflict => new Outcome<LibraryBatchStageReceipt>.Conflict(conflict.Code, conflict.ActualRevision),
                 _ => throw new InvalidOperationException("Unexpected queue checkpoint result.")
             };
-        }, token), token);
+    }
 
     private TResult WithBatchRepository<TResult>(Func<ILibraryBatchRepository, TResult> read)
     {
@@ -127,11 +138,12 @@ public sealed partial class LiteDbDesktopPlaylistStore : IWriteUnitOfWork<ILibra
             .Delete(ScopedKey(scope, operationId));
 
         /// <summary>Rebinds the local draft without overwriting a subsequent edit for FR-LIBRARY-002#ac-batch-commit.</summary>
-        public void BindPublishedDraft(LibraryBatchChange.Playlist staged, PlaylistVersion published)
+        /// <remarks>2026-11-30: Update only the selected agreement's draft for TR-PEERSYNC-ARCH-001#ac-scoped-effects.</remarks>
+        public void BindPublishedDraft(LibraryBatchScope scope, LibraryBatchChange.Playlist staged, PlaylistVersion published)
         {
-            var drafts = Collection("playlist_drafts");
-            var repository = new Drafts(database);
-            if (drafts.FindById(staged.DraftId) is null || repository.Find(staged.DraftId) is not { } current || current.BasePlaylist != staged.BasePlaylist)
+            Check();
+            var repository = new Drafts(database, directAgreement: scope.IsDirectPeer ? scope.LibraryId : null);
+            if (repository.Find(staged.DraftId) is not { } current || current.BasePlaylist != staged.BasePlaylist)
                 return;
             repository.TryReplace(current with { Revision = checked(current.Revision + 1), BasePlaylist = published,
                 Name = current.Revision == staged.DraftRevision ? staged.Name : current.Name }, current.Revision);
@@ -149,15 +161,24 @@ public sealed partial class LiteDbDesktopPlaylistStore : IWriteUnitOfWork<ILibra
 
         private ILiteCollection<BsonDocument> Collection(string collection)
         {
+            Check();
+            return database.GetCollection<BsonDocument>(collection);
+        }
+
+        private void Check()
+        {
             if (closed || Environment.CurrentManagedThreadId != activeThread)
                 throw new InvalidOperationException("The batch repository is scoped to the active desktop write transaction.");
-            return database.GetCollection<BsonDocument>(collection);
         }
 
         private static T Deserialize<T>(BsonDocument row) => JsonSerializer.Deserialize<T>(row["Payload"].AsString) ??
             throw new InvalidDataException("The desktop batch record is incomplete.");
 
-        private static string ScopeKey(LibraryBatchScope scope) => $"{scope.LibraryId:N}/{scope.OriginInstanceId:N}";
+        /// <summary>Encodes an explicit namespace for direct agreement batch keys.</summary>
+        /// <remarks>2026-11-30: Preserve private batch keys even when a selected agreement has the same ID for TR-PEERSYNC-ARCH-001#ac-scoped-effects.</remarks>
+        private static string ScopeKey(LibraryBatchScope scope) => scope.IsDirectPeer
+            ? $"direct/{scope.LibraryId:N}/{scope.OriginInstanceId:N}"
+            : $"{scope.LibraryId:N}/{scope.OriginInstanceId:N}";
 
         private static string ScopedKey(LibraryBatchScope scope, Guid id) => $"{ScopeKey(scope)}/{id:N}";
 

@@ -16,12 +16,13 @@ public sealed class RECORDSAcceptanceTests : IDisposable
 
     /// <summary>Rejects stale and duplicate writes, rolls back cross-collection effects, and reopens the original receipt.</summary>
     /// <remarks>2026-11-26: Bind repository atomicity and key rules for FR-RECORDS-001#ac-replicate and TR-RECORDS-ARCH-001#ac-litedb-repositories.</remarks>
+    /// <remarks>2026-11-27: Round-trip the host feed revision and read an older shape for FR-PLAYER-001#ac-queue-autosave.</remarks>
     [Fact]
     public async Task RepositoryWrites_MatchesContract()
     {
         var path = Path.Combine(directory.FullName, "desktop.db");
         var draft = Draft();
-        var receipt = new PlaylistSavedReceipt(draft.DraftId, Guid.NewGuid(), 3);
+        var receipt = new PlaylistSavedReceipt(draft.DraftId, Guid.NewGuid(), 3) { FeedRevision = 42 };
         var operation = new PendingPlaylistSave(new(Guid.NewGuid(), Guid.NewGuid()), draft.DraftId, draft.Revision, null,
             draft.Name, draft.Entries, PendingPlaylistSaveStatus.Accepted, receipt);
         Guid originalStoreId;
@@ -73,10 +74,14 @@ public sealed class RECORDSAcceptanceTests : IDisposable
 
         reopened.Dispose();
         VerifyDraftAndOperationDocuments(path, draft, operation, receipt);
+        using var legacy = LiteDbDesktopPlaylistStore.Open(path, allowCreate: false);
+        var legacyState = await ReadState(legacy, draft.DraftId, operation.Key);
+        Assert.Equal(receipt with { FeedRevision = null }, legacyState.Operation?.Receipt);
     }
 
     /// <summary>Reads the persisted document keys and verifies the pending operation's relation to the draft.</summary>
     /// <remarks>2026-11-26: Verify the desktop draft and operation shapes for TR-RECORDS-ARCH-001#ac-litedb-c4-entities.</remarks>
+    /// <remarks>2026-11-27: Verify the receipt field, then remove it from the fixture to exercise its older shape for FR-RECORDS-001#ac-offline.</remarks>
     private static void VerifyDraftAndOperationDocuments(string path, PlaylistDraft draft, PendingPlaylistSave operation, PlaylistSavedReceipt receipt)
     {
         using var database = new LiteDatabase(path);
@@ -85,7 +90,8 @@ public sealed class RECORDSAcceptanceTests : IDisposable
         Assert.Equal(draft.Revision, mappedDraft["DraftRevision"].AsInt64);
         Assert.Equal(draft.Entries.Select(entry => entry.TrackId), mappedDraft["Entries"].AsArray.Select(entry => entry.AsDocument["TrackId"].AsGuid));
         var key = $"{operation.Key.OriginInstanceId:N}/{operation.Key.OperationId:N}";
-        var mappedOperation = database.GetCollection<BsonDocument>("pending_operations").FindById(key);
+        var operations = database.GetCollection<BsonDocument>("pending_operations");
+        var mappedOperation = operations.FindById(key);
         Assert.Equal(operation.Key.OriginInstanceId, mappedOperation["OriginInstanceId"].AsGuid);
         Assert.Equal(operation.Key.OperationId, mappedOperation["OperationId"].AsGuid);
         Assert.Equal(draft.DraftId, mappedOperation["DraftId"].AsGuid);
@@ -93,6 +99,10 @@ public sealed class RECORDSAcceptanceTests : IDisposable
         Assert.Equal("Accepted", mappedOperation["State"].AsString);
         Assert.Equal(receipt.PlaylistId, mappedOperation["Payload"]["CommittedPlaylistId"].AsGuid);
         Assert.Equal(receipt.Revision, mappedOperation["Payload"]["CommittedRevision"].AsInt64);
+        var payload = mappedOperation["Payload"].AsDocument;
+        Assert.Equal(receipt.FeedRevision, payload["CommittedFeedRevision"].AsInt64);
+        Assert.True(payload.Remove("CommittedFeedRevision"));
+        Assert.True(operations.Update(mappedOperation));
     }
 
     [Fact]

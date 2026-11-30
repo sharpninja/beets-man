@@ -26,6 +26,7 @@ internal sealed class HostApprovedLibraryBatches(IApprovedLibraryBatchStore stor
         ApprovedBatchChange.TrackTags tags => tags.TrackId != Guid.Empty && tags.ExpectedRevision > 0 && tags.Before is not null &&
             tags.Changes is { Count: > 0 } && HostTrackTags.TryNormalize(tags.Changes.ToImmutableDictionary(StringComparer.Ordinal), out var canonical) &&
             tags.Changes.SequenceEqual(canonical),
+        ApprovedBatchChange.TrackRating rating => rating.TrackId != Guid.Empty && rating.ExpectedRevision > 0 && rating.Rating is not (< 1 or > 5),
         ApprovedBatchChange.Import import => !import.Files.IsDefaultOrEmpty && import.Files.All(file => file is not null && file.FileId != Guid.Empty &&
             HostImportIntake.ValidManifestFile(file.Manifest)) && import.Files.Select(file => file.FileId).Distinct().Count() == import.Files.Length,
         ApprovedBatchChange.Maintenance maintenance => maintenance.Plan is { } plan && plan.PlanId != Guid.Empty && plan.LibraryId == library &&

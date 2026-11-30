@@ -10,6 +10,11 @@ public interface IImportSourcePicker
 {
     /// <summary>Returns an empty selection when the operator cancels the picker.</summary>
     Task<ImmutableArray<string>> PickFilesAsync(Guid ownerId, CancellationToken token);
+
+    /// <summary>Resolves the local audio files explicitly dropped on the import source view.</summary>
+    /// <remarks>2026-11-26: Let the platform apply its file filters for FR-BEETS-001#ac-import.</remarks>
+    Task<ImmutableArray<string>> ResolveDropAsync(ImmutableArray<string> paths, CancellationToken token) =>
+        Task.FromResult(ImmutableArray<string>.Empty);
 }
 
 /// <summary>Identifies copies committed under a single host upload.</summary>
@@ -34,6 +39,10 @@ public interface IImportIntakeHost
     /// <summary>Reads the registered desktop's job.</summary>
     Task<Outcome<LibraryJobStatus>> InspectAsync(GetLibraryJob request, RequestContext context, CancellationToken token);
 
+    /// <summary>Reads the registered desktop's durable job roster for FR-BEETS-001#ac-recover.</summary>
+    Task<Outcome<LibraryJobsPage>> ListJobsAsync(ListLibraryJobs request, RequestContext context, CancellationToken token) =>
+        Task.FromResult<Outcome<LibraryJobsPage>>(new Outcome<LibraryJobsPage>.DependencyFailure("library-job-history-unavailable", true));
+
     /// <summary>Reads the current tags and item revision for a track in the registered library.</summary>
     /// <remarks>2026-11-24: Bind FR-BEETS-001#ac-edit.</remarks>
     Task<Outcome<TrackTagSnapshot>> ReadTagsAsync(GetTrackTags request, RequestContext context, CancellationToken token);
@@ -56,6 +65,7 @@ public sealed partial class ImportIntakeHandlers(Guid libraryId, IImportSourcePi
     : ICommandHandler<SelectImportSources, ImportSourceSelection>, ICommandHandler<UploadImportSources, LibraryJobReceipt>,
       ICommandHandler<StartImport, LibraryJobReceipt>, ICommandHandler<ChooseImportAction, LibraryJobReceipt>,
       ICommandHandler<RetryLibraryJob, LibraryJobReceipt>, IQueryHandler<GetLibraryJob, LibraryJobStatus>,
+      IQueryHandler<ListLibraryJobs, LibraryJobsPage>,
       IQueryHandler<GetTrackTags, TrackTagSnapshot>, ICommandHandler<EditTrackTags, LibraryJobReceipt>
 {
     private readonly Dictionary<Guid, SelectedSources> selections = [];
@@ -68,6 +78,7 @@ public sealed partial class ImportIntakeHandlers(Guid libraryId, IImportSourcePi
         .RegisterCommand<ChooseImportAction, LibraryJobReceipt>(this)
         .RegisterCommand<RetryLibraryJob, LibraryJobReceipt>(this)
         .RegisterQuery<GetLibraryJob, LibraryJobStatus>(this)
+        .RegisterQuery<ListLibraryJobs, LibraryJobsPage>(this)
         .RegisterQuery<GetTrackTags, TrackTagSnapshot>(this)
         .RegisterCommand<EditTrackTags, LibraryJobReceipt>(this);
 
@@ -78,10 +89,13 @@ public sealed partial class ImportIntakeHandlers(Guid libraryId, IImportSourcePi
             return new Outcome<ImportSourceSelection>.Invalid([new("import-selection-owner-required")]);
         if (picker is null)
             return new Outcome<ImportSourceSelection>.DependencyFailure("import-source-picker-unavailable", true);
-        var files = await picker.PickFilesAsync(request.OwnerId, token).ConfigureAwait(false);
+        var files = request.DroppedPaths.IsDefault
+            ? await picker.PickFilesAsync(request.OwnerId, token).ConfigureAwait(false)
+            : await picker.ResolveDropAsync(request.DroppedPaths, token).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
         if (files.IsDefaultOrEmpty)
-            return new Outcome<ImportSourceSelection>.Cancelled();
+            return request.DroppedPaths.IsDefault ? new Outcome<ImportSourceSelection>.Cancelled()
+                : new Outcome<ImportSourceSelection>.Invalid([new("import-drop-has-no-audio")]);
         if (files.Any(path => string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path) || string.IsNullOrEmpty(Path.GetFileName(path))))
             return new Outcome<ImportSourceSelection>.Invalid([new("invalid-import-source-selection")]);
         var selectionToken = Guid.NewGuid();
@@ -91,7 +105,15 @@ public sealed partial class ImportIntakeHandlers(Guid libraryId, IImportSourcePi
                 selections.Remove(existing.Key);
             selections.Add(selectionToken, new(request.OwnerId, origin, files));
         }
-        return new Outcome<ImportSourceSelection>.Success(new(selectionToken, [.. files.Select(path => Path.GetFileName(path))]));
+        return new Outcome<ImportSourceSelection>.Success(new(selectionToken, [.. files.Select(path => Path.GetFileName(path))])
+            { Sizes = [.. files.Select(SourceSize)] });
+
+        static long? SourceSize(string path)
+        {
+            try { return new FileInfo(path).Length; }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or NotSupportedException)
+            { return null; }
+        }
     }
 
     /// <inheritdoc />
@@ -183,6 +205,13 @@ public sealed partial class ImportIntakeHandlers(Guid libraryId, IImportSourcePi
     /// <inheritdoc />
     public Task<Outcome<LibraryJobStatus>> HandleAsync(GetLibraryJob request, RequestContext context, CancellationToken token) =>
         host.InspectAsync(request, context, token);
+
+    /// <inheritdoc />
+    /// <remarks>2026-11-26: Hold the active library scope when reopening SCR38 for FR-BEETS-001#ac-recover.</remarks>
+    public Task<Outcome<LibraryJobsPage>> HandleAsync(ListLibraryJobs request, RequestContext context, CancellationToken token) =>
+        request.LibraryId == libraryId && request.AfterJobId != Guid.Empty
+            ? host.ListJobsAsync(request, context, token)
+            : Task.FromResult<Outcome<LibraryJobsPage>>(new Outcome<LibraryJobsPage>.Invalid([new("library-job-scope-invalid")]));
 
     /// <inheritdoc />
     public Task<Outcome<TrackTagSnapshot>> HandleAsync(GetTrackTags request, RequestContext context, CancellationToken token) =>

@@ -28,6 +28,7 @@ public sealed partial class PlaylistHttpsIntegrationTests
     /// <summary>Recovers an interrupted native import and publishes the whole batch once to a registered peer.</summary>
     /// <remarks>2026-11-24: Bind TEST-LIBRARY-004 and TEST-BEETS-002 to HTTPS, LiteDB, and native beets when configured.</remarks>
     /// <remarks>2026-11-26: Verify approved batch publication and recovery after interruption for FR-LIBRARY-002#ac-batch-commit and FR-BEETS-001#ac-recover.</remarks>
+    /// <remarks>2026-11-27: Use the shared TEST-BEETS-002 recovery deadline for native worker checkpoints and leave scripted timeouts intact.</remarks>
     [Fact]
     public async Task GuidedBatchExecutionRecoversBeforePublishingOneRevision()
     {
@@ -102,7 +103,7 @@ public sealed partial class PlaylistHttpsIntegrationTests
             Assert.Empty(Directory.GetFileSystemEntries(music));
             Assert.Equal(0, (await FeedAsync(recipient)).UpperRevision);
             await ChooseAsync(batch, reviews.Entries[1], new ImportAction.Skip());
-            await interrupted.Task.WaitAsync(TimeSpan.FromSeconds(20), Token);
+            await interrupted.Task.WaitAsync(beets is null ? TimeSpan.FromSeconds(20) : NativeRecoveryDeadline, Token);
             var live = Assert.Single(Directory.EnumerateFiles(music, "*.flac", SearchOption.AllDirectories));
             Assert.Equal(original, await File.ReadAllBytesAsync(live, Token));
             var tooLate = Assert.IsType<Outcome<LibraryBatchMode>.Conflict>(await batch.HandleAsync(new RevertLibraryBatch(reviews.Version), Command(), Token));
@@ -170,7 +171,7 @@ public sealed partial class PlaylistHttpsIntegrationTests
         async Task<LibraryBatchImportReviews> ReviewsAsync(LibraryBatchHandlers batch, int count)
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Token);
-            timeout.CancelAfter(TimeSpan.FromSeconds(15));
+            timeout.CancelAfter(beets is null ? TimeSpan.FromSeconds(15) : NativeRecoveryDeadline);
             while (true)
             {
                 var reviews = Get(await batch.HandleAsync(new GetLibraryBatchImportReviews(), request, timeout.Token));
@@ -188,7 +189,7 @@ public sealed partial class PlaylistHttpsIntegrationTests
         async Task<LibraryBatchCommitReceipt> FinishAsync(LibraryBatchHandlers batch)
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Token);
-            timeout.CancelAfter(TimeSpan.FromSeconds(20));
+            timeout.CancelAfter(beets is null ? TimeSpan.FromSeconds(20) : NativeRecoveryDeadline);
             while (true)
             {
                 var result = await batch.HandleAsync(new ResumeLibraryBatchCommit(), Command(), timeout.Token);

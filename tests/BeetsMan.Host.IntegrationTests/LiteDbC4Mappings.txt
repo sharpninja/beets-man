@@ -19,7 +19,7 @@ key|desktopBatchMode||||(LibraryId, OriginInstanceId)
 key|desktopBatchEntry||||(LibraryId, OriginInstanceId, BatchId, Position)
 key|desktopBatchReceipt||||(LibraryId, OriginInstanceId, OperationId)
 key|desktopBatchImportCopy||||(LibraryId, OriginInstanceId, OperationId)
-key|desktopCheckpoint||||(LibraryId, Feed) for catalog; (LibraryId, OriginInstanceId, listener-outbox) for operation order
+key|desktopCheckpoint||||(LibraryId, catalog) for host replication; (LibraryId, local-catalog) for standalone indexing and publication; (LibraryId, OriginInstanceId, listener-outbox) for operation order
 key|desktopSnapshot||||(LibraryId, InstanceId)
 key|desktopSnapshotRow||||(LibraryId, InstanceId, Offset)
 key|desktopSchema||||singleton 'store'
@@ -58,6 +58,7 @@ key|hostSchema||||singleton 'store'
 rule|desktopTrack||||An omitted override inherits the album value and an explicit null clears it.
 rule|desktopPlayback||||WasPlaying: Boolean, absent on older checkpoints and then read as false.
 rule|desktopOverride||||Null retains the local revision after an override is cleared.
+rule|desktopOverride||||The direct-peer.discoveryEnabled Boolean has its own compare-and-set revision.
 rule|desktopSharedPreference||||Live records contain exactly one of DurationTicks: Int64, Flag: Boolean, or Text: string.
 rule|hostTrack||||An omitted override inherits the album value and an explicit null clears it.
 rule|hostPreference||||Live records contain exactly one of DurationTicks: Int64, Flag: Boolean, or Text: string.
@@ -91,7 +92,7 @@ map|desktopListening|LiteDbCatalogReplica|case ReplicaFavorite favorite:|case Re
 code|desktopListening|LiteDbCatalogReplica|var row = new BsonDocument|switch (change.Entity)|["_id"] = change.RecordId
 code|desktopListening|LiteDbLibraryRecordOutbox|LibraryRecordIdentity.Favorite(scope.LibraryId, track)|var local|CatalogProjectionTable(CatalogEntityKind.Favorite).FindById(id)
 map|desktopSharedPreference|LiteDbCatalogReplica|var row = new BsonDocument|switch (change.Entity)|_id LibraryId SourceRevision Kind Deleted
-map|desktopSharedPreference|LiteDbCatalogReplica|case ReplicaSharedDefault setting:|table.Upsert(row);|PreferenceKey RegistryVersion DurationTicks Flag Text
+map|desktopSharedPreference|LiteDbCatalogReplica|case ReplicaSharedDefault setting:|return row;|PreferenceKey RegistryVersion DurationTicks Flag Text
 code|desktopSharedPreference|LiteDbCatalogReplica|var row = new BsonDocument|switch (change.Entity)|["_id"] = change.RecordId
 code|desktopSharedPreference|LiteDbPlaybackPreferences|IDesktopPreferenceStore.CacheSharedPreferenceAsync|private Outcome<StoredPreferences> ReadPreferences|LibraryRecordIdentity.SharedDefault(library, value.Key)
 code|desktopSharedPreference|LiteDbPlaybackPreferences|var value = (sharedRow["DurationTicks"], sharedRow["Flag"], sharedRow["Text"]) switch|shared = DecodePreference(value)|({ IsInt64: true } duration, { IsNull: true }, { IsNull: true }) => duration
@@ -99,18 +100,21 @@ code|desktopSharedPreference|LiteDbPlaybackPreferences|var value = (sharedRow["D
 code|desktopSharedPreference|LiteDbPlaybackPreferences|var value = (sharedRow["DurationTicks"], sharedRow["Flag"], sharedRow["Text"]) switch|shared = DecodePreference(value)|({ IsNull: true }, { IsNull: true }, { IsString: true } text) => text
 map|desktopDraft|LiteDbDesktopPlaylistStore|private static BsonDocument WriteDraft|private static PlaylistDraft ReadDraft|_id PlaylistId ExpectedHostRevision DraftRevision ProposedName Entries
 map|desktopDraft|LiteDbDesktopPlaylistStore|private static BsonArray WriteEntries|private static ImmutableArray<PlaylistEntry> ReadEntries|EntryId TrackId
-code|desktopDraft|LiteDbDesktopPlaylistStore|private static BsonDocument WriteDraft|private static PlaylistDraft ReadDraft|["_id"] = draft.DraftId
+code|desktopDraft|LiteDbDesktopPlaylistStore|private static BsonDocument WriteDraft|private static PlaylistDraft ReadDraft|["_id"] = PlaylistDraftKey(draft.DraftId, directAgreement)
+code|desktopDraft|LiteDbDesktopPlaylistStore|private static BsonValue PlaylistDraftKey|private static string PlaylistOperationKey|$"direct/{direct:N}/{draft:N}"
+rule|desktopDraft||||direct/AgreementId/DraftId for a shared draft
 code|desktopDraft|LiteDbDesktopPlaylistStore|private static BsonDocument WriteDraft|private static PlaylistDraft ReadDraft|["PlaylistId"] = draft.BasePlaylist is { } saved ? saved.PlaylistId : BsonValue.Null
 code|desktopDraft|LiteDbDesktopPlaylistStore|private static BsonDocument WriteDraft|private static PlaylistDraft ReadDraft|["ExpectedHostRevision"] = draft.BasePlaylist is { } version ? version.Revision : BsonValue.Null
-map|desktopPlayback|LiteDbPlaybackCheckpoints|private static BsonDocument WriteCheckpoint|private static PlaybackCheckpoint ReadCheckpoint|_id CheckpointRevision QueueRevision PositionTicks ActiveEntryId Shuffle Repeat WasPlaying ActivePlay PlayId TrackId QueueEntryId PlaylistBacking PlaylistId Revision Name LastSave StagedSave OperationId BatchId Position Queue EntryId
+map|desktopPlayback|LiteDbPlaybackCheckpoints|private static BsonDocument WriteCheckpoint|private static PlaybackCheckpoint ReadCheckpoint|_id CheckpointRevision QueueRevision PositionTicks ActiveEntryId Shuffle Repeat WasPlaying ActivePlay PlayId TrackId QueueEntryId PlaylistBacking PlaylistId Revision Name DirectCatalog AgreementId LocalCatalogId LastSave StagedSave OperationId BatchId Position Queue EntryId
 code|desktopPlayback|LiteDbPlaybackCheckpoints|private static BsonDocument WriteCheckpoint|private static PlaybackCheckpoint ReadCheckpoint|["_id"] = checkpoint.SessionId
 code|desktopPlayback|LiteDbPlaybackCheckpoints|private static BsonDocument WriteCheckpoint|private static PlaybackCheckpoint ReadCheckpoint|["ActiveEntryId"] = checkpoint.ActiveEntryId is { } active ? active : BsonValue.Null
 code|desktopPlayback|LiteDbPlaybackCheckpoints|private static PlaybackCheckpoint ReadCheckpoint|private static PlaybackPlayOccurrence ReadActivePlay|row["WasPlaying"].IsBoolean && row["WasPlaying"].AsBoolean
 code|desktopPlayback|LiteDbPlaybackCheckpoints|private static PlaybackCheckpoint ReadCheckpoint|private static PlaybackPlayOccurrence ReadActivePlay|row["PlaylistBacking"].IsDocument ? ReadQueueBinding(row["PlaylistBacking"].AsDocument) : null
 code|desktopPlayback|LiteDbPlaybackCheckpoints|private static PlaybackCheckpoint ReadCheckpoint|private static PlaybackPlayOccurrence ReadActivePlay|row["ActivePlay"].IsDocument ? ReadActivePlay(row["ActivePlay"].AsDocument) : null
-map|desktopOverride|LiteDbPlaybackPreferences|overrides.Upsert(new BsonDocument|return ReadPreferences(library, category);|_id RegistryVersion LocalRevision Value
-code|desktopOverride|LiteDbPlaybackPreferences|overrides.Upsert(new BsonDocument|return ReadPreferences(library, category);|["_id"] = change.Key
-code|desktopOverride|LiteDbPlaybackPreferences|var value = change.Value switch|overrides.Upsert(new BsonDocument|_ => BsonValue.Null
+map|desktopOverride|LiteDbPlaybackPreferences|private static void SaveOverride|private static bool HasValidOverrideRevision|_id RegistryVersion LocalRevision Value
+code|desktopOverride|LiteDbPlaybackPreferences|private static void SaveOverride|private static bool HasValidOverrideRevision|["_id"] = key
+code|desktopOverride|LiteDbPlaybackPreferences|var value = change.Value switch|SaveOverride(overrides, change.Key, revision, value);|_ => BsonValue.Null
+code|desktopOverride|LiteDbPlaybackPreferences|IDirectPeerDiscoveryPreferences.WriteDiscoveryAsync|private static Outcome<DirectPeerDiscoveryPreference> ReadDiscovery|SaveOverride(overrides, DirectPeerDiscoveryKey, next.Revision, new BsonValue(enabled));
 map|desktopShortcuts|LiteDbShortcuts|var rows = new BsonArray|return|_id RegistryVersion Revision Overrides ActionId Scope Gesture
 code|desktopShortcuts|LiteDbShortcuts|var rows = new BsonArray|return|["_id"] = "local"
 map|desktopPluginRegistry|LiteDbPluginRegistry|database.GetCollection<BsonDocument>(PluginRegistry).Upsert|return new Outcome<PluginRegistrySnapshot>|_id Revision Versions
@@ -119,20 +123,26 @@ map|desktopPluginRegistry|LiteDbPluginRegistry|private static BsonDocument Write
 code|desktopPluginRegistry|LiteDbPluginRegistry|database.GetCollection<BsonDocument>(PluginRegistry).Upsert|return new Outcome<PluginRegistrySnapshot>|["_id"] = LocalPluginRegistry
 code|desktopPluginRegistry|LiteDbPluginRegistry|private const string LocalPluginRegistry|public Task<Outcome<PluginRegistrySnapshot>> ReadPluginsAsync|LocalPluginRegistry = "local"
 code|desktopPluginRegistry|LiteDbPluginRegistry|private static PluginContribution ReadContribution||item["Panel"].IsDocument ? item["Panel"].AsDocument : null
-map|desktopOperation|LiteDbDesktopPlaylistStore|private static BsonDocument WriteOperation|private static PendingPlaylistSave ReadOperation|_id OriginInstanceId OperationId CommandType State DraftId QueueSessionId ExpectedRevision Payload Version DraftRevision PlaylistId Name Entries CommittedPlaylistId CommittedRevision CommittedDraftRevision QueueSource QueueRevision IntentHash Predecessor ExpectedRevisionPinned ConflictCode ActualHostRevision Issues Code Field
+map|desktopOperation|LiteDbDesktopPlaylistStore|private static BsonDocument WriteOperation|private static PendingPlaylistSave ReadOperation|_id OriginInstanceId OperationId DirectAgreementId CommandType State LibraryId ResolutionIntent ResolutionOperationId DraftId QueueSessionId ExpectedRevision Payload Version DraftRevision PlaylistId Name Entries CommittedPlaylistId CommittedRevision CommittedDraftRevision CommittedFeedRevision QueueSource QueueRevision IntentHash Predecessor ExpectedRevisionPinned ConflictCode ActualHostRevision Issues Code Field
 map|desktopOperation|LiteDbLibraryRecordOutbox|private BsonDocument NewListenerOperation|private long NextListenerOrder|_id LibraryId OriginInstanceId ListenerScope ListenerRecordKey OperationId RecordId CommandType State Payload OriginalPayload Order
 map|desktopOperation|LiteDbLibraryRecordOutbox|var next = NewListenerOperation|PendingRecords().Insert(next)|Predecessor
 map|desktopOperation|LiteDbLibraryRecordOutbox|row["Payload"] = SerializeIntent(intent);|operations.Update(row)|Payload RevisionPinned
-map|desktopOperation|LiteDbLibraryRecordOutbox|row["ReceiptRevision"] =|PendingRecords().Update(row)|ReceiptRevision State
+map|desktopOperation|LiteDbLibraryRecordOutbox|row["ReceiptRevision"] = receipt.RecordRevision|PendingRecords().Update(row)|ReceiptRevision State
+map|desktopOperation|LiteDbLibraryRecordOutbox|private void SaveStandaloneListenerReceipt|PendingRecords().Insert(row)|State ReceiptRevision
 map|desktopOperation|LiteDbLibraryRecordConflicts|BsonDocument accepted;|operations.Update(row)|_id LibraryId OriginInstanceId OperationId CommandType State ResolutionIntent ResolutionOperationId
-code|desktopOperation|LiteDbDesktopPlaylistStore|private static BsonDocument WriteOperation|private static PendingPlaylistSave ReadOperation|["_id"] = OperationId(operation.Key)
+map|desktopOperation|LiteDbTrackRatings|private static void SaveRatingReceipt|private static Outcome<T> MissingRating|_id LibraryId OriginInstanceId OperationId CommandType State RatingIntent RatingReceipt
+code|desktopOperation|LiteDbDesktopPlaylistStore|private static BsonDocument WriteOperation|private static PendingPlaylistSave ReadOperation|["_id"] = PlaylistOperationKey(operation.Key, directAgreement)
+code|desktopOperation|LiteDbDesktopPlaylistStore|private static string PlaylistOperationKey|private static BsonDocument WriteOperation|$"direct/{direct:N}/{OperationId(key)}"
 code|desktopOperation|LiteDbDesktopPlaylistStore|private static string OperationId|private static BsonDocument WriteOperation|$"{key.OriginInstanceId:N}/{key.OperationId:N}"
 code|desktopOperation|LiteDbLibraryRecordOutbox|private BsonDocument NewListenerOperation|private long NextListenerOrder|["_id"] = ListenerKey(scope, operation)
 code|desktopOperation|LiteDbLibraryRecordOutbox|private static string ListenerKey|private static string ListenerScope|OperationId(new(scope.OriginInstanceId, operation))
 map|desktopBatchMode|LiteDbLibraryBatchStore|public void Save(LibraryBatchScope|public ImmutableArray<LibraryBatchEntry> ReadEntries|_id LibraryId OriginInstanceId Payload
 code|desktopBatchMode|LiteDbLibraryBatchStore|public void Save(LibraryBatchScope|public ImmutableArray<LibraryBatchEntry> ReadEntries|["_id"] = ScopeKey(scope)
 code|desktopBatchMode|LiteDbLibraryBatchStore|private static string ScopeKey|private static string ScopedKey|$"{scope.LibraryId:N}/{scope.OriginInstanceId:N}"
+code|desktopBatchMode|LiteDbLibraryBatchStore|private static string ScopeKey|private static string ScopedKey|$"direct/{scope.LibraryId:N}/{scope.OriginInstanceId:N}"
+rule|desktopBatchMode||||Direct peer scopes prefix their keys with direct/ and use the AgreementId as LibraryId.
 map|desktopBatchEntry|LiteDbLibraryBatchStore|public void AddStage|public void RecordCommit|_id BatchKey OperationId Position Payload
+rule|desktopBatchEntry||||A favorite carries TrackId, expected record revision, and previous and proposed Boolean values.
 code|desktopBatchEntry|LiteDbLibraryBatchStore|public void AddStage|public void RecordCommit|["_id"] = EntryKey(batchKey, entry.Position)
 code|desktopBatchEntry|LiteDbLibraryBatchStore|public void AddStage|public void RecordCommit|var batchKey = ScopedKey(scope, stage.Receipt.Version.BatchId)
 code|desktopBatchEntry|LiteDbLibraryBatchStore|private static string EntryKey||$"{key}/{position}"
@@ -143,10 +153,14 @@ map|desktopBatchImportCopy|LiteDbLibraryBatchStore|public void ClaimImportCopies
 code|desktopBatchImportCopy|LiteDbLibraryBatchStore|public void ClaimImportCopies|public ImmutableArray<Guid> ImportCopyClaims|["_id"] = ScopedKey(scope, operationId)
 map|desktopCheckpoint|LiteDbCatalogReplica|checkpoint ??= new BsonDocument|return ReadReplicaState|_id LibraryId Feed OriginInstanceId AppliedRevision SnapshotRequired LastSnapshotId
 map|desktopCheckpoint|LiteDbLibraryRecordOutbox|private long NextListenerOrder|private void SaveListenerConflict|_id LibraryId OriginInstanceId Feed LastOrder
+map|desktopCheckpoint|LiteDbLocalMusicIndex|var key =|return new Outcome<int>.Success(count)|_id LibraryId AppliedRevision
+map|desktopCheckpoint|LiteDbTrackRatings|private long AdvanceLocalCatalogRevision|private sealed record StandalonePlaylistWrite|_id LibraryId AppliedRevision
 code|desktopCheckpoint|LiteDbCatalogReplica|checkpoint ??= new BsonDocument|return ReadReplicaState|["_id"] = $"{library:N}/catalog"
 code|desktopCheckpoint|LiteDbCatalogReplica|checkpoint ??= new BsonDocument|return ReadReplicaState|if (snapshotId is { } replacement) checkpoint["LastSnapshotId"] = replacement
 code|desktopCheckpoint|LiteDbLibraryRecordOutbox|private long NextListenerOrder|private void SaveListenerConflict|["_id"] = key
 code|desktopCheckpoint|LiteDbLibraryRecordOutbox|private long NextListenerOrder|private void SaveListenerConflict|$"{ListenerScope(scope)}/listener-outbox"
+code|desktopCheckpoint|LiteDbLocalMusicIndex|var key =|return new Outcome<int>.Success(count)|$"{library:N}/local-catalog"
+code|desktopCheckpoint|LiteDbTrackRatings|private long AdvanceLocalCatalogRevision|private sealed record StandalonePlaylistWrite|$"{library:N}/local-catalog"
 map|desktopSnapshot|LiteDbCatalogSnapshotReplica|stage = new BsonDocument|var received =|_id SnapshotId UpperRevision ExpectedCursor TotalCount ReceivedCount
 code|desktopSnapshot|LiteDbCatalogSnapshotReplica|stage = new BsonDocument|var received =|["_id"] = owner
 code|desktopSnapshot|LiteDbCatalogSnapshotReplica|var owner =|var stage =|$"{library:N}/{instance:N}"
@@ -175,6 +189,7 @@ code|hostTrack|LiteDbTrackTagWork|private bool ApplyTagProjection|private static
 code|hostTrack|LiteDbTrackTagWork|private bool ApplyTagProjection|private static string? Normalize|track[field] = Normalize(value) is { } text ? new BsonValue(text) : BsonValue.Null
 code|hostTrack|LiteDbCatalogReplication|new ReplicaTrack(title, path|CatalogEntityKind.Playlist|Text(row, "SortTitle")
 code|hostTrack|LiteDbCatalogReplication|new ReplicaTrack(title, path|CatalogEntityKind.Playlist|Number("Rating")
+map|hostTrack|LiteDbHostTrackRatings|private static void ApplyRating||Rating
 map|hostPlaylist|LiteDbHostPlaylistStore|private static BsonDocument WritePlaylist|private static|_id LibraryId Revision Name Entries EntryId TrackId
 code|hostPlaylist|LiteDbHostPlaylistStore|private static BsonDocument WritePlaylist|private static|["_id"] = playlist.PlaylistId
 map|hostListening|LiteDbLibraryRecords|var row = payload ?? new BsonDocument|table.Upsert(row)|_id Deleted LibraryId Kind Revision
@@ -211,6 +226,9 @@ code|hostJob|LiteDbImportIntake|database.GetCollection<BsonDocument>(LibraryJobs
 code|hostJob|LiteDbTrackTags|jobs.Insert(new BsonDocument|receipts.Insert|["_id"] = result.JobId
 code|hostJob|LiteDbLibraryMaintenance|database.GetCollection<BsonDocument>(LibraryJobs).Insert|row["JobId"] =|["_id"] = result.JobId
 code|hostJob|LiteDbImportPublication|job["PublicationFingerprint"] =|jobs.Update(job)|job["PublicationFingerprint"] = fingerprint
+rule|hostJob||||ImportPublication BSON?: AlbumTitle (string) and TrackCount (Int32) from the committed reconciliation.
+map|hostJob|LiteDbImportPublication|job["ImportPublication"] =|jobs.Update(job)|ImportPublication AlbumTitle TrackCount
+code|hostJob|LiteDbImportPublication|job["ImportPublication"] =|jobs.Update(job)|["AlbumTitle"] = observed.Title, ["TrackCount"] = observed.Tracks.Length
 code|hostJob|LiteDbTrackTagWork|row["PublishedRevision"] =|jobs.Update(row)|["PublishedRevision"] = Math.Max(revision, work.TrackRevision)
 code|hostJob|LiteDbGuidedImportWork|private static bool WasNativeAttempted|private static BsonDocument? FindCurrentImportWork|job["NativeAttempted"].IsBoolean && job["NativeAttempted"].AsBoolean
 map|hostMaintenancePlan|LiteDbLibraryMaintenance|var row = new BsonDocument|database.GetCollection<BsonDocument>(MaintenancePlans).Insert(row)|_id LibraryId OriginInstanceId Plan Targets AudioFiles
@@ -240,6 +258,7 @@ code|hostImportUpload|LiteDbImportIntake|table.Insert(new BsonDocument|return ne
 code|hostImportUpload|LiteDbImportIntake|private static string UploadKey|private static string ImportIntent|$"{libraryId:N}/{owner:N}/{upload:N}"
 map|hostReceipt|LiteDbDesktopRegistration|receipts.Insert(new BsonDocument|return result;|_id OriginInstanceId OperationId IntentFingerprint Receipt Type Version Result
 map|hostReceipt|LiteDbHostPlaylistStore|public void Add(HostOperationKey|public bool IsPlaylistReserved|_id OriginInstanceId OperationId IntentFingerprint Receipt Type Version SourceKind SourceId PlaylistId PlaylistRevision FeedRevision
+map|hostReceipt|LiteDbHostTrackRatings|receipts.Insert(new BsonDocument|return new HostOutcome<SetTrackRatingReceipt>.Success(accepted)|_id OriginInstanceId OperationId IntentFingerprint Receipt Type Version Result
 code|hostReceipt|LiteDbDesktopRegistration|receipts.Insert(new BsonDocument|return result;|["_id"] = key
 code|hostReceipt|LiteDbHostPlaylistStore|private static string OperationId|private static bool IsActiveInstance|$"{key.OriginInstanceId:N}/{key.OperationId:N}"
 map|hostRevision|LiteDbHostPlaylistStore|new BsonDocument { ["_id"] = libraryId, ["CurrentRevision"]|private static|_id CurrentRevision MinRetainedRevision
@@ -280,7 +299,7 @@ code|hostExportJournalItem|LiteDbDeviceExportPublicationJournal|private void Wri
 map|hostExportScan|LiteDbDeviceExportScans|database.GetCollection<BsonDocument>(ExportScanCollection).Insert|return publication.PublicationId|_id LibraryId ManifestKey PlanId PlanRevision ManifestRevision Destination State Attempts Revision DueUtcTicks ItemCount
 map|hostExportScan|LiteDbDeviceExportScans|row["LeaseId"] = lease;|table.Update(row)|LeaseId LeaseUntilUtcTicks Revision
 map|hostExportScan|LiteDbDeviceExportScans|private static void UpdateScan|private DeviceExportScanCheckpoint ReadScan|State FailureCode DueUtcTicks Revision
-map|hostExportScan|LiteDbDeviceExportArrival|row["BytesVerified"] =|UpdateScan(table|BytesVerified TotalBytes
+map|hostExportScan|LiteDbDeviceExportArrival|row["BytesVerified"] =|UpdateScan(table|BytesVerified TotalBytes LastVerifiedUtcTicks FilesVerified TotalFiles
 code|hostExportScan|LiteDbDeviceExportScans|database.GetCollection<BsonDocument>(ExportScanCollection).Insert|return publication.PublicationId|["_id"] = publication.PublicationId
 map|hostExportScanItem|LiteDbDeviceExportArrival|private void WriteTransferItems|private void SaveTransferProofs|_id TransferId Path ContentIdentity
 map|hostExportScanItem|LiteDbDeviceExportArrival|private void SaveTransferProofs|private IEnumerable<BsonDocument> ReadTransferItems|Bytes Version
@@ -292,3 +311,56 @@ code|hostPcMirrorState|LiteDbPcMirrors|store.database.GetCollection<BsonDocument
 map|hostSchema|LiteDbHostPlaylistStore|schema = new()|schemas.Insert(schema)|_id StoreId StoreRole SchemaVersion
 code|hostSchema|LiteDbHostPlaylistStore|schema = new()|schemas.Insert(schema)|["_id"] = "store"
 code|hostSchema|LiteDbHostPlaylistStore|schema = new()|schemas.Insert(schema)|["StoreRole"] = "Host", ["SchemaVersion"] = 1
+key|directProposal||||ProposalId (Guid)
+map|directProposal|LiteDbDirectPeerAgreements|private static BsonDocument WriteDirectProposal|private static DirectPeerAgreementState ReadDirectProposal|_id LibraryId InitiatorId ResponderId BaselineSourceId PeerKeys Nonces Initiator Responder AllowedRecordKinds RecordDirections AudioDirections ScopeDigest ExpiresAtUtcTicks Decisions InitiatorDecision ResponderDecision Revision RevocationProof
+code|directProposal|LiteDbDirectPeerAgreements|private static BsonDocument WriteDirectProposal|private static DirectPeerAgreementState ReadDirectProposal|["_id"] = state.Transcript.ProposalId
+key|directAgreement||||AgreementId (same Guid as ProposalId)
+map|directAgreement|LiteDbDirectPeerAgreements|private static BsonDocument WriteDirectAgreement|private static bool Matches|_id LibraryId InitiatorId ResponderId ScopeDigest Revision State
+code|directAgreement|LiteDbDirectPeerAgreements|private static BsonDocument WriteDirectAgreement|private static bool Matches|["_id"] = state.Transcript.ProposalId
+key|directIdentity||||singleton 'device'
+map|directIdentity|LiteDbDirectPeerIdentity|private static BsonDocument WriteDirectIdentity|private static DirectPeerIdentityRecord ReadDirectIdentity|_id InstanceId PublicKey KeyReference Revision
+code|directIdentity|LiteDbDirectPeerIdentity|private static BsonDocument WriteDirectIdentity|private static DirectPeerIdentityRecord ReadDirectIdentity|["_id"] = "device"
+key|directAdmission||||(LocalInstanceId, OperationId)
+map|directAdmission|LiteDbDirectPeerAgreements|public void AddOffer|public void ConfirmOffer|_id RequestKind IntentDigest ProposalId Result CandidateId CandidateRevision ResponderTicket Delivered
+code|directAdmission|LiteDbDirectPeerAgreements|public void AddOffer|public void ConfirmOffer|["_id"] = AdmissionKey(transcript.Initiator.InstanceId, transcript.ProposalId)
+map|directAdmission|LiteDbDirectPeerAgreements.Controls|public void AddControl|public IReadOnlyList<Guid> PendingControlIds|_id RequestKind IntentDigest ProposalId Result ProofKind Revision Status LocallyApproved RemotelyApproved Delivered
+code|directAdmission|LiteDbDirectPeerAgreements.Controls|public void AddControl|public IReadOnlyList<Guid> PendingControlIds|["_id"] = AdmissionKey(admission.LocalId, admission.OperationId)
+map|directAgreement|LiteDbDirectPeerAgreements.Baseline|public void AddBaselineJob|UpdateAgreement(agreement);|LocalJob JobId ExpectedAgreementRevision LocalCatalogId CatalogChoice ReceivingRootId
+map|directAgreement|LiteDbDirectPeerAgreements.Baseline|public void ConfirmBaselinePeer|public void SaveBaseline|BaselinePeerConfirmed
+map|directAgreement|LiteDbDirectPeerAgreements.Baseline|public void SaveBaseline|UpdateAgreement(agreement);|PendingSnapshotId
+map|directAgreement|LiteDbDirectPeerAgreements.Baseline|agreement["LocalCatalogId"] = job.Request.LocalCatalogId;|snapshot["State"]|LocalCatalogId ActiveSnapshotId
+map|directAdmission|LiteDbDirectPeerAgreements.Baseline|admissions.Insert(new BsonDocument|public bool CatalogAvailable|_id RequestKind IntentDigest ProposalId Result JobId
+code|directAdmission|LiteDbDirectPeerAgreements.Baseline|admissions.Insert(new BsonDocument|public bool CatalogAvailable|["_id"] = AdmissionKey(instanceId, job.JobId)
+key|directSnapshot||||(AgreementId, SnapshotId)
+map|directSnapshot|LiteDbDirectPeerAgreements.Baseline|database.GetCollection<BsonDocument>(BaselineSnapshots).Upsert|public DirectPeerBaselineRow? FindBaselineRow|_id AgreementId SnapshotId LibraryId SourceInstanceId TargetInstanceId ManifestDigest SourceThroughSequence NextOffset RowCount State
+code|directSnapshot|LiteDbDirectPeerAgreements.Baseline|database.GetCollection<BsonDocument>(BaselineSnapshots).Upsert|public DirectPeerBaselineRow? FindBaselineRow|["_id"] = SnapshotKey(manifest.AgreementId, manifest.SnapshotId)
+key|directSnapshotRow||||(AgreementId, SnapshotId, Offset)
+map|directSnapshotRow|LiteDbDirectPeerAgreements.Baseline|public void InsertBaselineRow|public void ActivateBaseline|_id AgreementId SnapshotId Offset Kind RecordId RecordVersion Payload
+code|directSnapshotRow|LiteDbDirectPeerAgreements.Baseline|public void InsertBaselineRow|public void ActivateBaseline|["_id"] = RowKey(manifest, offset)
+key|directCheckpoint||||(AgreementId, OriginInstanceId)
+map|directCheckpoint|LiteDbDirectPeerAgreements.Baseline|private void InsertCheckpoint|private DirectPeerCheckpoint ReadCheckpoint|_id AgreementId OriginInstanceId LibraryId ActiveSnapshotId ThroughSequence PeerAcknowledgedThrough
+code|directCheckpoint|LiteDbDirectPeerAgreements.Baseline|private void InsertCheckpoint|private DirectPeerCheckpoint ReadCheckpoint|["_id"] = CheckpointKey(manifest.AgreementId, origin)
+key|directChange||||(AgreementId, OriginInstanceId, Sequence)
+map|directChange|LiteDbDirectPeerAgreements.Records|public void AddOperation|public void CommitReceive|_id AgreementId SnapshotId LibraryId RootOperationId OriginInstanceId OperationId Sequence VersionKey RecordKey AuthorKey RecordId Kind Parents Tombstone PayloadDigest Payload
+code|directChange|LiteDbDirectPeerAgreements.Records|public void AddOperation|public void CommitReceive|["_id"] = ChangeKey(operation.AgreementId, id.OriginId, operation.Sequence)
+key|directReceipt||||(AgreementId, OriginInstanceId, OperationId)
+map|directReceipt|LiteDbDirectPeerAgreements.Records|private void AddReceipt|public void AdvanceAcknowledgment|_id AgreementId SnapshotId LibraryId OriginInstanceId OperationId RecordId Kind Sequence PayloadDigest Effect Result
+code|directReceipt|LiteDbDirectPeerAgreements.Records|private void AddReceipt|public void AdvanceAcknowledgment|["_id"] = VersionKey(receipt.AgreementId, receipt.Version)
+map|directAdmission|LiteDbDirectPeerAgreements.ConflictRead|public void AddResolution||_id RequestKind IntentDigest ProposalId Result VersionOperationId
+code|directAdmission|LiteDbDirectPeerAgreements.ConflictRead|public void AddResolution||["_id"] = AdmissionKey(localInstanceId, admission.Receipt.OperationId)
+map|directAdmission|LiteDbDirectPeerAudioRequests|internal void AddAudioRequest|internal IEnumerable<|_id RequestKind ProposalId TrackId ExpectedRevision VersionOriginId VersionOperationId
+code|directAdmission|LiteDbDirectPeerAudioRequests|internal void AddAudioRequest|internal IEnumerable<|["_id"] = AdmissionKey(localId, id)
+map|directAdmission|LiteDbDirectPeerAudioRequests|internal void FailAudioRequest|private static RequestDirectPeerAudio ReadAudioRequest|FailureCode
+map|directAdmission|LiteDbDirectCatalogRemoval|internal void AddDirectRemovalPlan|internal RemovalPlan? FindDirectRemovalPlan|_id RequestKind ProposalId Result
+code|directAdmission|LiteDbDirectCatalogRemoval|internal void AddDirectRemovalPlan|internal RemovalPlan? FindDirectRemovalPlan|["_id"] = AdmissionKey(local, plan.PlanId)
+key|directAudioRoot||||ReceivingRootId (Guid)
+map|directAudioRoot|LiteDbDirectPeerAudioRequests|var approved = new DirectPeerReceivingRoot|public Task<Outcome<ImmutableArray<DirectPeerReceivingRoot>>>|_id Path
+code|directAudioRoot|LiteDbDirectPeerAudioRequests|var approved = new DirectPeerReceivingRoot|public Task<Outcome<ImmutableArray<DirectPeerReceivingRoot>>>|["_id"] = approved.Id
+key|directTransfer||||(AgreementId, TransferId)
+map|directTransfer|LiteDbDirectPeerAudio|private static BsonDocument WriteAudioTransfer||_id AgreementId TransferId LibraryId SourceInstanceId TrackId VersionOriginId VersionOperationId ReceivingRootId RelativePath PendingFileKey TotalBytes ContentDigest VerifiedBytes VerifiedPrefixDigest State
+code|directTransfer|LiteDbDirectPeerAudio|private static BsonDocument WriteAudioTransfer||["_id"] = key
+code|directTransfer|LiteDbDirectPeerAudio|private Task<Outcome<DirectPeerAudioOffset>> UpdateDirectPeerAudioAsync|private static bool AllowsSourceAudio|var key = AudioScopeKey(offer.AgreementId, offer.TransferId)
+map|directTransfer|LiteDbDirectPeerAudioPublication|transfer["ReceivingRootPath"] = root|return new Outcome<DirectPeerAudioAdmission>.Success(AudioAdmission(offer, status, offer.Content.Length));|ReceivingRootPath State PublishedAs
+key|directFile||||(AgreementId, TrackId)
+map|directFile|LiteDbDirectPeerAudioPublication|private static BsonDocument WriteReceivedAudio||_id AgreementId TrackId TransferId LibraryId ReceivingRootId ReceivingRootPath VersionOriginId VersionOperationId LocalPathKey TotalBytes ContentDigest State
+code|directFile|LiteDbDirectPeerAudioPublication|private static BsonDocument WriteReceivedAudio||["_id"] = AudioScopeKey(offer.AgreementId, offer.TrackId)

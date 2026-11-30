@@ -128,6 +128,7 @@ public sealed partial class PlaybackSessionHandlers : IQueryHandler<GetPlaybackS
             PrimaryDeck = externalBackend is null ? nativePrimary : DeckId.A;
             activeProfileRevision = candidate.Profile?.Revision;
             playingOccurrences.Clear();
+            sharedDecks.Clear();
             pendingSwitch = null;
             completedSwitch = (operation, command);
             var next = state with

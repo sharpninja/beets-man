@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="690" viewBox="0 0 1120 690" role="img" aria-labelledby="title" data-screen-id="SCR08" data-state-id="SCR08.STB03-31" data-storyboard-id="STB03" data-step-id="STB03-31">
+  <title id="title">Library: The title column and its divider are visible. Long titles may already span two lines.</title>
+  <defs><clipPath id="viewport"><rect width="576" height="230" /></clipPath></defs>
+  <g font-family="Liberation Sans,sans-serif">
+    <use href="../../shared/grid-fit-wrap.svg#library" />
+    <g transform="translate(204 230)" clip-path="url(#viewport)" role="table">
+      <rect width="628" height="32" fill="#e9eeea" stroke="#d4dbd5" />
+      <rect y="32" width="628" height="124" fill="#ffffff" stroke="#d4dbd5" />
+      <path d="M0 68h628M0 120h628" stroke="#d4dbd5" />
+      <text x="9" y="20" fill="#4c5953" font-size="12" font-weight="700" role="columnheader">#</text>
+      <text x="9" y="55" fill="#202724" font-size="13" role="cell">1</text>
+      <text x="9" y="143" fill="#202724" font-size="13" role="cell">3</text>
+      <text x="9" y="89" fill="#202724" font-size="13" role="cell">2</text>
+      <path d="M33 0v156" stroke="#d4dbd5" />
+      <text x="42" y="20" fill="#4c5953" font-size="12" font-weight="700" role="columnheader">Title</text>
+      <text x="42" y="55" fill="#202724" font-size="13" role="cell">Harbor Lights</text>
+      <text x="42" y="143" fill="#202724" font-size="13" role="cell">Night Crossing</text>
+      <text x="42" y="89" fill="#202724" font-size="13" role="cell">The Long Way Home</text>
+      <text x="42" y="105" fill="#202724" font-size="13" role="cell">Across the Water</text>
+      <path d="M215 0v156" stroke="#d4dbd5" />
+      <text x="224" y="20" fill="#4c5953" font-size="12" font-weight="700" role="columnheader">Length</text>
+      <text x="224" y="55" fill="#202724" font-size="13" role="cell">4:26</text>
+      <text x="224" y="143" fill="#202724" font-size="13" role="cell">3:58</text>
+      <text x="224" y="89" fill="#202724" font-size="13" role="cell">5:21</text>
+      <path d="M277 0v156" stroke="#d4dbd5" />
+      <text x="286" y="20" fill="#4c5953" font-size="12" font-weight="700" role="columnheader">Rating</text>
+      <text x="286" y="55" fill="#202724" font-size="13" role="cell">&#9733;&#9733;&#9733;&#9733;&#9734;</text>
+      <text x="286" y="143" fill="#202724" font-size="13" role="cell">&#9734;&#9734;&#9734;&#9734;&#9734;</text>
+      <text x="286" y="89" fill="#202724" font-size="13" role="cell">&#9734;&#9734;&#9734;&#9734;&#9734;</text>
+      <path d="M355 0v156" stroke="#d4dbd5" />
+      <text x="364" y="20" fill="#4c5953" font-size="12" font-weight="700" role="columnheader">Contributing artist</text>
+      <text x="364" y="55" fill="#202724" font-size="13" role="cell">Lena Vale</text>
+      <text x="364" y="143" fill="#202724" font-size="13" role="cell">Lena Vale</text>
+      <text x="364" y="89" fill="#202724" font-size="13" role="cell">Juniper Static</text>
+      <path d="M466 0v156" stroke="#d4dbd5" />
+      <text x="475" y="20" fill="#4c5953" font-size="12" font-weight="700" role="columnheader">Album</text>
+      <text x="475" y="55" fill="#202724" font-size="13" role="cell">Northern Lines</text>
+      <text x="475" y="143" fill="#202724" font-size="13" role="cell">Northern Lines</text>
+      <text x="475" y="89" fill="#202724" font-size="13" role="cell">Low Current</text>
+      <path d="M571 0v156" stroke="#d4dbd5" />
+      <text x="580" y="20" fill="#4c5953" font-size="12" font-weight="700" role="columnheader">Genre</text>
+      <text x="580" y="55" fill="#202724" font-size="13" role="cell">Rock</text>
+      <text x="580" y="143" fill="#202724" font-size="13" role="cell">Rock</text>
+      <text x="580" y="89" fill="#202724" font-size="13" role="cell">Indie</text>
+      <path d="M628 0v156" stroke="#d4dbd5" />
+      <g transform="translate(215 0)" data-divider="track-title"><use href="../../shared/grid-fit-wrap.svg#divider" /></g>
+      <rect y="164" width="576" height="7" rx="3" fill="#e0ede4" /><rect y="164" width="528" height="7" rx="3" fill="#82968b" />
+    </g>
+  </g>
+</svg>

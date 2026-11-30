@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.Playback;
 
@@ -31,6 +30,7 @@ public sealed partial class PluginActionHandlers : IQueryHandler<GetPluginPanel,
     }
 
     /// <inheritdoc />
+    /// <remarks>2026-11-26: Reuse SCR26 field validation before sending authorized values to the worker for FR-PLUGINS-001#ac-visualize.</remarks>
     public async Task<Outcome<PluginActionReceipt>> HandleAsync(SubmitPluginPanel command, CommandContext context, CancellationToken token)
     {
         if (command.Panel is not { } reference || reference.ActivationId == Guid.Empty || context.OperationId == Guid.Empty ||
@@ -44,7 +44,7 @@ public sealed partial class PluginActionHandlers : IQueryHandler<GetPluginPanel,
             return Forward(track);
         if (reference.TrackId != current.Value)
             return new Outcome<PluginActionReceipt>.Conflict("plugin-panel-track-changed", null);
-        var values = BindFields(panel.Definition, command.Fields, current.Value);
+        var values = PluginPanelRules.BindFields(panel.Definition, command.Fields, current.Value);
         return values is null ? Invalid("invalid-plugin-panel-fields") : await ExecuteAsync(
             new(reference.SessionId, reference.PluginId, reference.Version, panel.Definition.ActionId, values), context, reference, token)
             .ConfigureAwait(false);
@@ -68,21 +68,4 @@ public sealed partial class PluginActionHandlers : IQueryHandler<GetPluginPanel,
         };
     }
 
-    private static ImmutableDictionary<string, string>? BindFields(PluginPanelDefinition panel, ImmutableDictionary<string, string>? input, Guid? track)
-    {
-        if (input is null || input.Count > panel.Fields.Length || input.Keys.Any(key =>
-                !panel.Fields.Any(field => field.Kind == PluginPanelFieldKind.Text && field.Id == key)))
-            return null;
-        var arguments = ImmutableDictionary.CreateBuilder<string, string>(StringComparer.Ordinal);
-        foreach (var field in panel.Fields)
-        {
-            var value = field.Kind == PluginPanelFieldKind.CurrentTrack ? track?.ToString("D") : input.GetValueOrDefault(field.Id);
-            if (field.Required && string.IsNullOrWhiteSpace(value) ||
-                field.Kind == PluginPanelFieldKind.Text && value is not null && (value.Length > field.MaximumLength || value.Contains('\0')))
-                return null;
-            if (value is not null)
-                arguments.Add(field.Id, value);
-        }
-        return arguments.ToImmutable();
-    }
 }

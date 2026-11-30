@@ -91,6 +91,66 @@ public sealed class DISPATCHAcceptanceTests
         PresentationAssertions.VerifyLatestSearch(new(before, after, viewModel.Page?.Filter.Text));
     }
 
+    /// <summary>Runs the generated grouping command against the pinned query mapping.</summary>
+    /// <remarks>2026-11-27: Bind TEST-LIBRARY-005 to the Library ViewModel and verify grouping leaves playback and playlist writes untouched.</remarks>
+    [Fact]
+    public async Task GroupCatalog_KeepsTheAcceptedFilterAndSort()
+    {
+        var initial = CatalogGroupingCommandMockTests.Before;
+        var dispatcher = new RecordingDispatcher();
+        var scheduler = new QueuedScheduler();
+        dispatcher.Read<BrowseCatalog, CatalogPage>(request => Success(new CatalogPage(request.Category, request.Filter,
+            request.Sort, 3, [], request.Page is not null ? "next-cursor" : null)));
+        using var viewModel = new LibraryViewModel(new(dispatcher, scheduler), Guid.NewGuid(), new(Guid.NewGuid()));
+        Assert.False(viewModel.GroupCatalogCommand.CanExecute(CatalogGrouping.Year));
+
+        var opening = viewModel.BrowseCommand.ExecuteAsync(new(initial.Category, initial.Filter, initial.Sort, initial.Page));
+        await scheduler.ApplyNextAsync(stop);
+        await opening;
+        Assert.Equal("next-cursor", viewModel.Page?.NextPage);
+        Assert.True(viewModel.GroupCatalogCommand.CanExecute(CatalogGrouping.Year));
+
+        foreach (var grouping in new[] { CatalogGrouping.Year, CatalogGrouping.None })
+        {
+            var selection = viewModel.GroupCatalogCommand.ExecuteAsync(grouping);
+            CatalogGroupingCommandMockTests.VerifyGroupingCommand(Assert.IsType<BrowseCatalog>(dispatcher.Reads[^1].Request), grouping);
+            await scheduler.ApplyNextAsync(stop);
+            await selection;
+            Assert.Equal(grouping, viewModel.Page?.Sort.Grouping);
+        }
+
+        Assert.Equal(3, dispatcher.Reads.Count);
+        Assert.Empty(dispatcher.Writes);
+    }
+
+    /// <summary>Ignores an older grouping when the user returns to the displayed group while that request is pending.</summary>
+    /// <remarks>2026-11-27: Verify the shared latest-catalog read rule for TEST-LIBRARY-005 and FR-LIBRARY-003#ac-music-grouping.</remarks>
+    [Fact]
+    public async Task GroupCatalog_ReturningToTheDisplayedGroupSupersedesPendingRead()
+    {
+        var initial = CatalogGroupingCommandMockTests.Before;
+        var dispatcher = new RecordingDispatcher();
+        var scheduler = new QueuedScheduler();
+        var delayed = Reply<CatalogPage>();
+        dispatcher.Read<BrowseCatalog, CatalogPage>(request => request.Sort.Grouping == CatalogGrouping.Year
+            ? delayed.Task : Success(new CatalogPage(request.Category, request.Filter, request.Sort, 3, [])));
+        using var viewModel = new LibraryViewModel(new(dispatcher, scheduler), Guid.NewGuid(), new(Guid.NewGuid()));
+        var opening = viewModel.BrowseCommand.ExecuteAsync(new(initial.Category, initial.Filter, initial.Sort));
+        await scheduler.ApplyNextAsync(stop);
+        await opening;
+
+        var earlier = viewModel.GroupCatalogCommand.ExecuteAsync(CatalogGrouping.Year);
+        var latest = viewModel.GroupCatalogCommand.ExecuteAsync(CatalogGrouping.None);
+        Assert.Equal(3, dispatcher.Reads.Count);
+        await scheduler.ApplyNextAsync(stop);
+        await latest;
+        delayed.SetResult(new Outcome<CatalogPage>.Success(new(initial.Category, initial.Filter,
+            initial.Sort with { Grouping = CatalogGrouping.Year }, 3, [])));
+        await scheduler.ApplyNextAsync(stop);
+        await earlier;
+        Assert.Equal(CatalogGrouping.None, viewModel.Page?.Sort.Grouping);
+    }
+
     /// <summary>Rejects a read overtaken by an offline write at the same host revision.</summary>
     /// <remarks>2026-11-25: Preserve FR-RECORDS-001#ac-offline and FR-DISPATCH-001#ac-update.</remarks>
     [Fact]
@@ -235,6 +295,7 @@ public sealed class DISPATCHAcceptanceTests
     /// <summary>Matches every Toolkit command property to its documented binding and validates declared CQRS results.</summary>
     /// <remarks>2026-11-25: Include the panel routes and visualization result for FR-PLUGINS-001#ac-visualize and FR-DISPATCH-001#ac-routing.</remarks>
     /// <remarks>2026-11-25: Require complete coverage of synchronous and asynchronous bindings for FR-DISPATCH-001#ac-routing.</remarks>
+    /// <remarks>2026-11-30: Verify closed generic results such as the receiving-root collection for FR-DISPATCH-001#ac-routing.</remarks>
     [Fact]
     public void CommandCatalog_MatchesToolkitBindings()
     {
@@ -246,7 +307,7 @@ public sealed class DISPATCHAcceptanceTests
         var bindings = new HashSet<string>(StringComparer.Ordinal);
         var contracts = typeof(IRequestDispatcher).Assembly.GetExportedTypes().Where(type => !type.IsNested)
             .ToDictionary(type => type.Name, StringComparer.Ordinal);
-        const string routePattern = @"\b(?<kind>[CQ]) `(?<request>\w+)\([^`]*\)` → `(?<result>\w+)`";
+        const string routePattern = @"\b(?<kind>[CQ]) `(?<request>\w+)\([^`]*\)` → `(?<result>[^`]+)`";
         foreach (Match row in Regex.Matches(catalog, @"(?m)^- \*\*(?<owner>\w+)\.(?<names>.*?)\*\* · (?<mapping>.*)$"))
         {
             string owner = row.Groups["owner"].Value + "ViewModel";
@@ -286,9 +347,10 @@ public sealed class DISPATCHAcceptanceTests
                 var request = mapping.Groups["request"].Value;
                 var result = mapping.Groups["result"].Value;
                 Assert.True(contracts.TryGetValue(request, out var requestType), $"Missing request contract {request}.");
-                Assert.True(contracts.TryGetValue(result, out var resultType), $"Missing result contract {result}.");
                 var definition = mapping.Groups["kind"].Value == "C" ? typeof(ICommand<>) : typeof(IQuery<>);
-                Assert.True(definition.MakeGenericType(resultType).IsAssignableFrom(requestType), $"Incorrect result type for {request}.");
+                Assert.Contains(requestType.GetInterfaces(), contract => contract.IsGenericType &&
+                    contract.GetGenericTypeDefinition() == definition &&
+                    string.Equals(ResultName(contract.GenericTypeArguments[0]), result, StringComparison.Ordinal));
             }
         }
         var generated = owners.Values.SelectMany(type => type.GetProperties()
@@ -296,6 +358,12 @@ public sealed class DISPATCHAcceptanceTests
             .Select(property => $"{type.Name}.{property.Name}"));
         Assert.Equal(generated.Order(StringComparer.Ordinal), bindings.Order(StringComparer.Ordinal));
     }
+
+    /// <summary>Formats closed CQRS result types in the command catalog's C# notation.</summary>
+    /// <remarks>2026-11-30: Retain collection element types for FR-DISPATCH-001#ac-routing.</remarks>
+    private static string ResultName(Type type) => type.IsGenericType
+        ? $"{type.Name[..type.Name.IndexOf('`')]}<{string.Join(", ", type.GenericTypeArguments.Select(ResultName))}>"
+        : type.Name;
 
     private static CatalogPage Catalog(string term, long revision) => new(CatalogCategory.Search, new CatalogFilter(Text: term),
         new CatalogSort(CatalogSortKey.TrackNumber), revision, []);

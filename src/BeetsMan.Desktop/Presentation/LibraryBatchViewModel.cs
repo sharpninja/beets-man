@@ -22,8 +22,28 @@ public sealed partial class LibraryBatchViewModel(PresentationServices services,
     private CommitLibraryBatch? attemptedCommit;
     private Guid attemptedOperation;
     private long minimumRevision;
+    private DirectPeerCatalogTarget? selectedCatalog;
 
-    protected override Guid WriteOwner => libraryId;
+    private Guid BatchLibraryId => selectedCatalog?.AgreementId ?? libraryId;
+    protected override Guid WriteOwner => BatchLibraryId;
+    protected override DirectPeerCatalogTarget? CatalogForRequest(object request) => selectedCatalog;
+
+    /// <summary>Moves the batch projection to the selected catalog while retaining each batch in its own store scope.</summary>
+    /// <remarks>2026-11-30: Keep exact approvals and stage receipts in their owning agreement for FR-PEERSYNC-001#ac-committed-records and FR-LIBRARY-002#ac-batch-review.</remarks>
+    internal void SelectCatalog(DirectPeerCatalogTarget? target)
+    {
+        if (selectedCatalog == target)
+            return;
+        selectedCatalog = target;
+        Activate(Scope.OwnerId);
+        attemptedCommit = null;
+        attemptedOperation = Guid.Empty;
+        minimumRevision = 0;
+        Mode = null;
+        Review = null;
+        ImportReviews = null;
+        LastCommit = null;
+    }
 
     /// <summary>Refreshes the current toggle and any sealed approval from the desktop store.</summary>
     [RelayCommand]
@@ -108,7 +128,7 @@ public sealed partial class LibraryBatchViewModel(PresentationServices services,
     private Task ReadModeAsync(CancellationToken token, bool preserveFailure = false) =>
         ReadAsync(new GetLibraryBatchMode(), "batch-mode", ApplyMode, token, AcceptsMode, preserveFailure);
 
-    private bool AcceptsMode(LibraryBatchMode incoming) => incoming.LibraryId == libraryId && incoming.Revision >= minimumRevision &&
+    private bool AcceptsMode(LibraryBatchMode incoming) => incoming.LibraryId == BatchLibraryId && incoming.Revision >= minimumRevision &&
         incoming.Revision >= (Mode?.Revision ?? 0);
 
     private void ApplyMode(LibraryBatchMode incoming)
@@ -140,7 +160,7 @@ public sealed partial class LibraryBatchViewModel(PresentationServices services,
             Review = null;
             ImportReviews = null;
             Mode = null;
-        }, token, result => result.LibraryId == libraryId && result.Version == version && result.CatalogRevision >= 0 &&
+        }, token, result => result.LibraryId == BatchLibraryId && result.Version == version && result.CatalogRevision >= 0 &&
             result.OperationId != Guid.Empty && (operation is null || result.OperationId == operation), blocksInteraction: true, operationId: operation,
             afterResult: () => ReadModeAsync(CancellationToken.None, preserveFailure: true));
 

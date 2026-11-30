@@ -14,9 +14,20 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadPlayli
 {
     private PlaylistQueueBinding? playlistBinding;
 
+    private QueuePlaylistPublication? QueuePublication(DirectPeerCatalogTarget? catalog) => catalog is { } shared
+        ? sharedPlaylistPublication?.Invoke(shared) : playlistPublication;
+
+    private bool MatchesQueueCatalog(RequestContext request) => request.DirectCatalog is null || request.DirectCatalog == playlistBinding?.DirectCatalog;
+
+    /// <summary>Rejects a transport action for a previously selected queue.</summary>
+    /// <remarks>2026-11-30: Fence explicit queue commands for TR-PEERSYNC-ARCH-001#ac-scoped-effects.</remarks>
+    private Task<Outcome<PlaybackState>> RejectedQueueScope() => Task.FromResult(Conflict("queue-catalog-selection-changed", state.Queue.QueueRevision));
+
+    private static Outcome<T> SharedMediaUnavailable<T>() => new Outcome<T>.DependencyFailure("shared-media-unavailable", true);
+
     /// <inheritdoc />
     public Task<Outcome<PlaybackState>> HandleAsync(LoadPlaylistQueue command, CommandContext context, CancellationToken token) =>
-        RunCommandAsync(command.SessionId, command, context, ct => LoadQueueAsync(command, ct), token);
+        RunCommandAsync(command.SessionId, command, context, ct => LoadQueueAsync(command, context.Request.DirectCatalog, ct), token);
 
     /// <inheritdoc />
     public Task<Outcome<PlaybackState>> HandleAsync(EditQueue command, CommandContext context, CancellationToken token) =>
@@ -24,7 +35,8 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadPlayli
 
     /// <inheritdoc />
     public Task<Outcome<PlaybackState>> HandleAsync(SetQueueAutoSave command, CommandContext context, CancellationToken token) =>
-        RunCommandAsync(command.SessionId, command, context, _ => Task.FromResult(ToggleAutoSave(command)), token);
+        RunCommandAsync(command.SessionId, command, context, _ => Task.FromResult(MatchesQueueCatalog(context.Request)
+            ? ToggleAutoSave(command) : Conflict("queue-catalog-selection-changed", state.Queue.QueueRevision)), token);
 
     /// <summary>Replays pending saves through the playlist owner when a known host becomes available.</summary>
     /// <remarks>2026-11-25: Release the playback lane before publication so FR-PLAYER-001#ac-transport can run while ac-queue-autosave awaits the host.</remarks>
@@ -32,10 +44,16 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadPlayli
     {
         var ready = await RunAsync(sessionId, _ => Task.FromResult<Outcome<PlaybackState>>(new Outcome<PlaybackState>.Success(state)), token)
             .ConfigureAwait(false);
-        if (ready is not Outcome<PlaybackState>.Success || playlistPublication is null)
+        if (ready is not Outcome<PlaybackState>.Success { Value: var snapshot })
             return ready;
 
-        try { await playlistPublication.ReplayAsync(sessionId, context, token).ConfigureAwait(false); }
+        try
+        {
+            if (context.DirectCatalog is null && playlistPublication is not null)
+                await playlistPublication.ReplayAsync(sessionId, context, token).ConfigureAwait(false);
+            if ((context.DirectCatalog ?? snapshot.Queue.DirectCatalog) is { } target && QueuePublication(target) is { } selected)
+                await selected.ReplayAsync(sessionId, context, token).ConfigureAwait(false);
+        }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { return new Outcome<PlaybackState>.Cancelled(); }
 
         return await RunAsync(sessionId, async ct =>
@@ -47,27 +65,29 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadPlayli
 
     /// <summary>Loads the saved order and binds the queue to the verified playlist version and name.</summary>
     /// <remarks>2026-11-25: Include the loaded playlist name for FR-PLAYER-001#ac-queue-autosave.</remarks>
-    private async Task<Outcome<PlaybackState>> LoadQueueAsync(LoadPlaylistQueue command, CancellationToken token)
+    /// <remarks>2026-11-30: Keep cached and selected shared playlist versions distinct for FR-PLAYER-001#ac-queue-autosave.</remarks>
+    private async Task<Outcome<PlaybackState>> LoadQueueAsync(LoadPlaylistQueue command, DirectPeerCatalogTarget? catalog, CancellationToken token)
     {
-        if (playlistPublication is null)
+        if (QueuePublication(catalog) is not { } publication)
             return Invalid("queue-playlists-unavailable");
-        var result = await playlistPublication.ReadPlaylistAsync(command.PlaylistId, token).ConfigureAwait(false);
+        var result = await publication.ReadPlaylistAsync(command.PlaylistId, token).ConfigureAwait(false);
         if (result is not Outcome<PublishedPlaylist>.Success found)
             return CopyFailure(result);
         var playlist = found.Value;
         if (playlist.Version != new PlaylistVersion(command.PlaylistId, command.ExpectedPlaylistRevision))
             return Conflict("stale-saved-playlist", playlist.Version.Revision);
-        if (playlistBinding?.Version is { } known && known.PlaylistId == playlist.Version.PlaylistId && known.Revision > playlist.Version.Revision)
+        var sameCatalog = playlistBinding?.DirectCatalog == catalog;
+        if (sameCatalog && playlistBinding?.Version is { } known && known.PlaylistId == playlist.Version.PlaylistId && known.Revision > playlist.Version.Revision)
             return Conflict("stale-saved-playlist", known.Revision);
         if (string.IsNullOrWhiteSpace(playlist.Name) || playlist.Entries.IsDefault ||
             playlist.Entries.Any(entry => entry.TrackId == Guid.Empty || entry.EntryId == Guid.Empty) ||
             playlist.Entries.Select(entry => entry.EntryId).Distinct().Count() != playlist.Entries.Length)
             return Invalid("invalid-cached-playlist");
 
-        var binding = new PlaylistQueueBinding(playlist.Version, playlist.Name);
-        if (playlistBinding is { LastSave: { } key } prior && prior.Version == playlist.Version)
+        var binding = new PlaylistQueueBinding(playlist.Version, playlist.Name) { DirectCatalog = catalog };
+        if (sameCatalog && playlistBinding is { LastSave: { } key } prior && prior.Version == playlist.Version)
         {
-            var last = await playlistPublication.Store.ReadQueueSaveAsync(key, token).ConfigureAwait(false);
+            var last = await publication.Store.ReadQueueSaveAsync(key, token).ConfigureAwait(false);
             if (last is not Outcome<PendingPlaylistSave?>.Success save)
                 return CopyFailure(last);
             // 2026-11-25: A receipt can arrive during the cached read for FR-PLAYER-001#ac-queue-autosave.
@@ -76,17 +96,23 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadPlayli
             if (save.Value?.Status == PendingPlaylistSaveStatus.Pending)
                 binding = binding with { LastSave = key };
         }
+        if (!sameCatalog)
+        {
+            var reset = await CancelAutomaticFadeAsync(token).ConfigureAwait(false);
+            if (reset is not Outcome<PlaybackState>.Success)
+                return reset;
+        }
         var queue = state.Queue with
         {
             QueueRevision = checked(state.Queue.QueueRevision + 1), BackingPlaylist = playlist.Version,
-            BackingPlaylistName = binding.Name,
+            BackingPlaylistName = binding.Name, DirectCatalog = catalog,
             Entries = [.. playlist.Entries.Select(entry => new QueueEntry(entry.EntryId, entry.TrackId))],
-            AutoSave = playlistBinding?.Version.PlaylistId == playlist.Version.PlaylistId ? state.Queue.AutoSave : initialAutoSave,
+            AutoSave = sameCatalog && playlistBinding?.Version.PlaylistId == playlist.Version.PlaylistId ? state.Queue.AutoSave : initialAutoSave,
             SaveStatus = QueueSaveStatus.NotRequested, SaveReceipt = null, BatchSave = null
         };
         var next = WithQueue(queue) with { Revision = checked(state.Revision + 1) };
         var checkpoint = MakeCheckpoint(next, binding);
-        var write = await playlistPublication.Store.SaveCheckpointAsync(checkpoint, checkpointRevision, token).ConfigureAwait(false);
+        var write = await publication.Store.SaveCheckpointAsync(checkpoint, checkpointRevision, token).ConfigureAwait(false);
         if (write is not Outcome<PlaybackCheckpoint>.Success saved)
             return CopyFailure(write);
         playlistBinding = binding;
@@ -108,6 +134,8 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadPlayli
 
     private async Task<Outcome<PlaybackState>> EditQueueAsync(EditQueue command, CommandContext context, CancellationToken token)
     {
+        if (!MatchesQueueCatalog(context.Request))
+            return Conflict("queue-catalog-selection-changed", state.Queue.QueueRevision);
         var intent = command.Edit switch
         {
             QueueEdit.Reorder { OrderedEntryIds.IsDefault: false } reorder =>
@@ -139,16 +167,16 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadPlayli
         if (playlistBinding is not { } binding || !next.Queue.AutoSave)
             return await CommitAsync(next with { Queue = next.Queue with { SaveStatus = QueueSaveStatus.NotRequested, SaveReceipt = null, BatchSave = null } },
                 false, token).ConfigureAwait(false);
-        if (playlistPublication is null)
+        if (QueuePublication(binding.DirectCatalog) is not { } publication)
             return Invalid("queue-playlists-unavailable");
-        var key = playlistPublication.Key(context);
+        var key = publication.Key(context);
         if (key.OperationId == Guid.Empty || key.OriginInstanceId == Guid.Empty)
             return Invalid("invalid-operation-id");
 
         var source = new QueuePlaylistSaveSource(next.SessionId, next.Queue.QueueRevision, intent, binding.LastSave, binding.LastSave is null);
         var operation = new PendingPlaylistSave(key, Guid.Empty, 0, binding.Version, binding.Name,
             [.. next.Queue.Entries.Select(entry => new PlaylistEntry(entry.EntryId, entry.TrackId))], PendingPlaylistSaveStatus.Pending, QueueSource: source);
-        var result = await playlistPublication.StageQueueSaveAsync(MakeCheckpoint(next, binding), checkpointRevision, operation, context, token)
+        var result = await publication.StageQueueSaveAsync(MakeCheckpoint(next, binding), checkpointRevision, operation, context, token)
             .ConfigureAwait(false);
         if (result is not Outcome<PlaybackCheckpoint>.Success committed)
             return CopyFailure(result);
@@ -162,13 +190,13 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadPlayli
 
     private async Task<Outcome<PlaybackState>?> ReplayKnownQueueSaveAsync(CommandContext context, string intent, CancellationToken token)
     {
-        if (playlistPublication is null)
+        if (QueuePublication(playlistBinding?.DirectCatalog) is not { } publication)
             return null;
-        var key = playlistPublication.Key(context);
-        var batched = await playlistPublication.ReadBatchSaveAsync(key, token).ConfigureAwait(false);
+        var key = publication.Key(context);
+        var batched = await publication.ReadBatchSaveAsync(key, token).ConfigureAwait(false);
         if (batched is Outcome<LibraryBatchHandlers.StagedMutation?>.Conflict { Code: "library-batch-closed" })
         {
-            var committed = await playlistPublication.ReadPublishedQueueSaveAsync(key, token).ConfigureAwait(false);
+            var committed = await publication.ReadPublishedQueueSaveAsync(key, token).ConfigureAwait(false);
             if (committed is not Outcome<PublishedBatchQueueSave?>.Success { Value: var saved })
                 return CopyFailure(committed);
             if (saved is not null)
@@ -181,7 +209,7 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadPlayli
             return staged.Change is LibraryBatchChange.Playlist { QueueSource: { } stagedSource } &&
                 stagedSource.SessionId == state.SessionId && stagedSource.IntentHash == intent
                 ? new Outcome<PlaybackState>.Success(state) : Conflict("operation-intent-mismatch", null);
-        var known = await playlistPublication.Store.ReadQueueSaveAsync(key, token).ConfigureAwait(false);
+        var known = await publication.Store.ReadQueueSaveAsync(key, token).ConfigureAwait(false);
         if (known is not Outcome<PendingPlaylistSave?>.Success read)
             return CopyFailure(known);
         if (read.Value is null)
@@ -193,9 +221,9 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadPlayli
 
     private async Task<Outcome<PlaybackState>> PublishPendingQueueChangesAsync(RequestContext context, CancellationToken token)
     {
-        if (playlistPublication is not null)
+        if (QueuePublication(playlistBinding?.DirectCatalog) is { } publication)
         {
-            await playlistPublication.ReplayAsync(state.SessionId, context, token).ConfigureAwait(false);
+            await publication.ReplayAsync(state.SessionId, context, token).ConfigureAwait(false);
             await RefreshSaveStatusAsync(CancellationToken.None).ConfigureAwait(false);
         }
         return new Outcome<PlaybackState>.Success(state);
@@ -203,12 +231,14 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadPlayli
 
     private async Task RefreshSaveStatusAsync(CancellationToken token)
     {
-        if (playlistPublication is not null && playlistBinding is { StagedSave: { } staged } active &&
-            await RefreshBatchSaveStatusAsync(active, staged, token).ConfigureAwait(false))
+        if (QueuePublication(playlistBinding?.DirectCatalog) is not { } publication)
             return;
-        if (playlistPublication is null || playlistBinding is not { LastSave: { } key } binding)
+        if (playlistBinding is { StagedSave: { } staged } active &&
+            await RefreshBatchSaveStatusAsync(publication, active, staged, token).ConfigureAwait(false))
             return;
-        var result = await playlistPublication.Store.ReadQueueSaveAsync(key, token).ConfigureAwait(false);
+        if (playlistBinding is not { LastSave: { } key } binding)
+            return;
+        var result = await publication.Store.ReadQueueSaveAsync(key, token).ConfigureAwait(false);
         if (result is not Outcome<PendingPlaylistSave?>.Success { Value: { QueueSource: { } source } operation })
             return;
         var committedRevision = operation.Receipt?.Revision ??
@@ -231,9 +261,9 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadPlayli
             state = state with { Revision = checked(state.Revision + 1), Queue = queue };
     }
 
-    private async Task<bool> RefreshBatchSaveStatusAsync(PlaylistQueueBinding binding, LibraryBatchStageReceipt receipt, CancellationToken token)
+    private async Task<bool> RefreshBatchSaveStatusAsync(QueuePlaylistPublication publication, PlaylistQueueBinding binding, LibraryBatchStageReceipt receipt, CancellationToken token)
     {
-        var current = await playlistPublication!.ReadBatchSaveAsync(receipt.OperationId, token).ConfigureAwait(false);
+        var current = await publication.ReadBatchSaveAsync(receipt.OperationId, token).ConfigureAwait(false);
         if (current is Outcome<LibraryBatchHandlers.StagedMutation?>.Success
             { Value: { Change: LibraryBatchChange.Playlist { QueueSource: { } source } } } &&
             source.SessionId == state.SessionId && source.QueueRevision <= state.Queue.QueueRevision)
@@ -244,7 +274,7 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadPlayli
         }
         if (current is Outcome<LibraryBatchHandlers.StagedMutation?>.Conflict { Code: "library-batch-closed" })
         {
-            var result = await playlistPublication.ReadPublishedQueueSaveAsync(receipt.OperationId, token).ConfigureAwait(false);
+            var result = await publication.ReadPublishedQueueSaveAsync(receipt.OperationId, token).ConfigureAwait(false);
             if (result is not Outcome<PublishedBatchQueueSave?>.Success { Value: var committed })
                 return true;
             if (committed is not null && ApplyPublishedBatchQueueSave(binding, committed))
@@ -289,7 +319,8 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadPlayli
     private PlaybackState WithQueue(QueueSnapshot queue) => state with
     {
         Queue = queue,
-        ActiveQueueEntryId = queue.Entries.Any(entry => entry.EntryId == state.ActiveQueueEntryId && entry.TrackId == state.ActiveTrackId)
+        ActiveQueueEntryId = queue.DirectCatalog == state.Queue.DirectCatalog &&
+            queue.Entries.Any(entry => entry.EntryId == state.ActiveQueueEntryId && entry.TrackId == state.ActiveTrackId)
             ? state.ActiveQueueEntryId : null
     };
 

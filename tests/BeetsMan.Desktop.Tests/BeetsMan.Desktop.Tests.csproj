@@ -7,6 +7,37 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
+    <!-- 2026-11-29: Use the same TEST-PEERSYNC-001 control-channel assertions in the mock and TLS-bound tests. -->
+    <Compile Include="../Shared/DirectPeerControlAssertions.cs" Link="DirectPeerControlAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerPairingAssertions.cs" Link="DirectPeerPairingAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerIdentityAssertions.cs" Link="DirectPeerIdentityAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerLanAssertions.cs" Link="DirectPeerLanAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerActivationAssertions.cs" Link="DirectPeerActivationAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerDiscoveryPresentationAssertions.cs" Link="DirectPeerDiscoveryPresentationAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerScreenAssertions.cs" Link="DirectPeerScreenAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerDetailsScreenAssertions.cs" Link="DirectPeerDetailsScreenAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerTlsReceiptAssertions.cs" Link="DirectPeerTlsReceiptAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerOfferAssertions.cs" Link="DirectPeerOfferAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerDecisionAssertions.cs" Link="DirectPeerDecisionAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerBaselineAssertions.cs" Link="DirectPeerBaselineAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerBaselineTransferAssertions.cs" Link="DirectPeerBaselineTransferAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerCommitAssertions.cs" Link="DirectPeerCommitAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerIncrementalAssertions.cs" Link="DirectPeerIncrementalAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerConflictAssertions.cs" Link="DirectPeerConflictAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerAuthoringAssertions.cs" Link="DirectPeerAuthoringAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerSharedRatingAssertions.cs" Link="DirectPeerSharedRatingAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerSharedListenerAssertions.cs" Link="DirectPeerSharedListenerAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerSharedPlaylistAssertions.cs" Link="DirectPeerSharedPlaylistAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerSharedQueueAssertions.cs" Link="DirectPeerSharedQueueAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerSharedPlaybackAssertions.cs" Link="DirectPeerSharedPlaybackAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerAudioStageAssertions.cs" Link="DirectPeerAudioStageAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerBrowseAssertions.cs" Link="DirectPeerBrowseAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerMetadataAssertions.cs" Link="DirectPeerMetadataAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerRemovalAssertions.cs" Link="DirectPeerRemovalAssertions.cs" />
+    <!-- 2026-11-27: Prove the TEST-SETTINGS-001 and TEST-SETTINGS-002 whitespace assertions before production changes. -->
+    <Compile Include="../Shared/WhitespaceAssertions.cs" Link="WhitespaceAssertions.cs" />
+    <Compile Include="../Shared/FluentSettingsLayoutAssertions.cs" Link="FluentSettingsLayoutAssertions.cs" />
+    <Compile Include="../Shared/StartupWinuiLayoutAssertions.cs" Link="StartupWinuiLayoutAssertions.cs" />
     <Compile Include="../Shared/LibraryBatchLifecycleAssertions.cs" Link="LibraryBatchLifecycleAssertions.cs" />
     <Compile Include="../Shared/LibraryBatchMutationAssertions.cs" Link="LibraryBatchMutationAssertions.cs" />
     <Compile Include="../Shared/LibraryBatchQueueAssertions.cs" Link="LibraryBatchQueueAssertions.cs" />
@@ -17,6 +48,16 @@
     <Compile Include="../Shared/DesktopMaintenanceAssertions.cs" Link="DesktopMaintenanceAssertions.cs" />
     <!-- 2026-11-24: Verify working-catalog and revert assertions for FR-LIBRARY-002#ac-batch-local and ac-batch-revert. -->
     <Compile Include="../Shared/LocalMaintenanceCatalogAssertions.cs" Link="LocalMaintenanceCatalogAssertions.cs" />
+    <!-- 2026-11-27: Prove TEST-LIBRARY-005 rating and batch assertions before implementation. -->
+    <Compile Include="../Shared/TrackRatingAssertions.cs" Link="TrackRatingAssertions.cs" />
+    <!-- 2026-11-27: Establish independent catalog grouping observations for TEST-LIBRARY-005. -->
+    <Compile Include="../Shared/CatalogGroupingAssertions.cs" Link="CatalogGroupingAssertions.cs" />
+    <!-- 2026-11-27: Verify the visible Library and Queue grouping contract for TEST-LIBRARY-005. -->
+    <Compile Include="../Shared/GridGroupingScreenAssertions.cs" Link="GridGroupingScreenAssertions.cs" />
+    <!-- 2026-11-27: Verify fit bounds and wrapped cell observations for TEST-LIBRARY-005. -->
+    <Compile Include="../Shared/GridFitWrapAssertions.cs" Link="GridFitWrapAssertions.cs" />
+    <!-- 2026-11-27: Check offline playlist recovery choices for TEST-RECORDS-001. -->
+    <Compile Include="../Shared/PlaylistConflictResolutionAssertions.cs" Link="PlaylistConflictResolutionAssertions.cs" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.10.1" />
     <PackageReference Include="xunit.v3" Version="3.2.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" PrivateAssets="all" />

@@ -12,6 +12,10 @@ public interface IPluginWorker : IDisposable
     bool HasExited { get; }
     string? FailureCode { get; }
 
+    /// <summary>Gets the time when the host last validated a response from this process.</summary>
+    /// <remarks>2026-11-26: Supply observed activity for SCR24 and FR-PLUGINS-001#ac-recovery.</remarks>
+    DateTimeOffset? LastResponseAt => null;
+
     /// <summary>Invokes a negotiated action through the worker's serialized request channel.</summary>
     Task<Outcome<PluginWorkerActionResult>> InvokeActionAsync(Guid operationId, string contributionId, ImmutableDictionary<string, string> arguments,
         CancellationToken token);

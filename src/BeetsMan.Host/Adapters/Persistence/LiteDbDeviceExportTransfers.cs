@@ -70,6 +70,8 @@ public sealed partial class LiteDbHostPlaylistStore
 
     private static bool IsTransferPending(DeviceExportScanState state) => state is DeviceExportScanState.Queued or DeviceExportScanState.AwaitingReceiver;
 
+    /// <summary>Projects a verified checkpoint and the approved root from its stored receiver registration.</summary>
+    /// <remarks>2026-11-26: Keep the SCR55 diagnosis stable across failed reads and retry for FR-FILESYNC-001#ac-safety.</remarks>
     private static DeviceExportTransferCheckpoint ProjectTransfer(DeviceExportScanCheckpoint checkpoint, bool leased)
     {
         var phase = checkpoint.State switch
@@ -81,7 +83,13 @@ public sealed partial class LiteDbHostPlaylistStore
             _ => DeviceExportTransferPhase.Failed
         };
         return new(checkpoint.TransferId, checkpoint.Destination.MediaShareId, checkpoint.Revision, phase, checkpoint.BytesVerified,
-            checkpoint.TotalBytes, checkpoint.FailureCode, !leased && IsTransferPending(checkpoint.State) && checkpoint.FailureCode is not null);
+            checkpoint.TotalBytes, checkpoint.FailureCode, !leased && IsTransferPending(checkpoint.State) && checkpoint.FailureCode is not null)
+        {
+            ReceivingFolder = checkpoint.Destination.ReceiverRoot,
+            FilesVerified = checkpoint.FilesVerified,
+            TotalFiles = checkpoint.TotalFiles,
+            LastVerifiedAt = checkpoint.LastVerifiedAt
+        };
     }
 
     private static string RetryTransferFingerprint(Guid libraryId, Guid transferId, long revision) => Convert.ToHexString(SHA256.HashData(

@@ -4,8 +4,9 @@ namespace BeetsMan.Desktop.Application.Extensions;
 
 /// <summary>Owns worker activation, failure, and retirement independently of navigation and playback.</summary>
 /// <remarks>2026-11-25: Supervise exact trusted versions, detach failed contributions, and suppress activation in recovery for FR-PLUGINS-001#ac-recovery.</remarks>
+/// <remarks>2026-11-26: Correlate observed failures and scope explicit worker replacements for SCR24 and FR-PLUGINS-001#ac-recovery.</remarks>
 public sealed partial class PluginWorkerSupervisor(IPluginWorkerFactory factory, bool recoveryMode = false,
-    Action<PluginPackage, string>? reportFailure = null) : IAsyncDisposable
+    Action<PluginPackage, PluginWorkerFailure>? reportFailure = null) : IAsyncDisposable
 {
     private readonly object gate = new();
     private readonly Dictionary<(string Id, string Version), WorkerEntry> entries = new();
@@ -35,6 +36,7 @@ public sealed partial class PluginWorkerSupervisor(IPluginWorkerFactory factory,
     }
 
     /// <summary>Retires any current instance of a trusted version and queues a fresh verification.</summary>
+    /// <remarks>2026-11-26: Permit exact-package recovery and keep the last observed failure for FR-PLUGINS-001#ac-recovery.</remarks>
     public Outcome<PluginState> Restart(PluginRegistrySnapshot snapshot, string id, string version)
     {
         lock (gate)
@@ -47,7 +49,7 @@ public sealed partial class PluginWorkerSupervisor(IPluginWorkerFactory factory,
                 return new Outcome<PluginState>.Invalid([new("plugin-worker-not-authorized")]);
             if (entries.Remove((id, version), out var previous))
                 Retire(previous);
-            QueueStart(package);
+            QueueStart(package, previous);
             Advance();
             return new Outcome<PluginState>.Success(Project(null, null));
         }
@@ -100,9 +102,18 @@ public sealed partial class PluginWorkerSupervisor(IPluginWorkerFactory factory,
         }
     }
 
-    private void QueueStart(InstalledPluginPackage item)
+    /// <summary>Starts a new activation and carries diagnostics and visualization eligibility through an explicit restart of the same archive.</summary>
+    /// <remarks>2026-11-26: Verify each activation afresh for FR-PLUGINS-001#ac-recovery.</remarks>
+    private void QueueStart(InstalledPluginPackage item, WorkerEntry? previous = null)
     {
         var entry = new WorkerEntry(item.Package);
+        entry.RestartLineage = entry.ActivationId;
+        if (previous is not null && previous.Package.ArchiveSha256 == item.Package.ArchiveSha256)
+        {
+            entry.RestartLineage = previous.RestartLineage;
+            entry.LastResponseAt = previous.Worker?.LastResponseAt ?? previous.LastResponseAt;
+            entry.LastFailure = previous.LastFailure;
+        }
         var prior = retirements.GetValueOrDefault(item.Package.PluginId) ?? Task.CompletedTask;
         entry.Attempt = Task.Run(async () =>
         {
@@ -112,6 +123,8 @@ public sealed partial class PluginWorkerSupervisor(IPluginWorkerFactory factory,
         entries.Add(Key(item.Package), entry);
     }
 
+    /// <summary>Observes worker readiness or records the last response and failure on exit.</summary>
+    /// <remarks>2026-11-26: Keep SCR24 evidence when its worker stops for FR-PLUGINS-001#ac-recovery.</remarks>
     private void ObserveEntry(WorkerEntry entry)
     {
         if (entry.Status == PluginWorkerStatus.Starting && entry.Attempt.IsCompleted)
@@ -136,18 +149,22 @@ public sealed partial class PluginWorkerSupervisor(IPluginWorkerFactory factory,
         }
         if (entry.Worker is { HasExited: true } exited)
         {
+            entry.LastResponseAt = exited.LastResponseAt ?? entry.LastResponseAt;
             entry.Worker = null;
             exited.Dispose();
             Fail(entry, exited.FailureCode ?? "plugin-worker-exited");
         }
     }
 
+    /// <summary>Records and reports one failure with a common correlation ID.</summary>
+    /// <remarks>2026-11-26: Match the SCR24 failure and ILogger event for FR-PLUGINS-001#ac-recovery.</remarks>
     private void Fail(WorkerEntry entry, string code)
     {
         entry.Status = PluginWorkerStatus.Failed;
-        entry.Failure = code;
+        var failure = new PluginWorkerFailure(code, Guid.NewGuid(), DateTimeOffset.UtcNow);
+        entry.LastFailure = failure;
         Advance();
-        reportFailure?.Invoke(entry.Package, code);
+        reportFailure?.Invoke(entry.Package, failure);
     }
 
     private void Retire(WorkerEntry entry)
@@ -169,6 +186,9 @@ public sealed partial class PluginWorkerSupervisor(IPluginWorkerFactory factory,
         });
     }
 
+    /// <summary>Projects the installed declaration separately from the worker's negotiated contributions.</summary>
+    /// <remarks>2026-11-26: Include the stopped package in SCR23 review for FR-PLUGINS-001#ac-manage.</remarks>
+    /// <remarks>2026-11-26: Project observed activity and failure for SCR24 and FR-PLUGINS-001#ac-recovery.</remarks>
     private PluginState Project(string? id, string? version) => new(revision,
         [.. registry.Versions.Where(item => (id is null || item.Package.PluginId == id) && (version is null || item.Package.Version == version))
             .OrderBy(item => item.Package.PluginId, StringComparer.Ordinal).ThenBy(item => item.Package.Version, StringComparer.Ordinal)
@@ -176,20 +196,26 @@ public sealed partial class PluginWorkerSupervisor(IPluginWorkerFactory factory,
             {
                 var live = entries.GetValueOrDefault(Key(item.Package));
                 return new PluginInfo(item.Package.PluginId, item.Package.Version, item.Trust, item.Enabled, live?.Status ?? PluginWorkerStatus.Stopped,
-                    live?.Worker?.Contributions ?? [], live?.Failure, item.Package.Compatible, live?.Worker is not null ? live.ActivationId : null,
-                    live?.Worker?.Visualizations ?? []);
+                    live?.Worker?.Contributions ?? [], live?.CurrentFailure, item.Package.Compatible, live?.Worker is not null ? live.ActivationId : null,
+                    live?.Worker?.Visualizations ?? [])
+                {
+                    VerifiedPackage = item.Package,
+                    LastResponseAt = live?.Worker?.LastResponseAt ?? live?.LastResponseAt,
+                    LastFailure = live?.LastFailure
+                };
             })], recoveryMode);
 
     /// <summary>Returns live support for an offered visualization and the activation it belongs to.</summary>
     /// <remarks>2026-11-25: Keep telemetry within the exact approved worker for FR-PLUGINS-001#ac-visualize.</remarks>
-    internal (Guid? Activation, IPluginWorker? Worker, string? Failure) FindVisualization(string id, string version, string contribution)
+    /// <remarks>2026-11-26: Identify explicitly restarted activations separately for FR-PLUGINS-001#ac-recovery.</remarks>
+    internal (Guid? Activation, IPluginWorker? Worker, string? Failure, Guid? RestartLineage) FindVisualization(string id, string version, string contribution)
     {
         lock (gate)
         {
             Reconcile(registry);
             var entry = entries.GetValueOrDefault((id, version));
             return entry?.Worker is { } worker && worker.Visualizations.Contains(contribution)
-                ? (entry.ActivationId, worker, null) : (null, null, entry?.Failure);
+                ? (entry.ActivationId, worker, null, entry.RestartLineage) : (null, null, entry?.CurrentFailure, null);
         }
     }
 
@@ -197,14 +223,19 @@ public sealed partial class PluginWorkerSupervisor(IPluginWorkerFactory factory,
     private static bool CanRun(InstalledPluginPackage item) => item is { Enabled: true, Trust: PluginTrust.Local, Package.Compatible: true };
     private void Advance() => revision = checked(revision + 1);
 
+    /// <summary>Holds the identity and observations of one activation of an admitted archive.</summary>
+    /// <remarks>2026-11-26: Preserve failure evidence and explicit restart identity for FR-PLUGINS-001#ac-recovery.</remarks>
     private sealed class WorkerEntry(PluginPackage package)
     {
         internal Guid ActivationId { get; } = Guid.NewGuid();
+        internal Guid RestartLineage { get; set; }
         internal PluginPackage Package { get; } = package;
         internal CancellationTokenSource Lifetime { get; } = new();
         internal Task<Outcome<IPluginWorker>> Attempt { get; set; } = null!;
         internal PluginWorkerStatus Status { get; set; } = PluginWorkerStatus.Starting;
         internal IPluginWorker? Worker { get; set; }
-        internal string? Failure { get; set; }
+        internal DateTimeOffset? LastResponseAt { get; set; }
+        internal PluginWorkerFailure? LastFailure { get; set; }
+        internal string? CurrentFailure => Status == PluginWorkerStatus.Failed ? LastFailure?.Code : null;
     }
 }

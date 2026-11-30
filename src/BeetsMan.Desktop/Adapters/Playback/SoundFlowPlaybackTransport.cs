@@ -8,7 +8,8 @@ namespace BeetsMan.Desktop.Adapters.Playback;
 /// <summary>Resolves the requested catalog track and sends transport to the SoundFlow decks.</summary>
 /// <remarks>2026-11-24: Bind cached media to the native backend for FR-PLAYER-001#ac-transport and FR-LIBRARY-001#ac-offline.</remarks>
 /// <remarks>2026-11-25: Share the native application adapter with mixer and EQ commands for FR-PLAYER-001#ac-mix.</remarks>
-public sealed class SoundFlowPlaybackTransport(LiteDbCatalogReader catalog, SoundFlowDecks decks) : IPlaybackTransportTarget, IPlaybackMixTarget
+/// <remarks>2026-11-30: Prepare verified shared media directly for TR-PEERSYNC-ARCH-001#ac-scoped-effects.</remarks>
+public sealed class SoundFlowPlaybackTransport(LiteDbCatalogReader catalog, SoundFlowDecks decks) : IPlaybackTransportTarget, IPlaybackMixTarget, IPlaybackFileTarget
 {
     /// <inheritdoc />
     public async Task<Outcome<DeckState>> ChangeAsync(DeckId deck, Guid trackId, TimeSpan? startPosition, TransportStatus status,
@@ -30,6 +31,10 @@ public sealed class SoundFlowPlaybackTransport(LiteDbCatalogReader catalog, Soun
             _ => throw new InvalidOperationException("Unexpected media resolution result.")
         };
     }
+
+    /// <inheritdoc />
+    public Task<Outcome<DeckState>> PrepareFileAsync(DeckId deck, Guid track, string path, TimeSpan position, TransportStatus status,
+        CancellationToken token) => decks.PrepareAsync(deck, track, path, position, status, token);
 
     /// <inheritdoc />
     public Task<Outcome<DeckState>> SeekAsync(DeckId deck, Guid trackId, TimeSpan position, CancellationToken cancellationToken) =>

@@ -92,10 +92,63 @@ public sealed partial class LiteDbHostPlaylistStore : IImportIntakeStore
             if (!IsImportCaller(libraryId, caller))
                 return new HostOutcome<ImportJobSnapshot>.Forbidden();
             var row = FindScopedLibraryJob(database.GetCollection<BsonDocument>(LibraryJobs), libraryId, jobId);
-            if (row is null || row["OriginInstanceId"].AsGuid != caller.InstanceId || Text(row, "Kind") is not ("GuidedImport" or TrackTagEditKind or MaintenanceJobKind))
+            if (row is null || !OwnsLibraryJob(row, caller.InstanceId))
                 return new HostOutcome<ImportJobSnapshot>.Rejected("library-job-unavailable");
             return new HostOutcome<ImportJobSnapshot>.Success(ProjectImportJob(row));
         }, token);
+
+    /// <inheritdoc />
+    /// <remarks>2026-11-26: Read a bounded page on the same ownership boundary as individual SCR38 reads for FR-BEETS-001#ac-recover.</remarks>
+    Task<HostOutcome<LibraryJobsPage>> IImportIntakeStore.ReadJobsAsync(Guid libraryId, AuthenticatedHostInstance caller, Guid? afterJobId,
+        CancellationToken token) => OnLaneAsync<LibraryJobsPage>(() =>
+    {
+        if (!IsImportCaller(libraryId, caller))
+            return new HostOutcome<LibraryJobsPage>.Forbidden();
+        var jobs = database.GetCollection<BsonDocument>(LibraryJobs);
+        var scope = Query.And(Query.EQ("LibraryId", libraryId), Query.EQ("OriginInstanceId", caller.InstanceId),
+            Query.In("Kind", new BsonArray("GuidedImport", TrackTagEditKind, MaintenanceJobKind)));
+        if (afterJobId is { } cursor)
+        {
+            if (cursor == Guid.Empty || FindScopedLibraryJob(jobs, libraryId, cursor) is not { } position || !OwnsLibraryJob(position, caller.InstanceId))
+                return new HostOutcome<LibraryJobsPage>.Rejected("invalid-library-job-cursor");
+            scope = Query.And(scope, Query.GT("_id", cursor));
+        }
+        var page = jobs.Query().Where(scope).OrderBy(BsonExpression.Create("$._id")).Limit(LibraryJobsPage.MaximumEntries + 1).ToArray();
+        var visible = page.Take(LibraryJobsPage.MaximumEntries).Select(ProjectJobListItem).ToImmutableArray();
+        return new HostOutcome<LibraryJobsPage>.Success(new(libraryId, caller.InstanceId, visible,
+            page.Length > LibraryJobsPage.MaximumEntries ? visible[^1].JobId : null));
+    }, token);
+
+    /// <summary>Checks the same operation and origin for an inspected job or its page cursor.</summary>
+    /// <remarks>2026-11-26: Scope SCR38 job discovery for FR-BEETS-001#ac-recover.</remarks>
+    private static bool OwnsLibraryJob(BsonDocument row, Guid origin) => row["OriginInstanceId"].AsGuid == origin &&
+        Text(row, "Kind") is "GuidedImport" or TrackTagEditKind or MaintenanceJobKind;
+
+    /// <summary>Reads public job state without projecting private native checkpoints or album match details.</summary>
+    /// <remarks>2026-11-26: Expose only roster fields for FR-BEETS-001#ac-recover.</remarks>
+    /// <remarks>2026-11-27: Retain the published result in the originating desktop's history under FR-BEETS-001#ac-import.</remarks>
+    private static LibraryJobListItem ProjectJobListItem(BsonDocument row)
+    {
+        var phase = ReadImportPhase(row);
+        var kind = Text(row, "Kind") switch
+        {
+            "GuidedImport" => LibraryJobKind.GuidedImport,
+            TrackTagEditKind => LibraryJobKind.TrackTags,
+            _ => Text(row, "MaintenanceMode") switch
+            {
+                nameof(LibraryMaintenanceKind.Organize) => LibraryJobKind.Organize,
+                nameof(LibraryMaintenanceKind.RemoveCatalog) => LibraryJobKind.RemoveCatalog,
+                nameof(LibraryMaintenanceKind.RemoveAudio) => LibraryJobKind.RemoveAudio,
+                _ => LibraryJobKind.Maintenance
+            }
+        };
+        return new(row["_id"].AsGuid, kind, row["Revision"].AsInt64, phase,
+            row["PublishedRevision"].IsNumber ? row["PublishedRevision"].AsInt64 : null,
+            Text(row, "FailureCode"), row["Retryable"].IsBoolean && row["Retryable"].AsBoolean)
+        {
+            Publication = ReadImportPublication(row, phase)
+        };
+    }
 
     private HostOutcome<StartImportReceipt?> ReadImportReceipt(Guid libraryId, AuthenticatedHostInstance caller, StartImportRequest request)
     {

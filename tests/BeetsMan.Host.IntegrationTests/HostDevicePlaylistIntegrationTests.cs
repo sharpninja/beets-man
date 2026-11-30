@@ -32,6 +32,7 @@ public sealed class HostDevicePlaylistIntegrationTests : IDisposable
 
     /// <summary>Verifies partial arrival and a propagating removal against the actual published files and durable transfer.</summary>
     /// <remarks>2026-11-24: Bind TEST-FILESYNC-001/002 and FR-FILESYNC-001#ac-safety to stable sender and receiver index evidence.</remarks>
+    /// <remarks>2026-11-26: Check SCR55 counts and observation times against the same native index and restarted checkpoint.</remarks>
     [Fact]
     public async Task ReceiverProgressRequiresTheExpectedFileVersionsAndTheRemoval()
     {
@@ -112,6 +113,13 @@ public sealed class HostDevicePlaylistIntegrationTests : IDisposable
         var changed = await verifier.CaptureSenderAsync(Receiver, [new("Music/new.flac", sourceDigest)], Token);
         using var final = LiteDbHostPlaylistStore.Open(DatabasePath, false);
         var retained = Value(await final.ReadScanAsync(library, Caller, transfer.TransferId!.Value, Token));
+        Assert.Equal((1, 2), (first.FilesVerified, first.TotalFiles));
+        Assert.Equal((2, 2), (pendingRemoval.FilesVerified, pendingRemoval.TotalFiles));
+        Assert.Equal((2, 2), (unstable.FilesVerified, unstable.TotalFiles));
+        Assert.Equal(pendingRemoval.LastVerifiedAt, unstable.LastVerifiedAt);
+        Assert.True(first.LastVerifiedAt < pendingRemoval.LastVerifiedAt);
+        Assert.True(pendingRemoval.LastVerifiedAt < completed.LastVerifiedAt);
+        Assert.Equal((2, 2), (retained.FilesVerified, retained.TotalFiles));
         StageAssertions.VerifyExportArrival(new([.. index.SenderReadPaths], first.BytesVerified, first.TotalBytes!.Value,
             first.State == DeviceExportScanState.AwaitingReceiver, pendingRemoval.State == DeviceExportScanState.AwaitingReceiver && pendingRemoval.BytesVerified == 9,
             unstable.State == DeviceExportScanState.AwaitingReceiver && unstable.FailureCode == "export-index-changed",

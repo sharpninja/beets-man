@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 932 86">
+  <defs id="winui-settings-primitives">
+    <g id="fluent-setting-card">
+      <rect width="932" height="72" rx="8" class="settings-card"/>
+    </g>
+    <g id="fluent-setting-combo">
+      <rect width="226" height="34" rx="5" class="settings-control"/>
+      <use href="#fluent-glyph-rule" x="198" y="7"/>
+    </g>
+    <g id="fluent-setting-apply">
+      <rect width="34" height="34" rx="5" class="settings-primary"/>
+      <use href="#fluent-glyph-check" x="7" y="7" color="#fff"/>
+    </g>
+    <g id="fluent-setting-restore">
+      <rect width="34" height="34" rx="5" class="settings-control"/>
+      <use href="#fluent-glyph-arrow" x="7" y="7"/>
+    </g>
+  </defs>
+  <defs id="winui-setting-actions">
+    <g id="fluent-setting-wide-combo">
+      <rect width="264" height="34" rx="5" class="settings-control"/>
+      <use href="#fluent-glyph-rule" x="236" y="7"/>
+    </g>
+    <g id="fluent-setting-switch-off">
+      <rect width="40" height="20" rx="10" class="settings-control"/>
+      <circle cx="10" cy="10" r="5" class="chrome-text"/>
+    </g>
+    <g id="fluent-setting-switch-on">
+      <rect width="40" height="20" rx="10" class="settings-primary"/>
+      <circle cx="30" cy="10" r="5" class="settings-primary-text"/>
+    </g>
+    <g id="fluent-setting-action">
+      <rect width="34" height="34" rx="5" class="settings-control"/>
+    </g>
+    <path id="fluent-setting-edit" d="m9 25 4-1 12-12-4-4L9 20z" class="chrome-text"/>
+    <path id="fluent-setting-file" d="M12 8h8l5 5v13H12zM16 16h5m-5 4h5" fill="none" class="chrome-stroke" stroke-width="1.5"/>
+  </defs>
+</svg>

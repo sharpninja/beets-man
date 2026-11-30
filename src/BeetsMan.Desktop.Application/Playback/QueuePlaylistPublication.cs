@@ -8,7 +8,7 @@ namespace BeetsMan.Desktop.Application.Playback;
 /// <remarks>2026-11-24: Replay exact ordered queue edits for FR-PLAYER-001#ac-queue-autosave and FR-RECORDS-001#ac-offline.</remarks>
 /// <remarks>2026-11-24: Use the batch mode gate for auto-save and background replay under FR-LIBRARY-002#ac-batch-local.</remarks>
 public sealed class QueuePlaylistPublication(IPublishedPlaylistReader catalog, IPlaylistPublicationHost host, IQueuePlaylistSaveStore store,
-    Guid localOrigin, LibraryBatchHandlers? batches = null)
+    Guid localOrigin, LibraryBatchHandlers? batches = null, DirectPeerCatalogTarget? directCatalog = null)
 {
     private readonly SemaphoreSlim standaloneReplay = new(1, 1);
 
@@ -29,7 +29,7 @@ public sealed class QueuePlaylistPublication(IPublishedPlaylistReader catalog, I
 
         var change = new LibraryBatchChange.Playlist(Guid.Empty, 0, operation.BasePlaylist, operation.Name, operation.Entries,
             operation.QueueSource! with { Predecessor = null, ExpectedRevisionPinned = true });
-        var scoped = context with { Request = context.Request with { OriginInstanceId = operation.Key.OriginInstanceId } };
+        var scoped = context with { Request = context.Request with { OriginInstanceId = operation.Key.OriginInstanceId, DirectCatalog = directCatalog } };
         return batches.RouteMutationAsync<LibraryBatchChange.Playlist, PlaybackCheckpoint>(scoped, ct => WithCurrentBaseAsync(StageDirectAsync, ct),
             ct => WithCurrentBaseAsync(_ => Task.FromResult<Outcome<LibraryBatchChange.Playlist>>(new Outcome<LibraryBatchChange.Playlist>.Success(change)), ct),
             pending => pending.QueueSource == change.QueueSource && pending.BasePlaylist == change.BasePlaylist && pending.Entries.SequenceEqual(change.Entries),
@@ -67,10 +67,14 @@ public sealed class QueuePlaylistPublication(IPublishedPlaylistReader catalog, I
     internal Task<Outcome<PublishedBatchQueueSave?>> ReadPublishedQueueSaveAsync(Guid operationId, CancellationToken token) =>
         ReadPublishedQueueSaveAsync(new OperationKey(localOrigin, operationId), token);
 
-    internal Task<Outcome<bool>> ReplayAsync(Guid sessionId, RequestContext context, CancellationToken token) => batches is null
-        ? ReplayWithoutBatchAsync(sessionId, context, token)
-        : batches.ReplayDirectAsync(context with { OriginInstanceId = context.OriginInstanceId ?? localOrigin },
-            ct => ReplayDirectAsync(sessionId, context, ct), token);
+    /// <summary>Replays operations under this publication owner's actual catalog scope.</summary>
+    /// <remarks>2026-11-30: Keep shared queue saves in their selected catalog for FR-PLAYER-001#ac-queue-autosave.</remarks>
+    internal Task<Outcome<bool>> ReplayAsync(Guid sessionId, RequestContext context, CancellationToken token)
+    {
+        var scoped = context with { OriginInstanceId = context.OriginInstanceId ?? localOrigin, DirectCatalog = directCatalog };
+        return batches is null ? ReplayWithoutBatchAsync(sessionId, scoped, token) :
+            batches.ReplayDirectAsync(scoped, ct => ReplayDirectAsync(sessionId, scoped, ct), token);
+    }
 
     /// <summary>Serializes direct replay when the workspace has no batch mutation gate.</summary>
     /// <remarks>2026-11-25: Keep the pinned predecessor order independent of the playback lane for FR-PLAYER-001#ac-queue-autosave.</remarks>

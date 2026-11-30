@@ -1,20 +1,25 @@
 # Beets Man
 
-Beets Man is a desktop music player and library manager designed around a beets library. The verified .NET 10 pre-UI checkpoint includes a runnable library host, desktop application services, CommunityToolkit.Mvvm ViewModels and commands, and audio adapters. The screen designs are available as reviewable wireframes.
+Beets Man is a .NET 10 desktop music player and library manager for Windows and Linux. It can index an existing music folder into a local catalog or connect to a configured beets library host. The desktop uses Avalonia and CommunityToolkit.Mvvm. The screen designs are available in Asset Review.
+
+The native desktop launcher opens First Run and the Library Details grid. It can use a standalone local profile or an [existing host registration](docs/architecture/code-structure.md#connect-a-provisioned-desktop). Drag selected tracks into the inline playlist editor and move individual entries to change their order. A saved playlist can open in Queue, where you can control auto-save, or be dragged to Sync to stage the selected Android player's playlist file and any missing audio. The Library batch toggle keeps edits local while you review, commit, or revert the pending changes.
+
+The application services support these workflows.
 
 - Browse a local LiteDB catalog, edit playlists and queues, seek during playback, and opt in to resume a playlist after restart.
+- Sort, resize, auto-fit, and group library grid columns. Open Settings > Appearance to choose Minimal, Normal, or Spacious UI spacing.
 - Batch library edits locally, review the staged changes, and commit them for peer synchronization or revert the batch.
 - Run guided imports with existing tags or an approved MusicBrainz match, edit track tags, and recover interrupted host jobs.
 - Mirror media to registered PCs and stage Android playlists in the selected player's format with only the audio missing from the device.
 
-The full pre-UI suites passed 377 tests on Linux and 374 on Windows. The [verification readback](docs/stage-0/readback.md#independent-review-remediation) records the test runs, native Syncthing transfer, and independent review. Screen implementation and Stage 0 design approval are separate checkpoints.
+The November 28 desktop verification recorded 1,102 passing cases on Linux and 1,097 on Windows. The [verification readback](docs/stage-0/readback.md) records the earlier pre-UI review and native Syncthing transfer. The desktop design and phase-exit decisions remain open.
 
 ## Review the design
 
 With Asset Review installed, run this from the repository root.
 
 ```powershell
-asset-review --asset-root docs/design
+asset-review --asset-root docs/design --feedback-file .asset-review/winui-feedback.jsonl
 ```
 
 - [Stage 0 scope and implementation order](docs/stage-0/README.md)
@@ -32,6 +37,24 @@ From the repository root with .NET 10 and PowerShell installed, compile the proj
 pwsh -NoProfile -NonInteractive -File ./build.ps1 Compile
 pwsh -NoProfile -NonInteractive -File ./build.ps1 Test
 pwsh -NoProfile -NonInteractive -File ./build.ps1 MigrationIntegrationTests
+```
+
+Launch the desktop on a machine with a graphical session.
+
+```powershell
+dotnet run --project src/BeetsMan.Desktop
+```
+
+On Omarchy, use Nuke to publish and install the single-file, self-contained ReadyToRun Linux desktop for the current account. Open **Beets Man** from the application launcher afterward.
+
+```powershell
+pwsh -NoProfile -NonInteractive -File ./build.ps1 DeployOmarchy
+```
+
+On Linux, `PublishAppImage` packages the same self-contained x86-64 ReadyToRun build as `BeetsMan-x86_64.AppImage`. Put [`appimagetool`](https://github.com/AppImage/appimagetool/releases/latest) on `PATH` or pass its executable path with `--appimage-tool`.
+
+```powershell
+pwsh -NoProfile -NonInteractive -File ./build.ps1 PublishAppImage --linux-artifacts ./artifacts/linux
 ```
 
 Configure the host's local storage, TLS listener, and OS credential references before starting it. The [library host configuration guide](docs/architecture/code-structure.md#standalone-host) documents the launch command and the Android and PC share settings. The [UI command catalog](docs/architecture/ui-commands.md) maps desktop commands to their CQRS requests and results.

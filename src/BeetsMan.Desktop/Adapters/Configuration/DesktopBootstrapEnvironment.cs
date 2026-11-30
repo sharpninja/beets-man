@@ -18,9 +18,20 @@ public sealed class DesktopBootstrapEnvironment(IEnumerable<string> sharedRoots)
         var actual = ResolvePhysicalPath(absolutePath);
         if (OperatingSystem.IsWindows() && actual.StartsWith("\\\\", StringComparison.Ordinal))
             return true;
-        return roots.Any(root => string.Equals(root, actual, Comparison) || actual.StartsWith(Path.EndsInDirectorySeparator(root)
-            ? root : root + Path.DirectorySeparatorChar, Comparison));
+        return roots.Any(root => IsWithin(root, actual));
     }
+
+    /// <summary>Checks that an import staging directory neither contains nor lies inside a configured share.</summary>
+    /// <remarks>2026-11-26: Separate private staged copies from shared media for FR-LIBRARY-002#ac-batch-local.</remarks>
+    internal bool IsPrivateTree(string absolutePath)
+    {
+        var actual = ResolvePhysicalPath(absolutePath);
+        return !(OperatingSystem.IsWindows() && actual.StartsWith("\\\\", StringComparison.Ordinal)) &&
+            !roots.Any(root => IsWithin(root, actual) || IsWithin(actual, root));
+    }
+
+    private static bool IsWithin(string root, string actual) => string.Equals(root, actual, Comparison) ||
+        actual.StartsWith(Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar, Comparison);
 
     /// <inheritdoc />
     public bool DatabaseExists(string absolutePath) => File.Exists(absolutePath);

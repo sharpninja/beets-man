@@ -1,0 +1,12 @@
+<Project>
+  <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
+    <!-- 2026-11-28: Keep the observed rollout diagnostics visible as warnings
+         while applying the analyzer to the existing codebase. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);MA0002;MA0004;MA0006;MA0008;MA0009;MA0015;MA0023;MA0039;MA0046;MA0047;MA0051;MA0060;MA0084;MA0099;MA0143;MA0147;MA0158</WarningsNotAsErrors>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
+    <!-- 2026-11-28: Apply MEMORY-BESTPRACTICE-100 rule 12 to all C# projects,
+         including the native harness for TEST-SETTINGS-002#ac-ui-whitespace-desktop. -->
+    <PackageReference Include="Meziantou.Analyzer" Version="3.0.320" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

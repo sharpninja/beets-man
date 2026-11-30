@@ -30,6 +30,7 @@ internal sealed class PortalShortcutSession(string address, ImmutableArray<Short
 
     /// <summary>Subscribes before issuing each request and activates only a complete accepted set.</summary>
     /// <remarks>2026-11-25: Register the native host identity before creating a session for FR-SETTINGS-001#ac-shortcuts.</remarks>
+    /// <remarks>2026-11-26: Use typed signal notifications with the desktop platform's D-Bus transport for FR-SETTINGS-001#ac-shortcuts.</remarks>
     internal async Task<bool> BindAsync(CancellationToken token)
     {
         await bus.ConnectAsync().AsTask().WaitAsync(token).ConfigureAwait(false);
@@ -53,14 +54,20 @@ internal sealed class PortalShortcutSession(string address, ImmutableArray<Short
             throw new InvalidDataException();
 
         watches.Add(await bus.WatchSignalAsync(owner, session, SessionInterface, "Closed", _ => MarkClosed(),
-            readerState: null, emitOnCapturedContext: false, flags: ObserverFlags.None).AsTask().WaitAsync(token).ConfigureAwait(false));
+            flags: ObserverFlags.None, emitOnCapturedContext: false, state: null).AsTask().WaitAsync(token).ConfigureAwait(false));
         watches.Add(await bus.WatchSignalAsync(owner, Path, ShortcutsInterface, "Activated", ReadActivation,
-            (error, activated) => { if (error is null) Deliver(activated.Session, activated.Id); },
-            readerState: null, emitOnCapturedContext: false, flags: ObserverFlags.None).AsTask().WaitAsync(token).ConfigureAwait(false));
+            notification =>
+            {
+                if (notification.HasValue)
+                {
+                    var activated = notification.Value;
+                    Deliver(activated.Session, activated.Id);
+                }
+            }, flags: ObserverFlags.None, emitOnCapturedContext: false, state: null).AsTask().WaitAsync(token).ConfigureAwait(false));
         watches.Add(await bus.WatchSignalAsync(owner, Path, ShortcutsInterface, "ShortcutsChanged",
             static (message, _) => message.GetBodyReader().ReadObjectPathAsString(),
-            (error, changedSession) => { if (error is null && changedSession == session) _ = RefreshBindingsAsync(); },
-            readerState: null, emitOnCapturedContext: false, flags: ObserverFlags.None).AsTask().WaitAsync(token).ConfigureAwait(false));
+            notification => { if (notification.HasValue && notification.Value == session) _ = RefreshBindingsAsync(); },
+            flags: ObserverFlags.None, emitOnCapturedContext: false, state: null).AsTask().WaitAsync(token).ConfigureAwait(false));
         var accepted = await RequestAsync(BindShortcuts, token).ConfigureAwait(false);
         if (accepted.Code != 0 || !accepted.Values.TryGetValue("shortcuts", out var shortcuts) || DecodeBindings(shortcuts) is not { } actual)
             return false;
@@ -107,18 +114,20 @@ internal sealed class PortalShortcutSession(string address, ImmutableArray<Short
         bus.Dispose();
     }
 
+    /// <summary>Correlates the request reply and notification with the same portal handle.</summary>
+    /// <remarks>2026-11-26: Preserve typed portal response delivery under FR-SETTINGS-001#ac-shortcuts.</remarks>
     private async Task<Response> RequestAsync(Func<string, MessageBuffer> build, CancellationToken token)
     {
         var id = NewToken();
         var handle = $"{Path}/request/{sender}/{id}";
         var response = new TaskCompletionSource<Response>(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var watch = await bus.WatchSignalAsync(owner!, handle, RequestInterface, "Response", ReadResponse, (error, reply) =>
+        using var watch = await bus.WatchSignalAsync(owner!, handle, RequestInterface, "Response", ReadResponse, notification =>
         {
-            if (error is null)
-                response.TrySetResult(reply);
+            if (notification.HasValue)
+                response.TrySetResult(notification.Value);
             else
-                response.TrySetException(error);
-        }, readerState: null, emitOnCapturedContext: false, flags: ObserverFlags.None).AsTask().WaitAsync(token).ConfigureAwait(false);
+                response.TrySetException(notification.Exception);
+        }, flags: ObserverFlags.None, emitOnCapturedContext: false, state: null).AsTask().WaitAsync(token).ConfigureAwait(false);
         try
         {
             var returned = await bus.CallMethodAsync(build(id), static (reply, _) => reply.GetBodyReader().ReadObjectPathAsString())

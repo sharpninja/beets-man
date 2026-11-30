@@ -18,6 +18,13 @@ public sealed partial class LiteDbDesktopPlaylistStore
         [CatalogEntityKind.Artist, CatalogEntityKind.Album, CatalogEntityKind.Track, CatalogEntityKind.Playlist,
             CatalogEntityKind.Favorite, CatalogEntityKind.Play, CatalogEntityKind.SharedDefault];
 
+    /// <summary>Reads the committed staging count only for the currently active library, desktop and cursor.</summary>
+    /// <remarks>2026-11-27: Confirm SCR47 progress without replacing the live catalog for FR-RECORDS-001#ac-replicate.</remarks>
+    private ReplicaSnapshotProgress? ReadSnapshotProgress(Guid library, Guid instance, long cursor) =>
+        database.GetCollection<BsonDocument>(CatalogSnapshotStages).FindById($"{library:N}/{instance:N}") is { } stage &&
+        stage["ExpectedCursor"].AsInt64 == cursor && stage["SnapshotId"].IsGuid
+            ? new(stage["SnapshotId"].AsGuid, stage["ReceivedCount"].AsInt32, stage["TotalCount"].AsInt32, stage["UpperRevision"].AsInt64) : null;
+
     /// <inheritdoc />
     public Task<Outcome<ReplicationState>> ApplySnapshotPageAsync(CatalogSnapshotPage page, long expectedCursor, CancellationToken token) =>
         OnLaneAsync(() => Transact<ReplicationState>(() => ApplySnapshotPage(page, expectedCursor, token), token), token);

@@ -7,7 +7,12 @@ namespace BeetsMan.Desktop.Application.Library;
 
 /// <summary>Identifies the local editable library and the desktop that owns its unpublished changes.</summary>
 /// <remarks>2026-11-24: Scope FR-LIBRARY-002#ac-batch-local to the originating desktop and registered library.</remarks>
-public readonly record struct LibraryBatchScope(Guid LibraryId, Guid OriginInstanceId);
+public readonly record struct LibraryBatchScope(Guid LibraryId, Guid OriginInstanceId)
+{
+    /// <summary>Gets whether the scope ID identifies a direct peer agreement.</summary>
+    /// <remarks>2026-11-30: Keep matching library and agreement IDs in separate batch scopes for TR-PEERSYNC-ARCH-001#ac-scoped-effects.</remarks>
+    public bool IsDirectPeer { get; init; }
+}
 
 /// <summary>Returns the current toggle, revision, change count, and durable commit state.</summary>
 /// <remarks>2026-11-24: Expose FR-LIBRARY-002#ac-batch-toggle-off to the application.</remarks>
@@ -26,6 +31,8 @@ public readonly record struct LibraryBatchApproval(LibraryBatchVersion Version, 
 /// <summary>Enumerates the typed library edits accepted at the local staging boundary.</summary>
 /// <remarks>2026-11-24: Represent file, metadata, and playlist intents for TR-LIBRARY-ARCH-002 and FR-LIBRARY-002#ac-batch-local.</remarks>
 [JsonDerivedType(typeof(LibraryBatchChange.TrackTags), "track-tags")]
+[JsonDerivedType(typeof(LibraryBatchChange.TrackRating), "track-rating")]
+[JsonDerivedType(typeof(LibraryBatchChange.Favorite), "favorite")]
 [JsonDerivedType(typeof(LibraryBatchChange.Import), "import")]
 [JsonDerivedType(typeof(LibraryBatchChange.Organize), "organize")]
 [JsonDerivedType(typeof(LibraryBatchChange.Remove), "remove")]
@@ -37,6 +44,14 @@ public abstract record LibraryBatchChange
     /// <summary>Retains the selected track and exact before and after fields for review.</summary>
     public sealed record TrackTags(Guid TrackId, long ExpectedRevision, ImmutableSortedDictionary<string, string> Before,
         ImmutableSortedDictionary<string, string?> Changes) : LibraryBatchChange;
+
+    /// <summary>Retains the previous and proposed nullable rating at the exact reviewed track revision.</summary>
+    /// <remarks>2026-11-27: Add the typed stage for FR-LIBRARY-003#ac-rating-batch and TEST-LIBRARY-005.</remarks>
+    public sealed record TrackRating(Guid TrackId, long ExpectedRevision, int? Before, int? Rating) : LibraryBatchChange;
+
+    /// <summary>Retains the before and after favorite values at the reviewed record revision.</summary>
+    /// <remarks>2026-11-30: Keep standalone favorite edits private until approval for FR-LIBRARY-002#ac-batch-local and FR-PEERSYNC-001#ac-committed-records.</remarks>
+    public sealed record Favorite(Guid TrackId, long ExpectedRevision, bool Before, bool IsFavorite) : LibraryBatchChange;
 
     /// <summary>Identifies an ordered set of source copies in the private desktop staging area.</summary>
     public sealed record Import(ImmutableArray<LibraryBatchImportFile> Files, Guid? SelectionToken = null) : LibraryBatchChange;

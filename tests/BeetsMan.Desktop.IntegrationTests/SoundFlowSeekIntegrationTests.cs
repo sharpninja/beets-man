@@ -8,6 +8,7 @@ using LiteDB;
 using SoundFlow.Components;
 using SoundFlow.Structs;
 using Xunit;
+using Xunit.Sdk;
 
 namespace BeetsMan.Desktop.IntegrationTests;
 
@@ -84,6 +85,146 @@ public sealed class SoundFlowSeekIntegrationTests : IDisposable
         Assert.InRange(prepared.Duration!.Value.TotalSeconds, 1.90, 2.10);
         var result = Assert.IsType<Outcome<DeckState>.Success>(await decks.SeekAsync(DeckId.A, track, TimeSpan.FromSeconds(1), token)).Value;
         Assert.InRange(result.Position.TotalSeconds, 0.99, 1.01);
+    }
+
+    /// <summary>Checks AAC pitch, channel routing, duration, and audible gain against independently generated tones.</summary>
+    /// <remarks>2026-11-26: Discriminate malformed PCM, unconverted sample rate and ignored gain for FR-PLAYER-001#ac-transport, ac-mix and TEST-PLAYER-002.</remarks>
+    [Theory]
+    [InlineData("correct stereo", false, null)]
+    [InlineData("correct mono", true, null)]
+    [InlineData("integer bits", false, "finite")]
+    [InlineData("wrong sample rate", false, "expected pitch")]
+    [InlineData("ignored gain", false, "quarter")]
+    [InlineData("lost right channel", true, "expected signal")]
+    [InlineData("production", false, null)]
+    [InlineData("production", true, null)]
+    public async Task AacMixerPreservesPitchAndRespondsToGain(string fixture, bool mono, string? rejection)
+    {
+        const int rate = 48000;
+        const int frames = rate / 10;
+        var expectedRight = mono ? 1000 : 1500;
+        var samples = fixture == "production" ? await PlayAacAsync(mono, frames) : Simulate();
+        if (rejection is null)
+            Check();
+        else
+            Assert.Contains(rejection, Assert.ThrowsAny<XunitException>(Check).Message, StringComparison.Ordinal);
+
+        (double Duration, double Seek, float[] Full, float[] Quiet, float[] Silent) Simulate()
+        {
+            var full = Wave(1);
+            if (fixture == "integer bits")
+                for (var index = 0; index < full.Length; index += 2)
+                    full[index] = BitConverter.Int32BitsToSingle(unchecked((int)0xffa07c00));
+            return (2, 0.5, full, Wave(fixture == "ignored gain" ? 1 : 0.25), Wave(0));
+
+            float[] Wave(double gain)
+            {
+                var buffer = new float[2 * frames];
+                var speed = fixture == "wrong sample rate" ? 48000.0 / 44100 : 1;
+                for (var frame = 0; frame < frames; frame++)
+                {
+                    var time = 2 * Math.PI * frame * speed / rate;
+                    buffer[2 * frame] = (float)(0.25 * gain * Math.Sin(1000 * time));
+                    buffer[2 * frame + 1] = fixture == "lost right channel" ? 0
+                        : (float)(0.20 * gain * Math.Sin(expectedRight * time));
+                }
+                return buffer;
+            }
+        }
+
+        void Check()
+        {
+            Assert.All(samples.Full, value => Assert.True(float.IsFinite(value), "Decoded PCM must be finite."));
+            Assert.InRange(samples.Duration, 1.98, 2.04);
+            Assert.InRange(samples.Seek, 0.499, 0.501);
+            CheckChannel(0, 1000);
+            CheckChannel(1, expectedRight);
+        }
+
+        void CheckChannel(int channel, int frequency)
+        {
+            var baseSignal = Measure(samples.Full, channel, frequency);
+            var quiet = Measure(samples.Quiet, channel, frequency);
+            var silent = Measure(samples.Silent, channel, frequency);
+            Assert.True(baseSignal.Rms > 0.05 && baseSignal.Rms < 0.26, "The expected signal must be audible on each channel.");
+            Assert.True(baseSignal.Fundamental / baseSignal.Rms > 0.97,
+                $"The decoder must preserve the expected pitch and waveform on channel {channel}. RMS {baseSignal.Rms:F5}, fundamental {baseSignal.Fundamental:F5}.");
+            Assert.True(quiet.Rms / baseSignal.Rms is >= 0.23 and <= 0.27, "Quarter gain must render one quarter of the sample amplitude.");
+            Assert.InRange(silent.Rms, 0, 0.000001);
+            if (fixture == "production")
+                TestContext.Current.TestOutputHelper?.WriteLine(
+                    $"Channel {channel}, {frequency} Hz, tone purity {baseSignal.Fundamental / baseSignal.Rms:F4}, quarter gain {quiet.Rms / baseSignal.Rms:F4}, silent RMS {silent.Rms:F6}");
+        }
+
+        static (double Rms, double Fundamental) Measure(float[] buffer, int channel, int frequency)
+        {
+            double real = 0, imaginary = 0, squares = 0;
+            for (var frame = 0; frame < frames; frame++)
+            {
+                var value = buffer[2 * frame + channel];
+                var phase = 2 * Math.PI * frequency * frame / rate;
+                squares += value * value;
+                real += value * Math.Cos(phase);
+                imaginary += value * Math.Sin(phase);
+            }
+            return (Math.Sqrt(squares / frames), Math.Sqrt(2 * (real * real + imaginary * imaginary)) / frames);
+        }
+    }
+
+    /// <summary>Captures PCM from the production deck and mixer using the same gain snapshot as normal playback.</summary>
+    private async Task<(double Duration, double Seek, float[] Full, float[] Quiet, float[] Silent)> PlayAacAsync(bool mono, int frames)
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", mono ? "tone-44100-mono.m4a" : "tone-44100-stereo.m4a");
+        Directory.CreateDirectory(root);
+        var database = Path.Combine(root, "aac-playback.db");
+        var track = Guid.NewGuid();
+        var library = Guid.NewGuid();
+        using (LiteDbDesktopPlaylistStore.Open(database, true)) { }
+        using (var fixture = new LiteDatabase(database))
+            fixture.GetCollection<BsonDocument>("catalog_tracks").Insert(new BsonDocument
+            {
+                ["_id"] = track, ["LibraryId"] = library, ["RelativePath"] = Path.GetFileName(path), ["Title"] = "AAC sample"
+            });
+        using var store = LiteDbDesktopPlaylistStore.Open(database, false);
+        using var engine = SoundFlowDecks.CreateEngine();
+        var format = AudioFormat.DvdHq;
+        using var mixer = new Mixer(engine, format);
+        using var decks = new SoundFlowDecks(engine, mixer, format, static () => { });
+        var transport = new SoundFlowPlaybackTransport(new(store, library, Path.GetDirectoryName(path)!, () => true), decks);
+        var session = Guid.NewGuid();
+        var initial = new PlaybackState(session, 0, new(0, [], false),
+            PlaybackCapabilities.Transport | PlaybackCapabilities.Seek | PlaybackCapabilities.Volume, TransportStatus.Stopped);
+        var dispatcher = new PlaybackSessionHandlers(initial, DeckId.A, transport, store).Register(new()).Build();
+        var token = TestContext.Current.CancellationToken;
+        var prepared = await SendAsync(new EnqueueTracks(session, [track], EnqueueMode.PlayNow));
+        var (seek, full) = await RenderAsync(1);
+        var (_, quiet) = await RenderAsync(0.25);
+        var (_, silent) = await RenderAsync(0);
+        return (prepared.Duration!.Value.TotalSeconds, seek, full, quiet, silent);
+
+        async Task<(double Seek, float[] Signal)> RenderAsync(double gain)
+        {
+            var applied = await SendAsync(new SetMix(session, new MixEdit.MasterGain(gain)));
+            Assert.Equal(gain, applied.Output!.Gain);
+            var moved = await SendAsync(new Seek(session, track, TimeSpan.FromSeconds(0.5)));
+            // A lossy AAC decoder needs a short overlap warm-up after a packet-level seek.
+            var warmup = new float[512];
+            for (var step = 0; step < 20; step++)
+            {
+                Array.Clear(warmup);
+                mixer.Process(warmup, format.Channels);
+            }
+            // Use device-sized reads to expose decoder and resampler boundary discontinuities.
+            var samples = new float[frames * 2];
+            const int block = 512;
+            for (var offset = 0; offset < samples.Length; offset += block)
+                mixer.Process(samples.AsSpan(offset, Math.Min(block, samples.Length - offset)), format.Channels);
+            return (moved.Position.TotalSeconds, samples);
+        }
+
+        async Task<PlaybackState> SendAsync(ICommand<PlaybackState> request) =>
+            Assert.IsType<Outcome<PlaybackState>.Success>(
+                await dispatcher.SendAsync(request, new(new(Guid.NewGuid(), null), Guid.NewGuid()), token)).Value;
     }
 
     [Fact]
@@ -362,7 +503,9 @@ public sealed class SoundFlowSeekIntegrationTests : IDisposable
         internal void Advance(TimeSpan elapsed) => ticks += elapsed.Ticks;
     }
 
-    private static void WriteWave(string path, int frequency = 0, int amplitude = 6000)
+    /// <summary>Writes a deterministic two-second PCM tone for native playback tests.</summary>
+    /// <remarks>2026-11-27: Reuse the PCM fixture in TEST-LIBRARY-002 to verify downloaded media renders through the mixer.</remarks>
+    internal static void WriteWave(string path, int frequency = 0, int amplitude = 6000)
     {
         const int sampleRate = 48000;
         const int bytesPerSample = 2;

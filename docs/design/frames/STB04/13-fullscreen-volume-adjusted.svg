@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="690" viewBox="0 0 1120 690" role="img" aria-labelledby="title" data-screen-id="SCR18" data-state-id="SCR18.STB04-13" data-storyboard-id="STB04" data-step-id="STB04-13">
+  <title id="title">Full Visualization · Volume moves to 70 percent while Harbor Lights keeps playing</title>
+  <g font-family="Liberation Sans,sans-serif">
+    <g>
+      <g>
+        <rect width="1120" height="690" fill="#13271f" />
+        <text x="18" y="35" font-size="18" font-weight="700" fill="#ffffff">Spectrum</text>
+        <text x="18" y="58" font-size="14" fill="#ffffff">Harbor Lights · Lena Vale</text>
+        <g role="button" aria-label="Choose visualization" data-control-id="Player.Visualization.Picker.Open">
+          <rect x="1020" y="26" width="36" height="30" rx="4" fill="#2b493c" />
+          <path d="M1030 49v-6m5 6V38m5 11V35m5 14v-8" fill="none" stroke="#ffffff" stroke-width="2" />
+        </g>
+        <g role="button" aria-label="Exit full screen" data-control-id="SCR18.C01">
+          <rect x="1064" y="26" width="36" height="30" rx="4" fill="#2b493c" />
+          <g transform="translate(1071 30) scale(.92)" color="#ffffff">
+            <path d="m11 6-6 6 6 6M5 12h14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+        </g>
+        <rect x="0" y="618" width="1120" height="72" fill="#ffffff" />
+        <path d="M0 618h1120" stroke="#d4dbd5" />
+        <g role="button" aria-label="Pause" data-control-id="SCR18.C02">
+          <rect x="40" y="638" width="54" height="32" rx="4" fill="#d0d0d0" />
+          <g transform="translate(55 642)" color="#202724">
+            <path d="M8 5v14M16 5v14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+        </g>
+        <g role="slider" aria-label="Track position" aria-valuemin="0" aria-valuemax="266" aria-valuenow="102" aria-valuetext="1:42 of 4:26" data-control-id="Player.Seek">
+          <text x="121" y="659" font-size="14" fill="#202724">1:42</text>
+          <path d="M165 654h696" stroke="#919191" stroke-width="2" />
+          <path d="M165 654h267" stroke="#0078d4" stroke-width="2" />
+          <circle cx="432" cy="654" r="9" fill="#0078d4" />
+          <text x="872" y="659" font-size="14" fill="#202724">4:26</text>
+        </g>
+        <text x="934" y="659" font-size="14" fill="#202724">Volume</text>
+      </g>
+      <g transform="translate(0 604)" aria-hidden="true">
+        <g>
+          <rect x="501" y="-4" width="26" height="4" fill="#5bbb84" />
+          <rect x="531" y="-38" width="26" height="38" fill="#5bbb84" />
+          <rect x="561" y="-6" width="26" height="6" fill="#5bbb84" />
+        </g>
+      </g>
+      <g role="slider" aria-label="Output volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="70" aria-valuetext="70%" data-control-id="Player.FullVisualization.Volume">
+        <path d="M1002 654h96" stroke="#919191" stroke-width="2" />
+        <path d="M1002 654h67.2" stroke="#0078d4" stroke-width="2" data-volume-part="filled" />
+        <circle cx="1069.2" cy="654" r="9" fill="#0078d4" data-volume-part="thumb" />
+      </g>
+    </g>
+  </g>
+</svg>

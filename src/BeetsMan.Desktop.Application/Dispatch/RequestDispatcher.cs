@@ -10,6 +10,10 @@ public sealed class RequestDispatcher : IRequestDispatcher
 
     private RequestDispatcher(FrozenDictionary<Type, object> routes) => this.routes = routes;
 
+    /// <summary>Checks whether this composition has an exact route for the request type.</summary>
+    /// <remarks>2026-11-30: Let a selected shared catalog reject unsupported commands for FR-PEERSYNC-001#ac-committed-records.</remarks>
+    public bool HasRoute(Type request) => routes.ContainsKey(request);
+
     /// <inheritdoc />
     public Task<Outcome<TResult>> SendAsync<TResult>(ICommand<TResult> command, CommandContext context, CancellationToken cancellationToken)
     {

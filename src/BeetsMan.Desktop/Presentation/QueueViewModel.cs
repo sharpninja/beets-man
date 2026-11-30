@@ -10,12 +10,18 @@ namespace BeetsMan.Desktop.Presentation;
 
 /// <summary>Owns queue selection and edits for the active playback session.</summary>
 /// <remarks>2026-11-24: Bind queue edits and report authoritative auto-save outcomes under FR-PLAYER-001#ac-queue-autosave.</remarks>
+/// <remarks>2026-11-26: Dispatch the exact clicked occurrence for FR-PLAYER-001#ac-transport.</remarks>
 public sealed partial class QueueViewModel : PresentationViewModel
 {
     private readonly PlaybackPresentation playback;
+    private DirectPeerCatalogTarget? libraryCatalog;
+    private DirectPeerCatalogTarget? projectedQueueCatalog;
 
     [ObservableProperty] private ImmutableArray<Guid> selectedEntryIds = [];
     [ObservableProperty] private QueueEdit? pendingEdit;
+    /// <summary>Gets or sets the shared display grouping of the queue.</summary>
+    /// <remarks>2026-11-27: Apply a local, read-only grouping to both queue views for FR-LIBRARY-003#ac-music-grouping.</remarks>
+    [ObservableProperty] private CatalogGrouping grouping;
 
     /// <summary>Creates the queue editor over the shared playback session.</summary>
     public QueueViewModel(PresentationServices services, PlaybackPresentation playback) : base(services, playback.SessionId)
@@ -27,9 +33,33 @@ public sealed partial class QueueViewModel : PresentationViewModel
     /// <summary>Gets the queue, including its optional playlist and latest auto-save receipt.</summary>
     public QueueSnapshot? Queue => playback.State?.Queue;
 
+    /// <summary>Sets the Library owner used when loading a newly selected saved playlist.</summary>
+    /// <remarks>2026-11-30: Keep the loaded queue independent of subsequent Library selection for FR-PLAYER-001#ac-queue-autosave.</remarks>
+    internal void SelectLibraryCatalog(DirectPeerCatalogTarget? target) => libraryCatalog = target;
+
+    protected override DirectPeerCatalogTarget? CatalogForRequest(object request) => request is LoadPlaylistQueue ? libraryCatalog : Queue?.DirectCatalog;
+
+    /// <summary>Changes how rows are grouped in the queue views.</summary>
+    /// <remarks>2026-11-27: Keep the accepted playback and playlist order untouched for FR-LIBRARY-003#ac-music-grouping.</remarks>
+    [RelayCommand(CanExecute = nameof(IsGroupingChoice))]
+    private void GroupQueue(CatalogGrouping choice)
+    {
+        if (IsGroupingChoice(choice))
+            Grouping = choice;
+    }
+
+    /// <summary>Accepts only the supported choices in the Group by control.</summary>
+    /// <remarks>2026-11-27: Validate queue grouping for FR-LIBRARY-003#ac-music-grouping.</remarks>
+    private static bool IsGroupingChoice(CatalogGrouping choice) => Enum.IsDefined(choice);
+
     [RelayCommand(CanExecute = nameof(CanLoad))]
     private Task LoadPlaylistAsync(PlaylistVersion playlist, CancellationToken token) =>
         Send(new LoadPlaylistQueue(playback.SessionId, playlist.PlaylistId, playlist.Revision), token);
+
+    /// <summary>Starts playback of the selected queue occurrence in the shared session.</summary>
+    [RelayCommand(CanExecute = nameof(CanPlayEntry))]
+    private Task PlayEntryAsync(Guid entryId, CancellationToken token) => CanPlayEntry(entryId)
+        ? Send(new PlayQueueEntry(playback.SessionId, entryId), token) : Task.CompletedTask;
 
     [RelayCommand(CanExecute = nameof(CanEdit))]
     private Task ReorderAsync(ImmutableArray<Guid> ids, CancellationToken token) => EditAsync(new QueueEdit.Reorder(ids), token);
@@ -46,12 +76,15 @@ public sealed partial class QueueViewModel : PresentationViewModel
     protected override void OnWriteAvailabilityChanged()
     {
         LoadPlaylistCommand.NotifyCanExecuteChanged();
+        PlayEntryCommand.NotifyCanExecuteChanged();
         ReorderCommand.NotifyCanExecuteChanged();
         RemoveCommand.NotifyCanExecuteChanged();
         SetAutoSaveCommand.NotifyCanExecuteChanged();
     }
 
     private bool CanLoad() => CanWrite;
+    private bool CanPlayEntry(Guid entryId) => CanWrite && playback.State is { } state &&
+        state.Capabilities.HasFlag(PlaybackCapabilities.Transport) && state.Queue.Entries.Any(entry => entry.EntryId == entryId);
     private bool CanEdit(ImmutableArray<Guid> ids) => CanWrite && Queue is not null && !ids.IsDefaultOrEmpty;
     private bool CanSetAutoSave() => CanWrite && Queue?.BackingPlaylist is not null;
 
@@ -72,6 +105,13 @@ public sealed partial class QueueViewModel : PresentationViewModel
 
     private void OnPlaybackChanged(object? sender, PropertyChangedEventArgs args)
     {
+        if (Queue?.DirectCatalog != projectedQueueCatalog)
+        {
+            projectedQueueCatalog = Queue?.DirectCatalog;
+            SelectedEntryIds = [];
+            PendingEdit = null;
+            ClearFailure();
+        }
         if (Queue is { } queue)
             SelectedEntryIds = [.. SelectedEntryIds.Where(id => queue.Entries.Any(entry => entry.EntryId == id))];
         OnPropertyChanged(nameof(Queue));

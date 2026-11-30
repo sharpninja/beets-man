@@ -28,8 +28,10 @@ public sealed class DesktopStartupIntegrationTests : IDisposable
         var token = TestContext.Current.CancellationToken;
         var defaults = JsonBootstrapFile.ResolveDefaults(directory.FullName, Path.Combine(directory.FullName, "music"));
         var scheduler = new PausableScheduler();
+        var libraryId = Guid.NewGuid();
+        var originId = Guid.NewGuid();
         var openCount = 0;
-        await using var startup = new DesktopStartup(defaults, [], Guid.NewGuid(), Guid.NewGuid(), _ =>
+        await using var startup = new DesktopStartup(defaults, [], libraryId, originId, _ =>
         {
             openCount++;
             return new ControlledAudio();
@@ -65,6 +67,8 @@ public sealed class DesktopStartupIntegrationTests : IDisposable
         finally { scheduler.Release.TrySetResult(); }
         await initializing;
         var active = Assert.IsType<DesktopStartupState>(startup.ActiveWorkspace);
+        var firstRunDiagnostics = Assert.IsType<DesktopPresentation>(active.Presentation).Diagnostics;
+        await VerifyDiagnosticsAsync(firstRunDiagnostics, defaults.MusicRoot, "1002");
         var opened = configuration.State is { Status: BootstrapStatus.Ready, Effective.DatabasePath: var path } && path == expected &&
             File.Exists(defaults.SettingsPath) && File.Exists(expected) && active.Presentation is not null && active.Workspace is not null;
         var released = !configuration.IsInteractionBlocked && !configuration.IsWriting;
@@ -81,6 +85,26 @@ public sealed class DesktopStartupIntegrationTests : IDisposable
         await startup.DisposeAsync();
         var disposed = !configuration.IsActive && !setup.Diagnostics.IsActive && startup.ActiveWorkspace is null;
         DesktopSetupPresentationAssertions.Verify(new(waited, approvalSatisfied, blocked, opened, released, reused, restart, disposed));
+
+        await using var reopened = new DesktopStartup(defaults, [], libraryId, originId, _ => new ControlledAudio(),
+            presentationScheduler: new ImmediateScheduler());
+        var afterRestart = Success(await reopened.StartAsync(token));
+        Assert.Equal(active.PlaybackSessionId, afterRestart.PlaybackSessionId);
+        await VerifyDiagnosticsAsync(Assert.IsType<DesktopPresentation>(afterRestart.Presentation).Diagnostics, newMusic, "1004");
+
+        async Task VerifyDiagnosticsAsync(DiagnosticsViewModel diagnostics, string expectedMusic, string settingsCode)
+        {
+            await diagnostics.LoadResolvedSettingsCommand.ExecuteAsync(null);
+            await diagnostics.LoadCommand.ExecuteAsync(null);
+            Assert.Equal(expectedMusic, diagnostics.ResolvedSettings?.MusicRoot);
+            Assert.Equal(expected, diagnostics.ResolvedSettings?.DatabasePath);
+            var entries = Assert.IsType<DiagnosticsPage>(diagnostics.Page).Entries;
+            var configEvent = Assert.Single(entries, entry => entry.Code == settingsCode);
+            var cacheEvent = Assert.Single(entries, entry => entry.Code == "1003");
+            Assert.NotNull(configEvent.CorrelationId);
+            Assert.Equal(configEvent.CorrelationId, cacheEvent.CorrelationId);
+            Assert.DoesNotContain(expectedMusic, JsonSerializer.Serialize(entries), StringComparison.Ordinal);
+        }
     }
 
     /// <summary>Drives the offline Library, queue, playlist editor and batch review from one started workspace.</summary>

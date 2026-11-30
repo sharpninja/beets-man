@@ -6,7 +6,12 @@ namespace BeetsMan.Desktop.Application.Configuration;
 /// <summary>Contains the typed, revision-bound read of the local configuration file.</summary>
 /// <remarks>2026-11-24: Define the startup storage boundary for FR-CONFIG-001#ac-defaults, ac-overrides and ac-repair.</remarks>
 public sealed record BootstrapFileRead(string Stamp, bool Exists, BootstrapSettings? Settings, bool NeedsDefaults,
-    ImmutableArray<ValidationIssue> Issues);
+    ImmutableArray<ValidationIssue> Issues)
+{
+    /// <summary>Gets the location of malformed JSON when the parser supplied one.</summary>
+    /// <remarks>2026-11-26: Forward the recorded location to SCR02 for FR-CONFIG-001#ac-repair.</remarks>
+    public ConfigurationParseLocation? ParseLocation { get; init; }
+}
 
 /// <summary>Reads and atomically writes the one per-user application configuration.</summary>
 public interface IBootstrapFile
@@ -75,11 +80,27 @@ public sealed class BootstrapHandlers(IBootstrapFile file, IBootstrapEnvironment
     public Task<Outcome<BootstrapState>> HandleAsync(SaveBootstrapSettings command, CommandContext context, CancellationToken token) =>
         OnLaneAsync(() => SaveAsync(command.Settings, command.ExpectedRevision, command.CreationApproval, false, token), token);
 
+    /// <summary>Clears the active settings snapshot after the workspace fails to open or has closed.</summary>
+    /// <remarks>2026-11-26: Allow another activation for FR-CONFIG-001#ac-repair while retaining the on-disk revision and any creation approval.</remarks>
+    public async Task ClearActivationAsync()
+    {
+        await lane.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            activeStamp = null;
+            activeSettings = null;
+        }
+        finally { lane.Release(); }
+    }
+
     private async Task<BootstrapState> InspectAsync(BootstrapFileRead read, bool activate, CancellationToken token)
     {
         Observe(read.Stamp);
         if (!read.Issues.IsDefaultOrEmpty)
-            return new(revision, BootstrapStatus.RepairRequired, activeSettings, read.Settings ?? file.Defaults, Issues: read.Issues);
+            return new BootstrapState(revision, BootstrapStatus.RepairRequired, activeSettings, read.Settings ?? file.Defaults, Issues: read.Issues)
+            {
+                ParseLocation = read.ParseLocation
+            };
         if (!read.Exists)
             return new(revision, BootstrapStatus.FirstRun, activeSettings, file.Defaults);
         var settings = read.Settings!;

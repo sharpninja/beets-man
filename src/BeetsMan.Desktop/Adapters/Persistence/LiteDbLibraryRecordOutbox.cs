@@ -10,16 +10,31 @@ namespace BeetsMan.Desktop.Adapters.Persistence;
 
 /// <summary>Persists offline favorite and play intents independently of the authoritative replica.</summary>
 /// <remarks>2026-11-25: Keep local intents, predecessor revisions and receipts for FR-RECORDS-001#ac-offline.</remarks>
+/// <remarks>2026-11-30: Commit standalone listener records and their peer editions atomically for FR-PEERSYNC-001#ac-committed-records.</remarks>
 public sealed partial class LiteDbDesktopPlaylistStore : ILibraryRecordOutboxStore
 {
     private const string ListenerCommandType = "LibraryRecord";
 
     /// <inheritdoc />
-    Task<Outcome<FavoriteState>> ILibraryRecordOutboxStore.ReadFavoriteAsync(LibraryRecordScope scope, Guid track, CancellationToken token) =>
-        OnLaneAsync(() => SuccessRecord(ReadEffectiveFavorite(scope, track)), token);
+    /// <remarks>2026-11-30: Overlay favorite stages locally during FR-LIBRARY-002#ac-batch-local.</remarks>
+    Task<Outcome<FavoriteState>> ILibraryListenerRecords.ReadFavoriteAsync(LibraryRecordScope scope, Guid track, CancellationToken token) =>
+        OnLaneAsync(() => SuccessRecord(standalone ? ReadFavoriteWithLocalBatch(scope, track) : ReadEffectiveFavorite(scope, track)), token);
+
+    /// <summary>Reads the most recent private favorite change above the confirmed local record.</summary>
+    /// <remarks>2026-11-30: Keep a reverted or unapproved favorite off the shared projection for FR-LIBRARY-002#ac-batch-revert.</remarks>
+    private FavoriteState ReadFavoriteWithLocalBatch(LibraryRecordScope scope, Guid track) => WithBatchRepository(repository =>
+    {
+        var current = ReadEffectiveFavorite(scope, track);
+        var batchScope = new LibraryBatchScope(scope.LibraryId, scope.OriginInstanceId);
+        if (repository.Read(batchScope).BatchId is not { } batch)
+            return current;
+        var edit = repository.ReadEntries(batchScope, batch).Select(entry => entry.Change).OfType<LibraryBatchChange.Favorite>()
+            .LastOrDefault(favorite => favorite.TrackId == track);
+        return edit is null ? current : current with { IsFavorite = edit.IsFavorite, PendingSync = true };
+    });
 
     /// <inheritdoc />
-    Task<Outcome<ImmutableArray<RecordedPlay>>> ILibraryRecordOutboxStore.ReadHistoryAsync(LibraryRecordScope scope, int limit, CancellationToken token) =>
+    Task<Outcome<ImmutableArray<RecordedPlay>>> ILibraryListenerRecords.ReadHistoryAsync(LibraryRecordScope scope, int limit, CancellationToken token) =>
         OnLaneAsync(() =>
         {
             var cached = CatalogProjectionTable(CatalogEntityKind.Play).Find(Query.EQ("LibraryId", scope.LibraryId))
@@ -32,17 +47,33 @@ public sealed partial class LiteDbDesktopPlaylistStore : ILibraryRecordOutboxSto
         }, token);
 
     /// <inheritdoc />
-    Task<Outcome<FavoriteState>> ILibraryRecordOutboxStore.StageFavoriteAsync(LibraryRecordScope scope, Guid operation, SetFavorite command,
+    Task<Outcome<FavoriteState>> ILibraryListenerRecords.StageFavoriteAsync(LibraryRecordScope scope, Guid operation, SetFavorite command,
         CancellationToken token) => OnLaneAsync(() => Transact(() =>
     {
         var intent = new LibraryRecordIntent.Favorite(command.TrackId, command.IsFavorite, command.ExpectedRevision);
         var payload = SerializeIntent(intent);
         if (PendingRecords().FindById(ListenerKey(scope, operation)) is { } prior)
-            return MatchesIntent(prior, scope, payload) ? SuccessRecord(ReadEffectiveFavorite(scope, command.TrackId)) : RecordConflict<FavoriteState>("operation-intent-mismatch");
+        {
+            if (!MatchesIntent(prior, scope, payload))
+                return RecordConflict<FavoriteState>("operation-intent-mismatch");
+            if (standalone && prior["State"].AsString == "Accepted" && prior["ReceiptRevision"].IsNumber)
+                return SuccessRecord(new FavoriteState(command.TrackId, command.IsFavorite, prior["ReceiptRevision"].AsInt64, false));
+            return SuccessRecord(ReadEffectiveFavorite(scope, command.TrackId));
+        }
         var current = ReadEffectiveFavorite(scope, command.TrackId);
         if (current.Revision != command.ExpectedRevision)
             return RecordConflict<FavoriteState>("stale-local-favorite", current.Revision);
         var id = LibraryRecordIdentity.Favorite(scope.LibraryId, command.TrackId);
+        if (standalone)
+        {
+            if (current.PendingSync)
+                return RecordConflict<FavoriteState>("library-record-predecessor-unresolved", current.Revision);
+            var change = FavoriteProjection(id, command.TrackId, command.IsFavorite);
+            var revision = AdvanceLocalCatalogRevision(scope.LibraryId, current.Revision);
+            if (WriteStandaloneListener<FavoriteState>(scope, operation, payload, change, revision) is { } failure)
+                return failure;
+            return SuccessRecord(new FavoriteState(command.TrackId, command.IsFavorite, revision, false));
+        }
         var previous = PendingFavoriteOperations(scope, id)
             .OrderByDescending(row => row["Order"].AsInt64).FirstOrDefault();
         var next = NewListenerOperation(scope, operation, id, payload);
@@ -53,11 +84,12 @@ public sealed partial class LiteDbDesktopPlaylistStore : ILibraryRecordOutboxSto
     }, token), token);
 
     /// <inheritdoc />
-    Task<Outcome<RecordedPlay>> ILibraryRecordOutboxStore.StagePlayAsync(LibraryRecordScope scope, Guid operation, RecordPlay command,
+    Task<Outcome<RecordedPlay>> ILibraryListenerRecords.StagePlayAsync(LibraryRecordScope scope, Guid operation, RecordPlay command,
         CancellationToken token) => OnLaneAsync(() => Transact(() => StageListenerPlay(scope, operation, command), token), token);
 
     /// <summary>Stages a play from either a command or a playback checkpoint transaction.</summary>
     /// <remarks>2026-11-25: Share operation identity validation for FR-RECORDS-001#ac-offline.</remarks>
+    /// <remarks>2026-11-30: Commit the standalone history event with its checkpoint for FR-PEERSYNC-001#ac-committed-records.</remarks>
     private Outcome<RecordedPlay> StageListenerPlay(LibraryRecordScope scope, Guid operation, RecordPlay command)
     {
         var intent = new LibraryRecordIntent.Play(command.PlayId, command.TrackId, command.PlayedAtUtc);
@@ -66,8 +98,48 @@ public sealed partial class LiteDbDesktopPlaylistStore : ILibraryRecordOutboxSto
         if (PendingRecords().FindById(ListenerKey(scope, operation)) is { } prior)
             return MatchesIntent(prior, scope, payload) ? SuccessRecord(result with { PendingSync = prior["State"].AsString == "Pending" }) :
                 RecordConflict<RecordedPlay>("operation-intent-mismatch");
+        if (standalone)
+        {
+            var change = new CatalogFeedChange(CatalogEntityKind.Play, CatalogEntityOperation.Upsert, command.PlayId,
+                new ReplicaPlay(command.TrackId, command.PlayedAtUtc));
+            if (CatalogProjectionTable(CatalogEntityKind.Play).FindById(command.PlayId) is { } existing)
+            {
+                if (!existing["LibraryId"].IsGuid || existing["LibraryId"].AsGuid != scope.LibraryId ||
+                    existing["Kind"].AsString != nameof(CatalogEntityKind.Play) || RecordFlag(existing, "Deleted") ||
+                    !existing["TrackId"].IsGuid || existing["TrackId"].AsGuid != command.TrackId ||
+                    !existing["PlayedAtUtcTicks"].IsInt64 || existing["PlayedAtUtcTicks"].AsInt64 != command.PlayedAtUtc.UtcTicks)
+                    return RecordConflict<RecordedPlay>("play-identity-mismatch");
+                SaveStandaloneListenerReceipt(scope, operation, command.PlayId, payload, existing["SourceRevision"].AsInt64);
+            }
+            else if (WriteStandaloneListener<RecordedPlay>(scope, operation, payload, change,
+                AdvanceLocalCatalogRevision(scope.LibraryId, 0)) is { } failure)
+                return failure;
+            return SuccessRecord(result with { PendingSync = false });
+        }
         PendingRecords().Insert(NewListenerOperation(scope, operation, command.PlayId, payload));
         return SuccessRecord(result);
+    }
+
+    /// <summary>Writes the local record, peer publication and exact listener receipt within the enclosing transaction.</summary>
+    /// <remarks>2026-11-30: Couple local publication and peer delivery intent for FR-PEERSYNC-001#ac-committed-records.</remarks>
+    private Outcome<T>? WriteStandaloneListener<T>(LibraryRecordScope scope, Guid operation, string payload, CatalogFeedChange change, long revision)
+    {
+        if (!ApplyCatalogChange(scope.LibraryId, revision, change))
+            return RecordConflict<T>("library-record-projection-mismatch");
+        if (RecordDirectCatalogCommit<T>(scope.LibraryId, operation, change) is { } failure)
+            return failure;
+        SaveStandaloneListenerReceipt(scope, operation, change.RecordId, payload, revision);
+        return null;
+    }
+
+    /// <summary>Retains replay identity for a committed standalone listener record.</summary>
+    /// <remarks>2026-11-30: Avoid duplicate history when a stable play ID is retried for FR-RECORDS-001#ac-offline.</remarks>
+    private void SaveStandaloneListenerReceipt(LibraryRecordScope scope, Guid operation, Guid id, string payload, long revision)
+    {
+        var row = NewListenerOperation(scope, operation, id, payload);
+        row["State"] = "Accepted";
+        row["ReceiptRevision"] = revision;
+        PendingRecords().Insert(row);
     }
 
     /// <inheritdoc />
@@ -118,9 +190,7 @@ public sealed partial class LiteDbDesktopPlaylistStore : ILibraryRecordOutboxSto
             return RecordConflict<bool>("library-record-receipt-mismatch");
         var projection = attempt.Change switch
         {
-            LibraryRecordIntent.Favorite favorite when favorite.IsFavorite => new CatalogFeedChange(CatalogEntityKind.Favorite, CatalogEntityOperation.Upsert,
-                attempt.RecordId, new ReplicaFavorite(favorite.TrackId)),
-            LibraryRecordIntent.Favorite => new CatalogFeedChange(CatalogEntityKind.Favorite, CatalogEntityOperation.Delete, attempt.RecordId),
+            LibraryRecordIntent.Favorite favorite => FavoriteProjection(attempt.RecordId, favorite.TrackId, favorite.IsFavorite),
             LibraryRecordIntent.Play play => new CatalogFeedChange(CatalogEntityKind.Play, CatalogEntityOperation.Upsert, attempt.RecordId,
                 new ReplicaPlay(play.TrackId, play.PlayedAtUtc)),
             _ => throw new InvalidDataException("The local listener operation is not supported.")
@@ -133,6 +203,12 @@ public sealed partial class LiteDbDesktopPlaylistStore : ILibraryRecordOutboxSto
         PendingRecords().Update(row);
         return SuccessRecord(true);
     }, token), token);
+
+    /// <summary>Represents the favorite's committed presence or its durable deletion.</summary>
+    /// <remarks>2026-11-30: Share the favorite record shape for FR-PEERSYNC-001#ac-committed-records and FR-RECORDS-001#ac-replicate.</remarks>
+    private static CatalogFeedChange FavoriteProjection(Guid id, Guid track, bool isFavorite) => isFavorite
+        ? new(CatalogEntityKind.Favorite, CatalogEntityOperation.Upsert, id, new ReplicaFavorite(track))
+        : new(CatalogEntityKind.Favorite, CatalogEntityOperation.Delete, id);
 
     /// <inheritdoc />
     Task<Outcome<bool>> ILibraryRecordOutboxStore.KeepRecordConflictAsync(LibraryRecordScope scope, LibraryRecordAttempt attempt,

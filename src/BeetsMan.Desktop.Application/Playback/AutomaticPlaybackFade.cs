@@ -91,10 +91,12 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<AdvancePla
     private async Task<Outcome<PlaybackState>> BeginFadeAsync(IPlaybackTransportTarget target, DeckState outgoing, DeckId incomingDeck,
         QueueEntry entry, CancellationToken token)
     {
+        var catalog = playlistBinding?.DirectCatalog;
         var alreadyCued = state.Decks.FirstOrDefault(deck => deck.DeckId == incomingDeck && deck.TrackId == entry.TrackId &&
-            deck is { Ready: true, Status: TransportStatus.Stopped } && deck.Position == TimeSpan.Zero);
+            deck is { Ready: true, Status: TransportStatus.Stopped } && deck.Position == TimeSpan.Zero &&
+            sharedDecks.GetValueOrDefault(incomingDeck)?.Target == catalog);
         var prepared = alreadyCued is not null ? new Outcome<DeckState>.Success(alreadyCued) :
-            await target.ChangeAsync(incomingDeck, entry.TrackId, TimeSpan.Zero, TransportStatus.Stopped, token).ConfigureAwait(false);
+            await PrepareDeckAsync(target, incomingDeck, entry.TrackId, TimeSpan.Zero, TransportStatus.Stopped, catalog, token).ConfigureAwait(false);
         if (prepared is not Outcome<DeckState>.Success { Value: var cue } || !MatchesDeck(cue, incomingDeck, entry.TrackId) || cue.Status != TransportStatus.Stopped)
             return RejectIncoming(prepared, entry.TrackId);
         state = WithDeck(state, cue);
@@ -222,7 +224,8 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<AdvancePla
         if (rejected is Outcome<DeckState>.Cancelled)
             return new Outcome<PlaybackState>.Cancelled();
         failedFadeEntry = state.ActiveQueueEntryId;
-        var error = rejected is Outcome<DeckState>.Invalid invalid && invalid.Issues.Any(issue => issue.Code == "track-not-available")
+        var error = rejected is Outcome<DeckState>.DependencyFailure { Code: "shared-media-unavailable" } ||
+            rejected is Outcome<DeckState>.Invalid invalid && invalid.Issues.Any(issue => issue.Code == "track-not-available")
             ? "playback-fade-incoming-unavailable" : "playback-fade-incoming-failed";
         ReportEngineFailure(track, error);
         UpdateFadeOutput(state.Output! with { FadeActive = false, FadeErrorCode = error });

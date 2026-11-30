@@ -30,6 +30,7 @@ public sealed partial class PlaylistHttpsIntegrationTests
 {
     /// <summary>Interrupts removal after one real native operation and verifies the recovered publication and peer delivery records.</summary>
     /// <remarks>2026-11-24: Bind the native and host recovery of TEST-BEETS-002 for FR-BEETS-001#ac-edit, ac-recover and FR-RECORDS-001#ac-replicate.</remarks>
+    /// <remarks>2026-11-27: Give the actual beets fixture the shared TEST-BEETS-002 recovery deadline before and after interruption.</remarks>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -122,7 +123,7 @@ public sealed partial class PlaylistHttpsIntegrationTests
                 deniedWithoutApproval = missing.StatusCode == HttpStatusCode.BadRequest;
             }
             receipt = await Confirm(client, plan, operation);
-            await halted.Task.WaitAsync(TimeSpan.FromSeconds(20), Token);
+            await halted.Task.WaitAsync(beets is null ? TimeSpan.FromSeconds(20) : NativeRecoveryDeadline, Token);
             interrupted = (await client.GetFromJsonAsync<ImportJobSnapshot>(ImportIntakeRoutes.JobPath(library, receipt.JobId), Token))!;
             nativeAfterInterruption = await NativeCatalog();
             filesAtInterruption = audio.All(pair => pair.Value.SequenceEqual(File.ReadAllBytes(Path.Combine(music, pair.Key))));
@@ -242,7 +243,7 @@ public sealed partial class PlaylistHttpsIntegrationTests
         async Task<ImportJobSnapshot> WaitForTerminal(HttpClient client, Guid id)
         {
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(Token);
-            limit.CancelAfter(TimeSpan.FromSeconds(20));
+            limit.CancelAfter(beets is null ? TimeSpan.FromSeconds(20) : NativeRecoveryDeadline);
             while (true)
             {
                 var job = (await client.GetFromJsonAsync<ImportJobSnapshot>(ImportIntakeRoutes.JobPath(library, id), limit.Token))!;

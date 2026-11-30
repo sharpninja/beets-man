@@ -24,8 +24,22 @@ public sealed class LiteDbC4EntityParityTests
             .Where(name => name.StartsWith(Prefix + "Desktop.", StringComparison.Ordinal) ||
                            name.StartsWith(Prefix + "Host.", StringComparison.Ordinal))
             .ToDictionary(name => name[Prefix.Length..], name => Read(name), StringComparer.Ordinal);
-        var failures = Compare(Read(Prefix + "Model"), Read(Prefix + "Mappings"), Read(Prefix + "Relationships"), resources);
+        var model = Read(Prefix + "Model") + ReadPersistedDirectPeerModel();
+        var failures = Compare(model, Read(Prefix + "Mappings"), Read(Prefix + "Relationships"), resources);
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
+    /// <summary>Includes the direct peer documents that currently have production BSON mappers.</summary>
+    /// <remarks>2026-11-29: Keep the original inventory strict while later TR-PEERSYNC-ARCH-001 entities are still planned.</remarks>
+    private static string ReadPersistedDirectPeerModel()
+    {
+        var plannedModel = Read(Prefix + "DirectPeerModel");
+        var persisted = plannedModel.Split('\n')
+            .Where(line => line.TrimEnd().EndsWith("\"Desktop LiteDB Entity,Direct Peer Persisted\"", StringComparison.Ordinal)).ToArray();
+        var ids = persisted.SelectMany(line => Entities.Matches(line)).Select(entity => entity.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
+        var existingRelationships = Relationships.Matches(plannedModel)
+            .Where(edge => ids.Contains(edge.Groups[1].Value) && ids.Contains(edge.Groups[2].Value)).Select(edge => edge.Value.Trim());
+        return "\n" + string.Join('\n', persisted.Concat(existingRelationships));
     }
 
     /// <summary>Proves the parity checker rejects an inventory, key, field, optional default, or edge drift under the same assertions.</summary>

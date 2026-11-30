@@ -6,7 +6,18 @@ public enum DeviceExportScanState { Queued, AwaitingReceiver, Blocked, Supersede
 
 /// <summary>Describes the durable record linked to a committed device export.</summary>
 public sealed record DeviceExportScanCheckpoint(Guid TransferId, Guid PlanId, long PlanRevision, long ManifestRevision, long Revision,
-    RegisteredAndroidExport Destination, DeviceExportScanState State, int Attempts, string? FailureCode, long BytesVerified = 0, long? TotalBytes = null);
+    RegisteredAndroidExport Destination, DeviceExportScanState State, int Attempts, string? FailureCode, long BytesVerified = 0, long? TotalBytes = null)
+{
+    /// <summary>Gets the receiver's last verified file count, when recorded.</summary>
+    /// <remarks>2026-11-26: Preserve the FR-FILESYNC-001#ac-safety progress across lookup and retry.</remarks>
+    public int? FilesVerified { get; init; }
+
+    /// <summary>Gets the number of expected file arrivals.</summary>
+    public int? TotalFiles { get; init; }
+
+    /// <summary>Gets the UTC time of the last successful receiver observation.</summary>
+    public DateTimeOffset? LastVerifiedAt { get; init; }
+}
 
 /// <summary>Reserves an eligible transfer for one bounded scan attempt.</summary>
 public sealed record DeviceExportScanLease(DeviceExportScanCheckpoint Checkpoint, Guid LeaseId);

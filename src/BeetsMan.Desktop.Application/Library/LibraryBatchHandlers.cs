@@ -206,6 +206,9 @@ public sealed partial class LibraryBatchHandlers(LibraryBatchScope scope, IWrite
         var catalogBaseline = entries.Max(entry => entry.Change switch
         {
             LibraryBatchChange.TrackTags tags => tags.ExpectedRevision,
+            LibraryBatchChange.TrackRating rating => rating.ExpectedRevision,
+            // 2026-11-30: Fence the favorite revision for FR-LIBRARY-002#ac-batch-commit.
+            LibraryBatchChange.Favorite favorite => favorite.ExpectedRevision,
             LibraryBatchChange.Organize organize => organize.Plan.CatalogRevision,
             LibraryBatchChange.Remove remove => remove.Plan.CatalogRevision,
             _ => 0L
@@ -246,7 +249,7 @@ public sealed partial class LibraryBatchHandlers(LibraryBatchScope scope, IWrite
         var named = playlistEntries.Where(entry => entry.Change is LibraryBatchChange.Playlist { QueueSource: null })
             .GroupBy(entry => ((LibraryBatchChange.Playlist)entry.Change).DraftId).Select(group => group.Last());
         foreach (var entry in named)
-            repository.BindPublishedDraft((LibraryBatchChange.Playlist)entry.Change, versions[entry.OperationId]);
+            repository.BindPublishedDraft(scope, (LibraryBatchChange.Playlist)entry.Change, versions[entry.OperationId]);
         repository.RecordCommit(scope, new(seal, receipt));
         repository.RemoveEntries(scope, receipt.Version.BatchId);
         repository.Save(scope, EmptyBatch(current, seal.Command.KeepModeEnabled));
@@ -283,6 +286,8 @@ public sealed partial class LibraryBatchHandlers(LibraryBatchScope scope, IWrite
     private bool ValidChange(LibraryBatchChange change) => change switch
     {
         LibraryBatchChange.TrackTags tags => tags.TrackId != Guid.Empty && tags.ExpectedRevision > 0 && tags.Before is not null && tags.Changes is { Count: > 0 },
+        LibraryBatchChange.TrackRating rating => rating.TrackId != Guid.Empty && rating.ExpectedRevision > 0 && rating.Rating is not (< 1 or > 5),
+        LibraryBatchChange.Favorite favorite => favorite.TrackId != Guid.Empty && favorite.ExpectedRevision >= 0,
         LibraryBatchChange.Import import => !import.Files.IsDefaultOrEmpty && import.Files.All(file => file.FileId != Guid.Empty && file.Size > 0 &&
             !string.IsNullOrWhiteSpace(file.Name) && file.Sha256 is { Length: 64 } && file.Sha256.All(Uri.IsHexDigit)),
         LibraryBatchChange.Organize organize => organize.Plan.LibraryId == scope.LibraryId && organize.Plan.PlanId != Guid.Empty && !organize.Plan.Moves.IsDefaultOrEmpty,

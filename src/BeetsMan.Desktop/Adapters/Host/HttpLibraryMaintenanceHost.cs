@@ -19,9 +19,12 @@ public sealed class HttpLibraryMaintenanceHost(HttpClient client, Uri host, Guid
                 [.. plan.Moves.Select(move => new FileMove(move.Source, move.Destination, move.TrackId))], plan.TrackIds) : null, token);
 
     /// <inheritdoc />
+    /// <remarks>2026-11-27: Preserve verified share observations from current hosts and accept earlier previews for FR-BEETS-001#ac-edit.</remarks>
     public Task<Outcome<RemovalPlan>> PreviewAsync(GetRemovalPlan query, RequestContext context, CancellationToken token) =>
         PreviewAsync(query.LibraryId, new(RemovalKind(query.Mode), query.CatalogRevision, query.TrackIds), context,
-            plan => plan.Moves.IsEmpty ? new RemovalPlan(plan.PlanId, plan.LibraryId, plan.CatalogRevision, query.Mode, plan.TrackIds, plan.AudioPaths) : null,
+            plan => plan.Moves.IsEmpty && (plan.ShareMembership is null || plan.ShareMembership.MatchesSelection(plan.TrackIds))
+                ? new RemovalPlan(plan.PlanId, plan.LibraryId, plan.CatalogRevision, query.Mode, plan.TrackIds, plan.AudioPaths)
+                    { ShareMembership = plan.ShareMembership } : null,
             token);
 
     /// <inheritdoc />

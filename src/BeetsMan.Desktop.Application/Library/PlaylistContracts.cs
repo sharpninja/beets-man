@@ -17,7 +17,12 @@ public sealed record PlaylistDraft(Guid DraftId, long Revision, string Name, Imm
 /// <remarks>2026-11-24: Carry the playback session on queue auto-save receipts for FR-PLAYER-001#ac-queue-autosave.</remarks>
 /// <remarks>2026-11-24: Distinguish a local stage from a committed version for FR-LIBRARY-002#ac-batch-local.</remarks>
 public sealed record PlaylistSavedReceipt(Guid DraftId, Guid PlaylistId, long Revision, long? DraftRevision = null, Guid? QueueSessionId = null,
-    LibraryBatchStageReceipt? LocalBatch = null);
+    LibraryBatchStageReceipt? LocalBatch = null)
+{
+    /// <summary>Gets the committed host catalog revision that contains this playlist version.</summary>
+    /// <remarks>2026-11-27: Gate locally cached playlist actions for FR-LIBRARY-001#ac-browse and FR-PLAYER-001#ac-queue-autosave.</remarks>
+    public long? FeedRevision { get; init; }
+}
 
 /// <summary>Specifies how a draft begins.</summary>
 public abstract record PlaylistDraftSource
@@ -37,6 +42,10 @@ public abstract record PlaylistDraftEdit
 
 /// <summary>Loads a draft by its workspace identity.</summary>
 public sealed record GetPlaylistDraft(Guid DraftId) : IQuery<PlaylistDraft>;
+
+/// <summary>Reads the saved playlist and its current edit revision in the selected catalog.</summary>
+/// <remarks>2026-11-30: Load the exact shared playlist before editing for FR-PEERSYNC-001#ac-committed-records.</remarks>
+public sealed record GetPublishedPlaylist(Guid PlaylistId) : IQuery<PublishedPlaylist>;
 
 /// <summary>Starts a draft from a captured source.</summary>
 public sealed record CreatePlaylistDraft(PlaylistDraftSource Source) : ICommand<PlaylistDraft>;

@@ -10,7 +10,15 @@ public sealed record DeviceExportTransferItem(string Path, string? ContentIdenti
 public sealed record DeviceExportReceiverLease(DeviceExportScanLease Lease, ImmutableArray<DeviceExportTransferItem> Items);
 
 /// <summary>Reports bytes verified and whether every path including removals arrived.</summary>
-public sealed record DeviceExportReceiverProgress(long BytesVerified, long TotalBytes, bool Completed);
+/// <remarks>2026-11-26: Report observed file counts independently of byte progress for FR-FILESYNC-001#ac-safety.</remarks>
+public sealed record DeviceExportReceiverProgress(long BytesVerified, long TotalBytes, bool Completed)
+{
+    /// <summary>Gets verified arrivals if the receiver supplies file counts.</summary>
+    public int? FilesVerified { get; init; }
+
+    /// <summary>Gets the number of files expected to arrive.</summary>
+    public int? TotalFiles { get; init; }
+}
 
 /// <summary>Stores pending receiver checks and their stable evidence.</summary>
 public interface IDeviceExportReceiverStore

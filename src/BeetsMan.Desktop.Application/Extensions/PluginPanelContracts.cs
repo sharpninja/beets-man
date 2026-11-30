@@ -48,6 +48,26 @@ public static class PluginPanelRules
             }));
     }
 
+    /// <summary>Validates editable values and binds the current track to host-owned fields.</summary>
+    /// <remarks>2026-11-26: Share validation between SCR26 and its command handler for FR-PLUGINS-001#ac-visualize.</remarks>
+    public static ImmutableDictionary<string, string>? BindFields(PluginPanelDefinition panel, ImmutableDictionary<string, string>? input, Guid? track)
+    {
+        if (input is null || input.Count > panel.Fields.Length || input.Keys.Any(key =>
+                !panel.Fields.Any(field => field.Kind == PluginPanelFieldKind.Text && field.Id == key)))
+            return null;
+        var arguments = ImmutableDictionary.CreateBuilder<string, string>(StringComparer.Ordinal);
+        foreach (var field in panel.Fields)
+        {
+            var value = field.Kind == PluginPanelFieldKind.CurrentTrack ? track?.ToString("D") : input.GetValueOrDefault(field.Id);
+            if (field.Required && string.IsNullOrWhiteSpace(value) ||
+                field.Kind == PluginPanelFieldKind.Text && value is not null && (value.Length > field.MaximumLength || value.Contains('\0')))
+                return null;
+            if (value is not null)
+                arguments.Add(field.Id, value);
+        }
+        return arguments.ToImmutable();
+    }
+
     /// <summary>Compares the exact declarations including ordered panel fields across independent immutable snapshots.</summary>
     public static bool SameDeclarations(ImmutableArray<PluginContribution> first, ImmutableArray<PluginContribution> second) =>
         first.Length == second.Length && first.Zip(second).All(pair =>

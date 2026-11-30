@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>Beets Man</title>
+  <defs>
+    <linearGradient id="beet" x1="0" y1="0" x2="0.9" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#f679a7"/>
+      <stop offset="1" stop-color="#b53269"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="54" fill="#172f27"/>
+  <rect x="10" y="10" width="236" height="236" rx="52" fill="none" stroke="#426b59" stroke-width="4"/>
+  <path d="M130 87c-7-29 10-50 43-53-2 29-17 46-43 53Z" fill="#a8e0b5"/>
+  <path d="M124 86c-26-2-41-17-44-43 28-1 47 16 44 43Z" fill="#67ba8e"/>
+  <path d="M127 88v17" stroke="#a8e0b5" stroke-width="9" stroke-linecap="round"/>
+  <path d="M64 145c0-35 29-60 64-60s64 25 64 60c0 36-30 52-64 77-4-13-12-18-27-25-23-11-37-29-37-52Z" fill="url(#beet)"/>
+  <circle cx="128" cy="145" r="40" fill="#2e172b"/>
+  <circle cx="128" cy="145" r="30" fill="none" stroke="#76415d" stroke-width="3"/>
+  <circle cx="128" cy="145" r="21" fill="none" stroke="#76415d" stroke-width="3"/>
+  <circle cx="128" cy="145" r="12" fill="#f8d5e4"/>
+  <circle cx="128" cy="145" r="4" fill="#2e172b"/>
+</svg>

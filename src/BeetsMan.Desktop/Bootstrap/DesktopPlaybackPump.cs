@@ -1,12 +1,13 @@
 using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.Playback;
 using BeetsMan.Desktop.Presentation;
+using Microsoft.Extensions.Logging;
 
 namespace BeetsMan.Desktop.Bootstrap;
 
 /// <summary>Advances playback while the validated desktop workspace owns the audio device.</summary>
 /// <remarks>2026-11-25: Poll outside the audio callback and stop before the final checkpoint for FR-PLAYER-001#ac-fade.</remarks>
-internal sealed class DesktopPlaybackPump(IRequestDispatcher dispatcher, Guid session, Guid origin, PlaybackViewModel? player)
+internal sealed class DesktopPlaybackPump(IRequestDispatcher dispatcher, Guid session, Guid origin, PlaybackViewModel? player, ILogger logger)
 {
     private CancellationTokenSource? lifetime;
     private Task? polling;
@@ -17,7 +18,8 @@ internal sealed class DesktopPlaybackPump(IRequestDispatcher dispatcher, Guid se
         if (lifetime is not null)
             return;
         lifetime = new CancellationTokenSource();
-        polling = PollAsync(lifetime.Token);
+        var token = lifetime.Token;
+        polling = DesktopFaults.ObserveBackgroundAsync(() => PollAsync(token), logger, token);
     }
 
     /// <summary>Joins the loop so no transitions race a final playback checkpoint.</summary>

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.Library;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -9,11 +10,15 @@ namespace BeetsMan.Desktop.Presentation;
 /// <remarks>2026-11-24: Bind the catalog playlist workflow and preserve offline drafts for FR-LIBRARY-001#ac-browse and FR-RECORDS-001#ac-offline.</remarks>
 /// <remarks>2026-11-24: Preserve the authoritative backing revision when staging a local save for FR-LIBRARY-002#ac-batch-local.</remarks>
 /// <remarks>2026-11-25: Present the accepted stage and clear its receipt at batch resolution for FR-LIBRARY-002#ac-batch-review and ac-batch-revert.</remarks>
-public sealed partial class PlaylistDraftViewModel(PresentationServices services, Guid ownerId, PlaybackPresentation playback)
+public sealed partial class PlaylistDraftViewModel(PresentationServices services, Guid ownerId, PlaybackPresentation playback, Guid? primaryCatalog = null)
     : PresentationViewModel(services, ownerId)
 {
     private PlaylistDraft? draft;
     private PlaylistSavedReceipt? saved;
+    private DirectPeerCatalogTarget? libraryCatalog;
+    private DirectPeerCatalogTarget? draftCatalog;
+    private DraftProjection? privateDraft;
+    private readonly Dictionary<DirectPeerCatalogTarget, DraftProjection> sharedDrafts = [];
 
     [ObservableProperty] private string name = string.Empty;
     [ObservableProperty] private LibraryBatchStageReceipt? stagedSave;
@@ -24,13 +29,51 @@ public sealed partial class PlaylistDraftViewModel(PresentationServices services
     /// <summary>Gets the last committed playlist receipt for this draft.</summary>
     public PlaylistSavedReceipt? Saved => saved;
 
+    protected override DirectPeerCatalogTarget? CatalogForRequest(object request) => draftCatalog;
+
+    /// <summary>Restores the editable draft for the selected Library while retaining other catalog drafts.</summary>
+    /// <remarks>2026-11-30: Keep draft names and exact shared playlist versions independent for FR-PEERSYNC-001#ac-committed-records.</remarks>
+    internal void SelectCatalog(DirectPeerCatalogTarget? target)
+    {
+        if (libraryCatalog == target)
+            return;
+        libraryCatalog = target;
+        ShowDraft(target);
+    }
+
+    /// <summary>Moves the draft projection to the catalog that owns its input.</summary>
+    /// <remarks>2026-11-30: Keep a copied queue draft bound to that queue's catalog for FR-PLAYER-001#ac-queue-autosave.</remarks>
+    private void ShowDraft(DirectPeerCatalogTarget? target)
+    {
+        if (draftCatalog == target)
+            return;
+        var previous = new DraftProjection(draft, saved, Name, StagedSave);
+        if (draftCatalog is { } prior)
+            sharedDrafts[prior] = previous;
+        else
+            privateDraft = previous;
+
+        draftCatalog = target;
+        Activate(Scope.OwnerId);
+        var snapshot = target is { } next ? sharedDrafts.GetValueOrDefault(next) : privateDraft;
+        SetProperty(ref draft, snapshot?.Draft, nameof(Draft));
+        SetProperty(ref saved, snapshot?.Saved, nameof(Saved));
+        Name = snapshot?.Name ?? string.Empty;
+        StagedSave = snapshot?.StagedSave;
+        OnWriteAvailabilityChanged();
+    }
+
     [RelayCommand(CanExecute = nameof(CanStart))]
-    private Task NewAsync(CancellationToken token) => CreateAsync(new PlaylistDraftSource.Empty(), token);
+    private Task NewAsync(CancellationToken token) => CreateLibraryDraftAsync(new PlaylistDraftSource.Empty(), token);
 
     [RelayCommand(CanExecute = nameof(CanCopyQueue))]
-    private Task CreateFromQueueAsync(CancellationToken token) => playback.State?.Queue is { } queue
-        ? CreateAsync(new PlaylistDraftSource.QueueSnapshot(playback.SessionId, queue.QueueRevision, [.. queue.Entries.Select(entry => entry.TrackId)]), token)
-        : Task.CompletedTask;
+    private Task CreateFromQueueAsync(CancellationToken token)
+    {
+        if (!CanCopyQueue() || playback.State?.Queue is not { } queue)
+            return Task.CompletedTask;
+        ShowDraft(queue.DirectCatalog);
+        return CreateAsync(new PlaylistDraftSource.QueueSnapshot(playback.SessionId, queue.QueueRevision, [.. queue.Entries.Select(entry => entry.TrackId)]), token);
+    }
 
     [RelayCommand]
     private Task OpenAsync(Guid draftId, CancellationToken token) =>
@@ -39,13 +82,15 @@ public sealed partial class PlaylistDraftViewModel(PresentationServices services
 
     [RelayCommand(CanExecute = nameof(CanStart))]
     private Task EditSavedPlaylistAsync(PlaylistVersion playlist, CancellationToken token) =>
-        CreateAsync(new PlaylistDraftSource.SavedPlaylist(playlist.PlaylistId, playlist.Revision), token);
+        CreateLibraryDraftAsync(new PlaylistDraftSource.SavedPlaylist(playlist.PlaylistId, playlist.Revision), token);
 
-    [RelayCommand(CanExecute = nameof(CanEditEntries))]
-    private Task AddSelectedAsync(ImmutableArray<Guid> tracks, CancellationToken token) => EditAsync(new PlaylistDraftEdit.Append(tracks), token);
+    [RelayCommand(CanExecute = nameof(CanAddTracks))]
+    private Task AddSelectedAsync(ImmutableArray<Guid> tracks, CancellationToken token) => CanAddTracks(tracks)
+        ? EditAsync(new PlaylistDraftEdit.Append(tracks), token) : Task.CompletedTask;
 
-    [RelayCommand(CanExecute = nameof(CanEditEntries))]
-    private Task DropTracksAsync(ImmutableArray<Guid> tracks, CancellationToken token) => EditAsync(new PlaylistDraftEdit.Append(tracks), token);
+    [RelayCommand(CanExecute = nameof(CanAddTracks))]
+    private Task DropTracksAsync(ImmutableArray<Guid> tracks, CancellationToken token) => CanAddTracks(tracks)
+        ? EditAsync(new PlaylistDraftEdit.Append(tracks), token) : Task.CompletedTask;
 
     [RelayCommand(CanExecute = nameof(CanEditEntries))]
     private Task ReorderAsync(ImmutableArray<Guid> entries, CancellationToken token) => EditAsync(new PlaylistDraftEdit.Reorder(entries), token);
@@ -83,6 +128,8 @@ public sealed partial class PlaylistDraftViewModel(PresentationServices services
     /// <summary>Clears feedback for a resolved batch while keeping the operator's editable draft.</summary>
     internal void ReceiveBatchMode(LibraryBatchMode mode)
     {
+        if ((draftCatalog?.AgreementId ?? primaryCatalog) is { } owningLibrary && mode.LibraryId != owningLibrary)
+            return;
         if (StagedSave is { } stage && mode.Revision > stage.Version.Revision && stage.Version.BatchId != mode.BatchId)
             StagedSave = null;
     }
@@ -98,10 +145,19 @@ public sealed partial class PlaylistDraftViewModel(PresentationServices services
     private bool CanCopyQueue() => CanWrite && playback.State?.Queue is { Entries.IsDefaultOrEmpty: false };
     private bool CanSave() => CanWrite && draft is not null;
     private bool CanEditEntries(ImmutableArray<Guid> ids) => CanSave() && !ids.IsDefaultOrEmpty;
+    private bool CanAddTracks(ImmutableArray<Guid> ids) => draftCatalog == libraryCatalog && CanEditEntries(ids);
     private bool IsCurrentRevision(PlaylistDraft next) => draft?.DraftId != next.DraftId || next.Revision >= draft.Revision;
 
     private Task CreateAsync(PlaylistDraftSource source, CancellationToken token) =>
         WriteAsync(new CreatePlaylistDraft(source), ApplyDraft, token, IsCurrentRevision);
+
+    private Task CreateLibraryDraftAsync(PlaylistDraftSource source, CancellationToken token)
+    {
+        if (!CanStart())
+            return Task.CompletedTask;
+        ShowDraft(libraryCatalog);
+        return CreateAsync(source, token);
+    }
 
     private Task EditAsync(PlaylistDraftEdit edit, CancellationToken token) => draft is { } current
         ? WriteAsync(new EditPlaylistDraft(current.DraftId, edit, current.Revision), ApplyDraft, token,
@@ -123,4 +179,6 @@ public sealed partial class PlaylistDraftViewModel(PresentationServices services
         SetProperty(ref draft, next, nameof(Draft));
         OnWriteAvailabilityChanged();
     }
+
+    private sealed record DraftProjection(PlaylistDraft? Draft, PlaylistSavedReceipt? Saved, string Name, LibraryBatchStageReceipt? StagedSave);
 }

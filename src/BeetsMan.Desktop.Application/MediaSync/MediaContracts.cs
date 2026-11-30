@@ -12,6 +12,10 @@ public sealed record MediaPeer(Guid PeerId, string Name, MediaPeerKind Kind, boo
 {
     /// <summary>Whether the current connection state has been observed.</summary>
     public bool ConnectionKnown { get; init; } = true;
+
+    /// <summary>Gets the authenticated, abbreviated Syncthing ID for the Android device row.</summary>
+    /// <remarks>2026-11-26: Keep SCR50 compatible with older host directories for FR-FILESYNC-001#ac-layouts.</remarks>
+    public string? SyncthingDeviceIdPrefix { get; init; }
 }
 
 /// <summary>Contains the settings of one library-owned share.</summary>
@@ -39,13 +43,41 @@ public sealed record MediaSyncState(long Revision, ImmutableArray<MediaPeer> Pee
 public enum TransferPhase { Queued, Running, Complete, Paused, Failed }
 
 /// <summary>Returns progress or an actionable transfer failure.</summary>
-public sealed record MediaTransferState(Guid TransferId, Guid ShareId, long Revision, TransferPhase Phase, long BytesTransferred, long? TotalBytes, string? FailureCode = null, bool Retryable = false);
+/// <remarks>2026-11-26: Project optional receiver evidence for SCR55 and FR-FILESYNC-001#ac-safety.</remarks>
+public sealed record MediaTransferState(Guid TransferId, Guid ShareId, long Revision, TransferPhase Phase, long BytesTransferred, long? TotalBytes,
+    string? FailureCode = null, bool Retryable = false)
+{
+    /// <summary>Gets the approved folder on the receiving device.</summary>
+    public string? ReceivingFolder { get; init; }
+
+    /// <summary>Gets the number of verified files expected to arrive.</summary>
+    public int? FilesVerified { get; init; }
+
+    /// <summary>Gets the number of expected arrivals, excluding removals.</summary>
+    public int? TotalFiles { get; init; }
+
+    /// <summary>Gets the last successful receiver observation, including partial progress.</summary>
+    public DateTimeOffset? LastVerifiedAt { get; init; }
+}
 
 /// <summary>Reads registered media peers and their shares.</summary>
 public sealed record GetMediaSyncState : IQuery<MediaSyncState>;
 
+/// <summary>Reads an active registered peer's configured destination for the selected share kind.</summary>
+/// <remarks>2026-11-26: Resolve SCR51 review input for FR-FILESYNC-001#ac-mirror and ac-layouts without offering a share.</remarks>
+public sealed record GetMediaPairingCandidate(string SyncthingDeviceId, MediaPeerKind Kind) : IQuery<MediaPairingCandidate>;
+
+/// <summary>Identifies the exact registered peer, destination, and media revision to review before approval.</summary>
+/// <remarks>2026-11-26: Bind the SCR51 approved form to FR-FILESYNC-001#ac-mirror and ac-layouts.</remarks>
+public sealed record MediaPairingCandidate(Guid PeerId, string Name, string SyncthingDeviceId, ShareSelection Share, long Revision);
+
 /// <summary>Accepts the current peer and approved share proposal.</summary>
-public sealed record PairMediaPeer(Guid PeerId, ShareSelection ShareSelection, long ExpectedRevision) : ICommand<MediaSyncState>;
+public sealed record PairMediaPeer(Guid PeerId, ShareSelection ShareSelection, long ExpectedRevision) : ICommand<MediaSyncState>
+{
+    /// <summary>Gets the exact native ID shown before the operator approved this share.</summary>
+    /// <remarks>2026-11-26: Preserve the SCR51 identity across the host boundary for FR-FILESYNC-001#ac-safety.</remarks>
+    public string? ExpectedSyncthingDeviceId { get; init; }
+}
 
 /// <summary>Requests a scan of the specified share.</summary>
 public sealed record RescanMediaShare(Guid ShareId) : ICommand<MediaSyncState>;
@@ -87,7 +119,12 @@ public abstract record ExportEntry(Guid EntryId, string Destination)
 }
 
 /// <summary>Contains an ordered playlist track reference and its intended device path.</summary>
-public sealed record ExportTrackReference(Guid TrackId, string Destination, ExportAudioStatus Status);
+public sealed record ExportTrackReference(Guid TrackId, string Destination, ExportAudioStatus Status)
+{
+    /// <summary>Gets the playlist-relative reference as prepared by the host, if supplied.</summary>
+    /// <remarks>2026-11-26: Display the exact receiver-relative path for FR-FILESYNC-001#ac-playlist-drop.</remarks>
+    public string? PlaylistRelativePath { get; init; }
+}
 
 /// <summary>Contains the staged list for one device and player profile.</summary>
 public sealed record DeviceExportPlan(Guid? PlanId, long? PlanRevision, Guid DeviceId, string ProfileId, long ProfileRevision, ImmutableArray<ExportEntry> Entries);

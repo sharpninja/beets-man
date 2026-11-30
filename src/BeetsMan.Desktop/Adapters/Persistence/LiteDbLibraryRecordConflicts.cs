@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using BeetsMan.Desktop.Application.Dispatch;
+using BeetsMan.Desktop.Application.Library;
 using BeetsMan.Desktop.Application.Replication;
 using BeetsMan.Host.Contracts.V1;
 using LiteDB;
@@ -22,9 +23,13 @@ public sealed partial class LiteDbDesktopPlaylistStore
         {
             if (!earlier["LibraryId"].IsGuid || earlier["LibraryId"].AsGuid != scope.LibraryId || earlier["ResolutionIntent"].AsString != serialized)
                 return RecordConflict<ReplicaConflictReceipt>("operation-intent-mismatch");
-            return SuccessRecord(new ReplicaConflictReceipt(request.ConflictId, request.Resolution, null));
+            // 2026-11-27: Preserve the linked playlist publication receipt on exact retry for FR-RECORDS-001#ac-offline.
+            return SuccessRecord(new ReplicaConflictReceipt(request.ConflictId, request.Resolution, null)
+                { ReplayOperationId = earlier["CommandType"].AsString == nameof(SavePlaylist) ? operation : null });
         }
         var row = operations.FindById(ListenerKey(scope, request.ConflictId));
+        if (row is not null && row["CommandType"].AsString == nameof(SavePlaylist))
+            return ResolvePlaylistConflict(scope, operation, request, row, serialized);
         if (row is null || !IsListenerOperation(row, scope) || row["State"].AsString != "Conflicted")
             return new Outcome<ReplicaConflictReceipt>.Invalid([new("library-record-conflict-unavailable")]);
         var current = ProjectListenerConflict(scope, row);

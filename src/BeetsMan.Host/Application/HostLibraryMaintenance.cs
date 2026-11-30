@@ -27,9 +27,10 @@ internal interface ILibraryMaintenanceStore
 
 /// <summary>Separates read-only maintenance proposals from admitted library jobs.</summary>
 /// <remarks>2026-11-24: Protect STB18 approval and removal scope for FR-BEETS-001#ac-edit and ac-recover.</remarks>
-internal sealed class HostLibraryMaintenance(ILibraryMaintenanceStore store, IBeetsMaintenancePlanner? native)
+internal sealed class HostLibraryMaintenance(ILibraryMaintenanceStore store, IBeetsMaintenancePlanner? native, RemovalShareInventory? shares = null)
 {
     /// <summary>Captures the exact paths and catalog extent for later confirmation.</summary>
+    /// <remarks>2026-11-27: Observe shares before saving the exact removal preview for FR-BEETS-001#ac-edit.</remarks>
     public async Task<HostOutcome<LibraryMaintenancePlan>> PreviewAsync(Guid libraryId, AuthenticatedHostInstance caller,
         LibraryMaintenancePreviewRequest request, CancellationToken token)
     {
@@ -65,6 +66,13 @@ internal sealed class HostLibraryMaintenance(ILibraryMaintenanceStore store, IBe
                 audioFiles = deleted;
                 plan = plan with { AudioPaths = [.. deleted.Select(file => file.RelativePath)] };
                 break;
+        }
+        if (request.Kind != LibraryMaintenanceKind.Organize && shares is not null)
+        {
+            var membership = await shares.ReadAsync(libraryId, caller, tracks, token).ConfigureAwait(false);
+            if (token.IsCancellationRequested)
+                return new HostOutcome<LibraryMaintenancePlan>.Cancelled();
+            plan = plan with { ShareMembership = membership };
         }
         return await store.SavePlanAsync(caller, plan, tracks, audioFiles, token).ConfigureAwait(false);
     }

@@ -51,6 +51,7 @@ public sealed class SyncthingDeviceExportReceiverVerifier(HttpClient client, Syn
 
     /// <inheritdoc />
     /// <remarks>2026-11-24: Verify ready consent and exact receiver scope before and after the index for FR-FILESYNC-001#ac-safety.</remarks>
+    /// <remarks>2026-11-26: Count verified file arrivals without treating removals as transferred files for FR-FILESYNC-001#ac-safety.</remarks>
     public async Task<HostOutcome<DeviceExportReceiverProgress>> ObserveReceiverAsync(RegisteredAndroidExport target,
         ImmutableArray<DeviceExportTransferItem> items, CancellationToken token)
     {
@@ -85,6 +86,8 @@ public sealed class SyncthingDeviceExportReceiverVerifier(HttpClient client, Syn
             if (folderReady is not HostOutcome<bool>.Success)
                 return folderReady.PropagateFailure<DeviceExportReceiverProgress>();
             long verifiedBytes = 0, totalBytes = 0;
+            var verifiedFiles = 0;
+            var totalFiles = 0;
             var allReceived = true;
             for (var index = 0; index < items.Length; index++)
             {
@@ -95,13 +98,18 @@ public sealed class SyncthingDeviceExportReceiverVerifier(HttpClient client, Syn
                     allReceived &= !entry.Present && (item.Version!.Length == 0 || item.Version == entry.Version);
                     continue;
                 }
+                totalFiles++;
                 totalBytes = checked(totalBytes + item.Bytes!.Value);
                 if (!entry.Present || item.Version != entry.Version || item.Bytes != entry.Bytes)
                     allReceived = false;
                 else
+                {
+                    verifiedFiles++;
                     verifiedBytes = checked(verifiedBytes + entry.Bytes);
+                }
             }
-            return new HostOutcome<DeviceExportReceiverProgress>.Success(new(verifiedBytes, totalBytes, allReceived));
+            return new HostOutcome<DeviceExportReceiverProgress>.Success(new(verifiedBytes, totalBytes, allReceived)
+                { FilesVerified = verifiedFiles, TotalFiles = totalFiles });
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { return new HostOutcome<DeviceExportReceiverProgress>.Cancelled(); }
         catch (Exception exception) when (SyncthingHostExportScanner.IsUnavailable(exception) || exception is OverflowException)

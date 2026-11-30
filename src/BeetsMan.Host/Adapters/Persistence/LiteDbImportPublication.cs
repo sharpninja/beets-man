@@ -10,6 +10,7 @@ namespace BeetsMan.Host.Adapters.Persistence;
 public sealed partial class LiteDbHostPlaylistStore : IImportCatalogPublicationStore
 {
     /// <inheritdoc />
+    /// <remarks>2026-11-27: Commit the reconciled album title and track count with the catalog and job for FR-BEETS-001#ac-import.</remarks>
     Task<HostOutcome<ImportJobSnapshot>> IImportCatalogPublicationStore.CommitImportPublicationAsync(ReconciledImportAlbum observed,
         string fingerprint, CancellationToken token) => ExecuteAsync<ImportJobSnapshot>(_ =>
         {
@@ -44,6 +45,7 @@ public sealed partial class LiteDbHostPlaylistStore : IImportCatalogPublicationS
             job["Revision"] = checked(revision + 1);
             job["PublishedRevision"] = catalogRevision;
             job["PublicationFingerprint"] = fingerprint;
+            job["ImportPublication"] = new BsonDocument { ["AlbumTitle"] = observed.Title, ["TrackCount"] = observed.Tracks.Length };
             jobs.Update(job);
             return new HostOutcome<ImportJobSnapshot>.Success(ProjectImportJob(job));
         }, token);

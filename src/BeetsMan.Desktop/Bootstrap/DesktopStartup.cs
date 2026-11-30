@@ -1,4 +1,6 @@
 using BeetsMan.Desktop.Adapters.Configuration;
+using BeetsMan.Desktop.Adapters.Host;
+using BeetsMan.Desktop.Adapters.PeerSync;
 using BeetsMan.Desktop.Adapters.Persistence;
 using BeetsMan.Desktop.Adapters.Playback;
 using BeetsMan.Desktop.Application.Configuration;
@@ -6,6 +8,8 @@ using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.Extensions;
 using BeetsMan.Desktop.Application.HostLibrary;
 using BeetsMan.Desktop.Application.Library;
+using BeetsMan.Desktop.Application.MediaSync;
+using BeetsMan.Desktop.Application.PeerSync;
 using BeetsMan.Desktop.Application.Playback;
 using BeetsMan.Desktop.Application.PresentationState;
 using BeetsMan.Desktop.Application.Replication;
@@ -29,6 +33,7 @@ public interface IDesktopPlaybackOutput : IPlaybackTransportTarget, IDisposable;
 /// <summary>Activates validated desktop services and checkpoints playback before closing their resources.</summary>
 /// <remarks>2026-11-25: Compose appsettings, LiteDB, cached catalog and playback for FR-CONFIG-001#ac-defaults, FR-CONFIG-001#ac-repair and FR-PLAYER-001#ac-resume-playback-after-restart.</remarks>
 /// <remarks>2026-11-25: Serve redacted in-memory diagnostics before workspace activation for FR-CONFIG-001#ac-repair and ac-logs.</remarks>
+/// <remarks>2026-11-29: Own opt-in socket and key lifetimes for FR-PEERSYNC-001#ac-discovery.</remarks>
 public sealed partial class DesktopStartup : IAsyncDisposable
 {
     private readonly SemaphoreSlim lane = new(1, 1);
@@ -38,12 +43,17 @@ public sealed partial class DesktopStartup : IAsyncDisposable
     private readonly Guid library;
     private readonly Guid origin;
     private readonly Func<LiteDbCatalogReader, IDesktopPlaybackOutput> openOutput;
-    private readonly Func<bool> isOffline;
+    private readonly Func<bool>? isOffline;
     private readonly DesktopHostBinding? host;
     private readonly IUiScheduler? presentationScheduler;
     private readonly bool pluginRecoveryMode;
     private readonly Func<ISystemPlaybackShortcutPlatform>? openShortcutPlatform;
     private readonly ILogFolderBrowser? logFolderBrowser;
+    private readonly bool indexStandaloneMusic;
+    private readonly string settingsPath;
+    private readonly DesktopBootstrapEnvironment storageEnvironment;
+    private readonly Func<string, CancellationToken, Task<bool>> openConfigurationFile;
+    private readonly IDirectPeerKeyVault directPeerKeyVault;
     private ActiveDesktop? active;
     private bool disposed;
 
@@ -51,7 +61,9 @@ public sealed partial class DesktopStartup : IAsyncDisposable
     public DesktopStartup(BootstrapSettings defaults, IEnumerable<string> sharedRoots, Guid libraryId, Guid originInstanceId,
         Func<LiteDbCatalogReader, IDesktopPlaybackOutput>? openOutput = null, Func<bool>? isOffline = null, DesktopHostBinding? host = null,
         IUiScheduler? presentationScheduler = null, bool pluginRecoveryMode = false,
-        Func<ISystemPlaybackShortcutPlatform>? openShortcutPlatform = null, ILogFolderBrowser? logFolderBrowser = null)
+        Func<ISystemPlaybackShortcutPlatform>? openShortcutPlatform = null, ILogFolderBrowser? logFolderBrowser = null,
+        bool indexStandaloneMusic = false, Func<string, CancellationToken, Task<bool>>? openConfigurationFile = null,
+        IDirectPeerKeyVault? directPeerKeyVault = null)
     {
         if (libraryId == Guid.Empty || originInstanceId == Guid.Empty)
             throw new ArgumentException("The workspace requires a library and an originating instance.");
@@ -62,9 +74,14 @@ public sealed partial class DesktopStartup : IAsyncDisposable
         this.pluginRecoveryMode = pluginRecoveryMode;
         this.openShortcutPlatform = openShortcutPlatform;
         this.logFolderBrowser = logFolderBrowser;
+        this.indexStandaloneMusic = indexStandaloneMusic && host is null;
+        settingsPath = defaults.SettingsPath;
+        this.openConfigurationFile = openConfigurationFile ?? OpenUsingShellAsync;
+        this.directPeerKeyVault = directPeerKeyVault ?? new OperatingSystemDirectPeerKeyVault();
         this.openOutput = openOutput ?? (catalog => new SoundFlowPlaybackOutput(catalog));
-        this.isOffline = isOffline ?? (() => host is null);
-        bootstrap = new(new JsonBootstrapFile(defaults), new DesktopBootstrapEnvironment(sharedRoots));
+        this.isOffline = isOffline;
+        storageEnvironment = new DesktopBootstrapEnvironment(sharedRoots);
+        bootstrap = new(new JsonBootstrapFile(defaults), storageEnvironment);
         recoveryDiagnostics = new(defaults with { RollingLog = null });
         recoveryLog = recoveryDiagnostics.CreateLogger("Desktop.Bootstrap");
         Bootstrap = bootstrap.Register(new RequestDispatcher.Builder())
@@ -86,6 +103,9 @@ public sealed partial class DesktopStartup : IAsyncDisposable
     /// <remarks>2026-11-25: Expose the completed handoff for FR-CONFIG-001#ac-repair.</remarks>
     public DesktopStartupState? ActiveWorkspace => Volatile.Read(ref active)?.State;
 
+    /// <summary>Gets the diagnostics logger owned by the current workspace or by setup.</summary>
+    internal ILogger FaultLogger => Volatile.Read(ref active)?.Diagnostics.CreateLogger("Desktop.Lifetime") ?? recoveryLog;
+
     /// <summary>Validates and activates the local workspace, then dispatches the playback startup intent once per activation.</summary>
     public async Task<Outcome<DesktopStartupState>> StartAsync(CancellationToken token)
     {
@@ -99,12 +119,13 @@ public sealed partial class DesktopStartup : IAsyncDisposable
                     return new Outcome<DesktopStartupState>.Success(current.State);
                 var attempt = Attempt();
                 var result = await Bootstrap.SendAsync(new RetryDesktopBootstrap(), attempt, token).ConfigureAwait(false);
+                var reload = result is Outcome<BootstrapState>.Success { Value.Status: BootstrapStatus.Ready };
                 if (result is Outcome<BootstrapState>.Success { Value.Status: BootstrapStatus.FirstRun, Value.Proposed: { } defaults })
                 {
                     attempt = Attempt();
                     result = await Bootstrap.SendAsync(new InitializeDesktop(defaults), attempt, token).ConfigureAwait(false);
                 }
-                return await CompleteStartupAsync(result, attempt, token).ConfigureAwait(false);
+                return await CompleteStartupAsync(result, attempt, reload, token).ConfigureAwait(false);
             }
             finally { lane.Release(); }
         }
@@ -155,8 +176,9 @@ public sealed partial class DesktopStartup : IAsyncDisposable
 
     /// <summary>Interprets configuration under the startup lane and opens at most one workspace.</summary>
     /// <remarks>2026-11-25: Share ready, repair and restart handling between both entry points for FR-CONFIG-001#ac-repair.</remarks>
+    /// <remarks>2026-11-26: Discard unsuccessful activation for FR-CONFIG-001#ac-repair so the next setup action can open the workspace.</remarks>
     private async Task<Outcome<DesktopStartupState>> CompleteStartupAsync(Outcome<BootstrapState> result, CommandContext context,
-        CancellationToken token)
+        bool reload, CancellationToken token)
     {
         if (result is not Outcome<BootstrapState>.Success { Value: var configured })
             return ForwardFailure<BootstrapState, DesktopStartupState>(result);
@@ -167,15 +189,37 @@ public sealed partial class DesktopStartup : IAsyncDisposable
         }
         if (active is not null || configured is not { Status: BootstrapStatus.Ready, Effective: { } settings })
             return new Outcome<DesktopStartupState>.Success(new(configured));
-        return await ActivateAsync(configured, settings, token).ConfigureAwait(false);
+        try
+        {
+            return await ActivateAsync(configured, settings, context.Request.CorrelationId, reload, token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            return new Outcome<DesktopStartupState>.Cancelled();
+        }
+        catch (Exception error) when (DesktopFaults.IsRecoverable(error))
+        {
+            DesktopFaults.Report(recoveryLog, DesktopFaults.Startup, error, context.Request.CorrelationId);
+            return new Outcome<DesktopStartupState>.DependencyFailure("desktop-activation-failed", true);
+        }
+        finally
+        {
+            if (active is null)
+                await bootstrap.ClearActivationAsync().ConfigureAwait(false);
+        }
     }
 
-    private async Task<Outcome<DesktopStartupState>> ActivateAsync(BootstrapState startup, BootstrapSettings settings, CancellationToken token)
+    /// <summary>Starts one desktop workspace from the verified local configuration.</summary>
+    /// <remarks>2026-11-27: Start from the cache and follow the registered feed outcome for FR-LIBRARY-001#ac-offline.</remarks>
+    private async Task<Outcome<DesktopStartupState>> ActivateAsync(BootstrapState startup, BootstrapSettings settings,
+        Guid correlationId, bool reload, CancellationToken token)
     {
         LiteDbDesktopPlaylistStore store;
-        try { store = LiteDbDesktopPlaylistStore.Open(settings.DatabasePath, allowCreate: false); }
+        // 2026-11-30: Standalone startup owns listener commits for FR-PEERSYNC-001#ac-committed-records.
+        try { store = LiteDbDesktopPlaylistStore.Open(settings.DatabasePath, allowCreate: false, standalone: host is null); }
         catch (Exception exception) when (exception is LiteException or IOException or UnauthorizedAccessException)
         {
+            DesktopFaults.Report(recoveryLog, DesktopFaults.Startup, exception, correlationId);
             return new Outcome<DesktopStartupState>.DependencyFailure("desktop-database-unavailable", true);
         }
 
@@ -186,12 +230,18 @@ public sealed partial class DesktopStartup : IAsyncDisposable
         DesktopPresentation? presentation = null;
         DesktopPluginMonitor? plugins = null;
         ShortcutHandlers? shortcuts = null;
+        DirectPeerWorkspaceHandlers? directPeers = null;
+        var catalogOnline = 0;
         try
         {
             token.ThrowIfCancellationRequested();
             var batchScope = new LibraryBatchScope(library, origin);
-            var catalog = new LiteDbCatalogReader(store, library, settings.MusicRoot, isOffline, batchScope: batchScope);
+            var catalog = new LiteDbCatalogReader(store, library, settings.MusicRoot,
+                isOffline ?? (() => Volatile.Read(ref catalogOnline) == 0), batchScope: batchScope);
             diagnostics = new DiagnosticsLoggerProvider(settings, browser: logFolderBrowser);
+            if (indexStandaloneMusic)
+                await StandaloneMusicIndex.RefreshAsync(store, batchScope, settings.MusicRoot,
+                    diagnostics.CreateLogger("Desktop.LocalMusicIndex"), token).ConfigureAwait(false);
             audio = openOutput(catalog);
             var capabilities = PlaybackCapabilities.Transport | PlaybackCapabilities.Seek;
             if (audio is IPlaybackMixTarget)
@@ -211,62 +261,119 @@ public sealed partial class DesktopStartup : IAsyncDisposable
             var pluginPackages = new LocalPluginPackages(settings.SettingsPath);
             plugins = new(pluginPackages, pluginRecoveryMode, diagnostics.CreateLogger("Desktop.Plugins"));
             new PluginRegistryHandlers(store, pluginPackages, plugins.Supervisor).Register(routes);
-            var (queue, preferences, playlists) = RegisterLibrary(routes, store, catalog, batchScope);
+            var (queue, preferences, playlists) = RegisterLibrary(routes, store, catalog, batchScope, settings,
+                progress => presentation?.HostLibrary.ReceiveImportProgressAsync(progress) ?? Task.CompletedTask);
             // 2026-11-25: Bind local Settings commands and opt-in platform lifetime for FR-SETTINGS-001#ac-shortcuts.
             var shortcutPlatform = openShortcutPlatform?.Invoke() ?? CreateShortcutPlatform();
             shortcuts = new(store, shortcutPlatform);
             shortcuts.Register(routes);
             var media = RegisterMediaSync(routes);
+            var directPlayback = new DirectCatalogPlayback(store, catalog, settings.MusicRoot);
+            directPeers = await RegisterDirectPeersAsync(routes, store, directPlayback, diagnostics.CreateLogger("Desktop.DirectPeers"), token).ConfigureAwait(false);
             var shell = new ShellState(Guid.NewGuid(), 0, new(Workspace.Library), PresentationMode.Normal, PresentationMode.Normal,
                 playback.SessionId, []);
             if (presentationScheduler is not null && media is not null)
                 arrivals = new AndroidArrivalMonitor(media, origin);
             new ShellHandlers(shell, arrivals).Register(routes);
             // 2026-11-25: Select a validated local runtime for FR-CLI-001#ac-switch.
+            DirectPeerCatalogDispatcher directCatalogs = null!;
             session = new PlaybackSessionHandlers(playback, DeckId.A, audio, queuePlaylists: queue,
                 historyScope: new LibraryRecordScope(library, origin), restartPreference: preferences, fadePreference: preferences,
-                cli: new(cliProfiles, profile => new CliPlaybackOutput(profile, catalog.ResolveTrackAsync)));
+                cli: new(cliProfiles, profile => new CliPlaybackOutput(profile, catalog.ResolveTrackAsync)),
+                sharedQueuePlaylists: target => directCatalogs.QueueFor(target), sharedPlayback: directPlayback);
             IRequestDispatcher dispatcher = null!;
             // 2026-11-25: Route approved plugin actions through the same dispatcher for FR-PLUGINS-001#ac-visualize.
             new PluginActionHandlers(plugins.Supervisor, playback.SessionId, () => dispatcher).Register(routes);
             var visualization = new VisualizationSession(playback.SessionId, audio as IPlaybackVisualizationSource,
                 session.ReadVisualizationContext, plugins.Supervisor);
             visualization.Register(routes);
-            dispatcher = session.Register(routes).Build(typeof(GetPlaybackState), typeof(InitializePlayback),
-                typeof(GetDiagnostics), typeof(OpenLogFolder),
-                typeof(SavePlaybackForRestart), typeof(BrowseCatalog), typeof(GetPreference), typeof(GetPreferenceCategory),
+            var primary = session.Register(routes).Build(typeof(GetPlaybackState), typeof(InitializePlayback),
+                typeof(GetDiagnostics), typeof(OpenLogFolder), typeof(GetMediaSyncState),
+                typeof(GetDirectPeerState), typeof(SetPeerDiscoveryEnabled), typeof(CreateDirectPeerProposal),
+                typeof(DecideDirectPeerProposal), typeof(RevokeDirectPeerAgreement), typeof(StartDirectPeerSync), typeof(GetDirectPeerCatalogPage),
+                typeof(GetDirectPeerConflicts), typeof(ResolveDirectPeerConflict),
+                typeof(ApproveDirectPeerReceivingRoot), typeof(GetDirectPeerReceivingRoots), typeof(GetDirectPeerAudioTrack), typeof(RequestDirectPeerAudio),
+                typeof(SavePlaybackForRestart), typeof(BrowseCatalog), typeof(GetTrackRating), typeof(SetTrackRating),
+                typeof(GetPreference), typeof(GetPreferenceCategory), typeof(SetLocalOverride),
                 typeof(GetPreferenceResetPlan), typeof(ResetLocalPreferences), typeof(GetLibraryBatchReview),
-                typeof(SavePlaylist), typeof(EditQueue), typeof(ResumeReplication), typeof(RefreshReplication), typeof(AdvancePlayback),
+                // 2026-11-26: Require queue row playback for FR-PLAYER-001#ac-transport in every desktop mode.
+                typeof(SavePlaylist), typeof(EditQueue), typeof(PlayQueueEntry), typeof(ResumeReplication), typeof(RefreshReplication), typeof(AdvancePlayback),
                 typeof(GetRegisteredInstances), typeof(RegisterInstance), typeof(RevokeInstance),
                 typeof(GetHostLibraryState), typeof(GetHostLibraryConfiguration), typeof(InitializeHostLibrary), typeof(SaveHostLibraryConfiguration),
-                typeof(GetCliProfile), typeof(ValidateCliProfile), typeof(SaveCliProfile), typeof(GetPlaybackStrategyProposal),
+                typeof(GetCliProfile), typeof(ListCliProfiles), typeof(ValidateCliProfile), typeof(SaveCliProfile), typeof(GetPlaybackStrategyProposal),
                 typeof(ChangePlaybackStrategy), typeof(GetPluginState), typeof(InstallPluginPackage), typeof(SetPluginTrust),
                 typeof(SetPluginEnabled), typeof(RemovePlugin), typeof(RestartPluginWorker), typeof(InvokePluginAction),
-                typeof(GetPluginPanel), typeof(SubmitPluginPanel), typeof(GetVisualization), typeof(SelectVisualization),
+                typeof(GetPluginPanel), typeof(SubmitPluginPanel), typeof(GetVisualization), typeof(GetVisualizationPreview), typeof(SelectVisualization),
                 typeof(GetShortcutBindings), typeof(ResolveContextualShortcut), typeof(AssignShortcut),
                 typeof(ResetShortcuts), typeof(SetGlobalPlaybackShortcuts));
+            // 2026-11-30: Route explicit library selections for FR-PEERSYNC-001#ac-committed-records.
+            directCatalogs = new DirectPeerCatalogDispatcher(primary, store, origin, settings.MusicRoot);
+            dispatcher = directCatalogs;
             var initialized = await dispatcher.SendAsync(new InitializePlayback(playback.SessionId), Attempt(), token).ConfigureAwait(false);
             if (initialized is Outcome<PlaybackState>.Cancelled)
                 return new Outcome<DesktopStartupState>.Cancelled();
+            // 2026-11-30: Recover interrupted shared playlist publications for FR-RECORDS-001#ac-offline.
+            await directCatalogs.ReplayPendingPlaylistSavesAsync(playback.SessionId, new(correlationId, origin), async request =>
+            {
+                var recovered = await session.ReplayQueuePlaylistSavesAsync(playback.SessionId, request, token).ConfigureAwait(false);
+                if (recovered is Outcome<PlaybackState>.Success)
+                    initialized = recovered;
+            }, token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            // 2026-11-30: Recover local playlist intents through their normal owners for FR-RECORDS-001#ac-offline.
+            if (host is null && initialized is Outcome<PlaybackState>.Success)
+            {
+                var request = new RequestContext(correlationId, origin);
+                await playlists.ReplayPendingSavesAsync(request, token).ConfigureAwait(false);
+                var recovered = await session.ReplayQueuePlaylistSavesAsync(playback.SessionId, request, token).ConfigureAwait(false);
+                if (recovered is Outcome<PlaybackState>.Success)
+                    initialized = recovered;
+                token.ThrowIfCancellationRequested();
+            }
             if (presentationScheduler is { } scheduler)
             {
                 var initial = (initialized as Outcome<PlaybackState>.Success)?.Value;
-                presentation = await DesktopPresentation.StartAsync(new(dispatcher, scheduler, origin), shell, arrivals, initial, library, origin, token,
-                    session).ConfigureAwait(false);
+                // 2026-11-27: Pass only an OS selection handle to the SCR43 registration surface for FR-RECORDS-001#ac-register.
+                var registry = host is null ? null : new RegistryConnection(host.Endpoint, (host.Credentials as OperatingSystemDesktopHostCredentials)?.SelectionToken);
+                presentation = await DesktopPresentation.StartAsync(new(dispatcher, scheduler, origin, diagnostics.CreateLogger("Desktop.Presentation")),
+                    shell, arrivals, initial, library, origin, token,
+                    session, hasMediaHost: media is not null, registry: registry).ConfigureAwait(false);
                 arrivals = null;
+                // 2026-11-27: Resolve the accepted layout before publishing the configured workspace for FR-SETTINGS-001#ac-ui-whitespace.
+                Task loadWhitespace = Task.CompletedTask;
+                var settingsModel = presentation.Settings;
+                await scheduler.PostAsync(() => loadWhitespace = settingsModel.RefreshPreferenceCommand.ExecuteAsync(AppearancePreferences.Whitespace),
+                    token).ConfigureAwait(false);
+                await loadWhitespace.ConfigureAwait(false);
+                token.ThrowIfCancellationRequested();
+                if (settingsModel.EffectiveWhitespace is null)
+                    return new Outcome<DesktopStartupState>.DependencyFailure("desktop-appearance-unavailable", true);
             }
             var state = new DesktopStartupState(startup, dispatcher, playback.SessionId, initialized, presentation, pluginPackages);
-            var pump = audio is IPlaybackMixTarget ? new DesktopPlaybackPump(dispatcher, playback.SessionId, origin, presentation?.Player) : null;
-            var replica = host is null ? null : new DesktopReplicaRefresh(dispatcher, library, origin, presentation?.Replica, ReplayPlaylistsAsync);
+            var pump = audio is IPlaybackMixTarget ? new DesktopPlaybackPump(dispatcher, playback.SessionId, origin, presentation?.Player,
+                diagnostics.CreateLogger("Desktop.Playback")) : null;
+            var replica = host is null ? null : new DesktopReplicaRefresh(dispatcher, library, origin, presentation?.Replica, ReplayPlaylistsAsync,
+                ObserveCatalogRefreshAsync, diagnostics.CreateLogger("Desktop.Replication"));
             var shortcutDispatch = shortcutPlatform is null ? null :
                 new DesktopSystemShortcutDispatch(shortcutPlatform, shortcuts, dispatcher, playback.SessionId, origin,
-                    presentation?.Player, presentation?.Shortcuts);
-            active = new(state, dispatcher, playback.SessionId, store, diagnostics, audio, session, pump, replica, plugins, shortcuts, shortcutDispatch);
+                    presentation?.Player, presentation?.Shortcuts, diagnostics.CreateLogger("Desktop.Shortcuts"));
+            active = new(state, dispatcher, playback.SessionId, store, diagnostics, audio, session, pump, replica, plugins, shortcuts, shortcutDispatch, directPeers);
+            RecordStartupEvents(diagnostics, correlationId, reload);
             pump?.Start();
             replica?.Start();
             shortcutDispatch?.Start();
-            plugins.Start(dispatcher, origin, playback.SessionId, visualization, presentation?.Extensions);
+            // 2026-11-27: Connect the SCR12 waveform to live telemetry for FR-PLUGINS-001#ac-visualize.
+            plugins.Start(dispatcher, origin, playback.SessionId, visualization, presentation?.Extensions, presentation?.Player);
             return new Outcome<DesktopStartupState>.Success(state);
+
+            // 2026-11-27: Share the feed status between BrowseCatalog and the live Library for FR-LIBRARY-001#ac-offline.
+            Task ObserveCatalogRefreshAsync(bool online)
+            {
+                var next = online ? 1 : 0;
+                return isOffline is null && Interlocked.Exchange(ref catalogOnline, next) != next && presentation is { } models
+                    ? models.Library.ReceiveCatalogConnectivityAsync(online)
+                    : Task.CompletedTask;
+            }
 
             // 2026-11-25: Resume named and queue outboxes through their existing owners for FR-RECORDS-001#ac-offline.
             async Task ReplayPlaylistsAsync(RequestContext request, CancellationToken ct)
@@ -282,11 +389,27 @@ public sealed partial class DesktopStartup : IAsyncDisposable
             if (active is null)
             {
                 try { arrivals?.Dispose(); }
-                finally { await ReleaseAsync(store, diagnostics, audio, session, presentation, plugins, shortcuts).ConfigureAwait(false); }
+                finally { await ReleaseAsync(store, diagnostics, audio, session, presentation, plugins, shortcuts, directPeers).ConfigureAwait(false); }
             }
         }
     }
 
+    /// <summary>Records accepted settings and cache milestones under the startup attempt's correlation ID.</summary>
+    /// <remarks>2026-11-26: Show the STB01 and STB11 readback without logging configuration values for FR-CONFIG-001#ac-logs.</remarks>
+    private static void RecordStartupEvents(DiagnosticsLoggerProvider diagnostics, Guid correlationId, bool reload)
+    {
+        var desktop = diagnostics.CreateLogger("Desktop");
+        using var scope = desktop.BeginScope(new DiagnosticScope(correlationId));
+        if (reload)
+            desktop.LogInformation(new EventId(DesktopDiagnosticEvents.SettingsReloaded, "SettingsReloaded"), "Desktop settings reloaded.");
+        else
+            desktop.LogInformation(new EventId(DesktopDiagnosticEvents.SettingsResolved, "SettingsResolved"), "Desktop settings resolved.");
+        diagnostics.CreateLogger("Catalog").LogInformation(new EventId(DesktopDiagnosticEvents.CatalogOpened, "CatalogOpened"),
+            "Local catalog opened.");
+    }
+
+    /// <summary>Checkpoints playback and releases the configured workspace when appropriate.</summary>
+    /// <remarks>2026-11-26: Clear released activation for FR-CONFIG-001#ac-repair so a subsequent start reads the latest settings.</remarks>
     private async Task<Outcome<PlaybackState?>> StopCoreAsync(CancellationToken token, bool releaseOnFailure)
     {
         if (active is not { } current)
@@ -314,8 +437,9 @@ public sealed partial class DesktopStartup : IAsyncDisposable
             if (release)
             {
                 active = null;
+                await bootstrap.ClearActivationAsync().ConfigureAwait(false);
                 await ReleaseAsync(current.Store, current.Diagnostics, current.Audio, current.Playback, current.State.Presentation, current.Plugins,
-                    current.Shortcuts)
+                    current.Shortcuts, current.DirectPeers)
                     .ConfigureAwait(false);
             }
             else
@@ -340,14 +464,15 @@ public sealed partial class DesktopStartup : IAsyncDisposable
 
     private static async ValueTask ReleaseAsync(LiteDbDesktopPlaylistStore store, DiagnosticsLoggerProvider? diagnostics,
         IDesktopPlaybackOutput? audio, PlaybackSessionHandlers? playback, DesktopPresentation? presentation, DesktopPluginMonitor? plugins,
-        ShortcutHandlers? shortcuts)
+        ShortcutHandlers? shortcuts, DirectPeerWorkspaceHandlers? directPeers)
     {
         try
         {
             try
             {
                 await Task.WhenAll(plugins?.DisposeAsync().AsTask() ?? Task.CompletedTask,
-                    shortcuts?.DisposeAsync().AsTask() ?? Task.CompletedTask).ConfigureAwait(false);
+                    shortcuts?.DisposeAsync().AsTask() ?? Task.CompletedTask,
+                    directPeers?.DisposeAsync().AsTask() ?? Task.CompletedTask).ConfigureAwait(false);
             }
             finally
             {
@@ -381,5 +506,6 @@ public sealed partial class DesktopStartup : IAsyncDisposable
 
     private sealed record ActiveDesktop(DesktopStartupState State, IRequestDispatcher Dispatcher, Guid SessionId,
         LiteDbDesktopPlaylistStore Store, DiagnosticsLoggerProvider Diagnostics, IDesktopPlaybackOutput Audio, PlaybackSessionHandlers Playback, DesktopPlaybackPump? Pump,
-        DesktopReplicaRefresh? Replica, DesktopPluginMonitor Plugins, ShortcutHandlers Shortcuts, DesktopSystemShortcutDispatch? ShortcutDispatch);
+        DesktopReplicaRefresh? Replica, DesktopPluginMonitor Plugins, ShortcutHandlers Shortcuts, DesktopSystemShortcutDispatch? ShortcutDispatch,
+        DirectPeerWorkspaceHandlers DirectPeers);
 }

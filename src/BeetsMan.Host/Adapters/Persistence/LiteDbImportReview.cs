@@ -136,13 +136,33 @@ public sealed partial class LiteDbHostPlaylistStore : IImportReviewStore
 
     private static ImportJobPhase ReadImportPhase(BsonDocument job) => Enum.Parse<ImportJobPhase>(job["Status"].AsString);
 
+    /// <summary>Reads the approved job state and any details recorded by catalog publication.</summary>
+    /// <remarks>2026-11-27: Supply the same import result to SCR38 job inspection for FR-BEETS-001#ac-import.</remarks>
     private static ImportJobSnapshot ProjectImportJob(BsonDocument job)
     {
         var phase = ReadImportPhase(job);
         return new ImportJobSnapshot(job["_id"].AsGuid, job["LibraryId"].AsGuid, job["Revision"].AsInt64, phase,
             job["PublishedRevision"].IsNumber ? job["PublishedRevision"].AsInt64 : null,
             Text(job, "FailureCode"), job["Retryable"].IsBoolean && job["Retryable"].AsBoolean,
-            phase == ImportJobPhase.ReviewRequired ? ReadStored<StoredImportReview>(job["Review"]).Snapshot : null);
+            phase == ImportJobPhase.ReviewRequired ? ReadStored<StoredImportReview>(job["Review"]).Snapshot : null)
+        {
+            Publication = ReadImportPublication(job, phase)
+        };
+    }
+
+    /// <summary>Combines committed import facts with the corresponding persisted decision.</summary>
+    /// <remarks>2026-11-27: Older job rows can omit the result under FR-BEETS-001#ac-import. Keep native match identifiers private.</remarks>
+    private static ImportPublication? ReadImportPublication(BsonDocument job, ImportJobPhase phase)
+    {
+        if (phase != ImportJobPhase.Published || Text(job, "Kind") != "GuidedImport" ||
+            !job["ApprovedChoice"].IsDocument || !job["ImportPublication"].IsDocument)
+            return null;
+        var publication = job["ImportPublication"].AsDocument;
+        var title = Text(publication, "AlbumTitle");
+        var count = publication["TrackCount"];
+        return !string.IsNullOrWhiteSpace(title) && count.IsInt32 && count.AsInt32 > 0 &&
+            Enum.TryParse<ImportChoiceKind>(Text(job["ApprovedChoice"].AsDocument, "Decision"), out var choice) &&
+            choice is ImportChoiceKind.UseMatch or ImportChoiceKind.KeepTags ? new(title, count.AsInt32, choice) : null;
     }
 
     /// <summary>Stores public match projections with their private provider identifiers.</summary>

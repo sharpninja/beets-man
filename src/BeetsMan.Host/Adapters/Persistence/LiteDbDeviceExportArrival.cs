@@ -32,6 +32,7 @@ public sealed partial class LiteDbHostPlaylistStore
         }, token);
 
     /// <inheritdoc />
+    /// <remarks>2026-11-26: Record the time and count only on successful verification for FR-FILESYNC-001#ac-safety.</remarks>
     public Task<HostOutcome<bool>> RecordReceiverAsync(DeviceExportReceiverLease work, ImmutableArray<DeviceExportTransferItem> items,
         DeviceExportReceiverProgress? progress, string? failureCode, bool blocked, DateTimeOffset now, CancellationToken token) => ExecuteAsync<bool>(_ =>
     {
@@ -55,6 +56,17 @@ public sealed partial class LiteDbHostPlaylistStore
         {
             row["BytesVerified"] = evidence.BytesVerified;
             row["TotalBytes"] = evidence.TotalBytes;
+            row["LastVerifiedUtcTicks"] = utc.Ticks;
+            if (evidence.FilesVerified is { } verified && evidence.TotalFiles is { } total)
+            {
+                row["FilesVerified"] = verified;
+                row["TotalFiles"] = total;
+            }
+            else
+            {
+                row.Remove("FilesVerified");
+                row.Remove("TotalFiles");
+            }
         }
         var due = state == DeviceExportScanState.AwaitingReceiver ? utc.AddSeconds(10) : utc;
         UpdateScan(table, row, state, failureCode, due);

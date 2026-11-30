@@ -16,6 +16,7 @@ internal static class MediaMirrorEndpoints
         routes.MapGet(MediaMirrorRoutes.ReadPattern, ReadAsync);
         routes.MapPost(MediaMirrorRoutes.ControlPattern, ControlAsync);
         routes.MapPost(MediaMirrorRoutes.PairPattern, PairAsync);
+        routes.MapPost(MediaMirrorRoutes.PairCandidatePattern, FindPairingCandidateAsync);
     }
 
     private static async Task<IResult> ReadAsync(Guid libraryId, HttpContext context, IHostAccessTokenVerifier verifier,
@@ -35,4 +36,10 @@ internal static class MediaMirrorEndpoints
     private static Task<IResult> PairAsync(Guid libraryId, HttpContext context, IHostAccessTokenVerifier verifier,
         HostPcMirrors mirrors, CancellationToken token) => HostLibraryMutation.RunAsync<MediaPairingRequest, MediaPairingResponse>(
         libraryId, context, verifier, mirrors.PairAsync, "media-pairing", token);
+
+    /// <summary>Returns review fields for one authorized native ID from a JSON request.</summary>
+    /// <remarks>2026-11-26: Expose the SCR51 lookup for FR-FILESYNC-001#ac-mirror and ac-layouts.</remarks>
+    private static Task<IResult> FindPairingCandidateAsync(Guid libraryId, HttpContext context, IHostAccessTokenVerifier verifier,
+        HostPcMirrors mirrors, CancellationToken token) => HostLibraryMutation.RunAsync<MediaPairingCandidateRequest, MediaPairingCandidateResponse>(
+        libraryId, context, verifier, mirrors.FindPairingCandidateAsync, "media-pairing-candidate", token, "pairing-peer-unavailable");
 }

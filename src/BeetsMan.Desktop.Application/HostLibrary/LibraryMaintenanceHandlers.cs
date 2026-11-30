@@ -114,7 +114,10 @@ public sealed class LibraryMaintenanceHandlers(LibraryBatchScope scope, ILibrary
             plan.Moves.All(move => !sources.Contains(move.Destination));
     }
 
+    /// <summary>Checks the removal mode, exact paths, and share IDs against their approved scope.</summary>
+    /// <remarks>2026-11-27: Require share matches to identify only selected tracks for FR-BEETS-001#ac-edit and FR-FILESYNC-001#ac-safety.</remarks>
     private bool ValidRemoval(RemovalPlan plan) => plan.PlanId != Guid.Empty && plan.LibraryId == scope.LibraryId && ValidSelection(plan.TrackIds) &&
+        (plan.ShareMembership is null || plan.ShareMembership.MatchesSelection(plan.TrackIds)) &&
         !plan.AudioPaths.IsDefault && (plan.Mode == RemovalMode.CatalogOnly ? plan.AudioPaths.IsEmpty :
             plan.Mode == RemovalMode.CatalogAndAudio && plan.AudioPaths.Length == plan.TrackIds.Length && plan.AudioPaths.All(IsRelative));
 

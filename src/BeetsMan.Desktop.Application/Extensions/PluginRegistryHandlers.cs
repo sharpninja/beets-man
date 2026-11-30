@@ -78,10 +78,13 @@ public sealed partial class PluginRegistryHandlers(IPluginRegistryStore store, I
     }
 
     /// <inheritdoc />
+    /// <remarks>2026-11-26: Reject a stale review before granting local trust for FR-PLUGINS-001#ac-manage.</remarks>
     public Task<Outcome<PluginState>> HandleAsync(SetPluginTrust command, CommandContext context, CancellationToken token) =>
         !Enum.IsDefined(command.Trust) ? Task.FromResult(Invalid<PluginState>("invalid-plugin-trust")) :
         EditVersionAsync(command.PluginId, command.Version, (current, item) =>
         {
+            if (command.ExpectedArchiveSha256 is { } expected && item.Package.ArchiveSha256 != expected)
+                return new Outcome<PluginRegistrySnapshot>.Conflict("plugin-trust-archive-changed", current.Revision);
             if (command.Trust == PluginTrust.Local && !item.Package.Compatible)
                 return Invalid<PluginRegistrySnapshot>("plugin-protocol-incompatible");
             if (item.Trust == command.Trust)
@@ -137,6 +140,8 @@ public sealed partial class PluginRegistryHandlers(IPluginRegistryStore store, I
         return Project(result);
     }
 
+    /// <summary>Projects the registry's verified archive even when a worker is stopped.</summary>
+    /// <remarks>2026-11-26: Preserve SCR23 review data for FR-PLUGINS-001#ac-manage.</remarks>
     private Outcome<PluginState> Project(Outcome<PluginRegistrySnapshot> outcome, string? id = null, string? version = null)
     {
         if (outcome is not Outcome<PluginRegistrySnapshot>.Success success)
@@ -148,7 +153,7 @@ public sealed partial class PluginRegistryHandlers(IPluginRegistryStore store, I
                     (version is null || item.Package.Version == version)).OrderBy(item => item.Package.PluginId, StringComparer.Ordinal)
                 .ThenBy(item => item.Package.Version, StringComparer.Ordinal)
                 .Select(item => new PluginInfo(item.Package.PluginId, item.Package.Version, item.Trust, item.Enabled, PluginWorkerStatus.Stopped,
-                    [], Compatible: item.Package.Compatible))]));
+                    [], Compatible: item.Package.Compatible) { VerifiedPackage = item.Package })]));
     }
 
     private static bool SameVersion(InstalledPluginPackage item, string id, string version) => item.Package.PluginId == id && item.Package.Version == version;

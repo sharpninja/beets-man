@@ -22,6 +22,7 @@ public sealed partial class PlaylistHttpsIntegrationTests
 {
     /// <summary>Runs the desktop's import commands across the actual HTTPS intake and recovers a lost acceptance reply.</summary>
     /// <remarks>2026-11-24: Bind FR-BEETS-001#ac-import, ac-recover and FR-DISPATCH-001#ac-responsive to the desktop and host.</remarks>
+    /// <remarks>2026-11-26: Verify SCR36 observes only confirmed receipts and does not recount copies on retry for FR-BEETS-001#ac-import.</remarks>
     [Fact]
     public async Task DesktopUploadRetainsTheSelectionAndRecoversTheAcceptedJobWithoutRecopying()
     {
@@ -48,7 +49,12 @@ public sealed partial class PlaylistHttpsIntegrationTests
         using var wire = new ImportIntakeTransport(CreateClientHandler(certificate));
         using var http = new HttpClient(wire);
         var picker = new ImportFilePicker { Files = [first, second] };
-        var gateway = new HttpImportIntakeHost(http, address, library, new TokenProvider(library, instance, secret));
+        var progress = new List<ImportCopyProgress>();
+        var gateway = new HttpImportIntakeHost(http, address, library, new TokenProvider(library, instance, secret), received =>
+        {
+            progress.Add(received);
+            return Task.CompletedTask;
+        });
         var window = Guid.NewGuid();
         var shellState = new ShellState(window, 1, new(Workspace.HostLibrary), PresentationMode.Normal, PresentationMode.Normal, Guid.NewGuid(), []);
         var routes = new RequestDispatcher.Builder().RegisterQuery<GetHostLibraryState, HostLibraryState>(new AvailableImportLibrary(library));
@@ -61,6 +67,7 @@ public sealed partial class PlaylistHttpsIntegrationTests
         await viewModel.OpenLibraryCommand.ExecuteAsync(null);
         await viewModel.PickSourcesCommand.ExecuteAsync(null);
         var selection = Assert.IsType<ImportSourceSelection>(viewModel.SourceSelection);
+        Assert.Equal([9L, 9L], selection.Sizes);
         Assert.Equal(viewModel.Scope.OwnerId, picker.Owner);
         picker.Files = [];
         await viewModel.PickSourcesCommand.ExecuteAsync(null);
@@ -94,6 +101,7 @@ public sealed partial class PlaylistHttpsIntegrationTests
         Assert.Equal(selection.Names, manifest.Files.Select(file => file.Name).ToImmutableArray());
         var sameOperation = starts.Length == 2 && starts[0] == starts[1] && starts[0].OperationId == manifest.UploadId &&
             starts[0].UploadId == manifest.UploadId && starts[0].OriginInstanceId == instance;
+        Assert.Equal([new ImportCopyProgress(library, manifest.UploadId, 1, 2), new ImportCopyProgress(library, manifest.UploadId, 2, 2)], progress);
 
         picker.Files = [changed];
         await viewModel.PickSourcesCommand.ExecuteAsync(null);
@@ -102,6 +110,7 @@ public sealed partial class PlaylistHttpsIntegrationTests
         var changedRejected = viewModel.Failure is { Kind: PresentationFailureKind.Invalid } failure &&
             failure.Issues.Any(issue => issue.Code == "import-copy-mismatch") &&
             wire.Calls.ToArray().Skip(calls.Length).SequenceEqual(["manifest", "part:0"]);
+        Assert.Equal(2, progress.Count);
 
         DesktopImportAssertions.Verify(new([.. selection.Names], calls, cancelled, foreign, retained, released, sameOperation,
             changedRejected, await File.ReadAllTextAsync(first, Token) == "fixture A" && await File.ReadAllTextAsync(second, Token) == "fixture B",

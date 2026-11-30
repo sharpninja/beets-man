@@ -41,7 +41,7 @@ public interface ILibraryBatchRepository
     ImmutableArray<Guid> ImportCopyClaims(LibraryBatchScope scope);
     void ReleaseImportCopies(LibraryBatchScope scope, Guid operationId);
     /// <summary>Binds the final published version to its existing named playlist draft, preserving newer draft text and entries.</summary>
-    void BindPublishedDraft(LibraryBatchChange.Playlist staged, PlaylistVersion published);
+    void BindPublishedDraft(LibraryBatchScope scope, LibraryBatchChange.Playlist staged, PlaylistVersion published);
 }
 
 /// <summary>Owns verified import copies under the originating desktop's private staging root.</summary>

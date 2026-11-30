@@ -28,14 +28,14 @@ public interface IPlaylistPublicationHost
 /// <remarks>2026-11-24: Route named playlist saves through FR-LIBRARY-002#ac-batch-local and ac-batch-revert.</remarks>
 public sealed class PlaylistWorkspaceHandlers(IPlaylistDraftReader reader, IWriteUnitOfWork<IPlaylistDraftWriteRepositories> writes,
     IPublishedPlaylistReader catalog, IPlaylistPublicationHost host, Guid localOrigin, LibraryBatchHandlers? batches = null) :
-    IQueryHandler<GetPlaylistDraft, PlaylistDraft>, ICommandHandler<CreatePlaylistDraft, PlaylistDraft>,
+    IQueryHandler<GetPlaylistDraft, PlaylistDraft>, IQueryHandler<GetPublishedPlaylist, PublishedPlaylist>, ICommandHandler<CreatePlaylistDraft, PlaylistDraft>,
     ICommandHandler<EditPlaylistDraft, PlaylistDraft>, ICommandHandler<SavePlaylist, PlaylistSavedReceipt>
 {
     private readonly ConcurrentDictionary<Guid, SemaphoreSlim> publishingByDraft = new();
 
     /// <summary>Registers the query and all mutations for the playlist workspace.</summary>
     public RequestDispatcher.Builder Register(RequestDispatcher.Builder builder) => builder
-        .RegisterQuery<GetPlaylistDraft, PlaylistDraft>(this).RegisterCommand<CreatePlaylistDraft, PlaylistDraft>(this)
+        .RegisterQuery<GetPlaylistDraft, PlaylistDraft>(this).RegisterQuery<GetPublishedPlaylist, PublishedPlaylist>(this).RegisterCommand<CreatePlaylistDraft, PlaylistDraft>(this)
         .RegisterCommand<EditPlaylistDraft, PlaylistDraft>(this).RegisterCommand<SavePlaylist, PlaylistSavedReceipt>(this);
 
     /// <inheritdoc />
@@ -46,6 +46,11 @@ public sealed class PlaylistWorkspaceHandlers(IPlaylistDraftReader reader, IWrit
             ? found.Value is { } draft ? new Outcome<PlaylistDraft>.Success(draft) : Invalid<PlaylistDraft>("playlist-draft-not-found")
             : CopyFailure<PlaylistDraft?, PlaylistDraft>(result);
     }
+
+    /// <inheritdoc />
+    /// <remarks>2026-11-30: Use the selected catalog's current playlist revision for FR-PEERSYNC-001#ac-committed-records.</remarks>
+    public Task<Outcome<PublishedPlaylist>> HandleAsync(GetPublishedPlaylist query, RequestContext context, CancellationToken token) =>
+        query.PlaylistId == Guid.Empty ? Task.FromResult(Invalid<PublishedPlaylist>("playlist-not-found")) : catalog.ReadAsync(query.PlaylistId, token);
 
     /// <inheritdoc />
     public async Task<Outcome<PlaylistDraft>> HandleAsync(CreatePlaylistDraft command, CommandContext context, CancellationToken token)
@@ -208,6 +213,8 @@ public sealed class PlaylistWorkspaceHandlers(IPlaylistDraftReader reader, IWrit
             return new Outcome<PlaylistSavedReceipt>.Success(committed);
         if (pending.Status == PendingPlaylistSaveStatus.Conflicted)
             return new Outcome<PlaylistSavedReceipt>.Conflict(pending.ConflictCode ?? "stale-saved-playlist", pending.ActualHostRevision);
+        if (pending.Status == PendingPlaylistSaveStatus.Resolved)
+            return new Outcome<PlaylistSavedReceipt>.Conflict("playlist-conflict-already-resolved", pending.ActualHostRevision);
         if (pending.Status == PendingPlaylistSaveStatus.Rejected)
             return new Outcome<PlaylistSavedReceipt>.Invalid(pending.Issues);
 
@@ -219,7 +226,7 @@ public sealed class PlaylistWorkspaceHandlers(IPlaylistDraftReader reader, IWrit
                 if (receipt.DraftId != pending.DraftId || receipt.PlaylistId == Guid.Empty ||
                     pending.BasePlaylist is { } backing && (backing.PlaylistId != receipt.PlaylistId || receipt.Revision <= backing.Revision))
                     return new Outcome<PlaylistSavedReceipt>.DependencyFailure("playlist-host-receipt-mismatch", true);
-                var local = await writes.ExecuteAsync(repositories => Complete(repositories, pending, receipt), CancellationToken.None).ConfigureAwait(false);
+                var local = await writes.ExecuteAsync(repositories => CompleteNamedSave(repositories, pending, receipt), CancellationToken.None).ConfigureAwait(false);
                 return local is Outcome<PlaylistSavedReceipt>.Success ? local : saved;
             case Outcome<PlaylistSavedReceipt>.Conflict conflict:
                 await RecordNonSuccessAsync(pending with { Status = PendingPlaylistSaveStatus.Conflicted, ConflictCode = conflict.Code,
@@ -239,7 +246,7 @@ public sealed class PlaylistWorkspaceHandlers(IPlaylistDraftReader reader, IWrit
     private static Outcome<PendingPlaylistSave> Stage(IPlaylistDraftWriteRepositories repositories, SavePlaylist command, OperationKey key)
     {
         if (repositories.Operations.Find(key) is { } matching)
-            return matching.QueueSource is null && matching.DraftId == command.DraftId && matching.DraftRevision == command.ExpectedDraftRevision &&
+            return matching.QueueSource is null && matching.ResolutionIntent is null && matching.DraftId == command.DraftId && matching.DraftRevision == command.ExpectedDraftRevision &&
                 matching.BasePlaylist?.Revision == command.ExpectedPlaylistRevision && matching.Name == command.Name
                 ? new Outcome<PendingPlaylistSave>.Success(matching)
                 : new Outcome<PendingPlaylistSave>.Conflict("operation-intent-mismatch", null);
@@ -260,7 +267,13 @@ public sealed class PlaylistWorkspaceHandlers(IPlaylistDraftReader reader, IWrit
         return new Outcome<PendingPlaylistSave>.Success(pending);
     }
 
-    private static Outcome<PlaylistSavedReceipt> Complete(IPlaylistDraftWriteRepositories repositories, PendingPlaylistSave pending,
+    /// <summary>Records a published named save and binds its draft to the accepted playlist version.</summary>
+    /// <param name="repositories">The active draft and operation repositories.</param>
+    /// <param name="pending">The original named save intent.</param>
+    /// <param name="receipt">The confirmed playlist version.</param>
+    /// <returns>The durable receipt, including the resulting draft revision.</returns>
+    /// <remarks>2026-11-30: Reuse draft and receipt finalization in the standalone commit for FR-PEERSYNC-001#ac-committed-records.</remarks>
+    public static Outcome<PlaylistSavedReceipt> CompleteNamedSave(IPlaylistDraftWriteRepositories repositories, PendingPlaylistSave pending,
         PlaylistSavedReceipt receipt)
     {
         if (repositories.Operations.Find(pending.Key)?.Receipt is { } recorded)

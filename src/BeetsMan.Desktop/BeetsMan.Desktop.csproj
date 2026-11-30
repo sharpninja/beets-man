@@ -1,19 +1,35 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <!-- 2026-11-26: Open the native setup and workspace for FR-CONFIG-001#ac-defaults. -->
+    <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- 2026-11-26: Use the multi-size native icon for FR-STARTUP-001#ac-branding. -->
+    <ApplicationIcon>Assets/io.github.sharpninja.BeetsMan.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
+    <!-- 2026-11-26: Share the same app mark between the window and splash for FR-STARTUP-001#ac-branding. -->
+    <AvaloniaResource Include="Assets/io.github.sharpninja.BeetsMan.png" />
     <!-- 2026-11-25: Resolve registration credentials from the shared OS lookup for FR-RECORDS-001#ac-register. -->
     <Compile Include="../Shared/OperatingSystemCredentialLookup.cs" Link="Adapters/Host/OperatingSystemCredentialLookup.cs" />
     <!-- 2026-11-25: Bind the Win32 API seam in the TEST-SETTINGS-002 harness without exporting it to callers. -->
     <InternalsVisibleTo Include="BeetsMan.Desktop.IntegrationTests" />
+    <!-- 2026-11-27: Start the same application on the native platform for TEST-SETTINGS-002#ac-ui-whitespace-desktop. -->
+    <InternalsVisibleTo Include="BeetsMan.Desktop.NativeFixture" />
+    <!-- 2026-11-26: Verify the startup display decision without starting a compositor for FR-CONFIG-001#ac-defaults. -->
+    <InternalsVisibleTo Include="BeetsMan.Desktop.Tests" />
     <ProjectReference Include="../BeetsMan.Desktop.Application/BeetsMan.Desktop.Application.csproj" />
     <ProjectReference Include="../BeetsMan.Host.Contracts/BeetsMan.Host.Contracts.csproj" />
     <ProjectReference Include="../BeetsMan.Plugin.Protocol/BeetsMan.Plugin.Protocol.csproj" />
     <PackageReference Include="Avalonia" Version="12.1.5" />
+    <!-- 2026-11-26: Render approved desktop controls and the Details grid for FR-CONFIG-001#ac-defaults and FR-LIBRARY-001#ac-browse. -->
+    <PackageReference Include="Avalonia.Controls.DataGrid" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.5" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.5" />
+    <!-- 2026-11-26: Start on the native Omarchy Wayland session for FR-CONFIG-001#ac-defaults. -->
+    <PackageReference Include="Avalonia.Wayland" Version="12.1.5" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
     <PackageReference Include="LiteDB" Version="5.0.21" />
     <!-- 2026-11-24: ILogger scopes and the filtered provider for FR-CONFIG-001#ac-logs. -->
@@ -21,8 +37,13 @@
     <!-- 2026-11-24: Native deck and decoder adapters for TR-PLAYER-ARCH-001. -->
     <PackageReference Include="SoundFlow" Version="1.4.2" />
     <PackageReference Include="SoundFlow.Codecs.FFMpeg" Version="1.4.0" />
+    <!-- 2026-11-26: Normalize decoded PCM to the shared mixer clock for FR-PLAYER-001#ac-transport. -->
+    <PackageReference Include="NAudio.Core" Version="3.3.0" />
+    <!-- 2026-11-26: Read local tags and duration without saving files for FR-STARTUP-001#ac-local-index. -->
+    <PackageReference Include="TagLibSharp" Version="2.3.0" />
     <!-- 2026-11-25: Use the Linux GlobalShortcuts D-Bus portal for TEST-SETTINGS-002. -->
-    <PackageReference Include="Tmds.DBus.Protocol" Version="0.92.0" />
+    <!-- 2026-11-26: Match Avalonia Desktop's minimum portal transport for FR-SETTINGS-001#ac-shortcuts. -->
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.94.1" />
     <!-- 2026-11-25: Read and write versioned local CLI data for TR-CLI-ARCH-001. -->
     <PackageReference Include="YamlDotNet" Version="18.1.0" />
   </ItemGroup>

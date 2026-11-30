@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.Library;
 using BeetsMan.Desktop.Application.Replication;
@@ -58,6 +59,8 @@ public sealed partial class LiteDbDesktopPlaylistStore : ICatalogReplicaStore
 
     private BsonDocument? CatalogCheckpoint(Guid library) => database.GetCollection<BsonDocument>("sync_checkpoints").FindById($"{library:N}/catalog");
 
+    /// <summary>Reads the active catalog checkpoint with its private pending edits and separate staging progress.</summary>
+    /// <remarks>2026-11-27: Supply SCR45 and SCR47 for FR-RECORDS-001#ac-replicate and ac-offline.</remarks>
     private Outcome<ReplicationState> ReadReplicaState(Guid library, Guid instance, BsonDocument? checkpoint)
     {
         if (library == Guid.Empty || instance == Guid.Empty || checkpoint is not null && checkpoint["OriginInstanceId"].IsGuid &&
@@ -65,11 +68,23 @@ public sealed partial class LiteDbDesktopPlaylistStore : ICatalogReplicaStore
             return new Outcome<ReplicationState>.Invalid([new("replica-scope-unavailable")]);
         var cursor = checkpoint?["AppliedRevision"].AsInt64 ?? 0;
         var pending = PendingRecords().Find(Query.And(Query.EQ("OriginInstanceId", instance), Query.EQ("State", nameof(PendingPlaylistSaveStatus.Pending))))
-            .Count(row => row["LibraryId"].IsGuid ? row["LibraryId"].AsGuid == library : row["CommandType"].AsString == nameof(SavePlaylist));
-        return new Outcome<ReplicationState>.Success(new(library, instance, cursor, cursor, pending,
-            checkpoint?["SnapshotRequired"].IsBoolean == true && checkpoint["SnapshotRequired"].AsBoolean, ReadListenerConflicts(library, instance),
-            checkpoint?["LastSnapshotId"].IsGuid == true ? checkpoint["LastSnapshotId"].AsGuid : null));
+            .Where(row => row["DirectAgreementId"].IsNull && (row["LibraryId"].IsGuid ? row["LibraryId"].AsGuid == library : row["CommandType"].AsString == nameof(SavePlaylist)))
+            .Select(DescribePendingEdit).ToImmutableArray();
+        return new Outcome<ReplicationState>.Success(new(library, instance, cursor, cursor, pending.Length,
+            checkpoint?["SnapshotRequired"].IsBoolean == true && checkpoint["SnapshotRequired"].AsBoolean,
+            ReadListenerConflicts(library, instance).AddRange(ReadPlaylistConflicts(library, instance)),
+            checkpoint?["LastSnapshotId"].IsGuid == true ? checkpoint["LastSnapshotId"].AsGuid : null)
+            { PendingEdits = pending, SnapshotDownload = ReadSnapshotProgress(library, instance, cursor) });
     }
+
+    /// <summary>Describes an existing outbox operation without exposing its payload.</summary>
+    /// <remarks>2026-11-27: Distinguish playlist, favorite and listening edits for FR-RECORDS-001#ac-offline.</remarks>
+    private static ReplicaPendingEdit DescribePendingEdit(BsonDocument row) => row["CommandType"].AsString switch
+    {
+        nameof(SavePlaylist) => new("Playlist", ReadOperation(row).Name),
+        ListenerCommandType => ReadRecordChange(row) is LibraryRecordIntent.Favorite ? new("Favorite") : new("Listening history"),
+        _ => new("Other edit")
+    };
 
     /// <summary>Commits the cursor and optional replacement identity for FR-RECORDS-001#ac-replicate and ac-offline.</summary>
     private Outcome<ReplicationState> SaveReplicaCheckpoint(Guid library, Guid instance, long cursor, bool snapshotRequired, BsonDocument? checkpoint,
@@ -95,19 +110,27 @@ public sealed partial class LiteDbDesktopPlaylistStore : ICatalogReplicaStore
             return false;
         if (retainedRecord && existing is not null && existing["SourceRevision"].AsInt64 > revision)
             return true;
+        if (!retainedRecord && change.Operation == CatalogEntityOperation.Delete)
+        {
+            if (existing is not null)
+                table.Delete(change.RecordId);
+        }
+        else
+            table.Upsert(ProjectCatalogDocument(library, revision, change, retainedRecord));
+        return true;
+    }
+
+    /// <summary>Projects a visible catalog edition without changing any persisted collection.</summary>
+    /// <remarks>2026-11-30: Reuse the existing row shape for FR-PEERSYNC-001#ac-committed-records shared library browsing.</remarks>
+    private static BsonDocument ProjectCatalogDocument(Guid library, long revision, CatalogFeedChange change, bool retainedRecord = false)
+    {
         var row = new BsonDocument { ["_id"] = change.RecordId, ["LibraryId"] = library, ["SourceRevision"] = revision };
         if (retainedRecord)
             row["Kind"] = change.Kind.ToString();
         if (change.Operation == CatalogEntityOperation.Delete)
         {
-            if (retainedRecord)
-            {
-                row["Deleted"] = true;
-                table.Upsert(row);
-            }
-            else if (existing is not null)
-                table.Delete(change.RecordId);
-            return true;
+            row["Deleted"] = true;
+            return row;
         }
         switch (change.Entity)
         {
@@ -163,15 +186,18 @@ public sealed partial class LiteDbDesktopPlaylistStore : ICatalogReplicaStore
                     row["Text"] = text;
                 break;
         }
-        table.Upsert(row);
-        return true;
+        return row;
 
         static BsonValue Ref(Guid? value) => value is { } id ? new BsonValue(id) : BsonValue.Null;
         static BsonValue Number(int? value) => value is { } number ? new BsonValue(number) : BsonValue.Null;
     }
 
     /// <summary>Resolves only synchronized catalog tables for FR-RECORDS-001#ac-replicate.</summary>
-    private ILiteCollection<BsonDocument> CatalogProjectionTable(CatalogEntityKind kind) => database.GetCollection<BsonDocument>(kind switch
+    private ILiteCollection<BsonDocument> CatalogProjectionTable(CatalogEntityKind kind) => database.GetCollection<BsonDocument>(CatalogProjectionName(kind));
+
+    /// <summary>Resolves the shared projection collection for both replication and direct snapshots.</summary>
+    /// <remarks>2026-11-29: Read the same committed tables for FR-PEERSYNC-001#ac-library-baseline.</remarks>
+    private static string CatalogProjectionName(CatalogEntityKind kind) => kind switch
     {
         CatalogEntityKind.Artist => "catalog_artists",
         CatalogEntityKind.Album => "catalog_albums",
@@ -180,5 +206,5 @@ public sealed partial class LiteDbDesktopPlaylistStore : ICatalogReplicaStore
         CatalogEntityKind.Favorite or CatalogEntityKind.Play => "listening_records",
         CatalogEntityKind.SharedDefault => "shared_preference_cache",
         _ => throw new InvalidDataException("The validated catalog entity kind is unknown.")
-    });
+    };
 }

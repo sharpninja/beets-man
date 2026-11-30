@@ -16,12 +16,15 @@ public sealed record PreferenceBatch(string CategoryId, ImmutableDictionary<stri
 /// <remarks>2026-11-24: Bind the preference writers for FR-SETTINGS-001#ac-precedence and ac-availability.</remarks>
 /// <remarks>2026-11-25: Stage the STB07 theme preview separately from its effective value for FR-SETTINGS-001#ac-precedence.</remarks>
 /// <remarks>2026-11-25: Use the existing host configuration editor for SCR29 and FR-BEETS-001#ac-open.</remarks>
+/// <remarks>2026-11-27: Keep the global spacing value independent of drafts, active category and theme for FR-SETTINGS-001#ac-ui-whitespace.</remarks>
 public sealed partial class SettingsViewModel(PresentationServices services, Guid ownerId, HostLibraryViewModel? importDefaultsEditor = null)
     : PresentationViewModel(services, ownerId)
 {
     [ObservableProperty, NotifyPropertyChangedFor(nameof(EffectiveAppearance))] private PreferenceCategorySnapshot? category;
     [ObservableProperty] private EffectivePreference? preference;
     [ObservableProperty] private PreferenceEdit? appearanceDraft;
+    [ObservableProperty] private EffectivePreference? effectiveWhitespace;
+    [ObservableProperty] private PreferenceEdit? whitespaceDraft;
     [ObservableProperty] private PreferenceResetPlan? resetPlan;
     [ObservableProperty] private MediaSyncState? devices;
 
@@ -38,6 +41,62 @@ public sealed partial class SettingsViewModel(PresentationServices services, Gui
     [RelayCommand]
     private Task RefreshPreferenceAsync(string key, CancellationToken token) => ReadAsync(new GetPreference(key), "preference", ApplyPreference, token,
         result => result.Key == key && (Preference?.Key != key || result.Revision >= Preference.Revision));
+
+    /// <summary>Stages one of the supported density choices without modifying the applied layout.</summary>
+    /// <remarks>2026-11-27: Separate selection from Apply for FR-SETTINGS-001#ac-ui-whitespace.</remarks>
+    [RelayCommand]
+    private void StageWhitespace(string? value)
+    {
+        if (!CanWrite || EffectiveWhitespace is not { CanEditLocal: true } current || value is null)
+            return;
+        var choice = new PreferenceValue.Text(value);
+        if (PreferenceRegistry.Find(current.Key)?.Accepts(choice) == true)
+            WhitespaceDraft = choice == current.Value ? null : new(current.Key, choice,
+                Category is { CategoryId: AppearancePreferences.Category } appearance ? appearance.Revision : current.Revision);
+    }
+
+    /// <summary>Applies only the staged density and reloads a stale revision for explicit confirmation.</summary>
+    /// <remarks>2026-11-27: Preserve failure feedback and the user's retryable choice for FR-SETTINGS-001#ac-ui-whitespace.</remarks>
+    [RelayCommand(CanExecute = nameof(CanApplyWhitespace))]
+    private Task ApplyWhitespaceAsync(CancellationToken token) => CanApplyWhitespace() && WhitespaceDraft is { } draft
+        ? WriteAsync(new SetLocalOverride(draft.Key, draft.Value, draft.Revision), result =>
+        {
+            ApplyPreference(result);
+            if (WhitespaceDraft == draft)
+                WhitespaceDraft = null;
+            AdvanceAppearanceDrafts(draft.Revision, result.Revision);
+        }, token, result => result.Key == draft.Key && result.Revision >= EffectiveWhitespace?.Revision,
+            afterResult: () => Failure is { Kind: PresentationFailureKind.Conflict, Code: "stale-local-preferences" } && WhitespaceDraft == draft
+                ? RefreshAppearanceAfterConflictAsync(draft, token) : Task.CompletedTask)
+        : Task.CompletedTask;
+
+    private bool CanApplyWhitespace() => CanWrite && WhitespaceDraft is not null;
+
+    partial void OnWhitespaceDraftChanged(PreferenceEdit? value) => ApplyWhitespaceCommand.NotifyCanExecuteChanged();
+
+    /// <summary>Reconciles accepted Appearance state and preserves the staged values after a conflict.</summary>
+    /// <remarks>2026-11-27: Project the current theme while a failed whitespace write retains the previous layout for FR-SETTINGS-001#ac-ui-whitespace.</remarks>
+    /// <remarks>2026-11-28: Preserve the rendered density during either Appearance conflict while a whitespace draft awaits Apply for FR-SETTINGS-001#ac-ui-whitespace.</remarks>
+    private Task RefreshAppearanceAfterConflictAsync(PreferenceEdit draft, CancellationToken token) =>
+        ReadAsync(new GetPreferenceCategory(AppearancePreferences.Category), "appearance-conflict", result =>
+        {
+            ApplyCategory(result, applyWhitespace: WhitespaceDraft is null);
+            AdvanceAppearanceDrafts(draft.Revision, result.Revision);
+        }, token, result => result.CategoryId == AppearancePreferences.Category && result.Revision > draft.Revision &&
+            Category is { CategoryId: AppearancePreferences.Category } current && result.Revision >= current.Revision,
+            preserveFailure: true);
+
+    /// <summary>Rebases drafts staged against an Appearance revision that this ViewModel has replaced or refreshed.</summary>
+    /// <remarks>2026-11-27: Allow both Apply orders without losing draft choices for FR-SETTINGS-001#ac-ui-whitespace.</remarks>
+    private void AdvanceAppearanceDrafts(long previous, long accepted)
+    {
+        if (accepted <= previous)
+            return;
+        if (AppearanceDraft is { } themeDraft && themeDraft.Revision == previous)
+            AppearanceDraft = themeDraft with { Revision = accepted };
+        if (WhitespaceDraft is { } spacingDraft && spacingDraft.Revision == previous)
+            WhitespaceDraft = spacingDraft with { Revision = accepted };
+    }
 
     /// <summary>Stages a registered theme for the Appearance preview without dispatching a settings write.</summary>
     [RelayCommand]
@@ -59,7 +118,10 @@ public sealed partial class SettingsViewModel(PresentationServices services, Gui
                 ApplyPreference(result);
                 if (AppearanceDraft == draft)
                     AppearanceDraft = null;
-            }, token, result => result.Key == draft.Key)
+                AdvanceAppearanceDrafts(draft.Revision, result.Revision);
+            }, token, result => result.Key == draft.Key,
+                afterResult: () => Failure is { Kind: PresentationFailureKind.Conflict, Code: "stale-local-preferences" } && AppearanceDraft == draft
+                    ? RefreshAppearanceAfterConflictAsync(draft, token) : Task.CompletedTask)
             : Task.CompletedTask;
 
     /// <summary>Clears the current theme override and projects its inherited value.</summary>
@@ -70,6 +132,7 @@ public sealed partial class SettingsViewModel(PresentationServices services, Gui
             {
                 ApplyPreference(result);
                 AppearanceDraft = null;
+                AdvanceAppearanceDrafts(current.Revision, result.Revision);
             }, token, result => result.Key == current.Key)
             : Task.CompletedTask;
 
@@ -109,7 +172,10 @@ public sealed partial class SettingsViewModel(PresentationServices services, Gui
         {
             ApplyCategory(result);
             if (result.CategoryId == AppearancePreferences.Category)
+            {
                 AppearanceDraft = null;
+                WhitespaceDraft = null;
+            }
             ResetPlan = null;
         }, token, result => result.CategoryId == plan.CategoryId && AcceptsCategoryWrite(result), blocksInteraction: true) : Task.CompletedTask;
 
@@ -117,6 +183,7 @@ public sealed partial class SettingsViewModel(PresentationServices services, Gui
     {
         ConfirmResetCommand.NotifyCanExecuteChanged();
         EditImportDefaultsCommand.NotifyCanExecuteChanged();
+        ApplyWhitespaceCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnResetPlanChanged(PreferenceResetPlan? value) => ConfirmResetCommand.NotifyCanExecuteChanged();
@@ -125,10 +192,17 @@ public sealed partial class SettingsViewModel(PresentationServices services, Gui
     private bool AcceptsCategoryWrite(PreferenceCategorySnapshot result) => Category is null ||
         Category.CategoryId == result.CategoryId && result.Revision >= Category.Revision && result.HostRevision >= Category.HostRevision;
 
-    private void ApplyCategory(PreferenceCategorySnapshot result)
+    private void ApplyCategory(PreferenceCategorySnapshot result) => ApplyCategory(result, applyWhitespace: true);
+
+    private void ApplyCategory(PreferenceCategorySnapshot result, bool applyWhitespace)
     {
         if (result.CategoryId != AppearancePreferences.Category)
+        {
             AppearanceDraft = null;
+            WhitespaceDraft = null;
+        }
+        else if (applyWhitespace && result.Preferences.FirstOrDefault(item => item.Key == AppearancePreferences.Whitespace) is { } whitespace)
+            AcceptWhitespace(whitespace);
         if (ResetPlan is { } plan && (plan.CategoryId != result.CategoryId ||
                 plan.Revision != result.Revision || plan.HostRevision != result.HostRevision))
             ResetPlan = null;
@@ -143,23 +217,38 @@ public sealed partial class SettingsViewModel(PresentationServices services, Gui
         WriteAsync(new SetLocalPreferences(changes.CategoryId, changes.Changes, changes.Revision), ApplyCategory, token,
             result => result.CategoryId == changes.CategoryId && AcceptsCategoryWrite(result));
 
+    /// <summary>Publishes the single accepted preference and updates the cached category revision.</summary>
+    /// <remarks>2026-11-28: Only a result for the whitespace key advances its applied value. A theme-only result can rebase the cached category without promoting a cached whitespace value for FR-SETTINGS-001#ac-ui-whitespace.</remarks>
     private void ApplyPreference(EffectivePreference incoming)
     {
         if (Preference?.Key == incoming.Key && Preference.Revision > incoming.Revision)
             return;
+        if (incoming.Key == AppearancePreferences.Whitespace)
+            AcceptWhitespace(incoming);
         Preference = incoming;
         if (Category is { } current)
         {
             var existing = current.Preferences.FirstOrDefault(item => item.Key == incoming.Key);
             if (existing is not null && incoming.Revision >= current.Revision)
                 ApplyCategory(current with { Revision = incoming.Revision,
-                    Preferences = [.. current.Preferences.Replace(existing, incoming).Select(item => item with { Revision = incoming.Revision })] });
+                    Preferences = [.. current.Preferences.Replace(existing, incoming).Select(item => item with { Revision = incoming.Revision })] },
+                    applyWhitespace: false);
         }
+    }
+
+    private void AcceptWhitespace(EffectivePreference value)
+    {
+        if (EffectiveWhitespace is null || value.Revision >= EffectiveWhitespace.Revision)
+            EffectiveWhitespace = value;
     }
 }
 
 /// <summary>Describes a captured shortcut and its contextual editor revision.</summary>
 public sealed record ShortcutAssignment(ShortcutBinding Binding, long Revision);
+
+/// <summary>Identifies a row selected for shortcut capture.</summary>
+/// <remarks>2026-11-26: Keep the SCR32 action and scope stable through FR-SETTINGS-001#ac-shortcuts conflict recovery.</remarks>
+public sealed record ShortcutTarget(string ActionId, string Scope);
 
 /// <summary>Contains the explicitly requested system playback bindings.</summary>
 public sealed record SystemShortcutSelection(bool Enabled, ImmutableArray<ShortcutBinding> Bindings, long Revision);
@@ -173,6 +262,47 @@ public sealed partial class ShortcutsViewModel(PresentationServices services, Gu
     [ObservableProperty] private ShortcutAssignment? pendingAssignment;
     [ObservableProperty] private ShortcutBinding? winningBinding;
     [ObservableProperty] private bool requestedSystemPlaybackKeys;
+    [ObservableProperty] private ShortcutTarget? captureTarget;
+
+    /// <summary>Reads the editor scope independently of opening a capture.</summary>
+    /// <remarks>2026-11-26: Project the SCR32 binding table for FR-SETTINGS-001#ac-shortcuts.</remarks>
+    [RelayCommand]
+    private Task LoadBindingsAsync(string scope, CancellationToken token) => LoadScopeAsync(scope, token);
+
+    /// <summary>Refreshes the visible binding revision before collecting a key for the selected action.</summary>
+    /// <remarks>2026-11-26: Bind SCR32.C01 and SCR33.C01 without changing the selected editor filter.</remarks>
+    [RelayCommand]
+    private async Task BeginCaptureAsync(ShortcutTarget target, CancellationToken token)
+    {
+        if (!CanWrite || !ShortcutCatalog.AllowedInContext(target.ActionId, target.Scope) || State is not { } snapshot ||
+            snapshot.Scope != ShortcutScopes.All && snapshot.Scope != target.Scope)
+            return;
+        CaptureTarget = null;
+        await StartCaptureAsync(snapshot.Scope, token);
+        if (!token.IsCancellationRequested && Failure is null && State?.Scope == snapshot.Scope)
+            CaptureTarget = target;
+    }
+
+    /// <summary>Resolves a captured key against the action and revision presented by the editor.</summary>
+    /// <remarks>2026-11-26: Keep SCR33 conflicts and accepted assignments under FR-SETTINGS-001#ac-shortcuts.</remarks>
+    [RelayCommand]
+    private Task CaptureGestureAsync(string gesture, CancellationToken token) =>
+        CanWrite && PendingAssignment is null && CaptureTarget is { } target && State is { } snapshot &&
+        ShortcutCatalog.NormalizeGesture(gesture) is { } normalized
+            ? AssignCapturedAsync(new(new(target.ActionId, target.Scope, normalized), snapshot.Revision), token)
+            : Task.CompletedTask;
+
+    /// <summary>Discards pending capture without writing a shortcut override.</summary>
+    /// <remarks>2026-11-26: Keep the winning shortcut active when leaving the STB17 conflict.</remarks>
+    [RelayCommand]
+    private void CancelCapture()
+    {
+        BeginCaptureCommand.Cancel();
+        CaptureTarget = null;
+        PendingAssignment = null;
+        WinningBinding = null;
+        ClearFailure();
+    }
 
     [RelayCommand]
     private Task OpenCaptureAsync(string scope, CancellationToken token) => StartCaptureAsync(scope, token);
@@ -180,6 +310,8 @@ public sealed partial class ShortcutsViewModel(PresentationServices services, Gu
     [RelayCommand]
     private Task ChooseAnotherAsync(string scope, CancellationToken token) => StartCaptureAsync(scope, token);
 
+    /// <summary>Applies the returned scoped binding while retaining the other rows in the aggregate editor.</summary>
+    /// <remarks>2026-11-26: Preserve unrelated bindings on the STB17 replacement path for FR-SETTINGS-001#ac-shortcuts.</remarks>
     [RelayCommand]
     private Task AssignCapturedAsync(ShortcutAssignment assignment, CancellationToken token)
     {
@@ -190,7 +322,11 @@ public sealed partial class ShortcutsViewModel(PresentationServices services, Gu
         var binding = assignment.Binding;
         return WriteAsync(new AssignShortcut(binding.ActionId, binding.Scope, binding.Gesture, assignment.Revision), result =>
         {
-            State = result;
+            State = State is { Scope: ShortcutScopes.All } current && result.Scope != ShortcutScopes.All
+                ? result with { Scope = ShortcutScopes.All, Bindings =
+                    [.. current.Bindings.Where(item => item.Scope != binding.Scope), .. result.Bindings] }
+                : result;
+            CaptureTarget = null;
             PendingAssignment = null;
         }, token, result => PendingAssignment == assignment && result.Scope == binding.Scope && Accepts(result), afterResult: () =>
             PendingAssignment == assignment && Failure?.Issues.Any(issue => issue.Code == "shortcut-gesture-in-use") == true
@@ -232,6 +368,16 @@ public sealed partial class ShortcutsViewModel(PresentationServices services, Gu
 
     private Task LoadScopeAsync(string scope, CancellationToken token) => ReadAsync(new GetShortcutBindings(scope), "bindings",
         result => State = result, token, result => result.Scope == scope && Accepts(result));
+
+    /// <summary>Resolves an in-app key against the current bindings without changing editor feedback.</summary>
+    /// <remarks>2026-11-26: Apply contextual precedence for FR-SETTINGS-001#ac-shortcuts with system registration independent.</remarks>
+    internal async Task<ShortcutBinding?> ResolveAsync(ImmutableArray<string> scopes, string gesture, CancellationToken token)
+    {
+        ShortcutBinding? chosen = null;
+        await ReadAsync(new ResolveContextualShortcut(scopes, gesture), "shortcut-input",
+            result => chosen = result.Binding, token, preserveFailure: true);
+        return chosen;
+    }
 
     private bool Accepts(ShortcutSnapshot incoming) => State is not { } current ||
         incoming.SystemRevision >= current.SystemRevision && incoming.Revision >= current.Revision;

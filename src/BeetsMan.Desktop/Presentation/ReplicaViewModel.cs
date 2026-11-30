@@ -6,6 +6,10 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace BeetsMan.Desktop.Presentation;
 
+/// <summary>Describes the provisioned registry endpoint and an opaque OS credential selection handle.</summary>
+/// <remarks>2026-11-27: Supply SCR43 without giving the view a credential value for FR-RECORDS-001#ac-register.</remarks>
+internal sealed record RegistryConnection(Uri Endpoint, Guid? CredentialSelection);
+
 /// <summary>Owns registration, replication status, and resolution of offline edits.</summary>
 /// <remarks>2026-11-24: Bind FR-RECORDS-001#ac-register, ac-replicate, ac-notify and ac-offline to typed requests.</remarks>
 /// <remarks>2026-11-25: Use the reviewed revocation revision and expose the host's role and permissions for FR-RECORDS-001#ac-register.</remarks>
@@ -17,6 +21,24 @@ public sealed partial class ReplicaViewModel(PresentationServices services, Guid
     [ObservableProperty] private RegistrationReceipt? registration;
     [ObservableProperty] private ReplicationState? state;
     [ObservableProperty] private ReplicaConflictReceipt? resolution;
+    private readonly HashSet<Guid> resolvedConflicts = [];
+
+    /// <summary>Gets the identity of the explicit snapshot request, including any exact retry.</summary>
+    /// <remarks>2026-11-27: Fence the SCR47 staging count to the reviewed operation for FR-RECORDS-001#ac-replicate.</remarks>
+    internal Guid? SnapshotOperationId { get; private set; }
+
+    /// <summary>Gets the desktop identity used to distinguish self-enrollment and peer management.</summary>
+    /// <remarks>2026-11-27: Identify the current desktop in SCR42 for FR-RECORDS-001#ac-register.</remarks>
+    internal Guid InstanceId => instanceId;
+
+    /// <summary>Evaluates whether the current registry permits review of a peer revocation.</summary>
+    /// <remarks>2026-11-27: Share the SCR42 action condition with the overlay command for FR-RECORDS-001#ac-register.</remarks>
+    internal bool CanReviewRevocation(Guid selected) => Instances is { CanManage: true } registry && selected != instanceId &&
+        registry.Instances.Any(item => item.InstanceId == selected && !item.Revoked);
+
+    /// <summary>Clears feedback before a new registration or revocation review.</summary>
+    /// <remarks>2026-11-27: Keep SCR43 and SCR44 feedback scoped to the current review for FR-RECORDS-001#ac-register.</remarks>
+    internal void ClearReviewFeedback() => ClearFailure();
 
     [RelayCommand]
     private Task LoadInstancesAsync(CancellationToken token) => ReadAsync(new GetRegisteredInstances(libraryId), "instances",
@@ -27,8 +49,7 @@ public sealed partial class ReplicaViewModel(PresentationServices services, Guid
         shell.OpenOverlayAsync(Scope.OwnerId, new OverlayIntent.RegisterInstance(libraryId), token);
 
     [RelayCommand]
-    private Task OpenRevocationAsync(Guid selectedInstance, CancellationToken token) => Instances is { CanManage: true } registry &&
-        selectedInstance != instanceId && registry.Instances.Any(item => item.InstanceId == selectedInstance && !item.Revoked)
+    private Task OpenRevocationAsync(Guid selectedInstance, CancellationToken token) => Instances is { } registry && CanReviewRevocation(selectedInstance)
             ? shell.OpenOverlayAsync(Scope.OwnerId, new OverlayIntent.RevokeInstance(selectedInstance, registry.Revision), token)
             : Task.CompletedTask;
 
@@ -63,7 +84,7 @@ public sealed partial class ReplicaViewModel(PresentationServices services, Guid
 
     [RelayCommand]
     private Task RefreshStatusAsync(CancellationToken token) => ReadAsync(new GetReplicationStatus(libraryId, instanceId), "replication",
-        incoming => State = incoming, token, Accepts);
+        ApplyState, token, Accepts);
 
     [RelayCommand]
     private Task RetrySyncAsync(CancellationToken token) => RecoverAsync(ReplicaRecoveryMode.Incremental, token);
@@ -81,22 +102,59 @@ public sealed partial class ReplicaViewModel(PresentationServices services, Guid
     public Task ReceiveAsync(ReplicationState incoming) => PostAsync(Scope, () =>
     {
         if (Accepts(incoming))
-            State = incoming;
+            ApplyState(incoming);
     });
 
-    private Task RecoverAsync(ReplicaRecoveryMode mode, CancellationToken token) => State is { } current
-        ? WriteAsync(new ResumeReplication(libraryId, instanceId, mode, current.Cursor), incoming => State = incoming, token, Accepts)
-        : Task.CompletedTask;
+    /// <summary>Reads durable staged rows without applying an in-flight catalog snapshot to the live view.</summary>
+    /// <remarks>2026-11-27: Report the exact SCR47 progress for FR-RECORDS-001#ac-replicate.</remarks>
+    internal Task ObserveSnapshotAsync(Guid operation, Action<ReplicaSnapshotProgress> observe, CancellationToken token) =>
+        ReadAsync(new GetReplicationStatus(libraryId, instanceId), "snapshot-progress", result => observe(result.SnapshotDownload!), token,
+            result => Accepts(result) && SnapshotOperationId == operation && result.SnapshotDownload is { Total: > 0, Received: >= 0 } progress &&
+                progress.SnapshotId == operation && progress.Received <= progress.Total, preserveFailure: true);
 
+    /// <summary>Observes the exact replay without replacing feedback from a different review.</summary>
+    /// <remarks>2026-11-27: Track STB09 host publication separately from accepting the local decision for FR-RECORDS-001#ac-offline.</remarks>
+    internal Task ObservePlaylistReplayAsync(Guid conflict, Guid operation, Action<ReplicaPlaylistReplay> observe, CancellationToken token) =>
+        ReadAsync(new GetReplicaPlaylistReplay(conflict, operation), "playlist-replay", observe, token,
+            state => state.ConflictId == conflict && state.OperationId == operation, preserveFailure: true);
+
+    /// <summary>Routes snapshot recovery with an operation identity shared by progress and final acknowledgment.</summary>
+    /// <remarks>2026-11-27: Keep the old cursor visible and use the system wait pointer during SCR47 for FR-RECORDS-001#ac-replicate.</remarks>
+    private Task RecoverAsync(ReplicaRecoveryMode mode, CancellationToken token)
+    {
+        if (State is not { } current)
+            return Task.CompletedTask;
+        var operation = Guid.NewGuid();
+        var snapshot = mode == ReplicaRecoveryMode.Snapshot;
+        if (snapshot)
+            SnapshotOperationId = operation;
+        return WriteAsync(new ResumeReplication(libraryId, instanceId, mode, current.Cursor), ApplyState, token,
+            incoming => Accepts(incoming) && (!snapshot || incoming.RecoveryOperationId == operation && !incoming.SnapshotRequired),
+            blocksInteraction: snapshot, operationId: operation);
+    }
+
+    /// <summary>Settles the exact conflict and reloads the outbox count after the durable decision.</summary>
+    /// <remarks>2026-11-27: Reject stale reviews and prevent older in-flight status replies from reopening settled conflicts for FR-RECORDS-001#ac-offline.</remarks>
     private Task ResolveAsync(ReplicaConflict conflict, ReplicaResolution choice, CancellationToken token) =>
-        State is { } current && current.Conflicts.Contains(conflict)
+        State is { } current && current.Conflicts.Contains(conflict) && (conflict.PlaylistBaseRevision is null || conflict.Playlist is not null)
             ? WriteAsync(new ResolveReplicaConflict(conflict.ConflictId, choice, conflict.HostRevision), incoming =>
             {
-                Resolution = incoming;
+                resolvedConflicts.Add(incoming.ConflictId);
                 if (State is { } latest && latest.Conflicts.Contains(conflict))
-                    State = latest with { Conflicts = latest.Conflicts.Remove(conflict) };
-            }, token, incoming => incoming.ConflictId == conflict.ConflictId && incoming.Resolution == choice)
+                    ApplyState(latest);
+                Resolution = incoming;
+            }, token, incoming => incoming.ConflictId == conflict.ConflictId && incoming.Resolution == choice,
+                blocksInteraction: true, afterResult: () => resolvedConflicts.Contains(conflict.ConflictId) ? RefreshStatusAsync(token) : Task.CompletedTask)
             : Task.CompletedTask;
+
+    /// <summary>Applies the active replica state while retaining locally acknowledged conflict decisions.</summary>
+    /// <remarks>2026-11-27: Avoid resurrecting a settled SCR46 decision during automatic refresh for FR-RECORDS-001#ac-offline.</remarks>
+    private void ApplyState(ReplicationState incoming)
+    {
+        if (resolvedConflicts.Count > 0 && incoming.Conflicts.Any(conflict => resolvedConflicts.Contains(conflict.ConflictId)))
+            incoming = incoming with { Conflicts = [.. incoming.Conflicts.Where(conflict => !resolvedConflicts.Contains(conflict.ConflictId))] };
+        State = incoming;
+    }
 
     private bool Accepts(RegisteredInstancesSnapshot incoming) => incoming.LibraryId == libraryId && incoming.Revision >= (Instances?.Revision ?? 0);
 

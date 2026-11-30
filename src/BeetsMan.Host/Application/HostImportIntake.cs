@@ -15,6 +15,8 @@ internal interface IImportIntakeStore
     Task<HostOutcome<StartImportReceipt?>> ReadStartReceiptAsync(Guid libraryId, AuthenticatedHostInstance caller, StartImportRequest request, CancellationToken token);
     Task<HostOutcome<StartImportReceipt>> AcceptImportAsync(ImportUpload verified, AuthenticatedHostInstance caller, StartImportRequest request, CancellationToken token);
     Task<HostOutcome<ImportJobSnapshot>> ReadImportJobAsync(Guid libraryId, AuthenticatedHostInstance caller, Guid jobId, CancellationToken token);
+    /// <summary>Reads one owned page of durable jobs for FR-BEETS-001#ac-recover.</summary>
+    Task<HostOutcome<LibraryJobsPage>> ReadJobsAsync(Guid libraryId, AuthenticatedHostInstance caller, Guid? afterJobId, CancellationToken token);
 }
 
 /// <summary>Stages and verifies input copies in the host's private upload area.</summary>
@@ -82,6 +84,11 @@ internal sealed class HostImportIntake(IImportIntakeStore store, IImportFileStag
     /// <summary>Reads persisted job state through the registered owner boundary.</summary>
     public Task<HostOutcome<ImportJobSnapshot>> ReadJobAsync(Guid libraryId, AuthenticatedHostInstance caller, Guid jobId, CancellationToken token) =>
         store.ReadImportJobAsync(libraryId, caller, jobId, token);
+
+    /// <summary>Reads stable job IDs and their statuses for the authenticated desktop.</summary>
+    /// <remarks>2026-11-26: Recover the SCR38 roster after relaunch for FR-BEETS-001#ac-recover.</remarks>
+    public Task<HostOutcome<LibraryJobsPage>> ReadJobsAsync(Guid libraryId, AuthenticatedHostInstance caller, Guid? afterJobId,
+        CancellationToken token) => store.ReadJobsAsync(libraryId, caller, afterJobId, token);
 
     /// <summary>Requeues the same failed job at the expected revision and keeps its original execution identity.</summary>
     /// <remarks>2026-11-24: Preserve native uncertainty when retrying FR-BEETS-001#ac-recover.</remarks>

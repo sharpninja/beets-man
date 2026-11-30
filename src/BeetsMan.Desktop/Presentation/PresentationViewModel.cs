@@ -1,4 +1,5 @@
 using BeetsMan.Desktop.Application.Dispatch;
+using BeetsMan.Desktop.Bootstrap;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace BeetsMan.Desktop.Presentation;
@@ -62,6 +63,12 @@ public abstract class PresentationViewModel : ObservableObject, IDisposable
     protected virtual Guid WriteOwner => Scope.OwnerId;
     protected bool CanWrite => IsActive && !IsWriting;
 
+    /// <summary>Gets the exact activated catalog owned by this projection, when it uses a shared catalog.</summary>
+    /// <remarks>2026-11-30: Route scoped Toolkit requests for FR-PEERSYNC-001#ac-committed-records.</remarks>
+    protected virtual DirectPeerCatalogTarget? CatalogForRequest(object request) => null;
+
+    private RequestContext NewRequest(DirectPeerCatalogTarget? catalog) => Services.NewRequest() with { DirectCatalog = catalog };
+
     /// <summary>Starts a fresh presentation epoch on the owning UI thread.</summary>
     public void Activate(Guid ownerId)
     {
@@ -97,6 +104,10 @@ public abstract class PresentationViewModel : ObservableObject, IDisposable
 
     protected void ClearFailure() => Failure = null;
 
+    /// <summary>Discards an outstanding query when its selected record changes.</summary>
+    /// <remarks>2026-11-30: Fence direct Sync details from their prior selection for FR-DISPATCH-001#ac-update.</remarks>
+    protected void DiscardQuery(string slot) => latestQueries.Remove(slot);
+
     /// <summary>Projects a scoped query and optionally preserves the feedback from the initiating action.</summary>
     /// <remarks>2026-11-25: Refresh batch state without dismissing an uncertain commit for FR-LIBRARY-002#ac-batch-commit.</remarks>
     /// <remarks>2026-11-26: Confirm whether the result was applied for FR-FILESYNC-001#ac-arrival.</remarks>
@@ -109,7 +120,7 @@ public abstract class PresentationViewModel : ObservableObject, IDisposable
     protected Task WriteAsync<TResult>(ICommand<TResult> request, Action<TResult> apply, CancellationToken token,
         Predicate<TResult>? accepts = null, bool retryInvalid = false, bool blocksInteraction = false, Guid? writeOwner = null,
         Guid? operationId = null, Func<Task>? afterResult = null) => WriteAttemptAsync(request, operationId ?? Guid.NewGuid(), apply, token, accepts,
-            retryInvalid, blocksInteraction, writeOwner ?? WriteOwner, afterResult);
+            retryInvalid, blocksInteraction, writeOwner ?? WriteOwner, afterResult, CatalogForRequest(request));
 
     protected Task PostAsync(PresentationScope scope, Action apply) =>
         Services.Scheduler.PostAsync(() =>
@@ -125,12 +136,12 @@ public abstract class PresentationViewModel : ObservableObject, IDisposable
     {
         if (!active || token.IsCancellationRequested)
             return false;
-        var context = Services.NewRequest();
+        var context = NewRequest(CatalogForRequest(request));
         var stamp = new RequestStamp(Scope, context.CorrelationId, ++sequence);
         var operationId = Guid.NewGuid();
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token, token);
-        var result = await ObserveCancellationAsync(ct => Services.Dispatcher.SendAsync(request,
-            new(context, operationId), ct), linked.Token).ConfigureAwait(false);
+        var result = await ObserveDispatchAsync(ct => Services.Dispatcher.SendAsync(request,
+            new(context, operationId), ct), linked.Token, context.CorrelationId, retryable: false).ConfigureAwait(false);
         var applied = false;
         await PostAsync(stamp.Scope, () =>
         {
@@ -151,13 +162,13 @@ public abstract class PresentationViewModel : ObservableObject, IDisposable
         if (!active || token.IsCancellationRequested)
             return false;
 
-        var context = Services.NewRequest();
+        var context = NewRequest(CatalogForRequest(request));
         var stamp = new RequestStamp(Scope, context.CorrelationId, ++sequence);
         latestQueries[slot] = stamp.Sequence;
 
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token, token);
-        var result = await ObserveCancellationAsync(
-            ct => Services.Dispatcher.QueryAsync(request, context, ct), linked.Token).ConfigureAwait(false);
+        var result = await ObserveDispatchAsync(
+            ct => Services.Dispatcher.QueryAsync(request, context, ct), linked.Token, context.CorrelationId, retryable: true).ConfigureAwait(false);
 
         var applied = false;
         await PostAsync(stamp.Scope, () =>
@@ -183,22 +194,22 @@ public abstract class PresentationViewModel : ObservableObject, IDisposable
     }
 
     private async Task WriteAttemptAsync<TResult>(ICommand<TResult> request, Guid operationId, Action<TResult> apply,
-        CancellationToken token, Predicate<TResult>? accepts, bool retryInvalid, bool blocksInteraction, Guid writeOwner, Func<Task>? afterResult)
+        CancellationToken token, Predicate<TResult>? accepts, bool retryInvalid, bool blocksInteraction, Guid writeOwner, Func<Task>? afterResult,
+        DirectPeerCatalogTarget? requestCatalog)
     {
         if (!active || token.IsCancellationRequested || !Services.TryEnterWrite(writeOwner))
             return;
 
-        var context = Services.NewRequest();
+        var context = NewRequest(requestCatalog);
         var stamp = new RequestStamp(Scope, context.CorrelationId, ++sequence);
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token, token);
-        if (blocksInteraction)
-            IsInteractionBlocked = true;
-
         Outcome<TResult>? result = null;
         try
         {
-            result = await ObserveCancellationAsync(
-                ct => Services.Dispatcher.SendAsync(request, new(context, operationId), ct), linked.Token).ConfigureAwait(false);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token, token);
+            if (blocksInteraction)
+                IsInteractionBlocked = true;
+            result = await ObserveDispatchAsync(
+                ct => Services.Dispatcher.SendAsync(request, new(context, operationId), ct), linked.Token, context.CorrelationId, retryable: false).ConfigureAwait(false);
         }
         finally
         {
@@ -210,14 +221,17 @@ public abstract class PresentationViewModel : ObservableObject, IDisposable
                     if (result is not null && active && Scope == stamp.Scope)
                         ApplyOutcome(result, stamp, apply, accepts, retryInvalid, ct =>
                             active && Scope == stamp.Scope && Failure?.Stamp == stamp
-                                ? WriteAttemptAsync(request, operationId, apply, ct, accepts, retryInvalid, blocksInteraction, writeOwner, afterResult)
+                                ? WriteAttemptAsync(request, operationId, apply, ct, accepts, retryInvalid, blocksInteraction, writeOwner, afterResult, requestCatalog)
                                 : Task.CompletedTask);
                 }
                 finally
                 {
-                    if (blocksInteraction && Scope == stamp.Scope)
-                        IsInteractionBlocked = false;
-                    Services.LeaveWrite(writeOwner);
+                    try
+                    {
+                        if (blocksInteraction && Scope == stamp.Scope)
+                            IsInteractionBlocked = false;
+                    }
+                    finally { Services.LeaveWrite(writeOwner); }
                 }
                 if (afterResult is not null && result is not null && active && Scope == stamp.Scope)
                     followUp = afterResult();
@@ -226,8 +240,10 @@ public abstract class PresentationViewModel : ObservableObject, IDisposable
         }
     }
 
-    private static async Task<Outcome<TResult>> ObserveCancellationAsync<TResult>(
-        Func<CancellationToken, Task<Outcome<TResult>>> dispatch, CancellationToken token)
+    /// <summary>Logs unexpected dispatch failures and converts them into scoped feedback.</summary>
+    /// <remarks>2026-11-26: Let reads retry and preserve uncertain write state for FR-DISPATCH-001#ac-responsive.</remarks>
+    private async Task<Outcome<TResult>> ObserveDispatchAsync<TResult>(
+        Func<CancellationToken, Task<Outcome<TResult>>> dispatch, CancellationToken token, Guid correlationId, bool retryable)
     {
         try
         {
@@ -236,6 +252,11 @@ public abstract class PresentationViewModel : ObservableObject, IDisposable
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
             return new Outcome<TResult>.Cancelled();
+        }
+        catch (Exception error) when (DesktopFaults.IsRecoverable(error))
+        {
+            DesktopFaults.Report(Services.Logger, DesktopFaults.Request, error, correlationId);
+            return new Outcome<TResult>.DependencyFailure("unexpected-ui-request-failed", retryable);
         }
     }
 

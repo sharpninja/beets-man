@@ -32,7 +32,19 @@ public sealed record CliReplyMapping(string StatusField, ImmutableDictionary<str
 /// <remarks>2026-11-25: Add versioned action and reply mappings for FR-CLI-001#ac-profiles.</remarks>
 public sealed record CliProfileDraft(Guid ProfileId, long Revision, int SchemaVersion, CliInvocationMode Mode, string Executable,
     ImmutableArray<string> Arguments, PlaybackCapabilities Capabilities, TimeSpan Timeout,
-    ImmutableArray<CliActionMapping> Actions = default, CliReplyMapping? Reply = null);
+    ImmutableArray<CliActionMapping> Actions = default, CliReplyMapping? Reply = null)
+{
+    /// <summary>Gets the optional operator-supplied name for the saved profile picker.</summary>
+    /// <remarks>2026-11-26: Allow readable names in SCR19 while retaining older profiles for FR-CLI-001#ac-profiles.</remarks>
+    public string? DisplayName { get; init; }
+}
+
+/// <summary>Identifies a readable profile without loading its private arguments into the picker.</summary>
+/// <remarks>2026-11-26: Support selecting saved profiles after restart for FR-CLI-001#ac-switch.</remarks>
+public sealed record CliProfileSummary(Guid ProfileId, long Revision, string DisplayName, CliInvocationMode Mode);
+
+/// <summary>Contains the readable profiles and the number of unreadable profile files.</summary>
+public sealed record CliProfileCatalog(ImmutableArray<CliProfileSummary> Profiles, int UnreadableCount);
 
 /// <summary>Contains validated capability mappings or the reasons the profile is invalid.</summary>
 public sealed record CliProfileValidation(Guid ProfileId, long DraftRevision, PlaybackCapabilities Capabilities, ImmutableArray<ValidationIssue> Issues);
@@ -64,6 +76,9 @@ public sealed record GetPlaybackStrategyProposal(Guid SessionId, string Strategy
 
 /// <summary>Loads an existing local profile or an initial profile draft.</summary>
 public sealed record GetCliProfile(Guid? ProfileId = null) : IQuery<CliProfileDraft>;
+
+/// <summary>Lists saved profiles in the current desktop's configured profile directory.</summary>
+public sealed record ListCliProfiles : IQuery<CliProfileCatalog>;
 
 /// <summary>Validates a captured profile draft.</summary>
 public sealed record ValidateCliProfile(CliProfileDraft ProfileDraft) : IQuery<CliProfileValidation>;

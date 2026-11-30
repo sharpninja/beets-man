@@ -19,12 +19,26 @@ public sealed partial class CliPlaybackViewModel(PresentationServices services, 
 
     [ObservableProperty] private CliProfileValidation? validation;
     [ObservableProperty] private CliProfileReceipt? saved;
+    [ObservableProperty] private CliProfileCatalog? catalog;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SwitchCommand))]
     private PlaybackStrategyProposal? proposal;
 
     protected override Guid WriteOwner => playback.SessionId;
+
+    /// <summary>Loads the saved playback profile identities and names for the current desktop.</summary>
+    /// <remarks>2026-11-26: Populate the SCR19 chooser for FR-CLI-001#ac-profiles.</remarks>
+    [RelayCommand]
+    private Task LoadProfilesAsync(CancellationToken token) => ReadAsync(new ListCliProfiles(), "catalog", result => Catalog = result, token);
+
+    /// <summary>Dismisses the displayed engine proposal while preserving the accepted playback state.</summary>
+    [RelayCommand(CanExecute = nameof(CanDismiss))]
+    private void DismissSwitch()
+    {
+        Proposal = null;
+        ClearFailure();
+    }
 
     [RelayCommand]
     private Task ChooseEngineAsync(PlaybackStrategySelection selection, CancellationToken token) =>
@@ -52,7 +66,7 @@ public sealed partial class CliPlaybackViewModel(PresentationServices services, 
             if (Profile is { } latest && latest.ProfileId == current.ProfileId)
                 Profile = latest with { Revision = result.Revision };
             Saved = result;
-        }, token, result => result.ProfileId == current.ProfileId && Profile?.ProfileId == current.ProfileId)
+        }, token, result => result.ProfileId == current.ProfileId && Profile?.ProfileId == current.ProfileId, blocksInteraction: true)
         : Task.CompletedTask;
 
     [RelayCommand(CanExecute = nameof(CanSwitch))]
@@ -62,13 +76,14 @@ public sealed partial class CliPlaybackViewModel(PresentationServices services, 
             playback.Apply(result);
             if (Proposal == proposal)
                 Proposal = null;
-        }, token, playback.Accepts)
+        }, token, playback.Accepts, blocksInteraction: true)
         : Task.CompletedTask;
 
     protected override void OnWriteAvailabilityChanged()
     {
         SwitchCommand.NotifyCanExecuteChanged();
         SaveProfileCommand.NotifyCanExecuteChanged();
+        DismissSwitchCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnProfileChanged(CliProfileDraft? value) => Validation = null;
@@ -76,4 +91,5 @@ public sealed partial class CliPlaybackViewModel(PresentationServices services, 
     private bool CanValidate() => IsActive && Profile is not null;
     private bool CanSave() => CanWrite && Profile is not null;
     private bool CanSwitch() => CanWrite && Proposal is { RequiresConfirmation: true };
+    private bool CanDismiss() => CanWrite;
 }

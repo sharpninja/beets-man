@@ -12,6 +12,8 @@ internal sealed class LocalMaintenanceCatalog
 
     private readonly HashSet<Guid> removed = [];
     private readonly Dictionary<Guid, string> proposedPaths = [];
+    private readonly Dictionary<Guid, int?> proposedRatings = [];
+    private readonly Dictionary<Guid, ImmutableSortedDictionary<string, string?>> proposedTags = [];
 
     /// <summary>Folds the ordered maintenance effects for the given origin and batch revision.</summary>
     public LocalMaintenanceCatalog(Guid? origin, long revision, ImmutableArray<LibraryBatchEntry> entries)
@@ -30,6 +32,13 @@ internal sealed class LocalMaintenanceCatalog
                         if (move.TrackId != Guid.Empty)
                             proposedPaths[move.TrackId] = move.Destination;
                     break;
+                case LibraryBatchChange.TrackRating rating:
+                    proposedRatings[rating.TrackId] = rating.Rating;
+                    break;
+                case LibraryBatchChange.TrackTags tags:
+                    proposedTags[tags.TrackId] = proposedTags.TryGetValue(tags.TrackId, out var previous)
+                        ? previous.SetItems(tags.Changes) : tags.Changes;
+                    break;
             }
         }
     }
@@ -45,4 +54,12 @@ internal sealed class LocalMaintenanceCatalog
 
     /// <summary>Returns the proposed display path or the committed path when no move is staged.</summary>
     public string? RelativePath(Guid trackId, string? committed) => proposedPaths.TryGetValue(trackId, out var proposed) ? proposed : committed;
+
+    /// <summary>Projects a pending rating, including an explicit clear, over the committed value.</summary>
+    /// <remarks>2026-11-27: Apply FR-LIBRARY-003#ac-rating-batch before catalog sorting and paging.</remarks>
+    public int? Rating(Guid trackId, int? committed) => proposedRatings.GetValueOrDefault(trackId, committed);
+
+    /// <summary>Returns the final value of each field staged for one track in the active batch.</summary>
+    /// <remarks>2026-11-30: Preview the shared Library edits locally for FR-LIBRARY-002#ac-batch-local.</remarks>
+    internal ImmutableSortedDictionary<string, string?>? Tags(Guid trackId) => proposedTags.GetValueOrDefault(trackId);
 }

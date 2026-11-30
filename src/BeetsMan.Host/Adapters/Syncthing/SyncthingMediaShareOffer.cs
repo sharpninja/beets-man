@@ -9,6 +9,7 @@ namespace BeetsMan.Host.Adapters.Syncthing;
 
 /// <summary>Offers an authorized media folder on the sender while leaving device acceptance to the receiver.</summary>
 /// <remarks>2026-11-24: Scope native pairing for FR-FILESYNC-001#ac-mirror, ac-layouts and ac-safety.</remarks>
+/// <remarks>2026-11-27: Let Syncthing add its own folder member so STB10 invitations reach receivers for FR-FILESYNC-001#ac-mirror, ac-layouts and ac-safety.</remarks>
 public sealed class SyncthingMediaShareOffer(HttpClient client, IRegisteredSyncthingTokenProvider receivers, IHostSenderTokenProvider senders)
     : IMediaShareOffer
 {
@@ -88,8 +89,11 @@ public sealed class SyncthingMediaShareOffer(HttpClient client, IRegisteredSynct
             GetString(verified, "deviceID") == target.ReceiverDeviceId;
     }
 
+    /// <summary>Writes only remote participants, then verifies the native sender and all existing members in the readback.</summary>
+    /// <remarks>2026-11-27: Explicitly clear inherited native encryption for the new receiver in FR-FILESYNC-001#ac-mirror, ac-layouts and ac-safety.</remarks>
     private async Task<FolderOffer> EnsureFolderAsync(Endpoint sender, string folderRoute, RegisteredMediaPairing target, CancellationToken token)
     {
+        var receiver = JsonSerializer.SerializeToElement(new { deviceID = target.ReceiverDeviceId, encryptionPassword = "" });
         var configuration = await ReadAsync(sender, folderRoute, token, allowMissing: true).ConfigureAwait(false);
         JsonElement[] previous = [];
         if (configuration is null)
@@ -97,7 +101,7 @@ public sealed class SyncthingMediaShareOffer(HttpClient client, IRegisteredSynct
             using var created = await SendAsync(sender, HttpMethod.Post, Folders, JsonContent.Create(new
             {
                 id = target.FolderId, label = target.FolderId, path = target.SenderRoot, type = "sendonly",
-                devices = new[] { new { deviceID = target.SenderDeviceId }, new { deviceID = target.ReceiverDeviceId } }
+                devices = new[] { receiver }
             }), token).ConfigureAwait(false);
             if (!created.IsSuccessStatusCode)
                 return FolderOffer.Unavailable;
@@ -107,9 +111,14 @@ public sealed class SyncthingMediaShareOffer(HttpClient client, IRegisteredSynct
             if (!MatchesSender(configuration.Value, target))
                 return FolderOffer.Conflict;
             previous = Members(configuration.Value)!;
-            if (previous.Any(member => GetString(member, "deviceID") == target.ReceiverDeviceId))
-                return FolderOffer.Verified;
-            var joined = previous.Append(JsonSerializer.SerializeToElement(new { deviceID = target.ReceiverDeviceId }));
+            var existing = previous.FirstOrDefault(member => GetString(member, "deviceID") == target.ReceiverDeviceId);
+            if (existing.ValueKind == JsonValueKind.Object)
+                return IsPlainMember(existing) ? FolderOffer.Verified : FolderOffer.Conflict;
+            var local = previous.Single(member => GetString(member, "deviceID") == target.SenderDeviceId);
+            if (!UsesImplicitSenderDefaults(local))
+                return FolderOffer.Conflict;
+            var joined = previous.Where(member => GetString(member, "deviceID") != target.SenderDeviceId)
+                .Append(receiver);
             using var patched = await SendAsync(sender, HttpMethod.Patch, folderRoute, JsonContent.Create(new { devices = joined }), token).ConfigureAwait(false);
             if (!patched.IsSuccessStatusCode)
                 return FolderOffer.Unavailable;
@@ -117,9 +126,19 @@ public sealed class SyncthingMediaShareOffer(HttpClient client, IRegisteredSynct
 
         var verified = await ReadAsync(sender, folderRoute, token).ConfigureAwait(false);
         return verified is { } actual && MatchesSender(actual, target) && Members(actual) is { } current &&
-            current.Any(member => GetString(member, "deviceID") == target.ReceiverDeviceId) &&
+            current.Any(member => GetString(member, "deviceID") == target.ReceiverDeviceId && IsPlainMember(member)) &&
             previous.All(prior => current.Any(member => JsonElement.DeepEquals(prior, member))) ? FolderOffer.Verified : FolderOffer.Unavailable;
     }
+
+    /// <summary>Allows blank native defaults and rejects any nonempty or invalid encryption options on the approved receiver.</summary>
+    /// <remarks>2026-11-27: Verify plain membership without replacing an existing encrypted record for FR-FILESYNC-001#ac-safety.</remarks>
+    private static bool IsPlainMember(JsonElement member) => !member.TryGetProperty("encryptionPassword", out var password) ||
+        (password.ValueKind == JsonValueKind.String && password.GetString() == string.Empty);
+
+    /// <summary>Prevents a membership update from replacing local options that Syncthing cannot recreate implicitly.</summary>
+    private static bool UsesImplicitSenderDefaults(JsonElement member) => member.EnumerateObject().All(property => property.Name == "deviceID" ||
+        property.Name is "introducedBy" or "encryptionPassword" && property.Value.ValueKind == JsonValueKind.String &&
+        property.Value.GetString() == string.Empty);
 
     private async Task<JsonElement?> ReadAsync(Endpoint endpoint, string route, CancellationToken token, bool allowMissing = false)
     {

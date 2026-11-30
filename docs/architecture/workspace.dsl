@@ -8,39 +8,46 @@ workspace "Beets Man" "Stage 0 architecture candidate" {
         os = softwareSystem "Operating system" "Provides local credentials, certificates, preferences paths, windows, hotkeys, and audio output."
         app = softwareSystem "Beets Man" "Desktop music playback, library management, and peer synchronization." {
             desktop = container "Desktop app" "Local browsing, playback, configuration, and user actions." "Avalonia 12 and .NET 10" {
-                views = component "Presentation boundary" "Avalonia binds MVVM Toolkit ViewModels, typed CQRS commands, and system wait cursor state for logically blocked scopes."
+                views = component "Presentation boundary" "Avalonia binds MVVM Toolkit ViewModels, typed CQRS commands, adaptive Settings navigation, and the wait cursor for logically blocked scopes."
                 dispatcher = component "Avalonia dispatcher adapter" "Applies all application-driven presentation updates on UIThread."
-                projection = component "Presentation projection" "Owns active ViewModels, shares playback state, follows confirmed Android transfers, and delivers live alerts using effective notification settings."
+                projection = component "Presentation projection" "Owns active ViewModels, shares playback state, groups Queue for display, fits and wraps grid columns from loaded values, refreshes visible PC mirrors independently of confirmed Android transfers, and delivers live alerts using effective notification settings."
                 batchPresentation = component "Library batch ViewModel" "Projects the toggle, stage receipts from library edits, ordered review, commit recovery, revert, and guided import decisions."
                 cqrs = component "CQRS and Unit of Work" "Dispatches typed commands and queries to exactly one handler and returns a typed outcome. Coordinates writes by state owner."
                 bootstrap = component "Desktop bootstrap" "Composes first-run and repair commands, waits for the explicit interactive setup choice, and opens the active workspace when configuration is ready. Checkpoints playback before releasing its resources."
-                config = component "Local configuration and settings" "Loads appsettings.json and resolves Appearance, playback, and notification preferences. Previews reset against the local and last-known shared layers."
+                config = component "Local configuration and settings" "Loads appsettings.json and returns a JSON error location for repair. Resolves Appearance, playback, and notification preferences. Desktop-local UI whitespace supplies the shared desktop layout resources. Previews reset against the local and last-known shared layers."
                 shortcuts = component "Shortcut settings" "Resolves the active dialog and views in precedence order, commits contextual overrides, and coordinates opt-in system playback registrations through a platform port."
                 windowsKeys = component "Windows playback keys" "Owns registered user32 hotkeys and delivers accepted activations from a background message thread without creating a window."
                 linuxKeys = component "Linux playback keys" "Owns an approved XDG GlobalShortcuts session, reads actual trigger descriptions, and removes revoked registrations."
-                catalog = component "Catalog queries" "Reads indexed Library projections and applies the originating desktop's pending maintenance. Resolves playback from committed paths."
-                playlists = component "Playlist workspace" "Maintains ordered drafts and saves named playlists. Replays original pending saves after reconnect and retains a draft when its host version has changed."
-                batches = component "Local library batch control" "Stores ordered changes and the approved revision. Revert discards the local entries after withdrawing any pending host approval."
+                catalog = component "Catalog queries" "Reads indexed Library projections and applies the originating desktop's pending maintenance and rating changes. Groups filtered track rows before paging and projects nullable release year. Resolves playback from committed paths."
+                ratings = component "Track rating handler" "Reads the effective track rating and routes revision-pinned edits to the standalone catalog, authenticated host or local library batch."
+                playlists = component "Playlist workspace" "Maintains ordered drafts, publishes standalone or hosted playlist versions, and retains the exact save receipt. Replays pending saves and preserves drafts after revision conflicts."
+                batches = component "Local library batch control" "Stores private changes and the approved revision. Standalone approval publishes final rating, playlist, and favorite values in one transaction. Revert discards local entries after withdrawing any pending approval."
                 desktopMaintenance = component "Library maintenance handlers" "Loads exact organization or removal previews. Routes a confirmation to the registered host or preserves the reviewed selection, paths, and mode in the local batch."
                 batchImportFiles = component "Private import staging" "Keeps verified, operation-scoped import copies outside the music tree. Reclaims unadmitted or retired copies from persistent claims."
                 playback = component "Playback coordinator" "Owns the active queue, transport, and two independently cueable decks. Advances automatic transitions from the outgoing audio clock and restores an opted-in saved playlist on startup."
                 soundflow = component "SoundFlow strategy" "Owns two independently cueable decks and processes blend, master volume, and EQ. Captures a bounded post-mix window for waveform and spectrum analysis outside the render callback."
                 cli = component "External CLI strategy" "Runs one-shot actions with separate process arguments or owns one correlated JSON session. Projects bounded worker replies into single-deck playback state."
-                cliProfiles = component "Local CLI profiles" "Validates versioned action and reply mappings. Saves a YAML profile at its expected revision."
+                cliProfiles = component "Local CLI profiles" "Lists saved profile identities and display metadata. Validates versioned action and reply mappings. Saves a YAML profile at its expected revision."
                 extensions = component "Plugin supervisor" "Reconciles trusted enabled versions, starts workers outside workspace commands, and removes contributions when a worker exits or is retired."
                 pluginPackages = component "Local plugin packages" "Acquires a desktop selection, validates the archive and manifest, and retains the exact private bytes by digest."
                 pluginProcess = component "Plugin worker IPC" "Starts a pinned .NET worker in a private workspace and validates its correlated versioned greeting before exposing descriptors."
                 visualization = component "Visualization session" "Selects Waveform, Spectrum, or an exact ready worker activation and projects fresh bounded frames independently of transport."
                 hostClient = component "Host library client" "Reads and writes authorized host configuration, submits library commands, controls registered PC mirrors, prepares and publishes Android exports, and reads and retries verified transfer checkpoints over HTTPS."
                 androidMonitor = component "Android arrival monitor" "Uses a fresh baseline after any feed interruption and dispatches current registered Android arrivals through the existing shell command."
-                replica = component "Record sync client" "Registers the provisioned desktop and exposes the roster. Pulls incremental catalog changes, applies pages or pinned replacement snapshots, and acknowledges the durable local checkpoint after commit."
-                listenerOutbox = component "Listening record outbox" "Captures offline favorites and stable plays. Replays the pinned request and preserves conflicting drafts for a reviewed decision."
+                replica = component "Record sync client" "Registers the provisioned desktop and exposes the roster. Applies incremental pages and pinned replacement snapshots, then acknowledges the durable checkpoint. Exposes offline named-playlist comparisons at the confirmed host revision and records local resolution choices for replay."
+                listenerOutbox = component "Listening record outbox" "Commits standalone favorites and stable plays or stages them for a configured host. Private favorite edits stay in the current batch. The host outbox replays pinned requests and preserves conflicting drafts."
+                peerDiscovery = component "Direct peer discovery" "Advertises and browses opted-in Beets Man desktops on the local link and returns untrusted endpoint candidates."
+                peerAgreements = component "Direct peer agreements" "Reviews the exact library and permissions, verifies both identity-bound decisions, and persists the agreement or its revocation."
+                peerChannel = component "Direct peer channel" "Verifies the peer identity, binds the channel to an active agreement, and carries versioned approval, record, and audio messages."
+                peerReplica = component "Direct peer replication" "Stages the selected library baseline, exchanges committed local operations, and preserves competing versions for explicit resolution."
+                peerAudio = component "Direct peer audio" "Receives approved missing audio into a chosen local folder, verifies its bytes, and retains the durable transfer receipt."
                 desktopPersistence = component "Desktop repositories" "Maps owned desktop state and materialized catalog queries to local LiteDB collections. Runs atomic local writes." "LiteDB adapter"
                 log = component "Logging adapter" "ILogger scopes, local filters, rolling retention, redacted diagnostics, and the effective log-folder handoff."
             }
             local = container "Desktop state" "Cache, preferences, queue, drafts, pending library batches, and cursors." "LiteDB" {
                 properties {
                     "Entity view" "DesktopLiteDbEntities"
+                    "Direct peer entity view" "DirectPeerLiteDbEntities"
                 }
             }
             host = container "Library host" "Authenticated HTTP API and owner of synchronized application state." "ASP.NET Core and .NET 10" {
@@ -51,7 +58,8 @@ workspace "Beets Man" "Stage 0 architecture candidate" {
                 beetsSetup = component "Native library setup and configuration" "Reports the provisioned library, initializes its catalog and YAML, and commits the Operator's approved naming, import behavior, and native plugin edits."
                 trackTags = component "Track tag edits" "Reads revisioned track tags, admits one patch and receipt, and verifies the native tag write before publishing a catalog revision."
                 maintenance = component "Library maintenance previews" "Uses the selected catalog revision to preview organization or removal. Records a scoped plan and admits one exact mode and operation."
-                approvedBatches = component "Approved library batch service" "Journals the exact approved review and publishes playlist-only batches. Records pre-write withdrawal so a delayed approval cannot start."
+                approvedBatches = component "Approved library batch service" "Journals the exact approved review and publishes catalog-only batches. Records pre-write withdrawal so a delayed approval cannot start."
+                hostRatings = component "Track rating publication" "Updates the nullable catalog rating and publishes its revision with the exact operation receipt and peer deliveries."
                 nativeBatches = component "Approved native batch worker" "Preflights and reconciles organization, tag edits, approved removals, and decided imports on the shared beets lane. Publishes verified effects together."
                 approvedBatchCopies = component "Approved batch import staging" "Receives and verifies the missing copies declared in the approved review. Stores them privately by approval, entry and ordinal."
                 approvedBatchReviews = component "Approved batch import review" "Offers guided choices for verified private albums and records each originating desktop decision against its exact review revision."
@@ -64,7 +72,7 @@ workspace "Beets Man" "Stage 0 architecture candidate" {
                 desktopRegistry = component "Desktop registration" "Enrolls the provisioned desktop and returns the roster with host activity observations. Active Operators can revoke another desktop at its reviewed registry revision."
                 delivery = component "Notification queue" "Persists committed changes and tracks acknowledged recipients."
                 exports = component "Device export manager" "Uses bundled and validated local YAML player profiles. Stages ordered playlist bytes in the selected format and adds only missing audio. Commits profile changes after verified file effects."
-                mediaDirectory = component "Media directory and pairing" "Scopes an approval to an active peer and configured destination. Persists the original response and initial Android profile, then refreshes Android acceptance from the approved folder."
+                mediaDirectory = component "Media directory and pairing" "Reads the configured destination of an active native device for review. Scopes approval to the registered peer and commits the original response and Android profile. Refreshes receiver acceptance from the approved folder."
                 peers = component "Syncthing adapter" "Offers the approved send-only folder. Verifies Android receiver acceptance and scope before and after index reads. Reads PC mirror progress, applies scoped controls, and forwards live peer transitions."
                 androidRelay = component "Android arrival relay" "Publishes current registered Android connections with live arrival revisions. Reconciles native restart or gaps without replaying historical arrivals."
                 hostPersistence = component "Host repositories" "Maps authoritative documents, operation receipts, revisions and delivery records to host LiteDB collections. Runs atomic host writes." "LiteDB adapter"
@@ -81,6 +89,7 @@ workspace "Beets Man" "Stage 0 architecture candidate" {
         desktop -> os "Uses playback, hotkeys, and credential services"
         host -> os "Reads configured credentials and the TLS certificate from local OS stores"
         desktop -> host "Sends authenticated commands and sync requests" "HTTPS JSON"
+        desktop -> desktop "Discovers nearby instances and exchanges mutually approved records and audio directly" "DNS-SD and authenticated TLS"
         desktop -> local "Reads and commits desktop state"
         desktop -> workers "Exchanges telemetry, declarations, commands, and log events" "Versioned IPC"
         desktop -> external "Invokes configured playback actions"
@@ -93,17 +102,41 @@ workspace "Beets Man" "Stage 0 architecture candidate" {
         cqrs -> bootstrap "Validates and applies desktop bootstrap actions"
         bootstrap -> cqrs "Initializes playback, advances it from the native clock, and checkpoints the stable session on shutdown"
         bootstrap -> config "Resolves effective paths and startup configuration"
-        bootstrap -> log "Exposes redacted, in-memory diagnostics for configuration repair before the workspace opens"
+        bootstrap -> log "Records correlated settings and cache milestones and exposes redacted in-memory repair diagnostics"
         bootstrap -> desktopPersistence "Opens the validated desktop store"
         bootstrap -> batches "Supplies a single mode gate to the queue, playlist, tag, import, organize and removal handlers"
         bootstrap -> hostClient "Binds the registered HTTPS endpoint and credentials to library, replication, and Sync requests"
         bootstrap -> replica "Starts one independent refresh loop for the registered desktop and joins it before closing the store"
         bootstrap -> androidMonitor "Starts one registered feed after the shell and Sync ViewModels activate and cancels it on shutdown"
+        bootstrap -> peerDiscovery "Starts or stops local advertisements and browse with the desktop lifecycle"
+        cqrs -> peerDiscovery "Queries discovered instances and updates local discoverability"
+        cqrs -> peerAgreements "Reviews, approves, refuses or revokes an exact direct agreement"
+        peerDiscovery -> desktopPersistence "Reads and compares the saved local discovery preference"
+        peerDiscovery -> peerChannel "Advertises the endpoint after its TLS listener opens"
+        cqrs -> peerReplica "Starts a selected baseline, reads conflicts and progress, and verifies selected catalog command scope"
+        cqrs -> peerAudio "Reviews audio transfer scope and reads its progress"
+        peerAgreements -> peerChannel "Verifies proof of peer identity and exchanges approval and revocation"
+        peerAgreements -> desktopPersistence "Persists scoped peer identities, decisions, active permissions and revocations"
+        peerAgreements -> os "Creates or uses a local key through the platform credential boundary"
+        peerReplica -> peerChannel "Exchanges a verified baseline and pages of committed changes"
+        peerReplica -> peerAgreements "Checks the current agreement before record effects"
+        peerReplica -> desktopPersistence "Commits records, receipts and checkpoints together and persists competing versions"
+        ratings -> peerReplica "Enqueues rating edits from either desktop under the verified shared catalog binding"
+        playlists -> peerReplica "Publishes eligible saves with committed entry order from either selected desktop catalog"
+        batches -> peerReplica "Publishes eligible batch operations only with the local approved commit"
+        listenerOutbox -> peerReplica "Publishes favorites and stable play identities from either desktop under its selected direct agreement"
+        peerAudio -> peerChannel "Offers or retrieves authorized content and resumes verified ranges"
+        peerAudio -> peerAgreements "Checks the agreed audio direction before accepting or publishing file data"
+        peerAudio -> desktopPersistence "Stores approved destinations, transfer progress and locally received file ownership"
         desktopPersistence -> local "Queries collections and commits local transactions"
         cqrs -> config "Resolves preferences"
-        cqrs -> cliProfiles "Loads, validates, and saves an editable profile"
+        cqrs -> cliProfiles "Lists saved profiles, loads the selected profile, validates, and saves an editable profile"
         cqrs -> catalog "Queries Library views and validates playable selections"
         catalog -> desktopPersistence "Reads indexed catalog, availability, and the scoped maintenance effects on one store lane"
+        cqrs -> ratings "Reads or changes the selected track's nullable rating"
+        ratings -> desktopPersistence "Reads the rating and commits standalone changes with their operation receipts"
+        ratings -> batches "Stages the revision-pinned rating and its prior value"
+        ratings -> hostClient "Submits one authenticated track rating when batch mode is off"
         cqrs -> playlists "Starts a draft, changes order, or saves a playlist"
         playlists -> desktopPersistence "Stores drafts, exact save payloads, receipts, and conflicts. Reads pending named saves for the registered origin."
         cqrs -> batches "Reads mode and review, controls the toggle, and resolves the approved or reverted revision"
@@ -122,6 +155,7 @@ workspace "Beets Man" "Stage 0 architecture candidate" {
         playlists -> playback "Reads the current queue snapshot for Save as playlist"
         cqrs -> playback "Executes lifecycle, transport and mixer commands"
         playback -> desktopPersistence "Restores the exact queue entry and position, and saves the checkpoint with the confirmed play"
+        playback -> playlists "Loads the selected playlist edition and routes queue auto-save to the same catalog owner"
         playback -> config "Reads the local restart opt-in and the effective automatic fade duration"
         playback -> batches "Stages queue auto-save with the playback checkpoint and pauses background playlist replay in batch mode"
         cqrs -> hostClient "Submits host commands or requests current job state"
@@ -197,6 +231,8 @@ workspace "Beets Man" "Stage 0 architecture candidate" {
         trackTags -> hostPersistence "Reads scoped catalog records and commits the patch, baseline, job and receipt"
         trackTags -> beets "Applies one item-level edit in place and independently reads its catalog and embedded tags"
         trackTags -> journal "Commits the verified edit and its originating operation as one revision"
+        api -> hostRatings "Dispatches an authenticated revision-pinned rating change"
+        hostRatings -> hostPersistence "Commits the track rating, feed revision, receipt and deliveries atomically"
         api -> maintenance "Previews and confirms organization or the selected removal mode"
         api -> approvedBatches "Submits, withdraws or reads the originating desktop's approved batch"
         api -> approvedBatchCopies "Streams copies for exact approved import file identities"
@@ -242,7 +278,7 @@ workspace "Beets Man" "Stage 0 architecture candidate" {
         delivery -> hostPersistence "Stores recipient progress"
         api -> delivery "Pulls and acknowledges queued notifications"
         api -> exports "Edits staged plans, prepares and publishes reviewed plans, and reads or retries transfers"
-        api -> mediaDirectory "Reads registered media state and dispatches pairing and mirror commands"
+        api -> mediaDirectory "Reads registered media state and pairing candidates and dispatches pairing and mirror commands"
         mediaDirectory -> peers "Offers the folder, verifies receiver acceptance and mirror progress, and applies scoped controls"
         mediaDirectory -> hostPersistence "Reserves approvals and stores bindings, observations and operation receipts"
         exports -> journal "Reads ordered playlist entries and source track identities"
@@ -252,6 +288,7 @@ workspace "Beets Man" "Stage 0 architecture candidate" {
         peers -> androidRelay "Publishes confirmed connections from the continuous native event stream"
         api -> androidRelay "Waits for authenticated Android connection observations"
         !include litedb-entities.dsl
+        !include direct-peer-entities.dsl
         deploymentEnvironment "Self-hosted" {
             main = deploymentNode "Designated PC" "Windows or Linux host, or intended macOS host" {
                 containerInstance host
@@ -265,6 +302,19 @@ workspace "Beets Man" "Stage 0 architecture candidate" {
             }
             phone = deploymentNode "Android device" "Syncthing-Fork and a player" {
                 softwareSystemInstance android
+            }
+        }
+        deploymentEnvironment "Direct peers" {
+            linuxState = deploymentGroup "Linux store ownership"
+            windowsState = deploymentGroup "Windows store ownership"
+            directTransport = deploymentGroup "Direct peer transport"
+            linuxPeer = deploymentNode "Linux desktop" "Discoverable Beets Man instance on the local network" {
+                containerInstance desktop linuxState,directTransport
+                containerInstance local linuxState
+            }
+            windowsPeer = deploymentNode "Windows desktop" "Mutually approved Beets Man instance on the local network" {
+                containerInstance desktop windowsState,directTransport
+                containerInstance local windowsState
             }
         }
     }
@@ -301,6 +351,60 @@ workspace "Beets Man" "Stage 0 architecture candidate" {
             include hostBatchPublication hostBatchEntry hostBatchImportPart
             autoLayout lr
         }
+        custom "DirectPeerLiteDbEntities" "Direct peer LiteDB entities" "Document shapes for approved desktop-to-desktop agreements and synchronization." {
+            include directIdentity directProposal directAgreement directAdmission directChange directReceipt directCheckpoint
+            include directSnapshot directSnapshotRow directAudioRoot directTransfer directFile
+            autoLayout lr
+        }
+        dynamic desktop "DirectPeerAgreement" {
+            views -> cqrs "Standalone Sync navigation opens discovery and reads the local identity and visible candidates"
+            cqrs -> peerDiscovery "Returns untrusted nearby candidates and the persisted discovery state"
+            cqrs -> projection "Projects the first local identity while retaining any separately reviewed proposal"
+            projection -> dispatcher "Applies discovery state and clears the logical wait after local admission"
+            views -> cqrs "After the operator compares the full fingerprint shown on the other desktop, submits the pinned revision and terms digest"
+            cqrs -> peerAgreements "Verifies the identities, library and scope submitted for review"
+            peerAgreements -> peerChannel "Verifies the matching decision from the other desktop"
+            peerAgreements -> desktopPersistence "Commits the active agreement after both decisions"
+            cqrs -> peerReplica "Admits the selected source or destination and reads baseline progress"
+            cqrs -> projection "Shows the local storage choice, then updates background baseline progress independently of the command wait cursor"
+            peerReplica -> peerAgreements "Validates current record permissions"
+            peerReplica -> desktopPersistence "Pins the committed source catalog and reads the durable resume offset"
+            peerReplica -> peerChannel "Pulls the agreed baseline from the saved offset over pinned TLS"
+            peerReplica -> desktopPersistence "Publishes the verified catalog and both starting checkpoints atomically"
+            peerReplica -> peerChannel "Exchanges the exact manifest receipt after durable publication"
+            cqrs -> peerReplica "Validates the local catalog selection and rejects revoked writes"
+            ratings -> peerReplica "Appends authored ratings only as part of a committed library write"
+            playlists -> peerReplica "Commits the selected catalog's ordered playlist and exact receipt with its authored operation"
+            playback -> playlists "Restores the selected shared queue binding and replays saved order within its agreement"
+            playback -> desktopPersistence "Resolves the selected agreement's locally owned media and commits the observed play with its queue checkpoint"
+            batches -> peerReplica "Publishes only the final versions in the approved local batch"
+            listenerOutbox -> peerReplica "Commits favorite presence or removal and stable playback events on either desktop"
+            peerReplica -> peerChannel "Pulls committed operations after the durable origin cursor"
+            peerReplica -> desktopPersistence "Commits received record ancestry, the original receipt and origin cursor"
+            peerReplica -> peerChannel "Acknowledges the newly committed contiguous position"
+            views -> cqrs "Reviews a missing track from the shared Library and confirms its exact media version and receiving folder"
+            cqrs -> peerReplica "Approves the local receiving directory and admits the reviewed audio request"
+            peerReplica -> desktopPersistence "Queues the original request and reads progress independently of peer connectivity"
+            peerReplica -> peerChannel "Describes the exact reviewed audio and pulls bounded ranges over the pinned connection"
+            peerReplica -> desktopPersistence "Checks audio consent and journals each verified prefix after its bytes are flushed"
+            peerReplica -> desktopPersistence "Pins the approved destination and records its existing or newly published audio"
+            cqrs -> projection "Shows each transfer's verified status and refreshes the Library's local availability on return"
+            playback -> desktopPersistence "Reads the exact received-file receipt and verifies the bytes before playback"
+            cqrs -> peerReplica "Reads the shared catalog and retained conflicting versions"
+            views -> cqrs "Compares the retained versions and submits the selected head with the exact reviewed head set"
+            views -> cqrs "The Library ViewModel sends the selected agreement and local catalog with browse and availability requests"
+            cqrs -> peerReplica "Routes Library browsing and availability to the selected agreement"
+            peerReplica -> desktopPersistence "Reads committed editions and the private batch at the cursor's scoped revision"
+            views -> cqrs "Sends tag edits, playlist drafts and batch approval from the owning catalog projections"
+            cqrs -> peerReplica "Reads and edits tags in the selected shared catalog"
+            batches -> peerReplica "Approves the final metadata and rating together after private tag review"
+            peerReplica -> desktopPersistence "Commits the shared metadata with its locally published job receipt"
+            cqrs -> peerReplica "Creates and confirms a revisioned catalog-only removal plan"
+            batches -> peerReplica "Publishes reviewed removal tombstones only after local batch approval"
+            peerReplica -> desktopPersistence "Keeps the exact removal preview, tombstones and local job receipt in the selected catalog"
+            peerReplica -> desktopPersistence "Appends the reviewed successor and exact command receipt together"
+            autoLayout lr
+        }
         dynamic desktop "BootstrapDispatch" {
             bootstrap -> cqrs "Requests startup configuration and initializes first-run defaults"
             cqrs -> bootstrap "Validates file, paths and restart settings"
@@ -322,11 +426,34 @@ workspace "Beets Man" "Stage 0 architecture candidate" {
             cqrs -> projection "Publishes scoped rows and selection"
             projection -> dispatcher "Posts the current Library projection"
             dispatcher -> views "Updates the grid beside the active list pane"
+            views -> cqrs "Reviews the selected tracks and confirms the displayed maintenance plan"
+            cqrs -> desktopMaintenance "Binds organize and removal to ordered tracks, a catalog revision, and an explicit mode"
+            desktopMaintenance -> hostClient "Reads exact paths and selected-track share membership, then submits the approved plan when batch mode is off"
+            desktopMaintenance -> batches "Stages the approved effect locally when batch mode is on"
+            cqrs -> hostClient "Observes the admitted maintenance job by its ID"
+            cqrs -> catalog "Refreshes the active track query at the published catalog revision"
+            cqrs -> projection "Projects local staging, pending host work, or catalog publication"
+            projection -> dispatcher "Posts the maintenance result"
+            dispatcher -> views "Returns to the Details grid with the maintenance status"
             views -> cqrs "Drops selected tracks into the Playlist list pane"
             cqrs -> playlists "Updates the ordered draft"
             cqrs -> projection "Publishes the revised list state"
             projection -> dispatcher "Posts the list change"
             dispatcher -> views "Updates the list pane on UIThread"
+            views -> cqrs "Opens the Sync Instances tab and reviews self-enrollment or peer revocation"
+            cqrs -> replica "Loads the roster or submits the exact reviewed desktop identity and registry revision"
+            replica -> cqrs "Returns redacted identities, host permissions, and the reviewed outcome"
+            cqrs -> projection "Projects the roster while keeping the selected instance identity"
+            projection -> dispatcher "Posts registration feedback and the system wait pointer state"
+            dispatcher -> views "Updates the Instances tab and closes an acknowledged review"
+            views -> cqrs "Opens Records and reviews an offline edit or expired committed cursor"
+            cqrs -> replica "Reads scoped delivery and staging observations or submits the reviewed revision"
+            replica -> desktopPersistence "Keeps staged snapshot pages and pending edits separate from the committed catalog"
+            desktopPersistence -> local "Reads the original ordered playlist versions and the exact replay receipt"
+            replica -> cqrs "Reports a staged count, an acknowledged cursor, or a durable offline decision"
+            cqrs -> projection "Separates queued replay from the accepted host receipt and committed feed"
+            projection -> dispatcher "Posts scoped progress and the latest acknowledged result"
+            dispatcher -> views "Renders Records, comparison, and recovery without replacing the committed cursor during staging"
             autoLayout lr
         }
         dynamic desktop "GuidedImport" {
@@ -374,6 +501,10 @@ workspace "Beets Man" "Stage 0 architecture candidate" {
             autoLayout lr
         }
         deployment * "Self-hosted" "SelfHosted" {
+            include *
+            autoLayout lr
+        }
+        deployment * "Direct peers" "DirectPeerDeployment" {
             include *
             autoLayout lr
         }

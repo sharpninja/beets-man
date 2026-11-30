@@ -25,6 +25,7 @@ public sealed partial class PlaylistHttpsIntegrationTests
 {
     /// <summary>Rebuilds one expired replica from a pinned capture after both endpoints restart.</summary>
     /// <remarks>2026-11-24: Bind TEST-RECORDS-002 to expiry, consistent replacement and retained local intent for FR-RECORDS-001#ac-replicate, ac-notify and ac-offline.</remarks>
+    /// <remarks>2026-11-27: Withhold an out-of-date comparison and expose it after catch-up for FR-RECORDS-001#ac-offline.</remarks>
     [Fact]
     public async Task ExpiredReplicaKeepsPrivateStateAndRecoversPinnedSnapshotAfterRestart()
     {
@@ -47,7 +48,7 @@ public sealed partial class PlaylistHttpsIntegrationTests
         var draftEntry = new PlaylistEntry(Guid.NewGuid(), old);
         var draft = new PlaylistDraft(Guid.NewGuid(), 4, "Offline edit", [draftEntry], new(playlist, 1));
         var pending = new PendingPlaylistSave(new(replica, Guid.NewGuid()), draft.DraftId, draft.Revision, draft.BasePlaylist, draft.Name,
-            draft.Entries, PendingPlaylistSaveStatus.Conflicted, ConflictCode: "stale-playlist", ActualHostRevision: 2);
+            draft.Entries, PendingPlaylistSaveStatus.Conflicted, ConflictCode: "stale-saved-playlist", ActualHostRevision: 2);
         var scope = new LibraryBatchScope(library, replica);
         var request = new RequestContext(Guid.NewGuid(), replica);
         var snapshotOperation = new CommandContext(request, Guid.NewGuid());
@@ -122,7 +123,15 @@ public sealed partial class PlaylistHttpsIntegrationTests
             expired = state.SnapshotRequired && state.Cursor == 2;
             var failure = Assert.IsType<Outcome<ReplicationState>.DependencyFailure>(await dispatcher.SendAsync(snapshot, snapshotOperation, Token));
             Assert.Equal("catalog-snapshot-page-host-unreachable", failure.Code);
-            partialCursor = Success(await dispatcher.QueryAsync(new GetReplicationStatus(library, replica), request, Token)).Cursor;
+            // 2026-11-27: Read the SCR47 durable stage without advancing the FR-RECORDS-001#ac-replicate cursor.
+            var partial = Success(await dispatcher.QueryAsync(new GetReplicationStatus(library, replica), request, Token));
+            partialCursor = partial.Cursor;
+            var staging = Assert.IsType<ReplicaSnapshotProgress>(partial.SnapshotDownload);
+            Assert.Equal(snapshotOperation.OperationId, staging.SnapshotId);
+            Assert.Equal(1, staging.Received);
+            Assert.True(staging.Total > staging.Received);
+            Assert.Equal(staging.UpperRevision, partial.LatestHostCursor);
+            Assert.Null(partial.AcknowledgedCursor);
             partialTracks = await Titles(store);
             upperPages = [.. transport.Uppers];
             earlyAck = transport.Acks.Count;
@@ -154,6 +163,11 @@ public sealed partial class PlaylistHttpsIntegrationTests
             var replaced = Success(await dispatcher.SendAsync(snapshot, snapshotOperation, Token));
             Assert.Equal(snapshotOperation.OperationId, replaced.RecoveryOperationId);
             Assert.False(replaced.SnapshotRequired);
+            Assert.Null(replaced.SnapshotDownload);
+            Assert.Equal(replaced.Cursor, replaced.AcknowledgedCursor);
+            var awaitingHostVersion = Assert.Single(replaced.Conflicts);
+            Assert.Equal(pending.Key.OperationId, awaitingHostVersion.ConflictId);
+            Assert.Null(awaitingHostVersion.Playlist);
             snapshotCursor = replaced.Cursor;
             snapshotTracks = await Titles(store);
             var reader = new LiteDbCatalogReader(store, library, music, () => false);
@@ -162,11 +176,19 @@ public sealed partial class PlaylistHttpsIntegrationTests
             using var direct = Client(address, peerToken);
             var pendingAfterSnapshot = await direct.GetFromJsonAsync<CatalogNotifications>(CatalogReplicationRoutes.NotificationsPath(library), Token);
             Assert.Equal([8L], pendingAfterSnapshot!.PendingRevisions);
-            caughtUp = Success(await dispatcher.SendAsync(new ResumeReplication(library, replica, ReplicaRecoveryMode.Incremental, snapshotCursor),
-                new(request, Guid.NewGuid()), Token)).Cursor;
+            var current = Success(await dispatcher.SendAsync(new ResumeReplication(library, replica, ReplicaRecoveryMode.Incremental, snapshotCursor),
+                new(request, Guid.NewGuid()), Token));
+            caughtUp = current.Cursor;
             var after = Success(await reader.ReadAsync(playlist, Token));
             newerPlaylist = after.Version.Revision;
             Assert.Equal(edited.Entries[0].EntryId, Assert.Single(after.Entries).EntryId);
+            var ready = Assert.Single(current.Conflicts);
+            Assert.Equal((pending.Key.OperationId, playlist, 2L, "Later", draft.Name),
+                (ready.ConflictId, ready.RecordId, ready.HostRevision, ready.HostSummary, ready.LocalSummary));
+            var comparison = Assert.IsType<ReplicaPlaylistComparison>(ready.Playlist);
+            Assert.Equal(draft.DraftId, comparison.DraftId);
+            Assert.Equal(after.Entries.AsEnumerable(), comparison.HostEntries.AsEnumerable());
+            Assert.Equal(draft.Entries.AsEnumerable(), comparison.LocalEntries.AsEnumerable());
             acknowledged = [.. transport.Acks];
             upperPages = [.. upperPages, .. transport.Uppers];
 

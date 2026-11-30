@@ -46,7 +46,11 @@ public static class LibraryHostStartup
         services.AddSingleton(provider => new HostImportIntake(Store(provider), provider.GetRequiredService<FileImportStage>(), Store(provider)));
         services.AddSingleton(provider => new HostImportReview(Store(provider)));
         services.AddSingleton(provider => new HostTrackTags(Store(provider)));
-        services.AddSingleton(provider => new HostLibraryMaintenance(Store(provider), provider.GetService<IBeetsMaintenancePlanner>()));
+        // 2026-11-27: Compose the catalog rating writer for FR-LIBRARY-003#ac-track-rating.
+        services.AddSingleton(provider => new HostTrackRatings(Store(provider)));
+        // 2026-11-27: Add the same registered media scope to SCR41 for FR-BEETS-001#ac-edit and FR-FILESYNC-001#ac-mirror.
+        services.AddSingleton(provider => new HostLibraryMaintenance(Store(provider), provider.GetService<IBeetsMaintenancePlanner>(),
+            provider.GetRequiredService<RemovalShareInventory>()));
         services.AddSingleton(provider => new ImportCatalogPublication(Store(provider)));
         services.AddSingleton<IHostCatalogReplication>(Store);
         services.AddSingleton(provider => new HostLibraryRecords(Store(provider)));
@@ -109,13 +113,16 @@ public static class LibraryHostStartup
         services.TryAddSingleton<IMediaShareOffer>(provider => provider.GetRequiredService<SyncthingMediaShareOffer>());
         services.AddSingleton<AndroidArrivalHub>();
         services.AddSingleton<RegisteredDeviceExportPresence>();
+        services.AddSingleton<IPcMirrorStore>(provider => Store(provider).CreatePcMirrorStore(configured, profiles, provider.GetRequiredService<AndroidArrivalHub>()));
+        services.AddSingleton(provider => new RemovalShareInventory(provider.GetRequiredService<IPcMirrorStore>().ReadAsync,
+            Store(provider).ReadPublishedManifestAsync, provider.GetRequiredService<RegisteredDeviceExportPresence>().ReadPcMirrorAsync));
         services.AddHttpClient<SyncthingAndroidEvents>(client => client.Timeout = TimeSpan.FromSeconds(8))
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseProxy = false });
         services.AddHostedService<SyncthingAndroidArrivalWorker>();
         services.AddSingleton(provider =>
         {
             var arrivals = provider.GetRequiredService<AndroidArrivalHub>();
-            return new HostPcMirrors(Store(provider).CreatePcMirrorStore(configured, profiles, arrivals),
+            return new HostPcMirrors(provider.GetRequiredService<IPcMirrorStore>(),
                 provider.GetRequiredService<SyncthingPcMirrorControl>(), provider.GetRequiredService<IMediaShareOffer>(),
                 provider.GetRequiredService<RegisteredDeviceExportPresence>(), arrivals);
         });
@@ -148,6 +155,7 @@ public static class LibraryHostStartup
         var app = builder.Build();
         app.MapImportIntake();
         app.MapTrackTags();
+        app.MapTrackRatings();
         app.MapLibraryMaintenance();
         app.MapCatalogReplication();
         app.MapDesktopRegistration();

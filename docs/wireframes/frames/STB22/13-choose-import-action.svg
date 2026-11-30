@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="690" viewBox="0 0 1120 690" role="img" aria-labelledby="title" data-screen-id="SCR56" data-state-id="SCR56.STB22-13" data-storyboard-id="STB22" data-step-id="STB22-13">
+  <title id="title">Review library changes · Compare import matches and choose an action</title>
+  <g font-family="Liberation Sans,sans-serif" fill="#202724" font-size="14">
+    <use href="../../shared/library-batch.svg#sealed-review" /><use href="../../shared/library-batch.svg#import-heading" />
+    <text x="57" y="307" font-weight="700">Daylight release · Night Sky</text>
+    <text x="57" y="331" fill="#4c5953">2020 · US · 1 tracks</text>
+    <text x="57" y="355">1. Original song → Daylight song</text>
+    <g data-control-id="Library.Batch.Import.1.Match.bd020000000000000000000000000006" role="button" aria-label="Use this match">
+      <rect x="57" y="367" width="133" height="32" rx="5" fill="#235943" />
+      <text x="123" y="388" text-anchor="middle" fill="#fff">Use this match</text>
+    </g>
+    <text x="57" y="436" font-weight="700">Incomplete release · Night Sky</text>
+    <text x="57" y="460" fill="#4c5953">1995 · GB · 4 tracks</text>
+    <g data-control-id="Library.Batch.Import.1.Match.bd020000000000000000000000000007" role="button" aria-label="Use this match" aria-disabled="true" opacity=".55">
+      <rect x="57" y="472" width="133" height="32" rx="5" fill="#e9eeea" stroke="#d4dbd5" />
+      <text x="123" y="493" text-anchor="middle">Use this match</text>
+    </g>
+    <g data-control-id="Library.Batch.Import.1.KeepTags" role="button" aria-label="Keep existing tags">
+      <rect x="57" y="527" width="157" height="34" rx="5" fill="#fff" stroke="#d4dbd5" />
+      <text x="135" y="549" text-anchor="middle">Keep existing tags</text>
+    </g>
+    <g data-control-id="Library.Batch.Import.1.Skip" role="button" aria-label="Skip this import">
+      <rect x="222" y="527" width="137" height="34" rx="5" fill="#fff" stroke="#d4dbd5" />
+      <text x="290" y="549" text-anchor="middle">Skip this import</text>
+    </g>
+    <use href="../../shared/library-batch.svg#sealed-cancel" /><use href="../../shared/library-batch.svg#refresh-import" />
+    <g opacity=".45" aria-disabled="true"><use href="../../shared/library-batch.svg#resume" /></g>
+    <use href="../../shared/library-batch.svg#sealed-revert" />
+  </g>
+</svg>

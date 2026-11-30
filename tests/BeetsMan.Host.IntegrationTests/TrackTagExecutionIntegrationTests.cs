@@ -21,14 +21,20 @@ namespace BeetsMan.Host.IntegrationTests;
 
 public sealed partial class PlaylistHttpsIntegrationTests
 {
+    /// <summary>Allows native beets and FFmpeg fixtures to finish their interruption and restart checks.</summary>
+    /// <remarks>2026-11-27: Align native recovery waits for TEST-BEETS-002 and TEST-LIBRARY-004. Scripted fixtures retain their original limits.</remarks>
+    private static readonly TimeSpan NativeRecoveryDeadline = TimeSpan.FromSeconds(60);
+
     /// <summary>Interrupts an existing-track tag mutation after its write and verifies native and peer state on restart.</summary>
     /// <remarks>2026-11-24: Bind isolated and native providers for FR-BEETS-001#ac-edit and ac-recover and FR-RECORDS-001#ac-replicate.</remarks>
+    /// <remarks>2026-11-27: Report the last native job state if the interrupted edit fails to publish before the fixture deadline.</remarks>
     [Fact]
     public async Task NativeTagEditPublishesOnceAfterInterruptionWithVerifiedFileTags()
     {
         var beets = Environment.GetEnvironmentVariable("BEETSMAN_TEST_BEETS");
         var ffmpeg = Environment.GetEnvironmentVariable("BEETSMAN_TEST_FFMPEG");
         Assert.Equal(beets is null, ffmpeg is null);
+        var deadline = beets is null ? TimeSpan.FromSeconds(20) : NativeRecoveryDeadline;
         var music = Directory.CreateDirectory(Path.Combine(root, "music")).FullName;
         var stageRoot = Path.Combine(root, "private");
         var workRoot = Path.Combine(root, "work");
@@ -95,7 +101,7 @@ public sealed partial class PlaylistHttpsIntegrationTests
             using var response = await client.PostAsJsonAsync(TrackTagRoutes.Path(library, track), new EditTrackTagsRequest(instance, operation, 42, patch), Token);
             response.EnsureSuccessStatusCode();
             receipt = (await response.Content.ReadFromJsonAsync<TrackTagEditReceipt>(Token))!;
-            await interrupted.Task.WaitAsync(TimeSpan.FromSeconds(20), Token);
+            await interrupted.Task.WaitAsync(deadline, Token);
             running = (await client.GetFromJsonAsync<ImportJobSnapshot>(ImportIntakeRoutes.JobPath(library, receipt.JobId), Token))!;
             await host.StopAsync(Token);
         }
@@ -116,14 +122,23 @@ public sealed partial class PlaylistHttpsIntegrationTests
             await host.StartAsync(Token);
             using var client = Client(host);
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(Token);
-            limit.CancelAfter(TimeSpan.FromSeconds(20));
-            do
+            limit.CancelAfter(deadline);
+            ImportJobSnapshot? last = null;
+            try
             {
-                published = (await client.GetFromJsonAsync<ImportJobSnapshot>(ImportIntakeRoutes.JobPath(library, receipt.JobId), limit.Token))!;
-                if (published.Phase is ImportJobPhase.Published or ImportJobPhase.Failed)
-                    break;
-                await Task.Delay(TimeSpan.FromMilliseconds(100), limit.Token);
-            } while (true);
+                do
+                {
+                    last = (await client.GetFromJsonAsync<ImportJobSnapshot>(ImportIntakeRoutes.JobPath(library, receipt.JobId), limit.Token))!;
+                    if (last.Phase is ImportJobPhase.Published or ImportJobPhase.Failed)
+                        break;
+                    await Task.Delay(TimeSpan.FromMilliseconds(100), limit.Token);
+                } while (true);
+            }
+            catch (OperationCanceledException error) when (limit.IsCancellationRequested && !Token.IsCancellationRequested)
+            {
+                throw new TimeoutException($"Tag edit {receipt.JobId} did not publish. Last phase was {last?.Phase} with failure code {last?.FailureCode}.", error);
+            }
+            published = Assert.IsType<ImportJobSnapshot>(last);
             Assert.True(published.Phase == ImportJobPhase.Published, $"Tag edit ended {published.Phase}: {published.FailureCode}.");
             tags = (await client.GetFromJsonAsync<TrackTagsSnapshot>(TrackTagRoutes.Path(library, track), Token))!;
         }

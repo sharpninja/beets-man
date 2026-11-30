@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using BeetsMan.Desktop.Application.Configuration;
 using BeetsMan.Desktop.Application.Dispatch;
+using BeetsMan.Desktop.Application.PeerSync;
 using BeetsMan.Host.Contracts.V1;
 using LiteDB;
 
@@ -10,9 +11,11 @@ namespace BeetsMan.Desktop.Adapters.Persistence;
 /// <remarks>2026-11-25: Keep restart opt-in desktop-local and resolve fade precedence for FR-PLAYER-001#ac-resume-playback-after-restart and FR-SETTINGS-001.</remarks>
 /// <remarks>2026-11-25: Expand typed setting layers and validate the reviewed revisions while committing an STB07 reset for FR-SETTINGS-001.</remarks>
 /// <remarks>2026-11-25: Persist and validate the STB07 theme's text for FR-SETTINGS-001#ac-precedence.</remarks>
-public sealed partial class LiteDbDesktopPlaylistStore : IDesktopPreferenceStore
+/// <remarks>2026-11-29: Store FR-PEERSYNC-001#ac-discovery behind its own opt-in command on the same local table.</remarks>
+public sealed partial class LiteDbDesktopPlaylistStore : IDesktopPreferenceStore, IDirectPeerDiscoveryPreferences
 {
     private const string PreferenceOverrides = "preference_overrides";
+    private const string DirectPeerDiscoveryKey = "direct-peer.discoveryEnabled";
 
     /// <inheritdoc />
     Task<Outcome<StoredPreferences>> IDesktopPreferenceStore.ReadPreferencesAsync(Guid library, string category, CancellationToken token) =>
@@ -48,11 +51,48 @@ public sealed partial class LiteDbDesktopPlaylistStore : IDesktopPreferenceStore
             var existing = overrides.FindById(change.Key);
             if ((existing?["Value"] ?? BsonValue.Null) == value)
                 continue;
-            overrides.Upsert(new BsonDocument { ["_id"] = change.Key, ["RegistryVersion"] = SharedLibraryDefaults.RegistryVersion,
-                ["LocalRevision"] = revision, ["Value"] = value });
+            SaveOverride(overrides, change.Key, revision, value);
         }
         return ReadPreferences(library, category);
     }, token), token);
+
+    /// <inheritdoc />
+    Task<Outcome<DirectPeerDiscoveryPreference>> IDirectPeerDiscoveryPreferences.ReadDiscoveryAsync(CancellationToken token) =>
+        OnLaneAsync(() => ReadDiscovery(database.GetCollection<BsonDocument>(PreferenceOverrides)), token);
+
+    /// <inheritdoc />
+    Task<Outcome<DirectPeerDiscoveryPreference>> IDirectPeerDiscoveryPreferences.WriteDiscoveryAsync(bool enabled, long expectedRevision,
+        CancellationToken token) => OnLaneAsync(() => Transact(() =>
+    {
+        var overrides = database.GetCollection<BsonDocument>(PreferenceOverrides);
+        var read = ReadDiscovery(overrides);
+        if (read is not Outcome<DirectPeerDiscoveryPreference>.Success current)
+            return read;
+        if (current.Value.Revision != expectedRevision)
+            return new Outcome<DirectPeerDiscoveryPreference>.Conflict("direct-peer-discovery-preference-changed", current.Value.Revision);
+        if (current.Value.Enabled == enabled)
+            return read;
+        var next = new DirectPeerDiscoveryPreference(enabled, checked(current.Value.Revision + 1));
+        SaveOverride(overrides, DirectPeerDiscoveryKey, next.Revision, new BsonValue(enabled));
+        return new Outcome<DirectPeerDiscoveryPreference>.Success(next);
+    }, token), token);
+
+    private static Outcome<DirectPeerDiscoveryPreference> ReadDiscovery(ILiteCollection<BsonDocument> overrides)
+    {
+        var stored = overrides.FindById(DirectPeerDiscoveryKey);
+        if (stored is null)
+            return new Outcome<DirectPeerDiscoveryPreference>.Success(new(false, 0));
+        if (!stored["RegistryVersion"].IsInt32 || !HasValidOverrideRevision(stored) || !stored["Value"].IsBoolean)
+            return new Outcome<DirectPeerDiscoveryPreference>.DependencyFailure("direct-peer-discovery-preference-invalid", false);
+        return new Outcome<DirectPeerDiscoveryPreference>.Success(new(stored["Value"].AsBoolean, stored["LocalRevision"].AsInt64));
+    }
+
+    private static void SaveOverride(ILiteCollection<BsonDocument> overrides, string key, long revision, BsonValue value) =>
+        overrides.Upsert(new BsonDocument { ["_id"] = key, ["RegistryVersion"] = SharedLibraryDefaults.RegistryVersion,
+            ["LocalRevision"] = revision, ["Value"] = value });
+
+    private static bool HasValidOverrideRevision(BsonDocument row) => row["RegistryVersion"].AsInt32 == SharedLibraryDefaults.RegistryVersion &&
+        row["LocalRevision"].IsInt64 && row["LocalRevision"].AsInt64 > 0;
 
     /// <inheritdoc />
     Task<Outcome<StoredPreferences>> IDesktopPreferenceStore.CacheSharedPreferenceAsync(Guid library, long revision, ReplicaSharedDefault value,
@@ -68,6 +108,7 @@ public sealed partial class LiteDbDesktopPlaylistStore : IDesktopPreferenceStore
     }, token), token);
 
     /// <summary>Reads both layers in one store view, retaining the revision of a cleared value.</summary>
+    /// <remarks>2026-11-27: Retain the revision of unsupported stored whitespace while using Normal for TR-SETTINGS-ARCH-001#ac-ui-whitespace-layout.</remarks>
     private Outcome<StoredPreferences> ReadPreferences(Guid library, string category)
     {
         var definitions = PreferenceRegistry.Category(category);
@@ -82,11 +123,15 @@ public sealed partial class LiteDbDesktopPlaylistStore : IDesktopPreferenceStore
             var localRow = overrides.FindById(definition.Key);
             var localValue = localRow?["Value"] ?? BsonValue.Null;
             var local = DecodePreference(localValue);
-            if (localRow is not null && (localRow["RegistryVersion"].AsInt32 != SharedLibraryDefaults.RegistryVersion ||
-                    !localRow["LocalRevision"].IsInt64 || localRow["LocalRevision"].AsInt64 <= 0 ||
-                    (!localValue.IsNull && (local is null || !definition.Accepts(local)))))
+            if (localRow is not null && !HasValidOverrideRevision(localRow))
                 return Unavailable();
             localRevision = Math.Max(localRevision, localRow?["LocalRevision"].AsInt64 ?? 0);
+            if (!localValue.IsNull && (local is null || !definition.Accepts(local)))
+            {
+                if (definition.Key != AppearancePreferences.Whitespace)
+                    return Unavailable();
+                local = null;
+            }
 
             PreferenceValue? shared = null;
             if (library != Guid.Empty && definition.Shareable && CatalogProjectionTable(CatalogEntityKind.SharedDefault)

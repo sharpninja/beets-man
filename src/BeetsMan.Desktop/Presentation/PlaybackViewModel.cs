@@ -17,11 +17,12 @@ public sealed record DeckGainInput(DeckId DeckId, double Gain);
 
 /// <summary>Owns transport, seek, and mixer commands for a shared playback session.</summary>
 /// <remarks>2026-11-24: Bind FR-PLAYER-001#ac-transport, ac-mix and ac-fade without changing the audio backend.</remarks>
+/// <remarks>2026-11-26: Apply master gain and equalizer changes while the controls move for FR-PLAYER-001#ac-transport and ac-mix.</remarks>
 public sealed partial class PlaybackViewModel : PresentationViewModel
 {
     private readonly PlaybackPresentation playback;
-    private double? pendingCrossfader;
-    private bool sendingCrossfader;
+    private readonly Dictionary<PlaybackCapabilities, ICommand<PlaybackState>> pendingAudioEdits = [];
+    private TaskCompletionSource? audioEdits;
 
     /// <summary>Creates the transport ViewModel over a shared session.</summary>
     public PlaybackViewModel(PresentationServices services, PlaybackPresentation playback) : base(services, playback.SessionId)
@@ -32,6 +33,9 @@ public sealed partial class PlaybackViewModel : PresentationViewModel
 
     /// <summary>Gets the latest snapshot independent of window mode.</summary>
     public PlaybackState? State => playback.State;
+
+    /// <summary>Gets whether a live slider is updating the current mix on the shared write lane.</summary>
+    internal bool IsAdjustingAudio => audioEdits is not null;
 
     [RelayCommand]
     private Task LoadAsync(CancellationToken token) =>
@@ -56,6 +60,11 @@ public sealed partial class PlaybackViewModel : PresentationViewModel
     [RelayCommand(CanExecute = nameof(CanMix))]
     private Task PlayDeckAsync(DeckId deck, CancellationToken token) => TransportAsync(TransportAction.Play, deck, token);
 
+    /// <summary>Lets the playback lane resolve play or pause for the named prepared deck.</summary>
+    /// <remarks>2026-11-26: Bind the independent SCR14 transport for FR-PLAYER-001#ac-transport.</remarks>
+    [RelayCommand(CanExecute = nameof(CanToggleDeck))]
+    private Task ToggleDeckAsync(DeckId deck, CancellationToken token) => TransportAsync(TransportAction.TogglePlayPause, deck, token);
+
     [RelayCommand(CanExecute = nameof(CanSeek))]
     private Task CommitSeekAsync(SeekGesture input, CancellationToken token) => CanSeek(input)
         ? Send(new Seek(playback.SessionId, input.TrackId, input.Position, input.DeckId), token) : Task.CompletedTask;
@@ -64,43 +73,23 @@ public sealed partial class PlaybackViewModel : PresentationViewModel
     private Task CueDeckAsync(DeckCue input, CancellationToken token) =>
         Send(new CueDeck(playback.SessionId, input.DeckId, input.TrackId), token);
 
-    [RelayCommand(CanExecute = nameof(CanVolume))]
-    private Task SetVolumeAsync(double gain, CancellationToken token) => MixAsync(new MixEdit.MasterGain(gain), token);
+    [RelayCommand(CanExecute = nameof(CanVolume), AllowConcurrentExecutions = true)]
+    private Task SetVolumeAsync(double gain) =>
+        UpdateAudioAsync(PlaybackCapabilities.Volume, new SetMix(playback.SessionId, new MixEdit.MasterGain(gain)));
 
     [RelayCommand(CanExecute = nameof(CanMix))]
     private Task SetDeckGainAsync(DeckGainInput input, CancellationToken token) => MixAsync(new MixEdit.DeckGain(input.DeckId, input.Gain), token);
 
     [RelayCommand(CanExecute = nameof(CanMoveCrossfader), AllowConcurrentExecutions = true)]
-    private async Task MoveCrossfaderAsync(double position)
-    {
-        if (!CanMoveCrossfader())
-            return;
-        pendingCrossfader = position;
-        if (sendingCrossfader)
-            return;
-
-        sendingCrossfader = true;
-        try
-        {
-            while (IsActive && pendingCrossfader is { } next)
-            {
-                pendingCrossfader = null;
-                await MixAsync(new MixEdit.CrossfaderPosition(next), CancellationToken.None);
-            }
-        }
-        finally
-        {
-            sendingCrossfader = false;
-            pendingCrossfader = null;
-            MoveCrossfaderCommand.NotifyCanExecuteChanged();
-        }
-    }
+    private Task MoveCrossfaderAsync(double position) =>
+        UpdateAudioAsync(PlaybackCapabilities.Mixer, new SetMix(playback.SessionId, new MixEdit.CrossfaderPosition(position)));
 
     [RelayCommand(CanExecute = nameof(CanMix))]
     private Task ToggleAutoFadeAsync(bool enabled, CancellationToken token) => MixAsync(new MixEdit.AutoFadeEnabled(enabled), token);
 
-    [RelayCommand(CanExecute = nameof(CanEqualize))]
-    private Task ApplyEqualizerAsync(ImmutableArray<double> bands, CancellationToken token) => EqAsync(new EqualizerEdit.ApplyBands(bands), token);
+    [RelayCommand(CanExecute = nameof(CanAdjustBands), AllowConcurrentExecutions = true)]
+    private Task ApplyEqualizerAsync(ImmutableArray<double> bands) =>
+        UpdateAudioAsync(PlaybackCapabilities.Equalizer, new SetEqualizer(playback.SessionId, new EqualizerEdit.ApplyBands(bands)));
 
     [RelayCommand(CanExecute = nameof(CanEqualize))]
     private Task ResetEqualizerAsync(CancellationToken token) => EqAsync(new EqualizerEdit.ResetBands(), token);
@@ -123,29 +112,77 @@ public sealed partial class PlaybackViewModel : PresentationViewModel
             playback.Apply(incoming);
     });
 
-    protected override void OnDisposed() => playback.PropertyChanged -= OnPlaybackChanged;
+    /// <inheritdoc />
+    /// <remarks>2026-11-27: Retire SCR12's waveform request with the playback owner for FR-PLUGINS-001#ac-visualize.</remarks>
+    protected override void OnDisposed()
+    {
+        playback.PropertyChanged -= OnPlaybackChanged;
+        SetNowPlayingWaveformVisible(false);
+    }
 
     protected override void OnWriteAvailabilityChanged()
     {
         PlayPauseCommand.NotifyCanExecuteChanged(); PauseCommand.NotifyCanExecuteChanged();
         NextCommand.NotifyCanExecuteChanged(); PreviousCommand.NotifyCanExecuteChanged(); StopCommand.NotifyCanExecuteChanged();
-        PlayDeckCommand.NotifyCanExecuteChanged(); CueDeckCommand.NotifyCanExecuteChanged(); CommitSeekCommand.NotifyCanExecuteChanged();
+        PlayDeckCommand.NotifyCanExecuteChanged(); ToggleDeckCommand.NotifyCanExecuteChanged(); CueDeckCommand.NotifyCanExecuteChanged(); CommitSeekCommand.NotifyCanExecuteChanged();
         SetVolumeCommand.NotifyCanExecuteChanged(); SetDeckGainCommand.NotifyCanExecuteChanged(); MoveCrossfaderCommand.NotifyCanExecuteChanged();
         ToggleAutoFadeCommand.NotifyCanExecuteChanged(); ApplyEqualizerCommand.NotifyCanExecuteChanged(); ResetEqualizerCommand.NotifyCanExecuteChanged();
         SetEqBypassCommand.NotifyCanExecuteChanged(); SetShuffleCommand.NotifyCanExecuteChanged(); SetRepeatCommand.NotifyCanExecuteChanged();
     }
 
+    /// <summary>Updates UI bindings for the acknowledged playback state.</summary>
+    /// <remarks>2026-11-27: Clear stale SCR12 samples on an output transition for FR-PLUGINS-001#ac-visualize.</remarks>
     private void OnPlaybackChanged(object? sender, PropertyChangedEventArgs args)
     {
+        RefreshWaveformContext();
         OnPropertyChanged(nameof(State));
         OnWriteAvailabilityChanged();
     }
 
     private bool CanTransport() => CanWrite && Supports(PlaybackCapabilities.Transport);
-    private bool CanVolume() => CanWrite && Supports(PlaybackCapabilities.Volume);
+    private bool CanVolume() => CanAdjustAudio(PlaybackCapabilities.Volume);
     private bool CanMix() => CanWrite && Supports(PlaybackCapabilities.Mixer);
-    private bool CanMoveCrossfader() => IsActive && (CanWrite || sendingCrossfader) && Supports(PlaybackCapabilities.Mixer);
+    private bool CanToggleDeck(DeckId deck) => CanMix() && CanTransport() && State is { Decks.IsDefaultOrEmpty: false } state &&
+        state.Decks.Any(item => item.DeckId == deck && item is { Ready: true, TrackId: not null });
+    private bool CanMoveCrossfader() => CanAdjustAudio(PlaybackCapabilities.Mixer);
+    private bool CanAdjustBands() => CanAdjustAudio(PlaybackCapabilities.Equalizer);
+    private bool CanAdjustAudio(PlaybackCapabilities capability) => IsActive && (CanWrite || IsAdjustingAudio) && Supports(capability);
     private bool CanEqualize() => CanWrite && Supports(PlaybackCapabilities.Equalizer);
+
+    /// <summary>Dispatches the first edit immediately, retaining the latest pending value of each control during a write.</summary>
+    private Task UpdateAudioAsync(PlaybackCapabilities capability, ICommand<PlaybackState> request)
+    {
+        if (!CanAdjustAudio(capability))
+            return Task.CompletedTask;
+        pendingAudioEdits[capability] = request;
+        if (audioEdits is { } running)
+            return running.Task;
+
+        audioEdits = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        return DrainAudioEditsAsync(audioEdits, Scope);
+    }
+
+    /// <summary>Serializes edits on the existing playback write lane while the owning scope is current.</summary>
+    private async Task DrainAudioEditsAsync(TaskCompletionSource completion, PresentationScope scope)
+    {
+        try
+        {
+            while (IsActive && Scope == scope && pendingAudioEdits.Count > 0)
+            {
+                var (capability, request) = pendingAudioEdits.First();
+                pendingAudioEdits.Remove(capability);
+                if (Supports(capability))
+                    await Send(request, CancellationToken.None);
+            }
+        }
+        finally
+        {
+            pendingAudioEdits.Clear();
+            audioEdits = null;
+            OnWriteAvailabilityChanged();
+            completion.TrySetResult();
+        }
+    }
 
     private bool CanSeek(SeekGesture? input) => CanWrite && Supports(PlaybackCapabilities.Seek) && input is not null &&
         input.Position >= TimeSpan.Zero && (input.DeckId is { } deck

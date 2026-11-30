@@ -28,13 +28,16 @@ public sealed class DesktopPresentation
     private Task? alertDelivery;
 
     private DesktopPresentation(PresentationServices services, ShellState shell, AndroidArrivalMonitor? arrivals, Guid library, Guid origin,
-        PlaybackSessionHandlers? playbackSession)
+        PlaybackSessionHandlers? playbackSession, bool hasMediaHost, RegistryConnection? registry)
     {
         Services = services;
+        HasMediaHost = hasMediaHost;
+        Registry = registry;
         Shell = new(services, shell.WindowId, shell);
         SyncList = new(services, Guid.NewGuid(), new(Guid.Empty, string.Empty, 0));
         DeviceExport = new(services, Guid.NewGuid(), SyncList);
         Sync = new(services, Guid.NewGuid(), Shell, DeviceExport);
+        DirectPeerSync = new(services, Guid.NewGuid(), library);
         Alerts = new();
         Playback = new(shell.PlaybackSessionId);
         Player = new(services, Playback);
@@ -47,14 +50,18 @@ public sealed class DesktopPresentation
         Replica = new(services, Guid.NewGuid(), library, origin, Shell);
         Library = new(services, Guid.NewGuid(), Playback);
         Queue = new(services, Playback);
-        PlaylistDraft = new(services, Guid.NewGuid(), Playback);
+        PlaylistDraft = new(services, Guid.NewGuid(), Playback, library);
         LibraryBatch = new(services, Guid.NewGuid(), library);
-        TagEdit = new(services, Guid.NewGuid());
+        // 2026-11-26: Reject a foreign SCR39 receipt for FR-BEETS-001#ac-edit.
+        TagEdit = new(services, Guid.NewGuid(), library);
         ActionError = new(services, Shell);
-        viewModels = [Shell, SyncList, DeviceExport, Sync, Player, CliPlayback, Extensions, Shortcuts, HostLibrary, Settings, Diagnostics, Replica,
+        viewModels = [Shell, SyncList, DeviceExport, Sync, DirectPeerSync, Player, CliPlayback, Extensions, Shortcuts, HostLibrary, Settings, Diagnostics, Replica,
             Library, Queue, PlaylistDraft, LibraryBatch, TagEdit, ActionError];
         services.BatchStageAccepted += LibraryBatch.ReceiveStage;
         services.BatchModeChanged += PlaylistDraft.ReceiveBatchMode;
+        services.BatchModeChanged += Library.ReceiveRatingBatchMode;
+        DirectPeerSync.PropertyChanged += PresentDirectCatalog;
+        LibraryBatch.PropertyChanged += PresentRatingBatchCommit;
         Playback.PropertyChanged += PresentQueueState;
         DeviceExport.PropertyChanged += TrackPublication;
         Sync.PropertyChanged += ObserveSyncAlert;
@@ -67,11 +74,19 @@ public sealed class DesktopPresentation
     /// <summary>Gets the shared dispatcher and scheduler for this workspace's ViewModels.</summary>
     public PresentationServices Services { get; }
 
+    /// <summary>Gets whether this desktop is configured to use the host-backed Sync workflow.</summary>
+    /// <remarks>2026-11-26: Distinguish standalone mode from a registered host that is temporarily unreachable for FR-FILESYNC-001#ac-layouts.</remarks>
+    public bool HasMediaHost { get; }
+
     /// <summary>Gets the owner of navigation, presentation mode, and modal state.</summary>
     public ShellViewModel Shell { get; }
 
     /// <summary>Gets the Sync ViewModel that receives the shell's approved Android selection.</summary>
     public MediaSyncViewModel Sync { get; }
+
+    /// <summary>Gets the standalone direct peer workflow and its typed command owner.</summary>
+    /// <remarks>2026-11-30: Compose FR-PEERSYNC-001 before building its screens.</remarks>
+    public DirectPeerSyncViewModel DirectPeerSync { get; }
 
     /// <summary>Gets the staged list for the selected Android device and player profile.</summary>
     public SyncListViewModel SyncList { get; }
@@ -111,6 +126,10 @@ public sealed class DesktopPresentation
     /// <summary>Gets the registered workspace's current catalog checkpoint and recovery actions.</summary>
     public ReplicaViewModel Replica { get; }
 
+    /// <summary>Gets the configured registry endpoint and opaque selection for the owning desktop.</summary>
+    /// <remarks>2026-11-27: Bind SCR42 and SCR43 to the active host scope for FR-RECORDS-001#ac-register.</remarks>
+    internal RegistryConnection? Registry { get; }
+
     /// <summary>Gets the catalog and selection owner that can enqueue tracks in the active session.</summary>
     public LibraryViewModel Library { get; }
 
@@ -132,9 +151,9 @@ public sealed class DesktopPresentation
     /// <summary>Activates the ViewModels on the scheduler before starting the registered feed.</summary>
     internal static async Task<DesktopPresentation> StartAsync(PresentationServices services, ShellState shell,
         AndroidArrivalMonitor? arrivals, PlaybackState? playback, Guid library, Guid origin, CancellationToken token,
-        PlaybackSessionHandlers? playbackSession = null)
+        PlaybackSessionHandlers? playbackSession = null, bool hasMediaHost = false, RegistryConnection? registry = null)
     {
-        var presentation = new DesktopPresentation(services, shell, arrivals, library, origin, playbackSession);
+        var presentation = new DesktopPresentation(services, shell, arrivals, library, origin, playbackSession, hasMediaHost, registry);
         try
         {
             var loadBatch = Task.CompletedTask;
@@ -157,10 +176,11 @@ public sealed class DesktopPresentation
         var lifetime = presentation.stop.Token;
         if (arrivals is not null)
         {
-            presentation.polling = arrivals.RunAsync(presentation.Shell, presentation.Sync, lifetime);
-            presentation.transferPolling = presentation.PollTransferAsync(lifetime);
+            presentation.polling = DesktopFaults.ObserveBackgroundAsync(() => arrivals.RunAsync(presentation.Shell, presentation.Sync, lifetime),
+                services.Logger, lifetime);
+            presentation.transferPolling = DesktopFaults.ObserveBackgroundAsync(() => presentation.PollTransferAsync(lifetime), services.Logger, lifetime);
         }
-        presentation.alertDelivery = presentation.Alerts.RunAsync(services, lifetime);
+        presentation.alertDelivery = DesktopFaults.ObserveBackgroundAsync(() => presentation.Alerts.RunAsync(services, lifetime), services.Logger, lifetime);
         return presentation;
     }
 
@@ -187,12 +207,39 @@ public sealed class DesktopPresentation
             playbackSession.EngineFailed -= ObserveEngineAlert;
         Sync.PropertyChanged -= ObserveSyncAlert;
         DeviceExport.PropertyChanged -= TrackPublication;
+        DirectPeerSync.PropertyChanged -= PresentDirectCatalog;
         Playback.PropertyChanged -= PresentQueueState;
         Services.BatchModeChanged -= PlaylistDraft.ReceiveBatchMode;
+        Services.BatchModeChanged -= Library.ReceiveRatingBatchMode;
+        LibraryBatch.PropertyChanged -= PresentRatingBatchCommit;
         Services.BatchStageAccepted -= LibraryBatch.ReceiveStage;
         foreach (var model in viewModels.Reverse())
             model.Dispose();
     }, CancellationToken.None);
+
+    /// <summary>Routes the active direct catalog selection to the Library's ordinary command owner.</summary>
+    /// <remarks>2026-11-30: Keep browsing, availability and playback gestures in the selected catalog for FR-PEERSYNC-001#ac-committed-records.</remarks>
+    private void PresentDirectCatalog(object? sender, PropertyChangedEventArgs args)
+    {
+        if (!string.Equals(args.PropertyName, nameof(DirectPeerSyncViewModel.SelectedCatalog), StringComparison.Ordinal))
+            return;
+        var catalog = DirectPeerSync.SelectedCatalog;
+        Queue.SelectLibraryCatalog(catalog);
+        PlaylistDraft.SelectCatalog(catalog);
+        TagEdit.SelectCatalog(catalog);
+        LibraryBatch.SelectCatalog(catalog);
+        var token = stop.Token;
+        _ = DesktopFaults.ObserveBackgroundAsync(() => Task.WhenAll(Library.ChangeCatalogAsync(catalog, token), LibraryBatch.LoadAsync(token)),
+            Services.Logger, token);
+    }
+
+    /// <summary>Projects the approved rating values while the originating replica catches up.</summary>
+    /// <remarks>2026-11-27: Hand the current review to the Library for FR-LIBRARY-003#ac-rating-batch.</remarks>
+    private void PresentRatingBatchCommit(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(LibraryBatchViewModel.LastCommit) && LibraryBatch.LastCommit is { } receipt)
+            Library.ReceiveRatingBatchCommit(receipt, LibraryBatch.Review);
+    }
 
     /// <summary>Starts following the transfer acknowledged by a successful export publication.</summary>
     private void TrackPublication(object? sender, PropertyChangedEventArgs args)
@@ -224,13 +271,14 @@ public sealed class DesktopPresentation
 
     /// <summary>Reads selected transfer progress serially until the registered workspace stops.</summary>
     /// <remarks>2026-11-25: Join the progress loop at shutdown for FR-FILESYNC-001#ac-safety.</remarks>
+    /// <remarks>2026-11-26: Read the visible directory and Android transfer independently for FR-FILESYNC-001#ac-mirror and ac-safety.</remarks>
     private async Task PollTransferAsync(CancellationToken token)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(500));
         try
         {
             while (await timer.WaitForNextTickAsync(token).ConfigureAwait(false))
-                await Sync.RefreshTransferAsync(token).ConfigureAwait(false);
+                await Task.WhenAll(Sync.RefreshTransferAsync(token), Sync.RefreshDirectoryAsync(token)).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
     }

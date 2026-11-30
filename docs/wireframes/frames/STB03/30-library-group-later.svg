@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="690" viewBox="0 0 1120 690" role="img" aria-labelledby="title" data-screen-id="SCR08" data-state-id="SCR08.STB03-30" data-storyboard-id="STB03" data-step-id="STB03-30">
+  <title id="title">Library: The filter, Title sort, and Year selection persist. The next page shows tracks without a year under Unknown.</title>
+  <g font-family="Liberation Sans,sans-serif">
+    <use href="../../shared/music-groups.svg#library" />
+    <use href="../../shared/music-groups.svg#library-header" />
+    <g transform="translate(0 262)" role="rowgroup" aria-label="Unknown"><use href="../../shared/music-groups.svg#library-group" /><text x="234" y="18" fill="#235943" font-size="13" font-weight="700">Unknown</text></g>
+    <g transform="translate(0 289)"><use href="../../shared/library-grid.svg#song-branch-signal" />
+    </g>
+    <g transform="translate(570 169)" data-control-id="Library.GroupBy" role="combobox" aria-label="Group by" aria-expanded="false">
+      <use href="../../shared/music-groups.svg#picker" />
+      <text x="76" y="22" fill="#202724" font-size="13">Year</text>
+    </g>
+  </g>
+</svg>

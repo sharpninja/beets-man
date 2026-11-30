@@ -93,7 +93,7 @@ internal sealed record ExportTransferTransportObservation(Guid TransferId, Guid 
 internal sealed record HostStartupObservation(bool Started, string[] AvailableProfiles, string FirstShareFile, string SecondShareFile,
     bool FirstShareIsolated, bool SecondShareIsolated, string[] ScannedFolders, bool TransfersCompleted,
     int UnauthorizedStatus, bool StoreReopened, bool OverlapRejected, bool IdleBeforePublication, bool PublicationTrackedReceiver,
-    bool TerminalTransferStoppedPolling, bool PeerChangeClearedTransfer, bool ShutdownCancelledTransferRead, bool VerifiedCompletionRaisedAlert);
+    bool TerminalTransferStoppedPolling, bool PeerChangeIsolatedTransfer, bool ShutdownCancelledTransferRead, bool VerifiedCompletionRaisedAlert);
 
 /// <summary>Observes standalone launcher configuration and OS credential roles.</summary>
 /// <remarks>2026-11-24: Verify host launch isolation for FR-RECORDS-001#ac-register and FR-FILESYNC-001#ac-safety.</remarks>
@@ -355,7 +355,7 @@ internal static class StageAssertions
         Assert.True(actual.IdleBeforePublication);
         Assert.True(actual.PublicationTrackedReceiver);
         Assert.True(actual.TerminalTransferStoppedPolling);
-        Assert.True(actual.PeerChangeClearedTransfer);
+        Assert.True(actual.PeerChangeIsolatedTransfer);
         Assert.True(actual.ShutdownCancelledTransferRead);
         Assert.True(actual.VerifiedCompletionRaisedAlert);
     }

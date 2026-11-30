@@ -12,6 +12,7 @@ namespace BeetsMan.Host.IntegrationTests;
 
 /// <summary>Binds pairing assertions to the production Syncthing adapter and local sender roots.</summary>
 /// <remarks>2026-11-24: Verify STB10 sender offers for FR-FILESYNC-001#ac-mirror, ac-layouts and ac-safety.</remarks>
+/// <remarks>2026-11-27: Bind the native remote-only membership checks for TEST-FILESYNC-001 to real adapter requests.</remarks>
 public sealed class SyncthingMediaPairingIntegrationTests : IDisposable
 {
     private readonly string root = Path.Combine(Path.GetTempPath(), "beets-pairing-" + Guid.NewGuid().ToString("N"));
@@ -54,6 +55,50 @@ public sealed class SyncthingMediaPairingIntegrationTests : IDisposable
             await File.ReadAllTextAsync(sourceTrack, token) == "original" && Directory.EnumerateFiles(export).Count() == 0));
     }
 
+    /// <summary>Preserves an explicitly configured local member by refusing a native update that would replace its options.</summary>
+    /// <remarks>2026-11-27: Keep sender-only metadata intact during FR-FILESYNC-001#ac-safety folder membership changes.</remarks>
+    [Fact]
+    public async Task PairingDoesNotReplaceExplicitLocalMemberOptions()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var library = Guid.NewGuid();
+        var desktop = Guid.NewGuid();
+        var music = Directory.CreateDirectory(Path.Combine(root, "music")).FullName;
+        var native = new PairingNativeFixture(music, hasLocalOptions: true);
+        using var transport = new HttpClient(native);
+        var credentials = new PairingCredentials(library, Guid.NewGuid(), desktop);
+        var pairing = new SyncthingMediaShareOffer(transport, credentials, credentials);
+        var pc = new RegisteredMediaPairing(library, desktop, "Studio", MediaPeerType.PcMirror, "pc-library",
+            new("https://source.test/send/"), "host", music, new("https://studio.test/studio/"), "studio", "D:/Library/Music");
+
+        var result = Assert.IsType<HostOutcome<MediaShareOffer>.Rejected>(await pairing.OfferAsync(pc, token));
+        Assert.Equal("pairing-sender-folder-mismatch", result.Code);
+        Assert.Empty(native.SenderWrites);
+        Assert.Equal(0, native.ReceiverWrites);
+    }
+
+    /// <summary>Leaves a pre-existing encrypted receiver entry intact and declines to treat it as an approved plain offer.</summary>
+    /// <remarks>2026-11-27: Verify native encryption readback and preserve unrelated credentials for FR-FILESYNC-001#ac-safety.</remarks>
+    [Fact]
+    public async Task PairingDoesNotReplaceAnExistingEncryptedReceiver()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var library = Guid.NewGuid();
+        var desktop = Guid.NewGuid();
+        var music = Directory.CreateDirectory(Path.Combine(root, "music")).FullName;
+        var native = new PairingNativeFixture(music, hasEncryptedReceiver: true);
+        using var transport = new HttpClient(native);
+        var credentials = new PairingCredentials(library, Guid.NewGuid(), desktop);
+        var pairing = new SyncthingMediaShareOffer(transport, credentials, credentials);
+        var pc = new RegisteredMediaPairing(library, desktop, "Studio", MediaPeerType.PcMirror, "pc-library",
+            new("https://source.test/send/"), "host", music, new("https://studio.test/studio/"), "studio", "D:/Library/Music");
+
+        var result = Assert.IsType<HostOutcome<MediaShareOffer>.Rejected>(await pairing.OfferAsync(pc, token));
+        Assert.Equal("pairing-sender-folder-mismatch", result.Code);
+        Assert.Empty(native.SenderWrites);
+        Assert.Equal(0, native.ReceiverWrites);
+    }
+
     private static T Value<T>(HostOutcome<T> outcome) => Assert.IsType<HostOutcome<T>.Success>(outcome).Value;
 
     /// <inheritdoc />
@@ -74,10 +119,13 @@ public sealed class SyncthingMediaPairingIntegrationTests : IDisposable
             ValueTask.FromResult<string?>(libraryId == library && senderDeviceId == "host" ? "fixture-send" : null);
     }
 
-    private sealed class PairingNativeFixture(string music) : HttpMessageHandler
+    private sealed class PairingNativeFixture(string music, bool hasLocalOptions = false, bool hasEncryptedReceiver = false) : HttpMessageHandler
     {
+        private static readonly JsonElement ImplicitSender = JsonSerializer.SerializeToElement(new { deviceID = "host", introducedBy = "", encryptionPassword = "" });
         private static readonly JsonElement OtherMember = JsonSerializer.SerializeToElement(new { deviceID = "other-pc", introducedBy = "kept", marker = 42 });
-        private JsonElement[] mirrorMembers = [JsonSerializer.SerializeToElement(new { deviceID = "host" }), OtherMember];
+        private JsonElement[] mirrorMembers = hasEncryptedReceiver
+            ? [ImplicitSender, OtherMember, JsonSerializer.SerializeToElement(new { deviceID = "studio", encryptionPassword = "*********" })]
+            : [hasLocalOptions ? JsonSerializer.SerializeToElement(new { deviceID = "host", introducedBy = "retained" }) : ImplicitSender, OtherMember];
         private JsonElement? androidFolder;
         private bool phoneEnrolled;
         public string PhoneIdentity { get; set; } = "phone";
@@ -140,7 +188,9 @@ public sealed class SyncthingMediaPairingIntegrationTests : IDisposable
                     Assert.Equal("android-export", payload.GetProperty("id").GetString());
                     Assert.Equal("sendonly", payload.GetProperty("type").GetString());
                     Assert.NotEqual(music, payload.GetProperty("path").GetString());
-                    androidFolder = payload;
+                    var members = SyncthingFolderMembershipFixture.VerifyAndApply(payload.GetProperty("devices"), ImplicitSender, "phone", []);
+                    androidFolder = JsonSerializer.SerializeToElement(new { id = "android-export", type = "sendonly",
+                        path = payload.GetProperty("path").GetString(), devices = members });
                     SenderWrites.Add("new:android-export");
                 }
                 else
@@ -149,7 +199,7 @@ public sealed class SyncthingMediaPairingIntegrationTests : IDisposable
                     Assert.Equal("rest/config/folders/pc-library", route);
                     var property = Assert.Single(payload.EnumerateObject().ToArray());
                     Assert.Equal("devices", property.Name);
-                    mirrorMembers = property.Value.EnumerateArray().ToArray();
+                    mirrorMembers = SyncthingFolderMembershipFixture.VerifyAndApply(property.Value, ImplicitSender, "studio", [OtherMember]);
                     SenderWrites.Add("members:pc-library");
                 }
                 return new(HttpStatusCode.OK);

@@ -19,7 +19,12 @@ public sealed record PlaybackPlayOccurrence(Guid PlayId, Guid TrackId, Guid? Que
 /// <remarks>2026-11-24: Preserve playlist provenance and pending replay across restart for FR-PLAYER-001#ac-queue-autosave.</remarks>
 /// <remarks>2026-11-24: Keep local staged saves separate from earlier direct attempts for FR-LIBRARY-002#ac-batch-local.</remarks>
 /// <remarks>2026-11-24: The stage receipt also links to the settled batch result after publication for FR-LIBRARY-002#ac-batch-commit.</remarks>
-public sealed record PlaylistQueueBinding(PlaylistVersion Version, string Name, OperationKey? LastSave = null, LibraryBatchStageReceipt? StagedSave = null);
+public sealed record PlaylistQueueBinding(PlaylistVersion Version, string Name, OperationKey? LastSave = null, LibraryBatchStageReceipt? StagedSave = null)
+{
+    /// <summary>Gets the verified shared catalog that owns the exact saved playlist.</summary>
+    /// <remarks>2026-11-30: Restore shared queue ownership for FR-PLAYER-001#ac-queue-autosave and TR-PEERSYNC-ARCH-001#ac-scoped-effects.</remarks>
+    public DirectPeerCatalogTarget? DirectCatalog { get; init; }
+}
 
 /// <summary>Reads and commits detached, versioned playback checkpoints.</summary>
 public interface IPlaybackCheckpointStore

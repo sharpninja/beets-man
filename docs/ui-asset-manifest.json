@@ -245,7 +245,12 @@
       "states": {
         "SCR05.S0": "Ready",
         "SCR05.STB02-1": "The desktop shows the catalog and continues to accept navigation.",
-        "SCR05.STB03-1": "The sidebar, catalog, and right-hand queue are visible together."
+        "SCR05.STB03-1": "The sidebar, catalog, and right-hand queue are visible together.",
+        "SCR05.STB21-16": "Library opens in Normal with Pixel 6 and Musicolet selected in its Sync list. Harbor Lights stays at 1:42.",
+        "SCR05.STB21-17": "Pixel 6 stays selected in the Sync list and the same song reaches 1:47.",
+        "SCR05.STB21-20": "The editor closes after the save receipt. Night drive edits appears in Saved playlists, Pixel 6 stays selected, and playback is still at 1:42.",
+        "SCR05.STB21-21": "The saved playlist and the selected Android device stay visible while Harbor Lights reaches 1:47.",
+        "SCR05.STB04-14": "The selected playlist can load into the current ordinary queue. The queue has no auto-save switch."
       },
       "control_specs": {
         "SCR05.C01": {
@@ -270,6 +275,31 @@
           "description": "The sidebar, catalog, and right-hand queue are visible together.",
           "asset": "docs/design/frames/STB03/01-library-overview.svg",
           "step_id": "STB03-1"
+        },
+        "SCR05.STB21-16": {
+          "description": "Library opens in Normal with Pixel 6 and Musicolet selected in its Sync list. Harbor Lights stays at 1:42.",
+          "asset": "docs/design/frames/STB21/16-library-sync-peer-selected.png",
+          "step_id": "STB21-16"
+        },
+        "SCR05.STB21-17": {
+          "description": "Pixel 6 stays selected in the Sync list and the same song reaches 1:47.",
+          "asset": "docs/design/frames/STB21/17-library-sync-playback-continues.png",
+          "step_id": "STB21-17"
+        },
+        "SCR05.STB21-20": {
+          "description": "The editor closes after the save receipt. Night drive edits appears in Saved playlists, Pixel 6 stays selected, and playback is still at 1:42.",
+          "asset": "docs/design/frames/STB21/20-library-sync-after-saving-draft.png",
+          "step_id": "STB21-20"
+        },
+        "SCR05.STB21-21": {
+          "description": "The saved playlist and the selected Android device stay visible while Harbor Lights reaches 1:47.",
+          "asset": "docs/design/frames/STB21/21-library-sync-saved-playlist-and-playback.png",
+          "step_id": "STB21-21"
+        },
+        "SCR05.STB04-14": {
+          "description": "The selected playlist can load into the current ordinary queue. The queue has no auto-save switch.",
+          "asset": "docs/design/frames/STB04/14-ordinary-queue-before-loading-playlist.png",
+          "step_id": "STB04-14"
         }
       }
     },
@@ -364,18 +394,36 @@
       "title": "Tracks",
       "kind": "tab",
       "asset": "docs/design/SCR08.svg",
-      "requirements": "FR-LIBRARY-001 / TR-LIBRARY-ARCH-001",
+      "requirements": "FR-LIBRARY-001 / TR-LIBRARY-ARCH-001, FR-FILESYNC-001 / TR-FILESYNC-ARCH-001, FR-LIBRARY-002 / TR-LIBRARY-ARCH-002, proposed FR-LIBRARY-003 / TR-LIBRARY-GRID-001",
       "criteria": [
         "FR-LIBRARY-001#ac-browse",
-        "FR-LIBRARY-001#ac-offline"
+        "FR-LIBRARY-001#ac-offline",
+        "FR-FILESYNC-001#ac-playlist-drop",
+        "FR-LIBRARY-002#ac-batch-local",
+        "FR-LIBRARY-002#ac-batch-review",
+        "FR-LIBRARY-002#ac-batch-commit",
+        "FR-LIBRARY-002#ac-batch-revert",
+        "FR-LIBRARY-002#ac-batch-toggle-off",
+        "FR-LIBRARY-003#ac-track-rating",
+        "FR-LIBRARY-003#ac-rating-batch",
+        "FR-LIBRARY-003#ac-music-grouping",
+        "FR-LIBRARY-003#ac-fit-and-wrap"
       ],
       "tests": [
         "TEST-LIBRARY-001",
-        "TEST-LIBRARY-002"
+        "TEST-LIBRARY-002",
+        "TEST-FILESYNC-001",
+        "TEST-FILESYNC-002",
+        "TEST-LIBRARY-003",
+        "TEST-LIBRARY-004",
+        "TEST-LIBRARY-005"
       ],
       "controls": {
         "SCR08.C01": "Play track",
-        "SCR08.C02": "Add to queue"
+        "SCR08.C02": "Add to queue",
+        "Library.Batch.Toggle": "Batch mode",
+        "Library.Batch.Review": "Review changes",
+        "Library.GroupBy": "Group by"
       },
       "states": {
         "SCR08.S0": "Ready",
@@ -388,9 +436,18 @@
         "SCR08.STB03-12": "The selected tracks appear in Playing next without leaving the Tracks catalog.",
         "SCR08.STB03-13": "Playlist order starts with the queue’s four tracks in the same order.",
         "SCR08.STB03-14": "Evening Queue appears under Saved playlists with the original queue order.",
+        "SCR08.STB03-15": "Harbor Lights is unrated and the fourth star has keyboard focus.",
+        "SCR08.STB03-16": "The accepted four-star rating appears in the same cell. Playback and queue order stay in place.",
+        "SCR08.STB03-17": "Clear rating is available for Harbor Lights while its current four stars stay visible.",
+        "SCR08.STB03-18": "The last accepted rating stays visible. The conflict offers Reload track.",
+        "SCR08.STB03-19": "Batch mode is on with no pending changes. Harbor Lights is unrated.",
+        "SCR08.STB03-20": "The cell shows four stars and the Library reports one local change.",
+        "SCR08.STB03-23": "The Library shows four saved stars and no pending edits. Batch mode is still on.",
         "SCR08.STB10-15": "Pixel 6 and the default Musicolette profile are visible beside the selected tracks.",
         "SCR08.STB10-16": "The Sync drop target highlights while the selected tracks remain visible in the catalog.",
         "SCR08.STB10-17": "Both tracks are staged for Pixel 6 and Preview export becomes available.",
+        "SCR08.STB10-21": "The Sync drop target highlights for the selected saved playlist while the Tracks catalog remains visible.",
+        "SCR08.STB10-22": "The Sync list stages Night Drive.m3u8 and two missing audio files. Three tracks are already on Pixel 6.",
         "SCR08.STB13-1": "Tracks remains browsable from cache with a downloaded row selected.",
         "SCR08.STB13-2": "The Pending row is highlighted and Play track is disabled.",
         "SCR08.STB13-3": "Selection returns to a downloaded row and Play track is enabled.",
@@ -398,7 +455,34 @@
         "SCR08.STB18-2": "The online track selection remains and the original file paths are unchanged.",
         "SCR08.STB18-4": "The two selected titles are absent from the online catalog and the audio was retained.",
         "SCR08.STB18-5": "The same selection can launch Organize Preview or Remove Music.",
-        "SCR08.STB18-6": "The same two records remain selected and the catalog shows their new host paths."
+        "SCR08.STB18-6": "The same two records remain selected and the catalog shows their new host paths.",
+        "SCR08.STB22-1": "Batch mode is off. There is no pending local batch.",
+        "SCR08.STB22-2": "Batch mode stays on even when there are no pending edits.",
+        "SCR08.STB22-3": "The workspace shows five local changes and offers Review changes. The host and peers have received none of them.",
+        "SCR08.STB22-7": "The dialog closes. The workspace shows Batch committed and keeps Batch mode on. Approved edits are eligible for peer sync.",
+        "SCR08.STB22-8": "The dialog closes. The workspace shows Batch committed and Batch mode is off. Approved edits are eligible for peer sync.",
+        "SCR08.STB22-9": "The originating library is restored, the dialog closes and Batch mode turns off. The reverted changes do not reach peers.",
+        "SCR08.STB22-11": "The Library toolbar shows Batch commit pending and offers Review changes for the existing batch.",
+        "SCR08.STB13-5": "Tracks shows two selected rows and the Music library caption.",
+        "SCR08.STB13-6": "The caption switches to Cached catalog. Both rows stay selected and Play is available for the downloaded track.",
+        "SCR08.STB13-7": "Night Crossing stays visible in the cached grid and Play turns off.",
+        "SCR08.STB13-8": "Play is available for the selected downloaded track while the catalog stays cached.",
+        "SCR08.STB22-17": "The Library shows Batch mode off and no pending changes.",
+        "SCR08.STB22-18": "The toggle is on and there are no pending changes.",
+        "SCR08.STB22-19": "Tracks shows two local changes. The registered peer catalog still has no playlists.",
+        "SCR08.STB22-21": "The staged changes clear, Batch mode stays on, and the peer catalog stays at the original revision.",
+        "SCR08.STB22-24": "Batch committed is visible and Batch mode turns off. The independent peer reads both approved playlists and their ordered occurrences.",
+        "SCR08.STB22-25": "Morning batch and Evening batch become available in the Saved playlists sidebar.",
+        "SCR08.STB03-24": "Tracks retains the filter and Title sort. Group by is set to None.",
+        "SCR08.STB03-25": "Group by opens with None, Artist, Album, Genre, and Year.",
+        "SCR08.STB03-26": "Tracks displays Artist headings and keeps the filter and Title sort.",
+        "SCR08.STB03-27": "Tracks displays Album headings and keeps the filter and Title sort.",
+        "SCR08.STB03-28": "Tracks displays Genre headings and keeps the filter and Title sort.",
+        "SCR08.STB03-29": "Tracks displays Year headings and keeps the filter and Title sort.",
+        "SCR08.STB03-30": "The filter, Title sort, and Year selection persist. The next page shows tracks without a year under Unknown.",
+        "SCR08.STB03-31": "The title column and its divider are visible. Long titles may already span two lines.",
+        "SCR08.STB03-32": "The title column fits the loaded text. Neighboring widths and the current playback state stay the same.",
+        "SCR08.STB03-33": "The full title wraps and the row grows. The track and its actions remain available."
       },
       "control_specs": {
         "SCR08.C01": {
@@ -408,6 +492,19 @@
         "SCR08.C02": {
           "kind": "action",
           "behavior": "Add to queue"
+        },
+        "Library.Batch.Toggle": {
+          "kind": "toggle",
+          "behavior": "Batch mode"
+        },
+        "Library.Batch.Review": {
+          "kind": "action",
+          "behavior": "Review changes"
+        },
+        "Library.GroupBy": {
+          "kind": "combobox",
+          "label": "Group by",
+          "description": "Select None, Artist, Album, Genre, or Year."
         }
       },
       "state_specs": {
@@ -459,6 +556,41 @@
           "asset": "docs/design/frames/STB03/14-queue-saved-as-playlist.svg",
           "step_id": "STB03-14"
         },
+        "SCR08.STB03-15": {
+          "description": "Harbor Lights is unrated and the fourth star has keyboard focus.",
+          "asset": "docs/design/frames/STB03/15-rating-ready.svg",
+          "step_id": "STB03-15"
+        },
+        "SCR08.STB03-16": {
+          "description": "The accepted four-star rating appears in the same cell. Playback and queue order stay in place.",
+          "asset": "docs/design/frames/STB03/16-rating-saved.svg",
+          "step_id": "STB03-16"
+        },
+        "SCR08.STB03-17": {
+          "description": "Clear rating is available for Harbor Lights while its current four stars stay visible.",
+          "asset": "docs/design/frames/STB03/17-rating-clear-menu.svg",
+          "step_id": "STB03-17"
+        },
+        "SCR08.STB03-18": {
+          "description": "The last accepted rating stays visible. The conflict offers Reload track.",
+          "asset": "docs/design/frames/STB03/18-rating-stale.svg",
+          "step_id": "STB03-18"
+        },
+        "SCR08.STB03-19": {
+          "description": "Batch mode is on with no pending changes. Harbor Lights is unrated.",
+          "asset": "docs/design/frames/STB03/19-rating-batch-ready.svg",
+          "step_id": "STB03-19"
+        },
+        "SCR08.STB03-20": {
+          "description": "The cell shows four stars and the Library reports one local change.",
+          "asset": "docs/design/frames/STB03/20-rating-batch-local.svg",
+          "step_id": "STB03-20"
+        },
+        "SCR08.STB03-23": {
+          "description": "The Library shows four saved stars and no pending edits. Batch mode is still on.",
+          "asset": "docs/design/frames/STB03/23-rating-batch-committed.svg",
+          "step_id": "STB03-23"
+        },
         "SCR08.STB10-15": {
           "description": "Pixel 6 and the default Musicolette profile are visible beside the selected tracks.",
           "asset": "docs/design/frames/STB10/15-sync-list-open.svg",
@@ -473,6 +605,16 @@
           "description": "Both tracks are staged for Pixel 6 and Preview export becomes available.",
           "asset": "docs/design/frames/STB10/17-sync-list-populated.svg",
           "step_id": "STB10-17"
+        },
+        "SCR08.STB10-21": {
+          "description": "The Sync drop target highlights for the selected saved playlist while the Tracks catalog remains visible.",
+          "asset": "docs/design/frames/STB10/21-playlist-dragging-to-sync.svg",
+          "step_id": "STB10-21"
+        },
+        "SCR08.STB10-22": {
+          "description": "The Sync list stages Night Drive.m3u8 and two missing audio files. Three tracks are already on Pixel 6.",
+          "asset": "docs/design/frames/STB10/22-playlist-staged-for-sync.svg",
+          "step_id": "STB10-22"
         },
         "SCR08.STB13-1": {
           "description": "Tracks remains browsable from cache with a downloaded row selected.",
@@ -513,6 +655,141 @@
           "description": "The same two records remain selected and the catalog shows their new host paths.",
           "asset": "docs/design/frames/STB18/06-moves-confirmed.svg",
           "step_id": "STB18-6"
+        },
+        "SCR08.STB22-1": {
+          "description": "Batch mode is off. There is no pending local batch.",
+          "asset": "docs/design/frames/STB22/01-batch-mode-off.svg",
+          "step_id": "STB22-1"
+        },
+        "SCR08.STB22-2": {
+          "description": "Batch mode stays on even when there are no pending edits.",
+          "asset": "docs/design/frames/STB22/02-batch-mode-on.svg",
+          "step_id": "STB22-2"
+        },
+        "SCR08.STB22-3": {
+          "description": "The workspace shows five local changes and offers Review changes. The host and peers have received none of them.",
+          "asset": "docs/design/frames/STB22/03-local-edits-staged.svg",
+          "step_id": "STB22-3"
+        },
+        "SCR08.STB22-7": {
+          "description": "The dialog closes. The workspace shows Batch committed and keeps Batch mode on. Approved edits are eligible for peer sync.",
+          "asset": "docs/design/frames/STB22/07-committed-mode-on.svg",
+          "step_id": "STB22-7"
+        },
+        "SCR08.STB22-8": {
+          "description": "The dialog closes. The workspace shows Batch committed and Batch mode is off. Approved edits are eligible for peer sync.",
+          "asset": "docs/design/frames/STB22/08-committed-mode-off.svg",
+          "step_id": "STB22-8"
+        },
+        "SCR08.STB22-9": {
+          "description": "The originating library is restored, the dialog closes and Batch mode turns off. The reverted changes do not reach peers.",
+          "asset": "docs/design/frames/STB22/09-reverted-mode-off.svg",
+          "step_id": "STB22-9"
+        },
+        "SCR08.STB22-11": {
+          "description": "The Library toolbar shows Batch commit pending and offers Review changes for the existing batch.",
+          "asset": "docs/design/frames/STB22/11-approved-batch-pending.svg",
+          "step_id": "STB22-11"
+        },
+        "SCR08.STB13-5": {
+          "description": "Tracks shows two selected rows and the Music library caption.",
+          "asset": "docs/design/frames/STB13/05-tracks-host-connected.png",
+          "step_id": "STB13-5"
+        },
+        "SCR08.STB13-6": {
+          "description": "The caption switches to Cached catalog. Both rows stay selected and Play is available for the downloaded track.",
+          "asset": "docs/design/frames/STB13/06-tracks-using-cached-catalog.png",
+          "step_id": "STB13-6"
+        },
+        "SCR08.STB13-7": {
+          "description": "Night Crossing stays visible in the cached grid and Play turns off.",
+          "asset": "docs/design/frames/STB13/07-pending-track-play-disabled.png",
+          "step_id": "STB13-7"
+        },
+        "SCR08.STB13-8": {
+          "description": "Play is available for the selected downloaded track while the catalog stays cached.",
+          "asset": "docs/design/frames/STB13/08-downloaded-track-ready-to-play.png",
+          "step_id": "STB13-8"
+        },
+        "SCR08.STB22-17": {
+          "description": "The Library shows Batch mode off and no pending changes.",
+          "asset": "docs/design/frames/STB22/17-playlist-batch-disabled.png",
+          "step_id": "STB22-17"
+        },
+        "SCR08.STB22-18": {
+          "description": "The toggle is on and there are no pending changes.",
+          "asset": "docs/design/frames/STB22/18-playlist-batch-enabled.png",
+          "step_id": "STB22-18"
+        },
+        "SCR08.STB22-19": {
+          "description": "Tracks shows two local changes. The registered peer catalog still has no playlists.",
+          "asset": "docs/design/frames/STB22/19-two-playlists-staged.png",
+          "step_id": "STB22-19"
+        },
+        "SCR08.STB22-21": {
+          "description": "The staged changes clear, Batch mode stays on, and the peer catalog stays at the original revision.",
+          "asset": "docs/design/frames/STB22/21-playlist-batch-reverted.png",
+          "step_id": "STB22-21"
+        },
+        "SCR08.STB22-24": {
+          "description": "Batch committed is visible and Batch mode turns off. The independent peer reads both approved playlists and their ordered occurrences.",
+          "asset": "docs/design/frames/STB22/24-playlist-batch-committed.png",
+          "step_id": "STB22-24"
+        },
+        "SCR08.STB22-25": {
+          "description": "Morning batch and Evening batch become available in the Saved playlists sidebar.",
+          "asset": "docs/design/frames/STB22/25-committed-playlists-in-library.png",
+          "step_id": "STB22-25"
+        },
+        "SCR08.STB03-24": {
+          "description": "Tracks retains the filter and Title sort. Group by is set to None.",
+          "asset": "docs/design/frames/STB03/24-library-group-none.svg",
+          "step_id": "STB03-24"
+        },
+        "SCR08.STB03-25": {
+          "description": "Group by opens with None, Artist, Album, Genre, and Year.",
+          "asset": "docs/design/frames/STB03/25-library-group-menu.svg",
+          "step_id": "STB03-25"
+        },
+        "SCR08.STB03-26": {
+          "description": "Tracks displays Artist headings and keeps the filter and Title sort.",
+          "asset": "docs/design/frames/STB03/26-library-group-artist.svg",
+          "step_id": "STB03-26"
+        },
+        "SCR08.STB03-27": {
+          "description": "Tracks displays Album headings and keeps the filter and Title sort.",
+          "asset": "docs/design/frames/STB03/27-library-group-album.svg",
+          "step_id": "STB03-27"
+        },
+        "SCR08.STB03-28": {
+          "description": "Tracks displays Genre headings and keeps the filter and Title sort.",
+          "asset": "docs/design/frames/STB03/28-library-group-genre.svg",
+          "step_id": "STB03-28"
+        },
+        "SCR08.STB03-29": {
+          "description": "Tracks displays Year headings and keeps the filter and Title sort.",
+          "asset": "docs/design/frames/STB03/29-library-group-year.svg",
+          "step_id": "STB03-29"
+        },
+        "SCR08.STB03-30": {
+          "description": "The filter, Title sort, and Year selection persist. The next page shows tracks without a year under Unknown.",
+          "asset": "docs/design/frames/STB03/30-library-group-later.svg",
+          "step_id": "STB03-30"
+        },
+        "SCR08.STB03-31": {
+          "description": "The title column and its divider are visible. Long titles may already span two lines.",
+          "asset": "docs/design/frames/STB03/31-library-column-ready.svg",
+          "step_id": "STB03-31"
+        },
+        "SCR08.STB03-32": {
+          "description": "The title column fits the loaded text. Neighboring widths and the current playback state stay the same.",
+          "asset": "docs/design/frames/STB03/32-library-column-fitted.svg",
+          "step_id": "STB03-32"
+        },
+        "SCR08.STB03-33": {
+          "description": "The full title wraps and the row grows. The track and its actions remain available.",
+          "asset": "docs/design/frames/STB03/33-library-column-wrapped.svg",
+          "step_id": "STB03-33"
         }
       }
     },
@@ -537,6 +814,7 @@
       "states": {
         "SCR09.S0": "Ready",
         "SCR09.STB02-7": "The new view responds and catalog matches remain available.",
+        "SCR09.STB02-12": "Search displays the cached Harbor Demo result while the last import copy is pending.",
         "SCR09.STB03-4": "Search results replace the catalog while the queue stays visible.",
         "SCR09.STB12-1": "The first asynchronous search is pending.",
         "SCR09.STB12-2": "The search field shows Juniper while the latest request is pending.",
@@ -561,6 +839,11 @@
           "description": "The new view responds and catalog matches remain available.",
           "asset": "docs/design/frames/STB02/07-search-during-import.svg",
           "step_id": "STB02-7"
+        },
+        "SCR09.STB02-12": {
+          "description": "Search displays the cached Harbor Demo result while the last import copy is pending.",
+          "asset": "docs/design/frames/STB02/12-search-while-copying.svg",
+          "step_id": "STB02-12"
         },
         "SCR09.STB03-4": {
           "description": "Search results replace the catalog while the queue stays visible.",
@@ -671,7 +954,9 @@
       "states": {
         "SCR11.S0": "Ready",
         "SCR11.STB09-4": "The reordered local draft remains queued for sync.",
-        "SCR11.STB21-7": "The editor contains the Night drive edits draft as playback continues."
+        "SCR11.STB21-7": "The editor contains the Night drive edits draft as playback continues.",
+        "SCR11.STB21-18": "The inline draft displays Night drive edits while Harbor Lights plays at 1:42.",
+        "SCR11.STB21-19": "The draft remains open above Library Sync, with Night drive edits intact and focus in the name field."
       },
       "control_specs": {
         "SCR11.C01": {
@@ -696,6 +981,16 @@
           "description": "The editor contains the Night drive edits draft as playback continues.",
           "asset": "docs/design/frames/STB21/07-draft-before-android-arrival.svg",
           "step_id": "STB21-7"
+        },
+        "SCR11.STB21-18": {
+          "description": "The inline draft displays Night drive edits while Harbor Lights plays at 1:42.",
+          "asset": "docs/design/frames/STB21/18-inline-draft-before-reconnect.png",
+          "step_id": "STB21-18"
+        },
+        "SCR11.STB21-19": {
+          "description": "The draft remains open above Library Sync, with Night drive edits intact and focus in the name field.",
+          "asset": "docs/design/frames/STB21/19-library-sync-with-focused-draft.png",
+          "step_id": "STB21-19"
         }
       }
     },
@@ -724,8 +1019,14 @@
         "SCR12.STB03-6": "Now Playing shows the selected title, waveform and active transport.",
         "SCR12.STB04-1": "Now Playing displays active transport and the next track.",
         "SCR12.STB05-6": "Harbor Lights plays through Studio CLI and transport reports playing.",
+        "SCR12.STB15-6": "Now Playing shows Studio CLI stopped with Harbor Lights selected and Play available.",
+        "SCR12.STB15-7": "Now Playing reports cli-process-exited with Harbor Lights still selected and Play available.",
+        "SCR12.STB15-8": "Now Playing reports Studio CLI playing Harbor Lights and clears any earlier worker error.",
         "SCR12.STB21-1": "The track is playing at 1:42.",
-        "SCR12.STB21-10": "The player exposes all four presentation modes while Library remains available for editing a playlist draft."
+        "SCR12.STB21-10": "The player exposes all four presentation modes while Library remains available for editing a playlist draft.",
+        "SCR12.STB21-11": "The chooser exposes Normal, Minimum, Bounded Visualization, and Full Visualization.",
+        "SCR12.STB21-12": "Now Playing shows Harbor Lights at 1:42.",
+        "SCR12.STB13-9": "Now Playing shows Harbor Lights playing from local audio, and only that track enters the queue."
       },
       "control_specs": {
         "SCR12.C01": {
@@ -756,6 +1057,21 @@
           "asset": "docs/design/frames/STB05/06-cli-transport-playing.svg",
           "step_id": "STB05-6"
         },
+        "SCR12.STB15-6": {
+          "description": "Now Playing shows Studio CLI stopped with Harbor Lights selected and Play available.",
+          "asset": "docs/design/frames/STB15/06-cli-now-playing-ready.svg",
+          "step_id": "STB15-6"
+        },
+        "SCR12.STB15-7": {
+          "description": "Now Playing reports cli-process-exited with Harbor Lights still selected and Play available.",
+          "asset": "docs/design/frames/STB15/07-cli-playback-worker-exited.svg",
+          "step_id": "STB15-7"
+        },
+        "SCR12.STB15-8": {
+          "description": "Now Playing reports Studio CLI playing Harbor Lights and clears any earlier worker error.",
+          "asset": "docs/design/frames/STB15/08-cli-playback-recovered.svg",
+          "step_id": "STB15-8"
+        },
         "SCR12.STB21-1": {
           "description": "The track is playing at 1:42.",
           "asset": "docs/design/frames/STB21/01-normal-before-arrival.svg",
@@ -765,6 +1081,21 @@
           "description": "The player exposes all four presentation modes while Library remains available for editing a playlist draft.",
           "asset": "docs/design/frames/STB21/10-player-presentation-chooser.svg",
           "step_id": "STB21-10"
+        },
+        "SCR12.STB21-11": {
+          "description": "The chooser exposes Normal, Minimum, Bounded Visualization, and Full Visualization.",
+          "asset": "docs/design/frames/STB21/11-presentation-chooser.png",
+          "step_id": "STB21-11"
+        },
+        "SCR12.STB21-12": {
+          "description": "Now Playing shows Harbor Lights at 1:42.",
+          "asset": "docs/design/frames/STB21/12-normal-before-reconnect.png",
+          "step_id": "STB21-12"
+        },
+        "SCR12.STB13-9": {
+          "description": "Now Playing shows Harbor Lights playing from local audio, and only that track enters the queue.",
+          "asset": "docs/design/frames/STB13/09-downloaded-track-in-now-playing.png",
+          "step_id": "STB13-9"
         }
       }
     },
@@ -779,23 +1110,44 @@
         "FR-PLAYER-001#ac-mix",
         "FR-PLAYER-001#ac-fade",
         "FR-PLAYER-001#ac-modes",
-        "FR-PLAYER-001#ac-queue-autosave"
+        "FR-PLAYER-001#ac-queue-autosave",
+        "FR-LIBRARY-003#ac-music-grouping",
+        "FR-LIBRARY-003#ac-fit-and-wrap"
       ],
       "tests": [
         "TEST-PLAYER-001",
-        "TEST-PLAYER-002"
+        "TEST-PLAYER-002",
+        "TEST-LIBRARY-005"
       ],
       "controls": {
         "SCR13.C01": "Reorder",
         "SCR13.C02": "Remove",
-        "SCR13.C03": "Auto-save playlist"
+        "SCR13.C03": "Auto-save playlist",
+        "Queue.GroupBy": "Group by"
       },
       "states": {
         "SCR13.S0": "Ready",
         "SCR13.STB04-2": "The upcoming order changes while Harbor Lights continues.",
         "SCR13.STB04-9": "The elapsed time, thumb, and played portion update together. Evening Queue and its off switch stay visible.",
         "SCR13.STB04-10": "Queue shows the saved track order and the Auto-save playlist switch, initially off.",
-        "SCR13.STB04-11": "Auto-save is on for subsequent changes to Evening Queue."
+        "SCR13.STB04-11": "Auto-save is on for subsequent changes to Evening Queue.",
+        "SCR13.STB04-15": "Queue names Evening Queue and displays Auto-save playlist off. All three original occurrences are present.",
+        "SCR13.STB04-16": "The shared player starts the first Harbor Lights occurrence. Auto-save playlist is off.",
+        "SCR13.STB04-17": "The same occurrence plays at 0:12. The switch stays off and the saved playlist is unchanged.",
+        "SCR13.STB04-18": "The switch turns on and the saved playlist retains its current order until a queue edit.",
+        "SCR13.STB04-19": "Queue shows the changed order and Saved to playlist. The host commits the same three occurrences in that order.",
+        "SCR13.STB04-20": "The same occurrence plays at 0:16. Auto-save stays on and the saved playlist revision stays unchanged.",
+        "SCR13.STB04-21": "The switch turns off. Queue still displays the last published order.",
+        "SCR13.STB04-22": "The queue now has two entries. The saved playlist still has the previous three occurrences in the published order.",
+        "SCR13.STB04-23": "Queue shows playback order with drag handles and Group by is set to None.",
+        "SCR13.STB04-24": "Group by opens with None, Artist, Album, Genre, and Year.",
+        "SCR13.STB04-25": "Queue displays Artist headings. Both Harbor Lights occurrences retain their original positions. Drag reordering is unavailable while grouped.",
+        "SCR13.STB04-26": "Queue displays Album headings. Both Harbor Lights occurrences retain their original positions. Drag reordering is unavailable while grouped.",
+        "SCR13.STB04-27": "Queue displays Genre headings. Both Harbor Lights occurrences retain their original positions. Drag reordering is unavailable while grouped.",
+        "SCR13.STB04-28": "Queue displays Year headings. Both Harbor Lights occurrences retain their original positions. Drag reordering is unavailable while grouped.",
+        "SCR13.STB04-29": "The title column and its divider are visible. Long titles may already span two lines.",
+        "SCR13.STB04-30": "The title column fits the loaded text. Neighboring widths and the current playback state stay the same.",
+        "SCR13.STB04-31": "The full title wraps and the row grows. The track and its actions remain available."
       },
       "control_specs": {
         "SCR13.C01": {
@@ -809,6 +1161,11 @@
         "SCR13.C03": {
           "kind": "action",
           "behavior": "Toggle auto-save for subsequent queue edits while a saved playlist backs the queue."
+        },
+        "Queue.GroupBy": {
+          "kind": "combobox",
+          "label": "Group by",
+          "description": "Select None, Artist, Album, Genre, or Year."
         }
       },
       "state_specs": {
@@ -834,6 +1191,91 @@
           "description": "Auto-save is on for subsequent changes to Evening Queue.",
           "asset": "docs/design/frames/STB04/11-playlist-queue-auto-save-enabled.svg",
           "step_id": "STB04-11"
+        },
+        "SCR13.STB04-15": {
+          "description": "Queue names Evening Queue and displays Auto-save playlist off. All three original occurrences are present.",
+          "asset": "docs/design/frames/STB04/15-playlist-loaded-auto-save-off.png",
+          "step_id": "STB04-15"
+        },
+        "SCR13.STB04-16": {
+          "description": "The shared player starts the first Harbor Lights occurrence. Auto-save playlist is off.",
+          "asset": "docs/design/frames/STB04/16-playlist-playing-auto-save-off.png",
+          "step_id": "STB04-16"
+        },
+        "SCR13.STB04-17": {
+          "description": "The same occurrence plays at 0:12. The switch stays off and the saved playlist is unchanged.",
+          "asset": "docs/design/frames/STB04/17-playlist-seek-auto-save-off.png",
+          "step_id": "STB04-17"
+        },
+        "SCR13.STB04-18": {
+          "description": "The switch turns on and the saved playlist retains its current order until a queue edit.",
+          "asset": "docs/design/frames/STB04/18-playlist-auto-save-on.png",
+          "step_id": "STB04-18"
+        },
+        "SCR13.STB04-19": {
+          "description": "Queue shows the changed order and Saved to playlist. The host commits the same three occurrences in that order.",
+          "asset": "docs/design/frames/STB04/19-reordered-queue-saved-to-playlist.png",
+          "step_id": "STB04-19"
+        },
+        "SCR13.STB04-20": {
+          "description": "The same occurrence plays at 0:16. Auto-save stays on and the saved playlist revision stays unchanged.",
+          "asset": "docs/design/frames/STB04/20-playlist-seek-auto-save-on.png",
+          "step_id": "STB04-20"
+        },
+        "SCR13.STB04-21": {
+          "description": "The switch turns off. Queue still displays the last published order.",
+          "asset": "docs/design/frames/STB04/21-published-order-auto-save-off.png",
+          "step_id": "STB04-21"
+        },
+        "SCR13.STB04-22": {
+          "description": "The queue now has two entries. The saved playlist still has the previous three occurrences in the published order.",
+          "asset": "docs/design/frames/STB04/22-queue-item-removed-locally.png",
+          "step_id": "STB04-22"
+        },
+        "SCR13.STB04-23": {
+          "description": "Queue shows playback order with drag handles and Group by is set to None.",
+          "asset": "docs/design/frames/STB04/23-queue-group-none.svg",
+          "step_id": "STB04-23"
+        },
+        "SCR13.STB04-24": {
+          "description": "Group by opens with None, Artist, Album, Genre, and Year.",
+          "asset": "docs/design/frames/STB04/24-queue-group-menu.svg",
+          "step_id": "STB04-24"
+        },
+        "SCR13.STB04-25": {
+          "description": "Queue displays Artist headings. Both Harbor Lights occurrences retain their original positions. Drag reordering is unavailable while grouped.",
+          "asset": "docs/design/frames/STB04/25-queue-group-artist.svg",
+          "step_id": "STB04-25"
+        },
+        "SCR13.STB04-26": {
+          "description": "Queue displays Album headings. Both Harbor Lights occurrences retain their original positions. Drag reordering is unavailable while grouped.",
+          "asset": "docs/design/frames/STB04/26-queue-group-album.svg",
+          "step_id": "STB04-26"
+        },
+        "SCR13.STB04-27": {
+          "description": "Queue displays Genre headings. Both Harbor Lights occurrences retain their original positions. Drag reordering is unavailable while grouped.",
+          "asset": "docs/design/frames/STB04/27-queue-group-genre.svg",
+          "step_id": "STB04-27"
+        },
+        "SCR13.STB04-28": {
+          "description": "Queue displays Year headings. Both Harbor Lights occurrences retain their original positions. Drag reordering is unavailable while grouped.",
+          "asset": "docs/design/frames/STB04/28-queue-group-year.svg",
+          "step_id": "STB04-28"
+        },
+        "SCR13.STB04-29": {
+          "description": "The title column and its divider are visible. Long titles may already span two lines.",
+          "asset": "docs/design/frames/STB04/29-queue-column-ready.svg",
+          "step_id": "STB04-29"
+        },
+        "SCR13.STB04-30": {
+          "description": "The title column fits the loaded text. Neighboring widths and the current playback state stay the same.",
+          "asset": "docs/design/frames/STB04/30-queue-column-fitted.svg",
+          "step_id": "STB04-30"
+        },
+        "SCR13.STB04-31": {
+          "description": "The full title wraps and the row grows. The track and its actions remain available.",
+          "asset": "docs/design/frames/STB04/31-queue-column-wrapped.svg",
+          "step_id": "STB04-31"
         }
       }
     },
@@ -979,7 +1421,8 @@
       },
       "states": {
         "SCR16.S0": "Ready",
-        "SCR16.STB21-4": "The compact window shows the same track and elapsed position."
+        "SCR16.STB21-4": "The compact window shows the same track and elapsed position.",
+        "SCR16.STB21-13": "The compact player shows Harbor Lights at 1:42."
       },
       "control_specs": {
         "SCR16.C01": {
@@ -999,6 +1442,11 @@
           "description": "The compact window shows the same track and elapsed position.",
           "asset": "docs/design/frames/STB21/04-minimum-before-arrival.svg",
           "step_id": "STB21-4"
+        },
+        "SCR16.STB21-13": {
+          "description": "The compact player shows Harbor Lights at 1:42.",
+          "asset": "docs/design/frames/STB21/13-minimum-before-reconnect.png",
+          "step_id": "STB21-13"
         }
       }
     },
@@ -1028,7 +1476,8 @@
         "SCR17.STB04-8": "The prior bounded presentation returns with playback farther along.",
         "SCR17.STB16-3": "The plugin spectrum is active and player transport is visible.",
         "SCR17.STB16-4": "The spectrum is detached and the track advances with transport still usable.",
-        "SCR17.STB21-5": "Spectrum and transport are visible while the track plays."
+        "SCR17.STB21-5": "Spectrum and transport are visible while the track plays.",
+        "SCR17.STB21-14": "Bounded Visualization keeps Harbor Lights playing at 1:42."
       },
       "control_specs": {
         "SCR17.C01": {
@@ -1068,6 +1517,11 @@
           "description": "Spectrum and transport are visible while the track plays.",
           "asset": "docs/design/frames/STB21/05-bounded-before-arrival.svg",
           "step_id": "STB21-5"
+        },
+        "SCR17.STB21-14": {
+          "description": "Bounded Visualization keeps Harbor Lights playing at 1:42.",
+          "asset": "docs/design/frames/STB21/14-bounded-before-reconnect.png",
+          "step_id": "STB21-14"
         }
       }
     },
@@ -1089,12 +1543,16 @@
       ],
       "controls": {
         "SCR18.C01": "Exit full screen",
-        "SCR18.C02": "Pause"
+        "SCR18.C02": "Pause",
+        "Player.FullVisualization.Volume": "Output volume"
       },
       "states": {
         "SCR18.S0": "Ready",
         "SCR18.STB04-7": "Spectrum fills the display and keeps Pause and Exit full screen.",
-        "SCR18.STB21-6": "Full-screen spectrum is active at 1:42."
+        "SCR18.STB04-12": "The full-screen spectrum keeps the current track and exposes its inherited 25% master volume.",
+        "SCR18.STB04-13": "The master-volume thumb and filled portion move to 70%, and the output changes immediately while the same track keeps playing.",
+        "SCR18.STB21-6": "Full-screen spectrum is active at 1:42.",
+        "SCR18.STB21-15": "Full Visualization keeps Harbor Lights playing at 1:42."
       },
       "control_specs": {
         "SCR18.C01": {
@@ -1104,6 +1562,10 @@
         "SCR18.C02": {
           "kind": "action",
           "behavior": "Pause"
+        },
+        "Player.FullVisualization.Volume": {
+          "kind": "slider",
+          "behavior": "Apply output volume as the slider moves and keep the shared volume when leaving fullscreen."
         }
       },
       "state_specs": {
@@ -1115,10 +1577,25 @@
           "asset": "docs/design/frames/STB04/07-full-visualization.svg",
           "step_id": "STB04-7"
         },
+        "SCR18.STB04-12": {
+          "description": "The full-screen spectrum keeps the current track and exposes its inherited 25% master volume.",
+          "asset": "docs/design/frames/STB04/12-fullscreen-volume-inherited.svg",
+          "step_id": "STB04-12"
+        },
+        "SCR18.STB04-13": {
+          "description": "The master-volume thumb and filled portion move to 70%, and the output changes immediately while the same track keeps playing.",
+          "asset": "docs/design/frames/STB04/13-fullscreen-volume-adjusted.svg",
+          "step_id": "STB04-13"
+        },
         "SCR18.STB21-6": {
           "description": "Full-screen spectrum is active at 1:42.",
           "asset": "docs/design/frames/STB21/06-full-before-arrival.svg",
           "step_id": "STB21-6"
+        },
+        "SCR18.STB21-15": {
+          "description": "Full Visualization keeps Harbor Lights playing at 1:42.",
+          "asset": "docs/design/frames/STB21/15-full-before-reconnect.png",
+          "step_id": "STB21-15"
         }
       }
     },
@@ -2099,20 +2576,25 @@
         "FR-BEETS-001#ac-open",
         "FR-BEETS-001#ac-import",
         "FR-BEETS-001#ac-edit",
-        "FR-BEETS-001#ac-recover"
+        "FR-BEETS-001#ac-recover",
+        "FR-DISPATCH-001#ac-responsive"
       ],
       "tests": [
         "TEST-BEETS-001",
-        "TEST-BEETS-002"
+        "TEST-BEETS-002",
+        "TEST-DISPATCH-002"
       ],
       "controls": {
         "SCR38.C01": "Retry",
-        "SCR38.C02": "Inspect"
+        "SCR38.C02": "Inspect",
+        "Library.Jobs.Feedback": "Copy progress"
       },
       "states": {
         "SCR38.S0": "Ready",
         "SCR38.STB02-6": "Job #27 is selected and upload progress is visible.",
         "SCR38.STB02-8": "The import has reached Match review without blocking Search.",
+        "SCR38.STB02-10": "Library jobs shows two received copies, with no host job yet for this upload.",
+        "SCR38.STB02-11": "The verified import appears as a selected host job with Match review available.",
         "SCR38.STB08-6": "Job #27 shows the published album and completed import.",
         "SCR38.STB08-9": "The tag-update job is published and displays the new revision.",
         "SCR38.STB08-10": "Library jobs shows three imported tracks with their original embedded tags.",
@@ -2126,6 +2608,10 @@
         "SCR38.C02": {
           "kind": "action",
           "behavior": "Inspect"
+        },
+        "Library.Jobs.Feedback": {
+          "kind": "status",
+          "behavior": "Display acknowledged copy progress during upload independently of the host job roster."
         }
       },
       "state_specs": {
@@ -2141,6 +2627,16 @@
           "description": "The import has reached Match review without blocking Search.",
           "asset": "docs/design/frames/STB02/08-import-ready-for-review.svg",
           "step_id": "STB02-8"
+        },
+        "SCR38.STB02-10": {
+          "description": "Library jobs shows two received copies, with no host job yet for this upload.",
+          "asset": "docs/design/frames/STB02/10-copy-progress-before-admission.svg",
+          "step_id": "STB02-10"
+        },
+        "SCR38.STB02-11": {
+          "description": "The verified import appears as a selected host job with Match review available.",
+          "asset": "docs/design/frames/STB02/11-verified-import-ready.svg",
+          "step_id": "STB02-11"
         },
         "SCR38.STB08-6": {
           "description": "Job #27 shows the published album and completed import.",
@@ -2764,7 +3260,8 @@
         "FR-FILESYNC-001#ac-mirror",
         "FR-FILESYNC-001#ac-layouts",
         "FR-FILESYNC-001#ac-safety",
-        "FR-FILESYNC-001#ac-arrival"
+        "FR-FILESYNC-001#ac-arrival",
+        "FR-FILESYNC-001#ac-playlist-drop"
       ],
       "tests": [
         "TEST-FILESYNC-001",
@@ -2781,6 +3278,8 @@
         "SCR50.STB10-14": "The device resumes at 38 of 60 files.",
         "SCR50.STB10-19": "Android Devices shows the selected list transferring to Pixel 6.",
         "SCR50.STB10-20": "Both selected tracks are available on Pixel 6.",
+        "SCR50.STB10-24": "Android Devices shows the playlist file and two missing audio files transferring to Pixel 6.",
+        "SCR50.STB10-25": "Android Devices shows Night Drive ready on Pixel 6 with all five referenced tracks available.",
         "SCR50.STB20-5": "The device retains its previous export and layout assignment.",
         "SCR50.STB20-8": "Android Devices shows the reconciled export and completed progress.",
         "SCR50.STB20-9": "Android Devices shows the new assigned layout and a completed export with the approved playlist path removed."
@@ -2823,6 +3322,16 @@
           "description": "Both selected tracks are available on Pixel 6.",
           "asset": "docs/design/frames/STB10/20-sync-list-complete.svg",
           "step_id": "STB10-20"
+        },
+        "SCR50.STB10-24": {
+          "description": "Android Devices shows the playlist file and two missing audio files transferring to Pixel 6.",
+          "asset": "docs/design/frames/STB10/24-playlist-sync-transferring.svg",
+          "step_id": "STB10-24"
+        },
+        "SCR50.STB10-25": {
+          "description": "Android Devices shows Night Drive ready on Pixel 6 with all five referenced tracks available.",
+          "asset": "docs/design/frames/STB10/25-playlist-sync-complete.svg",
+          "step_id": "STB10-25"
         },
         "SCR50.STB20-5": {
           "description": "The device retains its previous export and layout assignment.",
@@ -2947,7 +3456,8 @@
         "FR-FILESYNC-001#ac-mirror",
         "FR-FILESYNC-001#ac-layouts",
         "FR-FILESYNC-001#ac-safety",
-        "FR-FILESYNC-001#ac-arrival"
+        "FR-FILESYNC-001#ac-arrival",
+        "FR-FILESYNC-001#ac-playlist-drop"
       ],
       "tests": [
         "TEST-FILESYNC-001",
@@ -2961,6 +3471,7 @@
         "SCR53.S0": "Ready",
         "SCR53.STB10-4": "The preview shows device-owned changes and Publish becomes available when the collision is resolved.",
         "SCR53.STB10-18": "The preview shows the two selected device paths and offers Start sync or Cancel.",
+        "SCR53.STB10-23": "The preview lists all five references in order in the relative UTF-8 M3U8 playlist. It schedules only the playlist file and two missing audio files.",
         "SCR53.STB20-2": "The path comparison shows a collision blocking publication.",
         "SCR53.STB20-3": "The new profile can publish after confirmation of the single owned removal."
       },
@@ -2987,6 +3498,11 @@
           "description": "The preview shows the two selected device paths and offers Start sync or Cancel.",
           "asset": "docs/design/frames/STB10/18-sync-list-export-preview.svg",
           "step_id": "STB10-18"
+        },
+        "SCR53.STB10-23": {
+          "description": "The preview lists all five references in order in the relative UTF-8 M3U8 playlist. It schedules only the playlist file and two missing audio files.",
+          "asset": "docs/design/frames/STB10/23-playlist-sync-export-preview.svg",
+          "step_id": "STB10-23"
         },
         "SCR53.STB20-2": {
           "description": "The path comparison shows a collision blocking publication.",
@@ -3111,6 +3627,155 @@
           "description": "Transfer Error identifies the interrupted export and last successful sync.",
           "asset": "docs/design/frames/STB20/07-publication-interrupted.svg",
           "step_id": "STB20-7"
+        }
+      }
+    },
+    {
+      "id": "SCR56",
+      "title": "Review library changes",
+      "kind": "dialog",
+      "asset": "docs/design/frames/STB22/04-review-library-changes.svg",
+      "requirements": "FR-LIBRARY-002 / TR-LIBRARY-ARCH-002, FR-BEETS-001 / TR-BEETS-ARCH-001, proposed FR-LIBRARY-003 / TR-LIBRARY-GRID-001",
+      "criteria": [
+        "FR-LIBRARY-002#ac-batch-local",
+        "FR-LIBRARY-002#ac-batch-review",
+        "FR-LIBRARY-002#ac-batch-commit",
+        "FR-LIBRARY-002#ac-batch-revert",
+        "FR-LIBRARY-002#ac-batch-toggle-off",
+        "FR-BEETS-001#ac-import",
+        "FR-LIBRARY-003#ac-rating-batch"
+      ],
+      "tests": [
+        "TEST-LIBRARY-003",
+        "TEST-LIBRARY-004",
+        "TEST-BEETS-001",
+        "TEST-BEETS-002",
+        "TEST-LIBRARY-005"
+      ],
+      "controls": {
+        "Library.Batch.Cancel": "Cancel",
+        "Library.Batch.Commit": "Commit batch",
+        "Library.Batch.Revert": "Revert batch",
+        "Library.Batch.Refresh": "Refresh changes",
+        "Library.Batch.ImportChoices": "Review import choices",
+        "Library.Batch.Resume": "Resume commit"
+      },
+      "states": {
+        "SCR56.S0": "The dialog lists the tag edit, import copy, file move, audio deletion and saved playlist for explicit resolution.",
+        "SCR56.STB03-21": "The dialog lists Harbor Lights changing from unrated to four stars. Commit, Revert, and Cancel are available.",
+        "SCR56.STB03-22": "The dialog shows that the approved rating is committing and displays the system wait pointer.",
+        "SCR56.STB22-4": "The dialog lists the tag edit, import copy, file move, audio deletion and saved playlist for explicit resolution.",
+        "SCR56.STB22-5": "Batch mode stays on and the dialog requires Commit batch or Revert batch to turn it off. Cancel keeps all pending changes.",
+        "SCR56.STB22-6": "Commit uses the displayed revision. The dialog stays visible, blocks its actions and shows the system wait pointer.",
+        "SCR56.STB22-10": "The dialog sends the exact approval, holds Batch mode on until acknowledgment and shows the system wait pointer.",
+        "SCR56.STB22-12": "The dialog lists the approved source file and offers Review import choices and Resume commit without a second approval.",
+        "SCR56.STB22-13": "The dialog displays the source, applicable match and track comparison. Unusable matches and Resume commit are disabled while the choice is pending.",
+        "SCR56.STB22-14": "The selected match is shown and Resume commit is available for the original approval.",
+        "SCR56.STB22-15": "The accepted keep-tags decision is shown and Resume commit is available for the original approval.",
+        "SCR56.STB22-16": "The accepted skip decision is shown and Resume commit is available for the original approval.",
+        "SCR56.STB22-20": "The dialog shows both pending playlists in approval order, including their three track occurrences.",
+        "SCR56.STB22-22": "The dialog lists both playlists and requires a Commit or Revert decision before switching off.",
+        "SCR56.STB22-23": "The dialog shows Resolving the batch and blocks its actions while the exact approval waits. The peer still sees no changes."
+      },
+      "control_specs": {
+        "Library.Batch.Cancel": {
+          "kind": "action",
+          "behavior": "Cancel"
+        },
+        "Library.Batch.Commit": {
+          "kind": "action",
+          "behavior": "Commit batch"
+        },
+        "Library.Batch.Revert": {
+          "kind": "action",
+          "behavior": "Revert batch"
+        },
+        "Library.Batch.Refresh": {
+          "kind": "action",
+          "behavior": "Refresh changes"
+        },
+        "Library.Batch.ImportChoices": {
+          "kind": "action",
+          "behavior": "Review import choices"
+        },
+        "Library.Batch.Resume": {
+          "kind": "action",
+          "behavior": "Resume commit"
+        }
+      },
+      "state_specs": {
+        "SCR56.S0": {
+          "description": "The dialog lists the tag edit, import copy, file move, audio deletion and saved playlist for explicit resolution."
+        },
+        "SCR56.STB03-21": {
+          "description": "The dialog lists Harbor Lights changing from unrated to four stars. Commit, Revert, and Cancel are available.",
+          "asset": "docs/design/frames/STB03/21-rating-batch-review.svg",
+          "step_id": "STB03-21"
+        },
+        "SCR56.STB03-22": {
+          "description": "The dialog shows that the approved rating is committing and displays the system wait pointer.",
+          "asset": "docs/design/frames/STB03/22-rating-batch-committing.svg",
+          "step_id": "STB03-22"
+        },
+        "SCR56.STB22-4": {
+          "description": "The dialog lists the tag edit, import copy, file move, audio deletion and saved playlist for explicit resolution.",
+          "asset": "docs/design/frames/STB22/04-review-library-changes.svg",
+          "step_id": "STB22-4"
+        },
+        "SCR56.STB22-5": {
+          "description": "Batch mode stays on and the dialog requires Commit batch or Revert batch to turn it off. Cancel keeps all pending changes.",
+          "asset": "docs/design/frames/STB22/05-review-before-turning-off.svg",
+          "step_id": "STB22-5"
+        },
+        "SCR56.STB22-6": {
+          "description": "Commit uses the displayed revision. The dialog stays visible, blocks its actions and shows the system wait pointer.",
+          "asset": "docs/design/frames/STB22/06-commit-in-progress.svg",
+          "step_id": "STB22-6"
+        },
+        "SCR56.STB22-10": {
+          "description": "The dialog sends the exact approval, holds Batch mode on until acknowledgment and shows the system wait pointer.",
+          "asset": "docs/design/frames/STB22/10-approve-and-exit-pending.svg",
+          "step_id": "STB22-10"
+        },
+        "SCR56.STB22-12": {
+          "description": "The dialog lists the approved source file and offers Review import choices and Resume commit without a second approval.",
+          "asset": "docs/design/frames/STB22/12-review-approved-batch.svg",
+          "step_id": "STB22-12"
+        },
+        "SCR56.STB22-13": {
+          "description": "The dialog displays the source, applicable match and track comparison. Unusable matches and Resume commit are disabled while the choice is pending.",
+          "asset": "docs/design/frames/STB22/13-choose-import-action.svg",
+          "step_id": "STB22-13"
+        },
+        "SCR56.STB22-14": {
+          "description": "The selected match is shown and Resume commit is available for the original approval.",
+          "asset": "docs/design/frames/STB22/14-import-match-selected.svg",
+          "step_id": "STB22-14"
+        },
+        "SCR56.STB22-15": {
+          "description": "The accepted keep-tags decision is shown and Resume commit is available for the original approval.",
+          "asset": "docs/design/frames/STB22/15-import-keep-tags.svg",
+          "step_id": "STB22-15"
+        },
+        "SCR56.STB22-16": {
+          "description": "The accepted skip decision is shown and Resume commit is available for the original approval.",
+          "asset": "docs/design/frames/STB22/16-import-skipped.svg",
+          "step_id": "STB22-16"
+        },
+        "SCR56.STB22-20": {
+          "description": "The dialog shows both pending playlists in approval order, including their three track occurrences.",
+          "asset": "docs/design/frames/STB22/20-playlist-batch-review.png",
+          "step_id": "STB22-20"
+        },
+        "SCR56.STB22-22": {
+          "description": "The dialog lists both playlists and requires a Commit or Revert decision before switching off.",
+          "asset": "docs/design/frames/STB22/22-playlist-review-before-turning-off.png",
+          "step_id": "STB22-22"
+        },
+        "SCR56.STB22-23": {
+          "description": "The dialog shows Resolving the batch and blocks its actions while the exact approval waits. The peer still sees no changes.",
+          "asset": "docs/design/frames/STB22/23-playlist-approval-pending.png",
+          "step_id": "STB22-23"
         }
       }
     }
@@ -3252,11 +3917,13 @@
       "criteria": [
         "FR-DISPATCH-001#ac-routing",
         "FR-DISPATCH-001#ac-update",
-        "FR-DISPATCH-001#ac-responsive"
+        "FR-DISPATCH-001#ac-responsive",
+        "FR-BEETS-001#ac-import"
       ],
       "tests": [
         "TEST-DISPATCH-001",
-        "TEST-DISPATCH-002"
+        "TEST-DISPATCH-002",
+        "TEST-BEETS-002"
       ],
       "steps": [
         {
@@ -3380,6 +4047,48 @@
           "next_by_path": {
             "Dismiss validation and return to the draft": "END"
           }
+        },
+        {
+          "step_id": "STB02-10",
+          "screen_id": "SCR38",
+          "state_id": "SCR38.STB02-10",
+          "asset": "docs/design/frames/STB02/10-copy-progress-before-admission.svg",
+          "actor": "Desktop operator",
+          "action": "Start the copy and open Library Jobs while the final copy is pending",
+          "result": "Library jobs shows two received copies, with no host job yet for this upload.",
+          "next_success": "STB02-12",
+          "next_by_path": {
+            "Search while import copies are verified": "STB02-12",
+            "Wait in Library Jobs for Match review": "STB02-11"
+          }
+        },
+        {
+          "step_id": "STB02-11",
+          "screen_id": "SCR38",
+          "state_id": "SCR38.STB02-11",
+          "asset": "docs/design/frames/STB02/11-verified-import-ready.svg",
+          "actor": "Desktop operator",
+          "action": "Open or remain in Library Jobs after the verified job reaches Match review",
+          "result": "The verified import appears as a selected host job with Match review available.",
+          "next_success": "END",
+          "next_by_path": {
+            "Search while import copies are verified": "END",
+            "Wait in Library Jobs for Match review": "END"
+          }
+        },
+        {
+          "step_id": "STB02-12",
+          "screen_id": "SCR09",
+          "state_id": "SCR09.STB02-12",
+          "asset": "docs/design/frames/STB02/12-search-while-copying.svg",
+          "actor": "Desktop operator",
+          "action": "Switch to Search before the final copy is received",
+          "result": "Search displays the cached Harbor Demo result while the last import copy is pending.",
+          "next_success": "STB02-11",
+          "next_by_path": {
+            "Search while import copies are verified": "STB02-11",
+            "Return to Library Jobs while copying continues": "STB02-10"
+          }
         }
       ],
       "sequences": [
@@ -3411,6 +4120,21 @@
             "STB02-5",
             "STB02-9"
           ]
+        },
+        {
+          "title": "Search while import copies are verified",
+          "steps": [
+            "STB02-10",
+            "STB02-12",
+            "STB02-11"
+          ]
+        },
+        {
+          "title": "Wait in Library Jobs for Match review",
+          "steps": [
+            "STB02-10",
+            "STB02-11"
+          ]
         }
       ]
     },
@@ -3420,11 +4144,16 @@
       "use_case": "UC-LIBRARY-001",
       "criteria": [
         "FR-LIBRARY-001#ac-browse",
-        "FR-LIBRARY-001#ac-offline"
+        "FR-LIBRARY-001#ac-offline",
+        "FR-LIBRARY-003#ac-track-rating",
+        "FR-LIBRARY-003#ac-rating-batch",
+        "FR-LIBRARY-003#ac-music-grouping",
+        "FR-LIBRARY-003#ac-fit-and-wrap"
       ],
       "tests": [
         "TEST-LIBRARY-001",
-        "TEST-LIBRARY-002"
+        "TEST-LIBRARY-002",
+        "TEST-LIBRARY-005"
       ],
       "steps": [
         {
@@ -3620,6 +4349,274 @@
           "next_by_path": {
             "Save the queue as a playlist": "END"
           }
+        },
+        {
+          "step_id": "STB03-15",
+          "screen_id": "SCR08",
+          "state_id": "SCR08.STB03-15",
+          "asset": "docs/design/frames/STB03/15-rating-ready.svg",
+          "actor": "Listener",
+          "action": "Focus Harbor Lights in the Rating column",
+          "result": "Harbor Lights is unrated and the fourth star has keyboard focus.",
+          "next_success": "STB03-16",
+          "next_by_path": {
+            "Set or clear a track rating": "STB03-16",
+            "Recover from a stale track rating": "STB03-18",
+            "Review and commit a track rating": "STB03-19",
+            "Review and revert a track rating": "STB03-19",
+            "Keep a pending track rating": "STB03-19"
+          }
+        },
+        {
+          "step_id": "STB03-16",
+          "screen_id": "SCR08",
+          "state_id": "SCR08.STB03-16",
+          "asset": "docs/design/frames/STB03/16-rating-saved.svg",
+          "actor": "Listener",
+          "action": "Activate the fourth star",
+          "result": "The accepted four-star rating appears in the same cell. Playback and queue order stay in place.",
+          "next_success": "STB03-17",
+          "next_by_path": {
+            "Set or clear a track rating": "STB03-17"
+          }
+        },
+        {
+          "step_id": "STB03-17",
+          "screen_id": "SCR08",
+          "state_id": "SCR08.STB03-17",
+          "asset": "docs/design/frames/STB03/17-rating-clear-menu.svg",
+          "actor": "Listener",
+          "action": "Open the rating menu",
+          "result": "Clear rating is available for Harbor Lights while its current four stars stay visible.",
+          "next_success": "STB03-15",
+          "next_by_path": {
+            "Set or clear a track rating": "STB03-15"
+          }
+        },
+        {
+          "step_id": "STB03-18",
+          "screen_id": "SCR08",
+          "state_id": "SCR08.STB03-18",
+          "asset": "docs/design/frames/STB03/18-rating-stale.svg",
+          "actor": "Listener",
+          "action": "Attempt an edit after the track revision changes",
+          "result": "The last accepted rating stays visible. The conflict offers Reload track.",
+          "next_success": "STB03-15",
+          "next_by_path": {
+            "Recover from a stale track rating": "STB03-15"
+          }
+        },
+        {
+          "step_id": "STB03-19",
+          "screen_id": "SCR08",
+          "state_id": "SCR08.STB03-19",
+          "asset": "docs/design/frames/STB03/19-rating-batch-ready.svg",
+          "actor": "Listener",
+          "action": "Turn on Batch mode",
+          "result": "Batch mode is on with no pending changes. Harbor Lights is unrated.",
+          "next_success": "STB03-20",
+          "next_by_path": {
+            "Review and commit a track rating": "STB03-20",
+            "Review and revert a track rating": "STB03-20",
+            "Keep a pending track rating": "STB03-20"
+          }
+        },
+        {
+          "step_id": "STB03-20",
+          "screen_id": "SCR08",
+          "state_id": "SCR08.STB03-20",
+          "asset": "docs/design/frames/STB03/20-rating-batch-local.svg",
+          "actor": "Listener",
+          "action": "Activate the fourth star in Batch mode",
+          "result": "The cell shows four stars and the Library reports one local change.",
+          "next_success": "STB03-21",
+          "next_by_path": {
+            "Review and commit a track rating": "STB03-21",
+            "Review and revert a track rating": "STB03-21",
+            "Keep a pending track rating": "STB03-21"
+          }
+        },
+        {
+          "step_id": "STB03-21",
+          "screen_id": "SCR56",
+          "state_id": "SCR56.STB03-21",
+          "asset": "docs/design/frames/STB03/21-rating-batch-review.svg",
+          "actor": "Listener",
+          "action": "Choose Review changes",
+          "result": "The dialog lists Harbor Lights changing from unrated to four stars. Commit, Revert, and Cancel are available.",
+          "next_success": "STB03-22",
+          "next_by_path": {
+            "Review and commit a track rating": "STB03-22",
+            "Review and revert a track rating": "STB03-19",
+            "Keep a pending track rating": "STB03-20"
+          }
+        },
+        {
+          "step_id": "STB03-22",
+          "screen_id": "SCR56",
+          "state_id": "SCR56.STB03-22",
+          "asset": "docs/design/frames/STB03/22-rating-batch-committing.svg",
+          "actor": "Listener",
+          "action": "Choose Commit batch",
+          "result": "The dialog shows that the approved rating is committing and displays the system wait pointer.",
+          "next_success": "STB03-23",
+          "next_by_path": {
+            "Review and commit a track rating": "STB03-23"
+          }
+        },
+        {
+          "step_id": "STB03-23",
+          "screen_id": "SCR08",
+          "state_id": "SCR08.STB03-23",
+          "asset": "docs/design/frames/STB03/23-rating-batch-committed.svg",
+          "actor": "Listener",
+          "action": "Finish committing the rating",
+          "result": "The Library shows four saved stars and no pending edits. Batch mode is still on.",
+          "next_success": "END",
+          "next_by_path": {
+            "Review and commit a track rating": "END"
+          }
+        },
+        {
+          "step_id": "STB03-24",
+          "screen_id": "SCR08",
+          "state_id": "SCR08.STB03-24",
+          "asset": "docs/design/frames/STB03/24-library-group-none.svg",
+          "actor": "Listener",
+          "action": "Open Library",
+          "result": "Tracks retains the filter and Title sort. Group by is set to None.",
+          "next_success": "STB03-25",
+          "next_by_path": {
+            "Group Library by Artist": "STB03-25",
+            "Group Library by Album": "STB03-25",
+            "Group Library by Genre": "STB03-25",
+            "Group Library by Year": "STB03-25",
+            "Dismiss Library grouping": "STB03-25",
+            "Read the next Year page": "STB03-25"
+          }
+        },
+        {
+          "step_id": "STB03-25",
+          "screen_id": "SCR08",
+          "state_id": "SCR08.STB03-25",
+          "asset": "docs/design/frames/STB03/25-library-group-menu.svg",
+          "actor": "Listener",
+          "action": "Open Group by",
+          "result": "Group by opens with None, Artist, Album, Genre, and Year.",
+          "next_success": "STB03-26",
+          "next_by_path": {
+            "Group Library by Artist": "STB03-26",
+            "Group Library by Album": "STB03-27",
+            "Group Library by Genre": "STB03-28",
+            "Group Library by Year": "STB03-29",
+            "Dismiss Library grouping": "STB03-24",
+            "Read the next Year page": "STB03-29"
+          }
+        },
+        {
+          "step_id": "STB03-26",
+          "screen_id": "SCR08",
+          "state_id": "SCR08.STB03-26",
+          "asset": "docs/design/frames/STB03/26-library-group-artist.svg",
+          "actor": "Listener",
+          "action": "Choose Artist",
+          "result": "Tracks displays Artist headings and keeps the filter and Title sort.",
+          "next_success": "STB03-24",
+          "next_by_path": {
+            "Group Library by Artist": "STB03-24"
+          }
+        },
+        {
+          "step_id": "STB03-27",
+          "screen_id": "SCR08",
+          "state_id": "SCR08.STB03-27",
+          "asset": "docs/design/frames/STB03/27-library-group-album.svg",
+          "actor": "Listener",
+          "action": "Choose Album",
+          "result": "Tracks displays Album headings and keeps the filter and Title sort.",
+          "next_success": "STB03-24",
+          "next_by_path": {
+            "Group Library by Album": "STB03-24"
+          }
+        },
+        {
+          "step_id": "STB03-28",
+          "screen_id": "SCR08",
+          "state_id": "SCR08.STB03-28",
+          "asset": "docs/design/frames/STB03/28-library-group-genre.svg",
+          "actor": "Listener",
+          "action": "Choose Genre",
+          "result": "Tracks displays Genre headings and keeps the filter and Title sort.",
+          "next_success": "STB03-24",
+          "next_by_path": {
+            "Group Library by Genre": "STB03-24"
+          }
+        },
+        {
+          "step_id": "STB03-29",
+          "screen_id": "SCR08",
+          "state_id": "SCR08.STB03-29",
+          "asset": "docs/design/frames/STB03/29-library-group-year.svg",
+          "actor": "Listener",
+          "action": "Choose Year",
+          "result": "Tracks displays Year headings and keeps the filter and Title sort.",
+          "next_success": "STB03-24",
+          "next_by_path": {
+            "Group Library by Year": "STB03-24",
+            "Read the next Year page": "STB03-30"
+          }
+        },
+        {
+          "step_id": "STB03-30",
+          "screen_id": "SCR08",
+          "state_id": "SCR08.STB03-30",
+          "asset": "docs/design/frames/STB03/30-library-group-later.svg",
+          "actor": "Listener",
+          "action": "Select Next page",
+          "result": "The filter, Title sort, and Year selection persist. The next page shows tracks without a year under Unknown.",
+          "next_success": "STB03-24",
+          "next_by_path": {
+            "Read the next Year page": "STB03-24"
+          }
+        },
+        {
+          "step_id": "STB03-31",
+          "screen_id": "SCR08",
+          "state_id": "SCR08.STB03-31",
+          "asset": "docs/design/frames/STB03/31-library-column-ready.svg",
+          "actor": "Listener",
+          "action": "Locate the divider after the track title",
+          "result": "The title column and its divider are visible. Long titles may already span two lines.",
+          "next_success": "STB03-32",
+          "next_by_path": {
+            "Fit a column and wrap text in Library": "STB03-32"
+          }
+        },
+        {
+          "step_id": "STB03-32",
+          "screen_id": "SCR08",
+          "state_id": "SCR08.STB03-32",
+          "asset": "docs/design/frames/STB03/32-library-column-fitted.svg",
+          "actor": "Listener",
+          "action": "Double-click the divider",
+          "result": "The title column fits the loaded text. Neighboring widths and the current playback state stay the same.",
+          "next_success": "STB03-33",
+          "next_by_path": {
+            "Fit a column and wrap text in Library": "STB03-33"
+          }
+        },
+        {
+          "step_id": "STB03-33",
+          "screen_id": "SCR08",
+          "state_id": "SCR08.STB03-33",
+          "asset": "docs/design/frames/STB03/33-library-column-wrapped.svg",
+          "actor": "Listener",
+          "action": "Drag the divider to narrow the same column",
+          "result": "The full title wraps and the row grows. The track and its actions remain available.",
+          "next_success": "END",
+          "next_by_path": {
+            "Fit a column and wrap text in Library": "END"
+          }
         }
       ],
       "sequences": [
@@ -3673,6 +4670,112 @@
             "STB03-13",
             "STB03-14"
           ]
+        },
+        {
+          "title": "Set or clear a track rating",
+          "steps": [
+            "STB03-15",
+            "STB03-16",
+            "STB03-17"
+          ]
+        },
+        {
+          "title": "Recover from a stale track rating",
+          "steps": [
+            "STB03-15",
+            "STB03-18"
+          ]
+        },
+        {
+          "title": "Review and commit a track rating",
+          "steps": [
+            "STB03-15",
+            "STB03-19",
+            "STB03-20",
+            "STB03-21",
+            "STB03-22",
+            "STB03-23"
+          ]
+        },
+        {
+          "title": "Review and revert a track rating",
+          "steps": [
+            "STB03-15",
+            "STB03-19",
+            "STB03-20",
+            "STB03-21"
+          ]
+        },
+        {
+          "title": "Keep a pending track rating",
+          "steps": [
+            "STB03-15",
+            "STB03-19",
+            "STB03-20",
+            "STB03-21"
+          ]
+        },
+        {
+          "title": "Group Library by Artist",
+          "steps": [
+            "STB03-24",
+            "STB03-25",
+            "STB03-26",
+            "STB03-24"
+          ]
+        },
+        {
+          "title": "Group Library by Album",
+          "steps": [
+            "STB03-24",
+            "STB03-25",
+            "STB03-27",
+            "STB03-24"
+          ]
+        },
+        {
+          "title": "Group Library by Genre",
+          "steps": [
+            "STB03-24",
+            "STB03-25",
+            "STB03-28",
+            "STB03-24"
+          ]
+        },
+        {
+          "title": "Group Library by Year",
+          "steps": [
+            "STB03-24",
+            "STB03-25",
+            "STB03-29",
+            "STB03-24"
+          ]
+        },
+        {
+          "title": "Dismiss Library grouping",
+          "steps": [
+            "STB03-24",
+            "STB03-25",
+            "STB03-24"
+          ]
+        },
+        {
+          "title": "Read the next Year page",
+          "steps": [
+            "STB03-24",
+            "STB03-25",
+            "STB03-29",
+            "STB03-30",
+            "STB03-24"
+          ]
+        },
+        {
+          "title": "Fit a column and wrap text in Library",
+          "steps": [
+            "STB03-31",
+            "STB03-32",
+            "STB03-33"
+          ]
         }
       ]
     },
@@ -3685,11 +4788,14 @@
         "FR-PLAYER-001#ac-mix",
         "FR-PLAYER-001#ac-fade",
         "FR-PLAYER-001#ac-modes",
-        "FR-PLAYER-001#ac-queue-autosave"
+        "FR-PLAYER-001#ac-queue-autosave",
+        "FR-LIBRARY-003#ac-music-grouping",
+        "FR-LIBRARY-003#ac-fit-and-wrap"
       ],
       "tests": [
         "TEST-PLAYER-001",
-        "TEST-PLAYER-002"
+        "TEST-PLAYER-002",
+        "TEST-LIBRARY-005"
       ],
       "steps": [
         {
@@ -3769,7 +4875,8 @@
           "result": "Spectrum and transport remain in a resizable player window.",
           "next_success": "STB04-7",
           "next_by_path": {
-            "Queue, mix, and change presentation": "STB04-7"
+            "Queue, mix, and change presentation": "STB04-7",
+            "Adjust volume in full visualization": "STB04-12"
           }
         },
         {
@@ -3795,7 +4902,8 @@
           "result": "The prior bounded presentation returns with playback farther along.",
           "next_success": "END",
           "next_by_path": {
-            "Queue, mix, and change presentation": "END"
+            "Queue, mix, and change presentation": "END",
+            "Adjust volume in full visualization": "END"
           }
         },
         {
@@ -3836,6 +4944,275 @@
           "next_by_path": {
             "Seek from the shared player": "END"
           }
+        },
+        {
+          "step_id": "STB04-12",
+          "screen_id": "SCR18",
+          "state_id": "SCR18.STB04-12",
+          "asset": "docs/design/frames/STB04/12-fullscreen-volume-inherited.svg",
+          "actor": "Listener",
+          "action": "Choose Full screen from bounded visualization",
+          "result": "The full-screen spectrum keeps the current track and exposes its inherited 25% master volume.",
+          "next_success": "STB04-13",
+          "next_by_path": {
+            "Adjust volume in full visualization": "STB04-13"
+          }
+        },
+        {
+          "step_id": "STB04-13",
+          "screen_id": "SCR18",
+          "state_id": "SCR18.STB04-13",
+          "asset": "docs/design/frames/STB04/13-fullscreen-volume-adjusted.svg",
+          "actor": "Listener",
+          "action": "Drag the volume slider to 70%",
+          "result": "The master-volume thumb and filled portion move to 70%, and the output changes immediately while the same track keeps playing.",
+          "next_success": "STB04-8",
+          "next_by_path": {
+            "Adjust volume in full visualization": "STB04-8"
+          }
+        },
+        {
+          "step_id": "STB04-14",
+          "screen_id": "SCR05",
+          "state_id": "SCR05.STB04-14",
+          "asset": "docs/design/frames/STB04/14-ordinary-queue-before-loading-playlist.png",
+          "actor": "Listener",
+          "action": "Open Evening Queue from Saved playlists and show the compact queue",
+          "result": "The selected playlist can load into the current ordinary queue. The queue has no auto-save switch.",
+          "next_success": "STB04-15",
+          "next_by_path": {
+            "Auto-save edits to a playlist-backed queue": "STB04-15"
+          }
+        },
+        {
+          "step_id": "STB04-15",
+          "screen_id": "SCR13",
+          "state_id": "SCR13.STB04-15",
+          "asset": "docs/design/frames/STB04/15-playlist-loaded-auto-save-off.png",
+          "actor": "Listener",
+          "action": "Load Evening Queue into the queue",
+          "result": "Queue names Evening Queue and displays Auto-save playlist off. All three original occurrences are present.",
+          "next_success": "STB04-16",
+          "next_by_path": {
+            "Auto-save edits to a playlist-backed queue": "STB04-16"
+          }
+        },
+        {
+          "step_id": "STB04-16",
+          "screen_id": "SCR13",
+          "state_id": "SCR13.STB04-16",
+          "asset": "docs/design/frames/STB04/16-playlist-playing-auto-save-off.png",
+          "actor": "Listener",
+          "action": "Choose Play",
+          "result": "The shared player starts the first Harbor Lights occurrence. Auto-save playlist is off.",
+          "next_success": "STB04-17",
+          "next_by_path": {
+            "Auto-save edits to a playlist-backed queue": "STB04-17"
+          }
+        },
+        {
+          "step_id": "STB04-17",
+          "screen_id": "SCR13",
+          "state_id": "SCR13.STB04-17",
+          "asset": "docs/design/frames/STB04/17-playlist-seek-auto-save-off.png",
+          "actor": "Listener",
+          "action": "Seek to 0:12",
+          "result": "The same occurrence plays at 0:12. The switch stays off and the saved playlist is unchanged.",
+          "next_success": "STB04-18",
+          "next_by_path": {
+            "Auto-save edits to a playlist-backed queue": "STB04-18"
+          }
+        },
+        {
+          "step_id": "STB04-18",
+          "screen_id": "SCR13",
+          "state_id": "SCR13.STB04-18",
+          "asset": "docs/design/frames/STB04/18-playlist-auto-save-on.png",
+          "actor": "Listener",
+          "action": "Turn on Auto-save playlist",
+          "result": "The switch turns on and the saved playlist retains its current order until a queue edit.",
+          "next_success": "STB04-19",
+          "next_by_path": {
+            "Auto-save edits to a playlist-backed queue": "STB04-19",
+            "Turn off Auto-save playlist without editing": "STB04-17"
+          }
+        },
+        {
+          "step_id": "STB04-19",
+          "screen_id": "SCR13",
+          "state_id": "SCR13.STB04-19",
+          "asset": "docs/design/frames/STB04/19-reordered-queue-saved-to-playlist.png",
+          "actor": "Listener",
+          "action": "Move the last Harbor Lights occurrence to the top",
+          "result": "Queue shows the changed order and Saved to playlist. The host commits the same three occurrences in that order.",
+          "next_success": "STB04-20",
+          "next_by_path": {
+            "Auto-save edits to a playlist-backed queue": "STB04-20"
+          }
+        },
+        {
+          "step_id": "STB04-20",
+          "screen_id": "SCR13",
+          "state_id": "SCR13.STB04-20",
+          "asset": "docs/design/frames/STB04/20-playlist-seek-auto-save-on.png",
+          "actor": "Listener",
+          "action": "Seek to 0:16",
+          "result": "The same occurrence plays at 0:16. Auto-save stays on and the saved playlist revision stays unchanged.",
+          "next_success": "STB04-21",
+          "next_by_path": {
+            "Auto-save edits to a playlist-backed queue": "STB04-21"
+          }
+        },
+        {
+          "step_id": "STB04-21",
+          "screen_id": "SCR13",
+          "state_id": "SCR13.STB04-21",
+          "asset": "docs/design/frames/STB04/21-published-order-auto-save-off.png",
+          "actor": "Listener",
+          "action": "Turn off Auto-save playlist",
+          "result": "The switch turns off. Queue still displays the last published order.",
+          "next_success": "STB04-22",
+          "next_by_path": {
+            "Auto-save edits to a playlist-backed queue": "STB04-22"
+          }
+        },
+        {
+          "step_id": "STB04-22",
+          "screen_id": "SCR13",
+          "state_id": "SCR13.STB04-22",
+          "asset": "docs/design/frames/STB04/22-queue-item-removed-locally.png",
+          "actor": "Listener",
+          "action": "Remove the middle Harbor Lights occurrence from the queue",
+          "result": "The queue now has two entries. The saved playlist still has the previous three occurrences in the published order.",
+          "next_success": "END",
+          "next_by_path": {
+            "Auto-save edits to a playlist-backed queue": "END"
+          }
+        },
+        {
+          "step_id": "STB04-23",
+          "screen_id": "SCR13",
+          "state_id": "SCR13.STB04-23",
+          "asset": "docs/design/frames/STB04/23-queue-group-none.svg",
+          "actor": "Listener",
+          "action": "Open Queue",
+          "result": "Queue shows playback order with drag handles and Group by is set to None.",
+          "next_success": "STB04-24",
+          "next_by_path": {
+            "Group Queue by Artist": "STB04-24",
+            "Group Queue by Album": "STB04-24",
+            "Group Queue by Genre": "STB04-24",
+            "Group Queue by Year": "STB04-24",
+            "Dismiss Queue grouping": "STB04-24"
+          }
+        },
+        {
+          "step_id": "STB04-24",
+          "screen_id": "SCR13",
+          "state_id": "SCR13.STB04-24",
+          "asset": "docs/design/frames/STB04/24-queue-group-menu.svg",
+          "actor": "Listener",
+          "action": "Open Group by",
+          "result": "Group by opens with None, Artist, Album, Genre, and Year.",
+          "next_success": "STB04-25",
+          "next_by_path": {
+            "Group Queue by Artist": "STB04-25",
+            "Group Queue by Album": "STB04-26",
+            "Group Queue by Genre": "STB04-27",
+            "Group Queue by Year": "STB04-28",
+            "Dismiss Queue grouping": "STB04-23"
+          }
+        },
+        {
+          "step_id": "STB04-25",
+          "screen_id": "SCR13",
+          "state_id": "SCR13.STB04-25",
+          "asset": "docs/design/frames/STB04/25-queue-group-artist.svg",
+          "actor": "Listener",
+          "action": "Choose Artist",
+          "result": "Queue displays Artist headings. Both Harbor Lights occurrences retain their original positions. Drag reordering is unavailable while grouped.",
+          "next_success": "STB04-23",
+          "next_by_path": {
+            "Group Queue by Artist": "STB04-23"
+          }
+        },
+        {
+          "step_id": "STB04-26",
+          "screen_id": "SCR13",
+          "state_id": "SCR13.STB04-26",
+          "asset": "docs/design/frames/STB04/26-queue-group-album.svg",
+          "actor": "Listener",
+          "action": "Choose Album",
+          "result": "Queue displays Album headings. Both Harbor Lights occurrences retain their original positions. Drag reordering is unavailable while grouped.",
+          "next_success": "STB04-23",
+          "next_by_path": {
+            "Group Queue by Album": "STB04-23"
+          }
+        },
+        {
+          "step_id": "STB04-27",
+          "screen_id": "SCR13",
+          "state_id": "SCR13.STB04-27",
+          "asset": "docs/design/frames/STB04/27-queue-group-genre.svg",
+          "actor": "Listener",
+          "action": "Choose Genre",
+          "result": "Queue displays Genre headings. Both Harbor Lights occurrences retain their original positions. Drag reordering is unavailable while grouped.",
+          "next_success": "STB04-23",
+          "next_by_path": {
+            "Group Queue by Genre": "STB04-23"
+          }
+        },
+        {
+          "step_id": "STB04-28",
+          "screen_id": "SCR13",
+          "state_id": "SCR13.STB04-28",
+          "asset": "docs/design/frames/STB04/28-queue-group-year.svg",
+          "actor": "Listener",
+          "action": "Choose Year",
+          "result": "Queue displays Year headings. Both Harbor Lights occurrences retain their original positions. Drag reordering is unavailable while grouped.",
+          "next_success": "STB04-23",
+          "next_by_path": {
+            "Group Queue by Year": "STB04-23"
+          }
+        },
+        {
+          "step_id": "STB04-29",
+          "screen_id": "SCR13",
+          "state_id": "SCR13.STB04-29",
+          "asset": "docs/design/frames/STB04/29-queue-column-ready.svg",
+          "actor": "Listener",
+          "action": "Locate the divider after the track title",
+          "result": "The title column and its divider are visible. Long titles may already span two lines.",
+          "next_success": "STB04-30",
+          "next_by_path": {
+            "Fit a column and wrap text in Queue": "STB04-30"
+          }
+        },
+        {
+          "step_id": "STB04-30",
+          "screen_id": "SCR13",
+          "state_id": "SCR13.STB04-30",
+          "asset": "docs/design/frames/STB04/30-queue-column-fitted.svg",
+          "actor": "Listener",
+          "action": "Double-click the divider",
+          "result": "The title column fits the loaded text. Neighboring widths and the current playback state stay the same.",
+          "next_success": "STB04-31",
+          "next_by_path": {
+            "Fit a column and wrap text in Queue": "STB04-31"
+          }
+        },
+        {
+          "step_id": "STB04-31",
+          "screen_id": "SCR13",
+          "state_id": "SCR13.STB04-31",
+          "asset": "docs/design/frames/STB04/31-queue-column-wrapped.svg",
+          "actor": "Listener",
+          "action": "Drag the divider to narrow the same column",
+          "result": "The full title wraps and the row grows. The track and its actions remain available.",
+          "next_success": "END",
+          "next_by_path": {
+            "Fit a column and wrap text in Queue": "END"
+          }
         }
       ],
       "sequences": [
@@ -3860,6 +5237,81 @@
             "STB04-10",
             "STB04-9",
             "STB04-11"
+          ]
+        },
+        {
+          "title": "Adjust volume in full visualization",
+          "steps": [
+            "STB04-6",
+            "STB04-12",
+            "STB04-13",
+            "STB04-8"
+          ]
+        },
+        {
+          "title": "Auto-save edits to a playlist-backed queue",
+          "steps": [
+            "STB04-14",
+            "STB04-15",
+            "STB04-16",
+            "STB04-17",
+            "STB04-18",
+            "STB04-19",
+            "STB04-20",
+            "STB04-21",
+            "STB04-22"
+          ]
+        },
+        {
+          "title": "Group Queue by Artist",
+          "steps": [
+            "STB04-23",
+            "STB04-24",
+            "STB04-25",
+            "STB04-23"
+          ]
+        },
+        {
+          "title": "Group Queue by Album",
+          "steps": [
+            "STB04-23",
+            "STB04-24",
+            "STB04-26",
+            "STB04-23"
+          ]
+        },
+        {
+          "title": "Group Queue by Genre",
+          "steps": [
+            "STB04-23",
+            "STB04-24",
+            "STB04-27",
+            "STB04-23"
+          ]
+        },
+        {
+          "title": "Group Queue by Year",
+          "steps": [
+            "STB04-23",
+            "STB04-24",
+            "STB04-28",
+            "STB04-23"
+          ]
+        },
+        {
+          "title": "Dismiss Queue grouping",
+          "steps": [
+            "STB04-23",
+            "STB04-24",
+            "STB04-23"
+          ]
+        },
+        {
+          "title": "Fit a column and wrap text in Queue",
+          "steps": [
+            "STB04-29",
+            "STB04-30",
+            "STB04-31"
           ]
         }
       ]
@@ -4624,7 +6076,8 @@
         "FR-FILESYNC-001#ac-mirror",
         "FR-FILESYNC-001#ac-layouts",
         "FR-FILESYNC-001#ac-safety",
-        "FR-FILESYNC-001#ac-arrival"
+        "FR-FILESYNC-001#ac-arrival",
+        "FR-FILESYNC-001#ac-playlist-drop"
       ],
       "tests": [
         "TEST-FILESYNC-001",
@@ -4825,7 +6278,8 @@
           "result": "Pixel 6 and the default Musicolette profile are visible beside the selected tracks.",
           "next_success": "STB10-16",
           "next_by_path": {
-            "Build a sync list from the Library": "STB10-16"
+            "Build a sync list from the Library": "STB10-16",
+            "Sync a saved playlist from the Library": "STB10-21"
           }
         },
         {
@@ -4892,6 +6346,71 @@
           "next_by_path": {
             "Build a sync list from the Library": "END"
           }
+        },
+        {
+          "step_id": "STB10-21",
+          "screen_id": "SCR08",
+          "state_id": "SCR08.STB10-21",
+          "asset": "docs/design/frames/STB10/21-playlist-dragging-to-sync.svg",
+          "actor": "Library operator",
+          "action": "Drag Night Drive from Saved playlists toward the Sync list",
+          "result": "The Sync drop target highlights for the selected saved playlist while the Tracks catalog remains visible.",
+          "next_success": "STB10-22",
+          "next_by_path": {
+            "Sync a saved playlist from the Library": "STB10-22"
+          }
+        },
+        {
+          "step_id": "STB10-22",
+          "screen_id": "SCR08",
+          "state_id": "SCR08.STB10-22",
+          "asset": "docs/design/frames/STB10/22-playlist-staged-for-sync.svg",
+          "actor": "Library operator",
+          "action": "Drop Night Drive into the Sync list",
+          "result": "The Sync list stages Night Drive.m3u8 and two missing audio files. Three tracks are already on Pixel 6.",
+          "next_success": "STB10-23",
+          "next_by_path": {
+            "Sync a saved playlist from the Library": "STB10-23"
+          }
+        },
+        {
+          "step_id": "STB10-23",
+          "screen_id": "SCR53",
+          "state_id": "SCR53.STB10-23",
+          "asset": "docs/design/frames/STB10/23-playlist-sync-export-preview.svg",
+          "actor": "Library operator",
+          "action": "Choose Preview export",
+          "result": "The preview lists all five references in order in the relative UTF-8 M3U8 playlist. It schedules only the playlist file and two missing audio files.",
+          "next_success": "STB10-24",
+          "next_by_path": {
+            "Sync a saved playlist from the Library": "STB10-24"
+          }
+        },
+        {
+          "step_id": "STB10-24",
+          "screen_id": "SCR50",
+          "state_id": "SCR50.STB10-24",
+          "asset": "docs/design/frames/STB10/24-playlist-sync-transferring.svg",
+          "actor": "Library operator",
+          "action": "Choose Start sync",
+          "result": "Android Devices shows the playlist file and two missing audio files transferring to Pixel 6.",
+          "next_success": "STB10-25",
+          "next_by_path": {
+            "Sync a saved playlist from the Library": "STB10-25"
+          }
+        },
+        {
+          "step_id": "STB10-25",
+          "screen_id": "SCR50",
+          "state_id": "SCR50.STB10-25",
+          "asset": "docs/design/frames/STB10/25-playlist-sync-complete.svg",
+          "actor": "Library operator",
+          "action": "Wait for transfer to complete",
+          "result": "Android Devices shows Night Drive ready on Pixel 6 with all five referenced tracks available.",
+          "next_success": "END",
+          "next_by_path": {
+            "Sync a saved playlist from the Library": "END"
+          }
         }
       ],
       "sequences": [
@@ -4935,6 +6454,17 @@
             "STB10-18",
             "STB10-19",
             "STB10-20"
+          ]
+        },
+        {
+          "title": "Sync a saved playlist from the Library",
+          "steps": [
+            "STB10-15",
+            "STB10-21",
+            "STB10-22",
+            "STB10-23",
+            "STB10-24",
+            "STB10-25"
           ]
         }
       ]
@@ -5142,6 +6672,75 @@
           "next_by_path": {
             "Browse offline and play a downloaded track": "END"
           }
+        },
+        {
+          "step_id": "STB13-5",
+          "screen_id": "SCR08",
+          "state_id": "SCR08.STB13-5",
+          "asset": "docs/design/frames/STB13/05-tracks-host-connected.png",
+          "actor": "Listener",
+          "action": "Select Harbor Lights and Night Crossing in Tracks",
+          "result": "Tracks shows two selected rows and the Music library caption.",
+          "next_success": "STB13-6",
+          "next_by_path": {
+            "Play from offline mixed selection": "STB13-6",
+            "Select and play the downloaded track offline": "STB13-6"
+          }
+        },
+        {
+          "step_id": "STB13-6",
+          "screen_id": "SCR08",
+          "state_id": "SCR08.STB13-6",
+          "asset": "docs/design/frames/STB13/06-tracks-using-cached-catalog.png",
+          "actor": "Listener",
+          "action": "Lose the registered host connection",
+          "result": "The caption switches to Cached catalog. Both rows stay selected and Play is available for the downloaded track.",
+          "next_success": "STB13-9",
+          "next_by_path": {
+            "Play from offline mixed selection": "STB13-9",
+            "Select and play the downloaded track offline": "STB13-7",
+            "Reconnect to the host": "STB13-5"
+          }
+        },
+        {
+          "step_id": "STB13-7",
+          "screen_id": "SCR08",
+          "state_id": "SCR08.STB13-7",
+          "asset": "docs/design/frames/STB13/07-pending-track-play-disabled.png",
+          "actor": "Listener",
+          "action": "Keep only Night Crossing selected",
+          "result": "Night Crossing stays visible in the cached grid and Play turns off.",
+          "next_success": "STB13-8",
+          "next_by_path": {
+            "Select and play the downloaded track offline": "STB13-8"
+          }
+        },
+        {
+          "step_id": "STB13-8",
+          "screen_id": "SCR08",
+          "state_id": "SCR08.STB13-8",
+          "asset": "docs/design/frames/STB13/08-downloaded-track-ready-to-play.png",
+          "actor": "Listener",
+          "action": "Select only Harbor Lights",
+          "result": "Play is available for the selected downloaded track while the catalog stays cached.",
+          "next_success": "STB13-9",
+          "next_by_path": {
+            "Select and play the downloaded track offline": "STB13-9"
+          }
+        },
+        {
+          "step_id": "STB13-9",
+          "screen_id": "SCR12",
+          "state_id": "SCR12.STB13-9",
+          "asset": "docs/design/frames/STB13/09-downloaded-track-in-now-playing.png",
+          "actor": "Listener",
+          "action": "Choose Play",
+          "result": "Now Playing shows Harbor Lights playing from local audio, and only that track enters the queue.",
+          "next_success": "END",
+          "next_by_path": {
+            "Play from offline mixed selection": "END",
+            "Select and play the downloaded track offline": "END"
+          }
         }
       ],
       "sequences": [
@@ -5152,6 +6751,24 @@
             "STB13-2",
             "STB13-3",
             "STB13-4"
+          ]
+        },
+        {
+          "title": "Play from offline mixed selection",
+          "steps": [
+            "STB13-5",
+            "STB13-6",
+            "STB13-9"
+          ]
+        },
+        {
+          "title": "Select and play the downloaded track offline",
+          "steps": [
+            "STB13-5",
+            "STB13-6",
+            "STB13-7",
+            "STB13-8",
+            "STB13-9"
           ]
         }
       ]
@@ -5322,6 +6939,47 @@
           "next_by_path": {
             "Cancel after CLI startup fails": "END"
           }
+        },
+        {
+          "step_id": "STB15-6",
+          "screen_id": "SCR12",
+          "state_id": "SCR12.STB15-6",
+          "asset": "docs/design/frames/STB15/06-cli-now-playing-ready.svg",
+          "actor": "Desktop operator",
+          "action": "Open Now Playing after switching to Studio CLI",
+          "result": "Now Playing shows Studio CLI stopped with Harbor Lights selected and Play available.",
+          "next_success": "STB15-8",
+          "next_by_path": {
+            "Recover after explicit Play fails": "STB15-7",
+            "Start CLI playback on the first Play": "STB15-8"
+          }
+        },
+        {
+          "step_id": "STB15-7",
+          "screen_id": "SCR12",
+          "state_id": "SCR12.STB15-7",
+          "asset": "docs/design/frames/STB15/07-cli-playback-worker-exited.svg",
+          "actor": "Desktop operator",
+          "action": "Choose Play and the worker exits",
+          "result": "Now Playing reports cli-process-exited with Harbor Lights still selected and Play available.",
+          "next_success": "STB15-8",
+          "next_by_path": {
+            "Recover after explicit Play fails": "STB15-8"
+          }
+        },
+        {
+          "step_id": "STB15-8",
+          "screen_id": "SCR12",
+          "state_id": "SCR12.STB15-8",
+          "asset": "docs/design/frames/STB15/08-cli-playback-recovered.svg",
+          "actor": "Desktop operator",
+          "action": "Play with a worker that responds",
+          "result": "Now Playing reports Studio CLI playing Harbor Lights and clears any earlier worker error.",
+          "next_success": "END",
+          "next_by_path": {
+            "Recover after explicit Play fails": "END",
+            "Start CLI playback on the first Play": "END"
+          }
         }
       ],
       "sequences": [
@@ -5347,6 +7005,23 @@
             "STB15-3",
             "STB15-4",
             "STB15-5"
+          ]
+        },
+        {
+          "title": "Recover after explicit Play fails",
+          "steps": [
+            "STB05-5",
+            "STB15-6",
+            "STB15-7",
+            "STB15-8"
+          ]
+        },
+        {
+          "title": "Start CLI playback on the first Play",
+          "steps": [
+            "STB05-5",
+            "STB15-6",
+            "STB15-8"
           ]
         }
       ]
@@ -6156,6 +7831,158 @@
             "Choose Full Visualization before arrival": "STB21-6",
             "Open a playlist draft before arrival": "STB21-7"
           }
+        },
+        {
+          "step_id": "STB21-11",
+          "screen_id": "SCR12",
+          "state_id": "SCR12.STB21-11",
+          "asset": "docs/design/frames/STB21/11-presentation-chooser.png",
+          "actor": "Library operator",
+          "action": "Open Presentation in Now Playing",
+          "result": "The chooser exposes Normal, Minimum, Bounded Visualization, and Full Visualization.",
+          "next_success": "STB21-12",
+          "next_by_path": {
+            "Reconnect from Normal into Library Sync": "STB21-12",
+            "Reconnect from Minimum into Library Sync": "STB21-13",
+            "Reconnect from Bounded Visualization into Library Sync": "STB21-14",
+            "Reconnect from Full Visualization into Library Sync": "STB21-15"
+          }
+        },
+        {
+          "step_id": "STB21-12",
+          "screen_id": "SCR12",
+          "state_id": "SCR12.STB21-12",
+          "asset": "docs/design/frames/STB21/12-normal-before-reconnect.png",
+          "actor": "Library operator",
+          "action": "Choose Normal",
+          "result": "Now Playing shows Harbor Lights at 1:42.",
+          "next_success": "STB21-16",
+          "next_by_path": {
+            "Reconnect from Normal into Library Sync": "STB21-16"
+          }
+        },
+        {
+          "step_id": "STB21-13",
+          "screen_id": "SCR16",
+          "state_id": "SCR16.STB21-13",
+          "asset": "docs/design/frames/STB21/13-minimum-before-reconnect.png",
+          "actor": "Library operator",
+          "action": "Choose Minimum",
+          "result": "The compact player shows Harbor Lights at 1:42.",
+          "next_success": "STB21-16",
+          "next_by_path": {
+            "Reconnect from Minimum into Library Sync": "STB21-16"
+          }
+        },
+        {
+          "step_id": "STB21-14",
+          "screen_id": "SCR17",
+          "state_id": "SCR17.STB21-14",
+          "asset": "docs/design/frames/STB21/14-bounded-before-reconnect.png",
+          "actor": "Library operator",
+          "action": "Choose Bounded Visualization",
+          "result": "Bounded Visualization keeps Harbor Lights playing at 1:42.",
+          "next_success": "STB21-16",
+          "next_by_path": {
+            "Reconnect from Bounded Visualization into Library Sync": "STB21-16"
+          }
+        },
+        {
+          "step_id": "STB21-15",
+          "screen_id": "SCR18",
+          "state_id": "SCR18.STB21-15",
+          "asset": "docs/design/frames/STB21/15-full-before-reconnect.png",
+          "actor": "Library operator",
+          "action": "Choose Full Visualization",
+          "result": "Full Visualization keeps Harbor Lights playing at 1:42.",
+          "next_success": "STB21-16",
+          "next_by_path": {
+            "Reconnect from Full Visualization into Library Sync": "STB21-16"
+          }
+        },
+        {
+          "step_id": "STB21-16",
+          "screen_id": "SCR05",
+          "state_id": "SCR05.STB21-16",
+          "asset": "docs/design/frames/STB21/16-library-sync-peer-selected.png",
+          "actor": "Library operator",
+          "action": "Receive the registered Android reconnect",
+          "result": "Library opens in Normal with Pixel 6 and Musicolet selected in its Sync list. Harbor Lights stays at 1:42.",
+          "next_success": "STB21-17",
+          "next_by_path": {
+            "Reconnect from Normal into Library Sync": "STB21-17",
+            "Reconnect from Minimum into Library Sync": "STB21-17",
+            "Reconnect from Bounded Visualization into Library Sync": "STB21-17",
+            "Reconnect from Full Visualization into Library Sync": "STB21-17"
+          }
+        },
+        {
+          "step_id": "STB21-17",
+          "screen_id": "SCR05",
+          "state_id": "SCR05.STB21-17",
+          "asset": "docs/design/frames/STB21/17-library-sync-playback-continues.png",
+          "actor": "Library operator",
+          "action": "Let playback continue",
+          "result": "Pixel 6 stays selected in the Sync list and the same song reaches 1:47.",
+          "next_success": "END",
+          "next_by_path": {
+            "Reconnect from Normal into Library Sync": "END",
+            "Reconnect from Minimum into Library Sync": "END",
+            "Reconnect from Bounded Visualization into Library Sync": "END",
+            "Reconnect from Full Visualization into Library Sync": "END"
+          }
+        },
+        {
+          "step_id": "STB21-18",
+          "screen_id": "SCR11",
+          "state_id": "SCR11.STB21-18",
+          "asset": "docs/design/frames/STB21/18-inline-draft-before-reconnect.png",
+          "actor": "Library operator",
+          "action": "Edit the playlist draft name in Library",
+          "result": "The inline draft displays Night drive edits while Harbor Lights plays at 1:42.",
+          "next_success": "STB21-19",
+          "next_by_path": {
+            "Reconnect during a playlist edit in Library": "STB21-19"
+          }
+        },
+        {
+          "step_id": "STB21-19",
+          "screen_id": "SCR11",
+          "state_id": "SCR11.STB21-19",
+          "asset": "docs/design/frames/STB21/19-library-sync-with-focused-draft.png",
+          "actor": "Library operator",
+          "action": "Receive the registered Android reconnect while editing",
+          "result": "The draft remains open above Library Sync, with Night drive edits intact and focus in the name field.",
+          "next_success": "STB21-20",
+          "next_by_path": {
+            "Reconnect during a playlist edit in Library": "STB21-20"
+          }
+        },
+        {
+          "step_id": "STB21-20",
+          "screen_id": "SCR05",
+          "state_id": "SCR05.STB21-20",
+          "asset": "docs/design/frames/STB21/20-library-sync-after-saving-draft.png",
+          "actor": "Library operator",
+          "action": "Choose Save in the retained draft",
+          "result": "The editor closes after the save receipt. Night drive edits appears in Saved playlists, Pixel 6 stays selected, and playback is still at 1:42.",
+          "next_success": "STB21-21",
+          "next_by_path": {
+            "Reconnect during a playlist edit in Library": "STB21-21"
+          }
+        },
+        {
+          "step_id": "STB21-21",
+          "screen_id": "SCR05",
+          "state_id": "SCR05.STB21-21",
+          "asset": "docs/design/frames/STB21/21-library-sync-saved-playlist-and-playback.png",
+          "actor": "Library operator",
+          "action": "Let playback continue after saving",
+          "result": "The saved playlist and the selected Android device stay visible while Harbor Lights reaches 1:47.",
+          "next_success": "END",
+          "next_by_path": {
+            "Reconnect during a playlist edit in Library": "END"
+          }
         }
       ],
       "sequences": [
@@ -6243,6 +8070,503 @@
             "STB21-8",
             "STB21-9",
             "STB21-3"
+          ]
+        },
+        {
+          "title": "Reconnect from Normal into Library Sync",
+          "steps": [
+            "STB21-11",
+            "STB21-12",
+            "STB21-16",
+            "STB21-17"
+          ]
+        },
+        {
+          "title": "Reconnect from Minimum into Library Sync",
+          "steps": [
+            "STB21-11",
+            "STB21-13",
+            "STB21-16",
+            "STB21-17"
+          ]
+        },
+        {
+          "title": "Reconnect from Bounded Visualization into Library Sync",
+          "steps": [
+            "STB21-11",
+            "STB21-14",
+            "STB21-16",
+            "STB21-17"
+          ]
+        },
+        {
+          "title": "Reconnect from Full Visualization into Library Sync",
+          "steps": [
+            "STB21-11",
+            "STB21-15",
+            "STB21-16",
+            "STB21-17"
+          ]
+        },
+        {
+          "title": "Reconnect during a playlist edit in Library",
+          "steps": [
+            "STB21-18",
+            "STB21-19",
+            "STB21-20",
+            "STB21-21"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "STB22",
+      "title": "Review and resolve a local library edit batch",
+      "use_case": "UC-BEETS-001",
+      "criteria": [
+        "FR-LIBRARY-002#ac-batch-local",
+        "FR-LIBRARY-002#ac-batch-review",
+        "FR-LIBRARY-002#ac-batch-commit",
+        "FR-LIBRARY-002#ac-batch-revert",
+        "FR-LIBRARY-002#ac-batch-toggle-off",
+        "FR-BEETS-001#ac-import"
+      ],
+      "tests": [
+        "TEST-LIBRARY-003",
+        "TEST-LIBRARY-004",
+        "TEST-BEETS-001",
+        "TEST-BEETS-002"
+      ],
+      "steps": [
+        {
+          "step_id": "STB22-1",
+          "screen_id": "SCR08",
+          "state_id": "SCR08.STB22-1",
+          "asset": "docs/design/frames/STB22/01-batch-mode-off.svg",
+          "actor": "Library operator",
+          "action": "Open Library",
+          "result": "Batch mode is off. There is no pending local batch.",
+          "next_success": "STB22-2",
+          "next_by_path": {
+            "Review and commit while batch mode stays on": "STB22-2",
+            "Commit before turning batch mode off": "STB22-2",
+            "Revert before turning batch mode off": "STB22-2"
+          }
+        },
+        {
+          "step_id": "STB22-2",
+          "screen_id": "SCR08",
+          "state_id": "SCR08.STB22-2",
+          "asset": "docs/design/frames/STB22/02-batch-mode-on.svg",
+          "actor": "Library operator",
+          "action": "Turn on Batch mode",
+          "result": "Batch mode stays on even when there are no pending edits.",
+          "next_success": "STB22-3",
+          "next_by_path": {
+            "Review and commit while batch mode stays on": "STB22-3",
+            "Commit before turning batch mode off": "STB22-3",
+            "Revert before turning batch mode off": "STB22-3"
+          }
+        },
+        {
+          "step_id": "STB22-3",
+          "screen_id": "SCR08",
+          "state_id": "SCR08.STB22-3",
+          "asset": "docs/design/frames/STB22/03-local-edits-staged.svg",
+          "actor": "Library operator",
+          "action": "Make library changes while Batch mode is on",
+          "result": "The workspace shows five local changes and offers Review changes. The host and peers have received none of them.",
+          "next_success": "STB22-4",
+          "next_by_path": {
+            "Review and commit while batch mode stays on": "STB22-4",
+            "Commit before turning batch mode off": "STB22-5",
+            "Revert before turning batch mode off": "STB22-5"
+          }
+        },
+        {
+          "step_id": "STB22-4",
+          "screen_id": "SCR56",
+          "state_id": "SCR56.STB22-4",
+          "asset": "docs/design/frames/STB22/04-review-library-changes.svg",
+          "actor": "Library operator",
+          "action": "Choose Review changes",
+          "result": "The dialog lists the tag edit, import copy, file move, audio deletion and saved playlist for explicit resolution.",
+          "next_success": "STB22-6",
+          "next_by_path": {
+            "Review and commit while batch mode stays on": "STB22-6"
+          }
+        },
+        {
+          "step_id": "STB22-5",
+          "screen_id": "SCR56",
+          "state_id": "SCR56.STB22-5",
+          "asset": "docs/design/frames/STB22/05-review-before-turning-off.svg",
+          "actor": "Library operator",
+          "action": "Try to turn off Batch mode with pending changes",
+          "result": "Batch mode stays on and the dialog requires Commit batch or Revert batch to turn it off. Cancel keeps all pending changes.",
+          "next_success": "STB22-10",
+          "next_by_path": {
+            "Commit before turning batch mode off": "STB22-10",
+            "Revert before turning batch mode off": "STB22-9"
+          }
+        },
+        {
+          "step_id": "STB22-6",
+          "screen_id": "SCR56",
+          "state_id": "SCR56.STB22-6",
+          "asset": "docs/design/frames/STB22/06-commit-in-progress.svg",
+          "actor": "Library operator",
+          "action": "Choose Commit batch in the ordinary review",
+          "result": "Commit uses the displayed revision. The dialog stays visible, blocks its actions and shows the system wait pointer.",
+          "next_success": "STB22-7",
+          "next_by_path": {
+            "Review and commit while batch mode stays on": "STB22-7"
+          }
+        },
+        {
+          "step_id": "STB22-7",
+          "screen_id": "SCR08",
+          "state_id": "SCR08.STB22-7",
+          "asset": "docs/design/frames/STB22/07-committed-mode-on.svg",
+          "actor": "Library operator",
+          "action": "Wait for commit acknowledgment",
+          "result": "The dialog closes. The workspace shows Batch committed and keeps Batch mode on. Approved edits are eligible for peer sync.",
+          "next_success": "END",
+          "next_by_path": {
+            "Review and commit while batch mode stays on": "END"
+          }
+        },
+        {
+          "step_id": "STB22-8",
+          "screen_id": "SCR08",
+          "state_id": "SCR08.STB22-8",
+          "asset": "docs/design/frames/STB22/08-committed-mode-off.svg",
+          "actor": "Library operator",
+          "action": "Wait for acknowledgment of a commit that resolves turning the mode off",
+          "result": "The dialog closes. The workspace shows Batch committed and Batch mode is off. Approved edits are eligible for peer sync.",
+          "next_success": "END",
+          "next_by_path": {
+            "Commit before turning batch mode off": "END",
+            "Resume with the selected import match": "END",
+            "Resume while retaining existing import tags": "END",
+            "Resume after skipping the import": "END"
+          }
+        },
+        {
+          "step_id": "STB22-9",
+          "screen_id": "SCR08",
+          "state_id": "SCR08.STB22-9",
+          "asset": "docs/design/frames/STB22/09-reverted-mode-off.svg",
+          "actor": "Library operator",
+          "action": "Choose Revert batch while turning Batch mode off",
+          "result": "The originating library is restored, the dialog closes and Batch mode turns off. The reverted changes do not reach peers.",
+          "next_success": "END",
+          "next_by_path": {
+            "Revert before turning batch mode off": "END"
+          }
+        },
+        {
+          "step_id": "STB22-10",
+          "screen_id": "SCR56",
+          "state_id": "SCR56.STB22-10",
+          "asset": "docs/design/frames/STB22/10-approve-and-exit-pending.svg",
+          "actor": "Library operator",
+          "action": "Choose Commit batch while turning Batch mode off",
+          "result": "The dialog sends the exact approval, holds Batch mode on until acknowledgment and shows the system wait pointer.",
+          "next_success": "STB22-8",
+          "next_by_path": {
+            "Commit before turning batch mode off": "STB22-8"
+          }
+        },
+        {
+          "step_id": "STB22-11",
+          "screen_id": "SCR08",
+          "state_id": "SCR08.STB22-11",
+          "asset": "docs/design/frames/STB22/11-approved-batch-pending.svg",
+          "actor": "Library operator",
+          "action": "Return to a pending approved batch with a guided import",
+          "result": "The Library toolbar shows Batch commit pending and offers Review changes for the existing batch.",
+          "next_success": "STB22-12",
+          "next_by_path": {
+            "Resume with the selected import match": "STB22-12",
+            "Resume while retaining existing import tags": "STB22-12",
+            "Resume after skipping the import": "STB22-12"
+          }
+        },
+        {
+          "step_id": "STB22-12",
+          "screen_id": "SCR56",
+          "state_id": "SCR56.STB22-12",
+          "asset": "docs/design/frames/STB22/12-review-approved-batch.svg",
+          "actor": "Library operator",
+          "action": "Choose Review changes for the approved batch",
+          "result": "The dialog lists the approved source file and offers Review import choices and Resume commit without a second approval.",
+          "next_success": "STB22-13",
+          "next_by_path": {
+            "Resume with the selected import match": "STB22-13",
+            "Resume while retaining existing import tags": "STB22-13",
+            "Resume after skipping the import": "STB22-13"
+          }
+        },
+        {
+          "step_id": "STB22-13",
+          "screen_id": "SCR56",
+          "state_id": "SCR56.STB22-13",
+          "asset": "docs/design/frames/STB22/13-choose-import-action.svg",
+          "actor": "Library operator",
+          "action": "Choose Review import choices",
+          "result": "The dialog displays the source, applicable match and track comparison. Unusable matches and Resume commit are disabled while the choice is pending.",
+          "next_success": "STB22-14",
+          "next_by_path": {
+            "Resume with the selected import match": "STB22-14",
+            "Resume while retaining existing import tags": "STB22-15",
+            "Resume after skipping the import": "STB22-16"
+          }
+        },
+        {
+          "step_id": "STB22-14",
+          "screen_id": "SCR56",
+          "state_id": "SCR56.STB22-14",
+          "asset": "docs/design/frames/STB22/14-import-match-selected.svg",
+          "actor": "Library operator",
+          "action": "Choose Use this match",
+          "result": "The selected match is shown and Resume commit is available for the original approval.",
+          "next_success": "STB22-8",
+          "next_by_path": {
+            "Resume with the selected import match": "STB22-8"
+          }
+        },
+        {
+          "step_id": "STB22-15",
+          "screen_id": "SCR56",
+          "state_id": "SCR56.STB22-15",
+          "asset": "docs/design/frames/STB22/15-import-keep-tags.svg",
+          "actor": "Library operator",
+          "action": "Choose Keep existing tags",
+          "result": "The accepted keep-tags decision is shown and Resume commit is available for the original approval.",
+          "next_success": "STB22-8",
+          "next_by_path": {
+            "Resume while retaining existing import tags": "STB22-8"
+          }
+        },
+        {
+          "step_id": "STB22-16",
+          "screen_id": "SCR56",
+          "state_id": "SCR56.STB22-16",
+          "asset": "docs/design/frames/STB22/16-import-skipped.svg",
+          "actor": "Library operator",
+          "action": "Choose Skip this import",
+          "result": "The accepted skip decision is shown and Resume commit is available for the original approval.",
+          "next_success": "STB22-8",
+          "next_by_path": {
+            "Resume after skipping the import": "STB22-8"
+          }
+        },
+        {
+          "step_id": "STB22-17",
+          "screen_id": "SCR08",
+          "state_id": "SCR08.STB22-17",
+          "asset": "docs/design/frames/STB22/17-playlist-batch-disabled.png",
+          "actor": "Library operator",
+          "action": "Open Tracks with the queue ready",
+          "result": "The Library shows Batch mode off and no pending changes.",
+          "next_success": "STB22-18",
+          "next_by_path": {
+            "Review and revert two staged playlists": "STB22-18",
+            "Review and publish two playlist changes": "STB22-18"
+          }
+        },
+        {
+          "step_id": "STB22-18",
+          "screen_id": "SCR08",
+          "state_id": "SCR08.STB22-18",
+          "asset": "docs/design/frames/STB22/18-playlist-batch-enabled.png",
+          "actor": "Library operator",
+          "action": "Turn on Batch mode",
+          "result": "The toggle is on and there are no pending changes.",
+          "next_success": "STB22-19",
+          "next_by_path": {
+            "Review and revert two staged playlists": "STB22-19",
+            "Review and publish two playlist changes": "STB22-19"
+          }
+        },
+        {
+          "step_id": "STB22-19",
+          "screen_id": "SCR08",
+          "state_id": "SCR08.STB22-19",
+          "asset": "docs/design/frames/STB22/19-two-playlists-staged.png",
+          "actor": "Library operator",
+          "action": "Save Morning batch and Evening batch from the queue",
+          "result": "Tracks shows two local changes. The registered peer catalog still has no playlists.",
+          "next_success": "STB22-20",
+          "next_by_path": {
+            "Review and revert two staged playlists": "STB22-20",
+            "Review and publish two playlist changes": "STB22-22"
+          }
+        },
+        {
+          "step_id": "STB22-20",
+          "screen_id": "SCR56",
+          "state_id": "SCR56.STB22-20",
+          "asset": "docs/design/frames/STB22/20-playlist-batch-review.png",
+          "actor": "Library operator",
+          "action": "Open Review changes",
+          "result": "The dialog shows both pending playlists in approval order, including their three track occurrences.",
+          "next_success": "STB22-21",
+          "next_by_path": {
+            "Review and revert two staged playlists": "STB22-21",
+            "Cancel and keep both changes staged": "STB22-19"
+          }
+        },
+        {
+          "step_id": "STB22-21",
+          "screen_id": "SCR08",
+          "state_id": "SCR08.STB22-21",
+          "asset": "docs/design/frames/STB22/21-playlist-batch-reverted.png",
+          "actor": "Library operator",
+          "action": "Choose Revert batch",
+          "result": "The staged changes clear, Batch mode stays on, and the peer catalog stays at the original revision.",
+          "next_success": "END",
+          "next_by_path": {
+            "Review and revert two staged playlists": "END"
+          }
+        },
+        {
+          "step_id": "STB22-22",
+          "screen_id": "SCR56",
+          "state_id": "SCR56.STB22-22",
+          "asset": "docs/design/frames/STB22/22-playlist-review-before-turning-off.png",
+          "actor": "Library operator",
+          "action": "Turn Batch mode off with two staged changes",
+          "result": "The dialog lists both playlists and requires a Commit or Revert decision before switching off.",
+          "next_success": "STB22-23",
+          "next_by_path": {
+            "Review and publish two playlist changes": "STB22-23"
+          }
+        },
+        {
+          "step_id": "STB22-23",
+          "screen_id": "SCR56",
+          "state_id": "SCR56.STB22-23",
+          "asset": "docs/design/frames/STB22/23-playlist-approval-pending.png",
+          "actor": "Library operator",
+          "action": "Choose Commit batch",
+          "result": "The dialog shows Resolving the batch and blocks its actions while the exact approval waits. The peer still sees no changes.",
+          "next_success": "STB22-24",
+          "next_by_path": {
+            "Review and publish two playlist changes": "STB22-24"
+          }
+        },
+        {
+          "step_id": "STB22-24",
+          "screen_id": "SCR08",
+          "state_id": "SCR08.STB22-24",
+          "asset": "docs/design/frames/STB22/24-playlist-batch-committed.png",
+          "actor": "Library operator",
+          "action": "Receive the host acknowledgment",
+          "result": "Batch committed is visible and Batch mode turns off. The independent peer reads both approved playlists and their ordered occurrences.",
+          "next_success": "STB22-25",
+          "next_by_path": {
+            "Review and publish two playlist changes": "STB22-25"
+          }
+        },
+        {
+          "step_id": "STB22-25",
+          "screen_id": "SCR08",
+          "state_id": "SCR08.STB22-25",
+          "asset": "docs/design/frames/STB22/25-committed-playlists-in-library.png",
+          "actor": "Library operator",
+          "action": "Let the originating desktop receive the catalog revision",
+          "result": "Morning batch and Evening batch become available in the Saved playlists sidebar.",
+          "next_success": "END",
+          "next_by_path": {
+            "Review and publish two playlist changes": "END"
+          }
+        }
+      ],
+      "sequences": [
+        {
+          "title": "Review and commit while batch mode stays on",
+          "steps": [
+            "STB22-1",
+            "STB22-2",
+            "STB22-3",
+            "STB22-4",
+            "STB22-6",
+            "STB22-7"
+          ]
+        },
+        {
+          "title": "Commit before turning batch mode off",
+          "steps": [
+            "STB22-1",
+            "STB22-2",
+            "STB22-3",
+            "STB22-5",
+            "STB22-10",
+            "STB22-8"
+          ]
+        },
+        {
+          "title": "Revert before turning batch mode off",
+          "steps": [
+            "STB22-1",
+            "STB22-2",
+            "STB22-3",
+            "STB22-5",
+            "STB22-9"
+          ]
+        },
+        {
+          "title": "Resume with the selected import match",
+          "steps": [
+            "STB22-11",
+            "STB22-12",
+            "STB22-13",
+            "STB22-14",
+            "STB22-8"
+          ]
+        },
+        {
+          "title": "Resume while retaining existing import tags",
+          "steps": [
+            "STB22-11",
+            "STB22-12",
+            "STB22-13",
+            "STB22-15",
+            "STB22-8"
+          ]
+        },
+        {
+          "title": "Resume after skipping the import",
+          "steps": [
+            "STB22-11",
+            "STB22-12",
+            "STB22-13",
+            "STB22-16",
+            "STB22-8"
+          ]
+        },
+        {
+          "title": "Review and revert two staged playlists",
+          "steps": [
+            "STB22-17",
+            "STB22-18",
+            "STB22-19",
+            "STB22-20",
+            "STB22-21"
+          ]
+        },
+        {
+          "title": "Review and publish two playlist changes",
+          "steps": [
+            "STB22-17",
+            "STB22-18",
+            "STB22-19",
+            "STB22-22",
+            "STB22-23",
+            "STB22-24",
+            "STB22-25"
           ]
         }
       ]

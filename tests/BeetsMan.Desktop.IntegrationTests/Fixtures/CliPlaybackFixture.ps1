@@ -18,10 +18,14 @@ param(
 
     [string] $StartupMarker,
 
-    [string] $StopMarker
+    [string] $StopMarker,
+
+    [switch] $ExitOnFirstLaunchPlay
 )
 
 $ErrorActionPreference = 'Stop'
+# 2026-11-27: Exercise explicit Play recovery across worker launches for FR-CLI-001#ac-switch and TEST-CLI-002.
+$exitOnPlay = $ExitOnFirstLaunchPlay -and $StartupMarker -and -not (Test-Path -LiteralPath $StartupMarker)
 if ($StartupMarker -and $PSCmdlet.ShouldProcess($StartupMarker, 'Record the fixture worker process ID')) {
     Set-Content -LiteralPath $StartupMarker -Value $PID -NoNewline
 }
@@ -68,6 +72,7 @@ $workerPosition = 0L
     switch ($request.kind) {
         'play' {
             if ($request.path -cne $ExpectedMediaPath) { exit 18 }
+            if ($exitOnPlay) { Invoke-TestFailure -Kind 'exit' }
             $workerState = 'running'
             $workerPosition = [long] $request.positionMs
         }

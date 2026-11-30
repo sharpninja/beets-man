@@ -1,7 +1,9 @@
 # 2026-11-25: Identify the installed Linux app for FR-SETTINGS-001#ac-shortcuts and TEST-SETTINGS-002.
+# 2026-11-26: Display the packaged launcher icon for FR-STARTUP-001#ac-branding.
 [Desktop Entry]
 Type=Application
 Name=Beets Man
 Exec=BeetsMan.Desktop
+Icon=io.github.sharpninja.BeetsMan
 Terminal=false
 Categories=AudioVideo;Audio;Player;

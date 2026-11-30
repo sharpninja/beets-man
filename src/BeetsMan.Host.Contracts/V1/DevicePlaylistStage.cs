@@ -49,7 +49,13 @@ public abstract record ExportEntry(Guid EntryId, string Destination)
 }
 
 /// <summary>Preserves each playlist occurrence at a resolved device destination.</summary>
-public sealed record ExportTrackReference(Guid TrackId, string Destination, ExportAudioStatus Status);
+public sealed record ExportTrackReference(Guid TrackId, string Destination, ExportAudioStatus Status)
+{
+    /// <summary>Gets the exact playlist-relative reference supplied by a current export preview.</summary>
+    /// <remarks>2026-11-26: Preserve the receiver's path comparison for FR-FILESYNC-001#ac-playlist-drop.</remarks>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? PlaylistRelativePath { get; init; }
+}
 
 /// <summary>Contains the current or requested device export list at a specific profile revision.</summary>
 public sealed record DeviceExportPlan(Guid? PlanId, long? PlanRevision, Guid DeviceId, string ProfileId, long ProfileRevision,

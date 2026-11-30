@@ -49,6 +49,13 @@ Scope: layer-1+
 **Status:** pending
 Scope: layer-1+
 
+## TR-LIBRARY-GRID-001
+
+**Grid presentation and revision-safe rating edits** — Use shared Avalonia column behavior. Group through deterministic paged catalog queries and a local Queue projection. Carry Year through the catalog read model. Route ratings through Toolkit and typed CQRS, library batching and the existing track replication feed. Reuse the nullable catalog rating field and preserve existing rows.
+**Covered by:** FR: FR-LIBRARY-003; TEST: TEST-LIBRARY-005
+**Status:** pending
+Scope: layer-1+
+
 ## TR-PLAYER-ARCH-001
 
 **Play and mix music architecture** — SoundFlow, MiniAudio, FFmpeg, independent deck state, and one playback session
@@ -77,6 +84,16 @@ Scope: layer-1+
 
 **Set shared and local preferences architecture** — Typed, versioned registry and revisioned host settings with device-local storage
 **Covered by:** FR: FR-SETTINGS-001; TEST: TEST-SETTINGS-001, TEST-SETTINGS-002
+**Status:** pending
+Scope: layer-1+
+**Acceptance Criteria:**
+- [ ] Resolve a validated desktop-local whitespace preference through the typed preference CQRS contracts and existing local preference repository. Bind the accepted value to shared Avalonia spacing resources before mounting the configured desktop and on successful Toolkit Apply or Reset. Use effective font size and padding for grid minimums, preserving wrapping and usable control and resize targets. Preserve existing preference records and host defaults.
+- [ ] The Avalonia Settings workspace uses reusable adaptive navigation, settings cards and one-level expanders for existing subordinate options. Keyboard focus, automation names, theme, whitespace and logical busy feedback work in both sizes. Bind the existing CommunityToolkit.Mvvm commands and CQRS contracts, keeping current settings persistence and local versus shared behavior.
+
+## TR-STARTUP-DESKTOP-001
+
+**Desktop startup branding and standalone index** — Use packaged desktop icon assets, keep the startup view until the next screen is ready, and index read-only media into the standalone LiteDB projection.
+**Covered by:** FR: FR-STARTUP-001; TEST: TEST-STARTUP-001
 **Status:** pending
 Scope: layer-1+
 

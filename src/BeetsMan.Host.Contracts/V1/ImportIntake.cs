@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.Json.Serialization;
 
 namespace BeetsMan.Host.Contracts.V1;
 
@@ -57,10 +58,42 @@ public sealed record RetryImportRequest(Guid OriginInstanceId, Guid OperationId,
 /// <summary>Confirms that the original guided import has been scheduled for recovery.</summary>
 public sealed record RetryImportReceipt(Guid OperationId, Guid JobId, Guid LibraryId, long Revision);
 
+/// <summary>Describes the reconciled album and track count for a completed guided import.</summary>
+/// <remarks>2026-11-27: Expose the accepted tag decision without the private match key for FR-BEETS-001#ac-import.</remarks>
+public sealed record ImportPublication(string AlbumTitle, int TrackCount, ImportChoiceKind Choice);
+
 /// <summary>Returns the current guidance and publication status of the selected job.</summary>
 /// <remarks>2026-11-24: Expose the persisted review when it is awaiting a choice for FR-BEETS-001#ac-import.</remarks>
+/// <remarks>2026-11-27: Carry the optional committed result for SCR38 and FR-BEETS-001#ac-import.</remarks>
 public sealed record ImportJobSnapshot(Guid JobId, Guid LibraryId, long Revision, ImportJobPhase Phase,
-    long? CatalogRevision = null, string? FailureCode = null, bool Retryable = false, ImportAlbumReview? Review = null);
+    long? CatalogRevision = null, string? FailureCode = null, bool Retryable = false, ImportAlbumReview? Review = null)
+{
+    /// <summary>Gets the completed import details when the host recorded them.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ImportPublication? Publication { get; init; }
+}
+
+/// <summary>Identifies the operation shown in the authorized library jobs roster.</summary>
+/// <remarks>2026-11-26: Preserve the stored operation category for SCR38 and FR-BEETS-001#ac-recover.</remarks>
+public enum LibraryJobKind { Unspecified, GuidedImport, TrackTags, Organize, RemoveCatalog, RemoveAudio, Maintenance }
+
+/// <summary>Returns a job's current public status. Album review details require an individual lookup.</summary>
+/// <remarks>2026-11-26: List durable records by owner for SCR38 and FR-BEETS-001#ac-recover.</remarks>
+/// <remarks>2026-11-27: Retain the published import outcome in SCR38 history for FR-BEETS-001#ac-import.</remarks>
+public sealed record LibraryJobListItem(Guid JobId, LibraryJobKind Kind, long Revision, ImportJobPhase Phase,
+    long? CatalogRevision = null, string? FailureCode = null, bool Retryable = false)
+{
+    /// <summary>Gets the completed import details when the host recorded them.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ImportPublication? Publication { get; init; }
+}
+
+/// <summary>Returns one bounded page of the registered desktop's public job history.</summary>
+/// <remarks>2026-11-26: Bind the page and cursor to the owning library and desktop for FR-BEETS-001#ac-recover.</remarks>
+public sealed record LibraryJobsPage(Guid LibraryId, Guid OriginInstanceId, ImmutableArray<LibraryJobListItem> Jobs, Guid? NextAfterJobId = null)
+{
+    public const int MaximumEntries = 50;
+}
 
 /// <summary>Defines the private, versioned guided import intake routes.</summary>
 public static class ImportIntakeRoutes
@@ -68,7 +101,8 @@ public static class ImportIntakeRoutes
     public const string BeginPattern = "/api/v1/libraries/{libraryId:guid}/import-uploads";
     public const string PartPattern = BeginPattern + "/{uploadId:guid}/files/{index:int}";
     public const string StartPattern = "/api/v1/libraries/{libraryId:guid}/library-jobs/import";
-    public const string JobPattern = "/api/v1/libraries/{libraryId:guid}/library-jobs/{jobId:guid}";
+    public const string JobsPattern = "/api/v1/libraries/{libraryId:guid}/library-jobs";
+    public const string JobPattern = JobsPattern + "/{jobId:guid}";
     public const string ChoicePattern = JobPattern + "/import-choice";
     public const string RetryPattern = JobPattern + "/retry";
 
@@ -83,6 +117,11 @@ public static class ImportIntakeRoutes
 
     /// <summary>Builds the authorized job lookup path.</summary>
     public static string JobPath(Guid libraryId, Guid jobId) => $"api/v1/libraries/{libraryId:D}/library-jobs/{jobId:D}";
+
+    /// <summary>Builds the authenticated roster path and an optional continuation by job ID.</summary>
+    /// <remarks>2026-11-26: Add SCR38 history without changing individual reads for FR-BEETS-001#ac-recover.</remarks>
+    public static string JobsPath(Guid libraryId, Guid? afterJobId = null) => afterJobId is { } cursor
+        ? $"api/v1/libraries/{libraryId:D}/library-jobs?after={cursor:D}" : $"api/v1/libraries/{libraryId:D}/library-jobs";
 
     /// <summary>Builds the authenticated album approval path.</summary>
     public static string ChoicePath(Guid libraryId, Guid jobId) => $"{JobPath(libraryId, jobId)}/import-choice";

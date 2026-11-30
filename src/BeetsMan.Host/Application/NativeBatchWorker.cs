@@ -91,7 +91,9 @@ internal sealed partial class NativeBatchWorker(Guid library, INativeBatchWorkSt
             ApprovedBatchChange.Maintenance { Plan.Kind: LibraryMaintenanceKind.RemoveAudio, AudioDeletionApproved: true } =>
                 await RunAudioRemovalAsync(work, entry, token).ConfigureAwait(false),
             ApprovedBatchChange.Maintenance { Plan.Kind: LibraryMaintenanceKind.Organize } => await RunOrganizationAsync(work, entry, token).ConfigureAwait(false),
-            ApprovedBatchChange.Playlist => await store.AdvanceNativeBatchEntryAsync(work, token).ConfigureAwait(false),
+            // 2026-11-27: Catalog-only entries publish with the batch and have no native step (FR-LIBRARY-003#ac-rating-batch).
+            ApprovedBatchChange.Playlist or ApprovedBatchChange.TrackRating =>
+                await store.AdvanceNativeBatchEntryAsync(work, token).ConfigureAwait(false),
             ApprovedBatchChange.Import when entry.Import is { } import => await RunImportAsync(work, import, token).ConfigureAwait(false),
             _ => new HostOutcome<bool>.Unavailable("library-batch-entry-executor-unavailable")
         };

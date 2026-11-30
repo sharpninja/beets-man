@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 690">
+  <defs>
+    <g id="library">
+      <use href="music-groups.svg#library" />
+      <g transform="translate(570 169)" data-control-id="Library.GroupBy" role="combobox" aria-label="Group by" aria-expanded="false">
+        <use href="music-groups.svg#picker" />
+        <text x="76" y="22" fill="#202724" font-size="13">None</text>
+      </g>
+    </g>
+    <g id="queue">
+      <use href="app-chrome.svg#player-header" />
+      <use href="app-chrome.svg#secondary-navigation-background" />
+      <use href="navigation.svg#player-queue" />
+      <use href="transport.svg#desktop-transport-icons" />
+      <use href="transport.svg#track-seek" />
+      <text x="36" y="160" font-size="29" fill="#202724" font-weight="700">Queue</text>
+      <text x="36" y="185" font-size="13" fill="#4c5953">Playlist: Evening Queue · 3 tracks</text>
+      <use href="queue.svg#auto-save-off" />
+      <g transform="translate(36 199)" data-control-id="Queue.GroupBy" role="combobox" aria-label="Group by" aria-expanded="false">
+        <use href="music-groups.svg#picker" />
+        <text x="76" y="22" fill="#202724" font-size="13">None</text>
+      </g>
+      <use href="music-groups.svg#queue-actions" />
+    </g>
+    <g id="divider" fill="none" stroke="#235943" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+      <path d="M0 0v32M-11 16H11m-18-4-4 4 4 4m14-8 4 4-4 4" />
+    </g>
+  </defs>
+</svg>

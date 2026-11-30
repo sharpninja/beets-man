@@ -94,6 +94,18 @@ public sealed partial class ActionErrorViewModel(PresentationServices services, 
         DismissCommand.NotifyCanExecuteChanged();
     }
 
+    /// <summary>Releases the displayed error and its replay delegate when the active overlay closes.</summary>
+    /// <remarks>2026-11-27: Prevent a dismissed SCR04 attempt from replaying under FR-DISPATCH-001#ac-routing.</remarks>
+    internal void Clear(Guid owningOverlayId)
+    {
+        if (overlayId != owningOverlayId)
+            return;
+        overlayId = Guid.Empty;
+        SetProperty(ref error, null, nameof(Error));
+        RetryCommand.NotifyCanExecuteChanged();
+        DismissCommand.NotifyCanExecuteChanged();
+    }
+
     [RelayCommand(CanExecute = nameof(CanDismiss))]
     private Task DismissAsync(CancellationToken token) => shell.CloseAsync(overlayId, OverlayCloseReason.Dismiss, token);
 

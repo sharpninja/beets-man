@@ -7,6 +7,33 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
+    <!-- 2026-11-29: Bind the same TEST-PEERSYNC-001 assertions to real TLS control traffic. -->
+    <Compile Include="../Shared/DirectPeerControlAssertions.cs" Link="DirectPeerControlAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerPairingAssertions.cs" Link="DirectPeerPairingAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerIdentityAssertions.cs" Link="DirectPeerIdentityAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerLanAssertions.cs" Link="DirectPeerLanAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerActivationAssertions.cs" Link="DirectPeerActivationAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerDiscoveryPresentationAssertions.cs" Link="DirectPeerDiscoveryPresentationAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerScreenAssertions.cs" Link="DirectPeerScreenAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerDetailsScreenAssertions.cs" Link="DirectPeerDetailsScreenAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerTlsReceiptAssertions.cs" Link="DirectPeerTlsReceiptAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerOfferAssertions.cs" Link="DirectPeerOfferAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerDecisionAssertions.cs" Link="DirectPeerDecisionAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerBaselineAssertions.cs" Link="DirectPeerBaselineAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerBaselineTransferAssertions.cs" Link="DirectPeerBaselineTransferAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerCommitAssertions.cs" Link="DirectPeerCommitAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerIncrementalAssertions.cs" Link="DirectPeerIncrementalAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerConflictAssertions.cs" Link="DirectPeerConflictAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerAuthoringAssertions.cs" Link="DirectPeerAuthoringAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerSharedRatingAssertions.cs" Link="DirectPeerSharedRatingAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerSharedListenerAssertions.cs" Link="DirectPeerSharedListenerAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerSharedPlaylistAssertions.cs" Link="DirectPeerSharedPlaylistAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerSharedQueueAssertions.cs" Link="DirectPeerSharedQueueAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerSharedPlaybackAssertions.cs" Link="DirectPeerSharedPlaybackAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerAudioStageAssertions.cs" Link="DirectPeerAudioStageAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerBrowseAssertions.cs" Link="DirectPeerBrowseAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerMetadataAssertions.cs" Link="DirectPeerMetadataAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerRemovalAssertions.cs" Link="DirectPeerRemovalAssertions.cs" />
     <!-- 2026-11-24: Drive the Avalonia test window for TEST-DISPATCH-002 without system input. -->
     <PackageReference Include="Avalonia.Headless" Version="12.1.5" />
     <PackageReference Include="Grpc.Net.Client" Version="2.80.0" />
@@ -15,7 +42,14 @@
     <PackageReference Include="xunit.v3" Version="3.2.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" PrivateAssets="all" />
     <ProjectReference Include="../../src/BeetsMan.Desktop/BeetsMan.Desktop.csproj" />
+    <!-- 2026-11-27: Compose the real HTTPS host for the live TEST-FILESYNC-002 screen check. -->
+    <ProjectReference Include="../../src/BeetsMan.Host/BeetsMan.Host.csproj" />
     <ProjectReference Include="../Fixtures/BeetsMan.Plugin.WorkerFixture/BeetsMan.Plugin.WorkerFixture.csproj" />
+    <!-- 2026-11-27: Launch native test windows for TEST-SETTINGS-002#ac-ui-whitespace-desktop. -->
+    <ProjectReference Include="../Fixtures/BeetsMan.Desktop.NativeFixture/BeetsMan.Desktop.NativeFixture.csproj" />
+    <Compile Include="../BeetsMan.Host.IntegrationTests/TestAndroidRegistration.cs" Link="TestAndroidRegistration.cs" />
+    <!-- 2026-11-27: Use the common native TLS certificate fixture for TEST-PLAYER-002. -->
+    <Compile Include="../Shared/LoopbackHttpsFixture.cs" Link="LoopbackHttpsFixture.cs" />
     <Compile Include="../Shared/TransactionAssertions.cs" Link="TransactionAssertions.cs" />
     <Compile Include="../Shared/PlaylistWorkspaceAssertions.cs" Link="PlaylistWorkspaceAssertions.cs" />
     <Compile Include="../Shared/BootstrapAssertions.cs" Link="BootstrapAssertions.cs" />
@@ -26,6 +60,12 @@
     <Compile Include="../Shared/DiagnosticsAssertions.cs" Link="DiagnosticsAssertions.cs" />
     <Compile Include="../Shared/LogFolderAssertions.cs" Link="LogFolderAssertions.cs" />
     <Compile Include="../Shared/CatalogAssertions.cs" Link="CatalogAssertions.cs" />
+    <!-- 2026-11-27: Bind the TEST-LIBRARY-005 grouping fixture to the LiteDB CQRS route. -->
+    <Compile Include="../Shared/CatalogGroupingAssertions.cs" Link="CatalogGroupingAssertions.cs" />
+    <!-- 2026-11-27: Bind the verified TEST-LIBRARY-005 assertions to the actual grid views. -->
+    <Compile Include="../Shared/GridGroupingScreenAssertions.cs" Link="GridGroupingScreenAssertions.cs" />
+    <!-- 2026-11-27: Apply the independent TEST-LIBRARY-005 fit and wrap probes to real grids. -->
+    <Compile Include="../Shared/GridFitWrapAssertions.cs" Link="GridFitWrapAssertions.cs" />
     <Compile Include="../Shared/PlaybackCheckpointAssertions.cs" Link="PlaybackCheckpointAssertions.cs" />
     <Compile Include="../Shared/PlaybackHistoryAssertions.cs" Link="PlaybackHistoryAssertions.cs" />
     <Compile Include="../Shared/PlaybackRestartAssertions.cs" Link="PlaybackRestartAssertions.cs" />
@@ -47,6 +87,12 @@
     <Compile Include="../Shared/PreferenceResetAssertions.cs" Link="PreferenceResetAssertions.cs" />
     <Compile Include="../Shared/DesktopAlertAssertions.cs" Link="DesktopAlertAssertions.cs" />
     <Compile Include="../Shared/AppearancePreferenceAssertions.cs" Link="AppearancePreferenceAssertions.cs" />
+    <!-- 2026-11-27: Bind TEST-SETTINGS-001 and TEST-SETTINGS-002 mock-gated whitespace assertions to desktop production. -->
+    <Compile Include="../Shared/WhitespaceAssertions.cs" Link="WhitespaceAssertions.cs" />
+    <Compile Include="../Shared/FluentSettingsLayoutAssertions.cs" Link="FluentSettingsLayoutAssertions.cs" />
+    <!-- 2026-11-28: Share the native and headless interaction driver for TEST-SETTINGS-002#ac-fluent-settings-desktop. -->
+    <Compile Include="../Shared/FluentSettingsInteractionDriver.cs" Link="FluentSettingsInteractionDriver.cs" />
+    <Compile Include="../Shared/StartupWinuiLayoutAssertions.cs" Link="StartupWinuiLayoutAssertions.cs" />
     <Compile Include="../Shared/LibraryBatchLifecycleAssertions.cs" Link="LibraryBatchLifecycleAssertions.cs" />
     <Compile Include="../Shared/LibraryBatchMutationAssertions.cs" Link="LibraryBatchMutationAssertions.cs" />
     <Compile Include="../Shared/LibraryBatchQueueAssertions.cs" Link="LibraryBatchQueueAssertions.cs" />
@@ -54,9 +100,13 @@
     <Compile Include="../Shared/LibraryBatchImportAssertions.cs" Link="LibraryBatchImportAssertions.cs" />
     <!-- 2026-11-24: Bind TEST-LIBRARY-004 to staged catalog maintenance in the real desktop store. -->
     <Compile Include="../Shared/LocalMaintenanceCatalogAssertions.cs" Link="LocalMaintenanceCatalogAssertions.cs" />
+    <!-- 2026-11-27: Bind the TEST-LIBRARY-005 mock assertions to the standalone rating catalog. -->
+    <Compile Include="../Shared/TrackRatingAssertions.cs" Link="TrackRatingAssertions.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- 2026-11-25: Run the local controlled worker for TEST-CLI-002. -->
     <None Update="Fixtures/CliPlaybackFixture.ps1" CopyToOutputDirectory="PreserveNewest" />
+    <!-- 2026-11-26: Independently encoded AAC tones exercise FR-PLAYER-001#ac-transport and ac-mix. -->
+    <None Update="Fixtures/tone-44100-*.m4a" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

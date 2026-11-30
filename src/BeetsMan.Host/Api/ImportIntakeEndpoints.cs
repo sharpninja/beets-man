@@ -18,6 +18,7 @@ internal static class ImportIntakeEndpoints
         routes.MapPost(ImportIntakeRoutes.BeginPattern, BeginAsync);
         routes.MapPut(ImportIntakeRoutes.PartPattern, CopyAsync);
         routes.MapPost(ImportIntakeRoutes.StartPattern, StartAsync);
+        routes.MapGet(ImportIntakeRoutes.JobsPattern, GetJobsAsync);
         routes.MapGet(ImportIntakeRoutes.JobPattern, GetJobAsync);
         routes.MapPost(ImportIntakeRoutes.ChoicePattern, ChooseAsync);
         routes.MapPost(ImportIntakeRoutes.RetryPattern, RetryAsync);
@@ -69,5 +70,19 @@ internal static class ImportIntakeEndpoints
         var result = await intake.ReadJobAsync(libraryId, caller!, jobId, token).ConfigureAwait(false);
         return result is HostOutcome<ImportJobSnapshot>.Rejected { Code: "library-job-unavailable" } missing
             ? Results.NotFound(new { missing.Code }) : HostLibraryMutation.ToHttpResult(result, operation);
+    }
+
+    /// <summary>Returns the authenticated desktop's public job states without caching the response.</summary>
+    /// <remarks>2026-11-26: Restore SCR38 after reopening for FR-BEETS-001#ac-recover.</remarks>
+    private static async Task<IResult> GetJobsAsync(Guid libraryId, Guid? after, HttpContext context, IHostAccessTokenVerifier verifier,
+        HostImportIntake intake, CancellationToken token)
+    {
+        const string operation = "library-jobs-read";
+        var (caller, failure) = await HostLibraryMutation.AuthorizeAsync(libraryId, context, verifier, operation, token).ConfigureAwait(false);
+        if (failure is not null)
+            return failure;
+        context.Response.Headers.CacheControl = "no-store";
+        var result = await intake.ReadJobsAsync(libraryId, caller!, after, token).ConfigureAwait(false);
+        return HostLibraryMutation.ToHttpResult(result, operation);
     }
 }

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="690" viewBox="0 0 1120 690" role="img" aria-labelledby="title" data-screen-id="SCR13" data-state-id="SCR13.STB04-31" data-storyboard-id="STB04" data-step-id="STB04-31">
+  <title id="title">Queue: The full title wraps and the row grows. The track and its actions remain available.</title>
+  <defs><clipPath id="viewport"><rect width="1048" height="230" /></clipPath></defs>
+  <g font-family="Liberation Sans,sans-serif">
+    <use href="../../shared/grid-fit-wrap.svg#queue" />
+    <g transform="translate(36 245)" clip-path="url(#viewport)" role="table">
+      <rect width="764" height="32" fill="#e9eeea" stroke="#d4dbd5" />
+      <rect y="32" width="764" height="140" fill="#ffffff" stroke="#d4dbd5" />
+      <path d="M0 68h764M0 136h764" stroke="#d4dbd5" />
+      <text x="9" y="20" fill="#4c5953" font-size="12" font-weight="700" role="columnheader">Move</text>
+      <text x="9" y="55" fill="#202724" font-size="13" role="cell">1</text>
+      <text x="9" y="159" fill="#202724" font-size="13" role="cell">3</text>
+      <text x="9" y="89" fill="#202724" font-size="13" role="cell">2</text>
+      <path d="M80 0v172" stroke="#d4dbd5" />
+      <text x="89" y="20" fill="#4c5953" font-size="12" font-weight="700" role="columnheader">Track</text>
+      <text x="89" y="55" fill="#202724" font-size="13" role="cell">Harbor Lights</text>
+      <text x="89" y="159" fill="#202724" font-size="13" role="cell">Night Crossing</text>
+      <text x="89" y="89" fill="#202724" font-size="13" role="cell">The Long Way</text>
+      <text x="89" y="105" fill="#202724" font-size="13" role="cell">Home Across</text>
+      <text x="89" y="121" fill="#202724" font-size="13" role="cell">the Water</text>
+      <path d="M212 0v172" stroke="#d4dbd5" />
+      <text x="221" y="20" fill="#4c5953" font-size="12" font-weight="700" role="columnheader">Artist</text>
+      <text x="221" y="55" fill="#202724" font-size="13" role="cell">Lena Vale</text>
+      <text x="221" y="159" fill="#202724" font-size="13" role="cell">Lena Vale</text>
+      <text x="221" y="89" fill="#202724" font-size="13" role="cell">Juniper Static</text>
+      <path d="M444 0v172" stroke="#d4dbd5" />
+      <text x="453" y="20" fill="#4c5953" font-size="12" font-weight="700" role="columnheader">Album</text>
+      <text x="453" y="55" fill="#202724" font-size="13" role="cell">Northern Lines</text>
+      <text x="453" y="159" fill="#202724" font-size="13" role="cell">Northern Lines</text>
+      <text x="453" y="89" fill="#202724" font-size="13" role="cell">Low Current</text>
+      <path d="M669 0v172" stroke="#d4dbd5" />
+      <text x="678" y="20" fill="#4c5953" font-size="12" font-weight="700" role="columnheader">Length</text>
+      <text x="678" y="55" fill="#202724" font-size="13" role="cell">4:26</text>
+      <text x="678" y="159" fill="#202724" font-size="13" role="cell">3:58</text>
+      <text x="678" y="89" fill="#202724" font-size="13" role="cell">5:21</text>
+      <path d="M764 0v172" stroke="#d4dbd5" />
+      <g transform="translate(212 0)" data-divider="track-title"><use href="../../shared/grid-fit-wrap.svg#divider" /></g>
+    </g>
+  </g>
+</svg>

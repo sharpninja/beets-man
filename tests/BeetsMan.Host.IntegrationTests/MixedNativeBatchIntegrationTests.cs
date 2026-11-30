@@ -30,6 +30,8 @@ public sealed partial class PlaylistHttpsIntegrationTests
     /// <summary>Recovers an interrupted mixed native batch and publishes one peer-visible revision.</summary>
     /// <remarks>2026-11-24: Bind TEST-LIBRARY-003/004 for FR-LIBRARY-002#ac-batch-commit and FR-BEETS-001#ac-recover.</remarks>
     /// <remarks>2026-11-26: Allow native beets operations to finish after host restart and report the last state on timeout for TEST-LIBRARY-004 and FR-BEETS-001#ac-recover.</remarks>
+    /// <remarks>2026-11-27: Verify private rating publication alongside the native tag and removal effects for FR-LIBRARY-003#ac-rating-batch and TEST-LIBRARY-005.</remarks>
+    /// <remarks>2026-11-27: Allow the same native deadline before the interruption and after restart, and report the exact batch state if the recovery checkpoint is not reached.</remarks>
     [Fact]
     public async Task MixedNativeBatchResumesBeforePublishingAnyCatalogEffect()
     {
@@ -97,6 +99,7 @@ public sealed partial class PlaylistHttpsIntegrationTests
         var credentials = new MirrorNativeCredentials(library, Guid.NewGuid(), Guid.NewGuid());
         var verifier = new ReplicaFixtureVerifier(new Dictionary<string, AuthenticatedHostInstance> { [secret] = new(library, instance), [peerToken] = new(library, peer) });
         var options = new BeetsImportOptions(beets ?? Environment.ProcessPath!, nativeDb, CreateCatalogIfMissing: true);
+        var deadline = beets is null ? TimeSpan.FromSeconds(20) : NativeRecoveryDeadline;
         ApproveLibraryBatchRequest approved;
         ApprovedLibraryBatchStatus running;
         long interruptedFeed;
@@ -108,18 +111,28 @@ public sealed partial class PlaylistHttpsIntegrationTests
             using var client = Client(host, secret);
             approved = await Approval(client, removed, 42, 1);
             await Submit(client, approved);
-            await interruption.Task.WaitAsync(TimeSpan.FromSeconds(20), Token);
+            try { await interruption.Task.WaitAsync(deadline, Token); }
+            catch (TimeoutException error)
+            {
+                var status = await Status(client, approved.OperationId, Token);
+                throw new TimeoutException($"Batch {approved.OperationId} did not reach the native tag interruption. " +
+                    $"Last phase: {status.Phase}; failure: {status.FailureCode}; tag attempts: {tagWrites}.", error);
+            }
             running = await Status(client, approved.OperationId, Token);
             interruptedFeed = (await Feed(client, 42)).ThroughRevision;
             interruptedGenre = await Genre();
             using var outside = await client.PostAsJsonAsync(PlaylistPublicationRoute.Path(library), new PlaylistSaveRequest(instance, Guid.NewGuid(),
                 new(PlaylistSaveSourceKind.Draft, Guid.NewGuid()), saved, 1, "Competing", [new(Guid.NewGuid(), harbor)]), Token);
             blocked = outside.StatusCode == HttpStatusCode.Conflict;
+            using var competingRating = await client.PostAsJsonAsync(TrackRatingRoutes.Path(library, harbor),
+                new SetTrackRatingRequest(instance, Guid.NewGuid(), 42, 1), Token);
+            Assert.Equal(HttpStatusCode.Conflict, competingRating.StatusCode);
             await host.StopAsync(Token);
         }
         bool original;
         using (var database = new LiteDatabase(hostDb))
             original = database.GetCollection<BsonDocument>("catalog_tracks").FindById(harbor)["Genre"].AsString == "Ambient" &&
+                database.GetCollection<BsonDocument>("catalog_tracks").FindById(harbor)["Rating"].IsNull &&
                 database.GetCollection<BsonDocument>("saved_playlists").FindById(saved)["Name"].AsString == "Before" &&
                 database.GetCollection<BsonDocument>("revision_changes").Count() == 0;
 
@@ -154,6 +167,9 @@ public sealed partial class PlaylistHttpsIntegrationTests
             var peerPlaylist = playlist.Entries.Select(entry => trackTitles[entry.TrackId]).ToArray();
             var revision = Assert.Single(feed.Revisions);
             Assert.Equal(approved.OperationId, revision.OperationId);
+            var trackChange = Assert.Single(revision.Changes, change => change.RecordId == harbor);
+            Assert.Equal(4, Assert.IsType<ReplicaTrack>(trackChange.Entity).Rating);
+            Assert.Equal(4, Assert.Single(page.Rows, track => track.Id == harbor).Rating);
             MixedNativeBatchAssertions.Verify(new(running.Phase.ToString(), interruptedFeed, interruptedGenre, original, blocked,
                 published.Phase.ToString(), feed.ThroughRevision, await Genre(), missing && retained, tagWrites, removeWrites, feed.Revisions.Length,
                 [.. revision.Changes.Select(change => $"{change.Kind}:{change.Operation}")], peerTracks, peerPlaylist, replicated.Cursor,
@@ -178,10 +194,12 @@ public sealed partial class PlaylistHttpsIntegrationTests
             entries.Add(new(Guid.NewGuid(), 1, new ApprovedBatchChange.TrackTags(harbor, head,
                 ImmutableSortedDictionary<string, string>.Empty.Add("title", "Harbor").Add("genre", before),
                 ImmutableSortedDictionary<string, string?>.Empty.Add("genre", after))));
+            entries.Add(new(Guid.NewGuid(), entries.Count + 1, new ApprovedBatchChange.TrackRating(harbor, head,
+                head == 42 ? null : 4, head == 42 ? 4 : 5)));
             entries.Add(new(Guid.NewGuid(), entries.Count + 1, new ApprovedBatchChange.Maintenance(plan, false)));
             entries.Add(new(Guid.NewGuid(), entries.Count + 1, new ApprovedBatchChange.Playlist(new(PlaylistSaveSourceKind.Draft, Guid.NewGuid()),
                 1, saved, playlistRevision, "Reviewed", [new(Guid.NewGuid(), harbor), new(Guid.NewGuid(), harbor)])));
-            return new(instance, Guid.NewGuid(), Guid.NewGuid(), 4, Guid.NewGuid(), entries.ToImmutable());
+            return new(instance, Guid.NewGuid(), Guid.NewGuid(), 5, Guid.NewGuid(), entries.ToImmutable());
         }
         async Task<ApprovedLibraryBatchStatus> Submit(HttpClient client, ApproveLibraryBatchRequest request)
         {
@@ -196,7 +214,7 @@ public sealed partial class PlaylistHttpsIntegrationTests
         async Task<ApprovedLibraryBatchStatus> Terminal(HttpClient client, Guid operation)
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Token);
-            timeout.CancelAfter(TimeSpan.FromSeconds(beets is null ? 20 : 60));
+            timeout.CancelAfter(deadline);
             ApprovedLibraryBatchStatus? status = null;
             try
             {

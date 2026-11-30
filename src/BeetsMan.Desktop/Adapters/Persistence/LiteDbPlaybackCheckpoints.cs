@@ -12,6 +12,7 @@ namespace BeetsMan.Desktop.Adapters.Persistence;
 /// <remarks>2026-11-24: Add the playback session repository for FR-PLAYER-001#ac-transport and TR-RECORDS-ARCH-001#ac-litedb-repositories.</remarks>
 /// <remarks>2026-11-24: Reopen the exact local staged queue save for FR-LIBRARY-002#ac-batch-local.</remarks>
 /// <remarks>2026-11-25: Commit a new play and its playback checkpoint together for FR-RECORDS-001#ac-offline.</remarks>
+/// <remarks>2026-11-30: Roll back the checkpoint on standalone peer journal failure for FR-PEERSYNC-001#ac-committed-records.</remarks>
 public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpointStore
 {
     /// <inheritdoc />
@@ -19,7 +20,9 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
         OnLaneAsync<PlaybackCheckpoint?>(() =>
         {
             var row = database.GetCollection<BsonDocument>("playback_sessions").FindById(sessionId);
-            return new Outcome<PlaybackCheckpoint?>.Success(row is null ? null : ReadCheckpoint(row));
+            var checkpoint = row is null ? null : ReadCheckpoint(row);
+            return ValidQueueCatalog(checkpoint?.PlaylistBacking?.DirectCatalog) ? new Outcome<PlaybackCheckpoint?>.Success(checkpoint) :
+                new Outcome<PlaybackCheckpoint?>.Invalid([new("invalid-playback-checkpoint")]);
         }, cancellationToken);
 
     /// <inheritdoc />
@@ -42,6 +45,9 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
         {
             Outcome<RecordedPlay>.Success => saved,
             Outcome<RecordedPlay>.Conflict conflict => new Outcome<PlaybackCheckpoint>.Conflict(conflict.Code, conflict.ActualRevision),
+            Outcome<RecordedPlay>.Invalid invalid => new Outcome<PlaybackCheckpoint>.Invalid(invalid.Issues),
+            Outcome<RecordedPlay>.Cancelled => new Outcome<PlaybackCheckpoint>.Cancelled(),
+            Outcome<RecordedPlay>.DependencyFailure failure => new Outcome<PlaybackCheckpoint>.DependencyFailure(failure.Code, failure.Retryable),
             _ => throw new InvalidOperationException("Unexpected local listening stage outcome.")
         };
     }, token), token);
@@ -50,10 +56,18 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
     /// <remarks>2026-11-25: Retry the same observed play for FR-RECORDS-001#ac-offline.</remarks>
     private bool IsCommittedPlaybackPlay(PlaybackCheckpoint checkpoint, LibraryRecordScope scope, RecordPlay play)
     {
-        var row = database.GetCollection<BsonDocument>("playback_sessions").FindById(checkpoint.SessionId);
         var record = PendingRecords().FindById(ListenerKey(scope, play.PlayId));
-        if (row is null || record is null ||
-            !MatchesIntent(record, scope, SerializeIntent(new LibraryRecordIntent.Play(play.PlayId, play.TrackId, play.PlayedAtUtc))))
+        return record is not null &&
+            MatchesIntent(record, scope, SerializeIntent(new LibraryRecordIntent.Play(play.PlayId, play.TrackId, play.PlayedAtUtc))) &&
+            IsCommittedPlaybackCheckpoint(checkpoint);
+    }
+
+    /// <summary>Matches the exact committed checkpoint for a retried atomic history write.</summary>
+    /// <remarks>2026-11-30: Use the detached snapshot for private and shared plays under FR-RECORDS-001#ac-offline.</remarks>
+    private bool IsCommittedPlaybackCheckpoint(PlaybackCheckpoint checkpoint)
+    {
+        var row = database.GetCollection<BsonDocument>("playback_sessions").FindById(checkpoint.SessionId);
+        if (row is null)
             return false;
         var committed = ReadCheckpoint(row);
         return committed == (checkpoint with { Queue = committed.Queue }) && committed.Queue.SequenceEqual(checkpoint.Queue);
@@ -64,7 +78,8 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
         if (proposed.SessionId == Guid.Empty || expectedRevision < 0 || expectedRevision == long.MaxValue ||
             proposed.CheckpointRevision != expectedRevision + 1 || proposed.QueueRevision < 0 ||
             proposed.Position < TimeSpan.Zero || (proposed.ActiveEntryId is null && proposed.Position != TimeSpan.Zero) ||
-            !Enum.IsDefined(proposed.Repeat) || !ValidQueue(proposed.Queue, proposed.ActiveEntryId) || !ValidActivePlay(proposed))
+            !Enum.IsDefined(proposed.Repeat) || !ValidQueue(proposed.Queue, proposed.ActiveEntryId) || !ValidActivePlay(proposed) ||
+            !ValidQueueCatalog(proposed.PlaylistBacking?.DirectCatalog))
             return new Outcome<PlaybackCheckpoint>.Invalid([new("invalid-playback-checkpoint")]);
 
         var sessions = database.GetCollection<BsonDocument>("playback_sessions");
@@ -106,6 +121,8 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
         ["PlaylistBacking"] = checkpoint.PlaylistBacking is { } backing ? new BsonDocument
         {
             ["PlaylistId"] = backing.Version.PlaylistId, ["Revision"] = backing.Version.Revision, ["Name"] = backing.Name,
+            ["DirectCatalog"] = backing.DirectCatalog is { } direct ? new BsonDocument
+                { ["AgreementId"] = direct.AgreementId, ["LocalCatalogId"] = direct.LocalCatalogId } : BsonValue.Null,
             ["LastSave"] = WriteOperationKey(backing.LastSave),
             ["StagedSave"] = backing.StagedSave is { } staged ? new BsonDocument
             {
@@ -132,7 +149,17 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
 
     private static PlaylistQueueBinding ReadQueueBinding(BsonDocument backing) =>
         new(new(backing["PlaylistId"].AsGuid, backing["Revision"].AsInt64), backing["Name"].AsString, ReadOperationKey(backing["LastSave"]),
-            backing["StagedSave"].IsDocument ? ReadQueueBatchSave(backing["StagedSave"].AsDocument) : null);
+            backing["StagedSave"].IsDocument ? ReadQueueBatchSave(backing["StagedSave"].AsDocument) : null)
+            { DirectCatalog = ReadQueueCatalog(backing["DirectCatalog"]) };
+
+    /// <summary>Distinguishes older private checkpoints from an invalid shared catalog binding.</summary>
+    /// <remarks>2026-11-30: Reject a malformed saved scope for TR-PEERSYNC-ARCH-001#ac-scoped-effects.</remarks>
+    private static DirectPeerCatalogTarget? ReadQueueCatalog(BsonValue value) => value.IsNull ? null :
+        value.IsDocument && value.AsDocument["AgreementId"].IsGuid && value.AsDocument["LocalCatalogId"].IsGuid
+            ? new(value.AsDocument["AgreementId"].AsGuid, value.AsDocument["LocalCatalogId"].AsGuid) : new(Guid.Empty, Guid.Empty);
+
+    private static bool ValidQueueCatalog(DirectPeerCatalogTarget? catalog) => catalog is null ||
+        catalog.Value.AgreementId != Guid.Empty && catalog.Value.LocalCatalogId != Guid.Empty;
 
     private static LibraryBatchStageReceipt ReadQueueBatchSave(BsonDocument row) =>
         new(row["OperationId"].AsGuid, new(row["BatchId"].AsGuid, row["Revision"].AsInt64), row["Position"].AsInt32);

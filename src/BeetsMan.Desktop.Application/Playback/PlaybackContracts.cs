@@ -40,6 +40,10 @@ public sealed record QueueSnapshot(long QueueRevision, ImmutableArray<QueueEntry
     /// <summary>Gets the name captured when the queue was bound to its saved playlist.</summary>
     /// <remarks>2026-11-25: Expose the playlist shown beside the STB04 auto-save switch for FR-PLAYER-001#ac-queue-autosave.</remarks>
     public string? BackingPlaylistName { get; init; }
+
+    /// <summary>Gets the selected shared catalog of the current queue backing.</summary>
+    /// <remarks>2026-11-30: Report shared queue ownership for FR-PLAYER-001#ac-queue-autosave.</remarks>
+    public DirectPeerCatalogTarget? DirectCatalog { get; init; }
 }
 
 /// <summary>Contains the state of a specific deck.</summary>
@@ -112,6 +116,10 @@ public sealed record EnqueueTracks(Guid SessionId, ImmutableArray<Guid> OrderedT
 
 /// <summary>Controls the active track or the named deck.</summary>
 public sealed record Transport(Guid SessionId, TransportAction Action, DeckId? DeckId = null) : ICommand<PlaybackState>;
+
+/// <summary>Starts the exact queue occurrence identified by <paramref name="EntryId"/> on the primary deck.</summary>
+/// <remarks>2026-11-26: Start playback from a queue row for FR-PLAYER-001#ac-transport, preserving queue contents and order.</remarks>
+public sealed record PlayQueueEntry(Guid SessionId, Guid EntryId) : ICommand<PlaybackState>;
 
 /// <summary>Seeks only the track captured at the start of the user's gesture.</summary>
 public sealed record Seek(Guid SessionId, Guid ActiveTrackId, TimeSpan Position, DeckId? DeckId = null) : ICommand<PlaybackState>;

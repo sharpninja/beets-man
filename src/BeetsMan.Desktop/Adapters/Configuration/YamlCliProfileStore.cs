@@ -32,6 +32,38 @@ public sealed class YamlCliProfileStore
     }
 
     /// <inheritdoc />
+    public Task<Outcome<CliProfileCatalog>> ListAsync(CancellationToken token) => OnLaneAsync<CliProfileCatalog>(async () =>
+    {
+        var profiles = ImmutableArray.CreateBuilder<CliProfileSummary>();
+        var unreadable = 0;
+        try
+        {
+            foreach (var path in Directory.EnumerateFiles(directory, "*.yaml"))
+            {
+                token.ThrowIfCancellationRequested();
+                if (!Guid.TryParseExact(Path.GetFileNameWithoutExtension(path), "D", out var id) ||
+                    !Path.GetFileName(path).Equals($"{id:D}.yaml", StringComparison.Ordinal))
+                    continue;
+                try
+                {
+                    if (await ReadDocumentAsync(id, token).ConfigureAwait(false) is { } profile)
+                    {
+                        var executable = Path.GetFileName(profile.Executable);
+                        profiles.Add(new(id, profile.Revision, profile.DisplayName ?? (string.IsNullOrWhiteSpace(executable) ? "CLI profile" : executable), profile.Mode));
+                    }
+                }
+                catch (Exception error) when (error is YamlException or InvalidDataException or DecoderFallbackException or IOException or UnauthorizedAccessException)
+                {
+                    unreadable++;
+                }
+            }
+        }
+        catch (DirectoryNotFoundException) { }
+        return new Outcome<CliProfileCatalog>.Success(new([.. profiles.OrderBy(item => item.DisplayName, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(item => item.ProfileId)], unreadable));
+    }, token);
+
+    /// <inheritdoc />
     public Task<Outcome<CliProfileDraft?>> ReadAsync(Guid profileId, CancellationToken token) => OnLaneAsync<CliProfileDraft?>(async () =>
         new Outcome<CliProfileDraft?>.Success(await ReadDocumentAsync(profileId, token).ConfigureAwait(false)), token);
 
@@ -131,6 +163,7 @@ public sealed class YamlCliProfileStore
         public long Revision { get; set; }
         public int SchemaVersion { get; set; }
         public CliInvocationMode? Mode { get; set; }
+        public string? DisplayName { get; set; }
         public string? Executable { get; set; }
         public string[]? Arguments { get; set; }
         public string[]? Capabilities { get; set; }
@@ -156,13 +189,15 @@ public sealed class YamlCliProfileStore
             profile = new(ProfileId, Revision, SchemaVersion, mode, Executable, [.. Arguments], flags,
                 TimeSpan.FromMilliseconds(TimeoutMilliseconds),
                 [.. Actions.Select(action => new CliActionMapping(action.Action!.Value, [.. action.Arguments!], action.RequestKind))],
-                new(status, values.ToImmutableDictionary(StringComparer.Ordinal), reply.PositionMillisecondsField, reply.DurationMillisecondsField));
+                new(status, values.ToImmutableDictionary(StringComparer.Ordinal), reply.PositionMillisecondsField, reply.DurationMillisecondsField))
+            { DisplayName = DisplayName };
             return true;
         }
 
         internal static Document FromDraft(CliProfileDraft draft) => new()
         {
             ProfileId = draft.ProfileId, Revision = draft.Revision, SchemaVersion = draft.SchemaVersion, Mode = draft.Mode,
+            DisplayName = draft.DisplayName,
             Executable = draft.Executable, Arguments = [.. draft.Arguments],
             Capabilities = [.. Enum.GetValues<PlaybackCapabilities>().Where(flag => flag != PlaybackCapabilities.None && draft.Capabilities.HasFlag(flag))
                 .Select(flag => CamelCaseNamingConvention.Instance.Apply(flag.ToString()))],

@@ -29,7 +29,9 @@ public sealed partial class PlaylistHttpsIntegrationTests
 {
     /// <summary>Verifies read-only discovery and, in the native lane, exact approved release application and recovery.</summary>
     /// <remarks>2026-11-24: Bind the SCR37 comparison for FR-BEETS-001#ac-import. The native lane sets BEETSMAN_TEST_BEETS and BEETSMAN_TEST_FFMPEG.</remarks>
+    /// <remarks>2026-11-27: Confirm that the published SCR38 summary matches the native release for FR-BEETS-001#ac-import.</remarks>
     /// <remarks>2026-11-24: Bind the same pinned release and media expectations to FR-LIBRARY-002#ac-batch-commit.</remarks>
+    /// <remarks>2026-11-27: Give the native TEST-BEETS-002 match and batch workers the shared recovery deadline.</remarks>
     [Fact]
     public async Task GuidedImportMatchDiscoveryPreviewsAndAppliesOnlyTheApprovedRelease()
     {
@@ -188,7 +190,7 @@ public sealed partial class PlaylistHttpsIntegrationTests
             await viewModel.InspectJobCommand.ExecuteAsync(jobId);
             await viewModel.RetryJobCommand.ExecuteAsync(null);
             Assert.Equal(jobId, viewModel.AcceptedJob?.JobId);
-            Assert.True(await liveWrite.Task.WaitAsync(TimeSpan.FromSeconds(30), Token));
+            Assert.True(await liveWrite.Task.WaitAsync(NativeRecoveryDeadline, Token));
             await host.StopAsync(Token);
         }
         using (var journal = new LiteDatabase(database))
@@ -204,6 +206,7 @@ public sealed partial class PlaylistHttpsIntegrationTests
             await host.StartAsync(Token);
             published = await WaitForJob(host, phase => phase is ImportJobPhase.Published or ImportJobPhase.Failed);
             Assert.True(published.Phase == ImportJobPhase.Published, $"The approved match ended in {published.Phase} ({published.FailureCode}).");
+            Assert.Equal(new BeetsMan.Host.Contracts.V1.ImportPublication("Fixture Album", 2, ImportChoiceKind.UseMatch), published.Publication);
         }
 
         using (var readback = new LiteDatabase(database))
@@ -272,7 +275,7 @@ public sealed partial class PlaylistHttpsIntegrationTests
                 async Task<ApprovedLibraryBatchStatus> WaitAsync(Predicate<ApprovedLibraryBatchStatus> ready)
                 {
                     using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Token);
-                    timeout.CancelAfter(TimeSpan.FromSeconds(30));
+                    timeout.CancelAfter(NativeRecoveryDeadline);
                     while (true)
                     {
                         var status = Assert.IsType<ApprovedLibraryBatchStatus>(await client.GetFromJsonAsync<ApprovedLibraryBatchStatus>(
@@ -347,7 +350,7 @@ public sealed partial class PlaylistHttpsIntegrationTests
         async Task<ImportJobSnapshot> WaitForJob(WebApplication host, Predicate<ImportJobPhase> ready)
         {
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(Token);
-            limit.CancelAfter(TimeSpan.FromSeconds(30));
+            limit.CancelAfter(beets is null ? TimeSpan.FromSeconds(30) : NativeRecoveryDeadline);
             var intake = host.Services.GetRequiredService<HostImportIntake>();
             while (true)
             {

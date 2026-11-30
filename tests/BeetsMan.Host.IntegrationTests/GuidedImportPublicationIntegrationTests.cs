@@ -3,6 +3,8 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
+using BeetsMan.Desktop.Adapters.Host;
+using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Host.Application;
 using BeetsMan.Host.Bootstrap;
 using BeetsMan.Host.Contracts.V1;
@@ -20,12 +22,17 @@ public sealed partial class PlaylistHttpsIntegrationTests
 {
     /// <summary>Verifies the real catalog transaction and replay with complete and partial reconciled album fixtures.</summary>
     /// <remarks>2026-11-24: Bind FR-BEETS-001#ac-recover and FR-RECORDS-001#ac-replicate to the host catalog, feed and delivery records.</remarks>
-    [Fact]
-    public async Task GuidedImportPublicationCommitsCatalogJobAndDeliveryTogether()
+    /// <remarks>2026-11-27: Verify the observed publication for both choices through real job inspection and history after restart for FR-BEETS-001#ac-import.</remarks>
+    [Theory]
+    [InlineData(ImportChoiceKind.KeepTags)]
+    [InlineData(ImportChoiceKind.UseMatch)]
+    public async Task GuidedImportPublicationCommitsCatalogJobAndDeliveryTogether(ImportChoiceKind decision)
     {
         const string firstPath = "Fixture Band/Fixture Album/01 North.flac";
         const string secondPath = "Fixture Band/Fixture Album/02 South.flac";
         const string occupiedPath = "Unrelated/Occupied.flac";
+        const string privateMatch = "private:proposed-fixture";
+        var provider = decision == ImportChoiceKind.UseMatch ? privateMatch : null;
         var database = Path.Combine(root, "publication.db");
         var music = Directory.CreateDirectory(Path.Combine(root, "music")).FullName;
         var stage = Path.Combine(root, "stage");
@@ -72,11 +79,13 @@ public sealed partial class PlaylistHttpsIntegrationTests
                 new(instance, Guid.NewGuid(), uploadId), Token)).Value;
             var review = host.Services.GetRequiredService<HostImportReview>();
             var offered = Assert.IsType<HostOutcome<ImportJobSnapshot>.Success>(await review.OfferAsync(library, accepted.JobId,
-                uploadId, [], Token)).Value;
+                uploadId, [new(privateMatch, "Proposed title", "Fixture Band")], Token)).Value;
+            Assert.Null(offered.Publication);
+            var candidate = provider is null ? (Guid?)null : Assert.Single(offered.Review!.Matches).MatchId;
             var choice = Assert.IsType<HostOutcome<ChooseImportReceipt>.Success>(await review.ChooseAsync(library, accepted.JobId,
-                identity, new(instance, choiceId, offered.Review!.ItemId, offered.Revision, ImportChoiceKind.KeepTags), Token)).Value;
+                identity, new(instance, choiceId, offered.Review!.ItemId, offered.Revision, decision, candidate), Token)).Value;
 
-            reconciled = new(library, accepted.JobId, uploadId, choiceId, choice.Revision, null, 11L, "Fixture Album", "Fixture Band",
+            reconciled = new(library, accepted.JobId, uploadId, choiceId, choice.Revision, provider, 11L, "Fixture Album", "Fixture Band",
                 [new(0, 27, firstPath, "North", "Fixture Band", 1, 42_000_000, "Ambient"),
                  new(1, 28, secondPath, "South", "Fixture Band", 2, 43_000_000, "Ambient")]);
             var publication = host.Services.GetRequiredService<ImportCatalogPublication>();
@@ -87,6 +96,8 @@ public sealed partial class PlaylistHttpsIntegrationTests
             var paths = reconciled.Tracks.SetItem(1, reconciled.Tracks[1] with { RelativePath = occupiedPath });
             var collision = Assert.IsType<HostOutcome<ImportJobSnapshot>.Rejected>(await publication.PublishAsync(reconciled with { Tracks = paths }, Token));
             Assert.Equal("import-catalog-identity-conflict", collision.Code);
+            Assert.Null(Assert.IsType<HostOutcome<ImportJobSnapshot>.Success>(
+                await intake.ReadJobAsync(library, identity, accepted.JobId, Token)).Value.Publication);
         }
 
         var revisionAfterPartial = Revision();
@@ -123,6 +134,18 @@ public sealed partial class PlaylistHttpsIntegrationTests
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", secret);
             readback = (await client.GetFromJsonAsync<ImportJobSnapshot>(ImportIntakeRoutes.JobPath(library, reconciled.JobId), Token))!;
             Assert.Equal(committed, readback);
+            Assert.Equal(new ImportPublication("Fixture Album", 2, decision), readback.Publication);
+            var history = (await client.GetFromJsonAsync<LibraryJobsPage>(ImportIntakeRoutes.JobsPath(library), Token))!;
+            Assert.Equal(readback.Publication, Assert.Single(history.Jobs).Publication);
+            Assert.DoesNotContain(privateMatch, await client.GetStringAsync(ImportIntakeRoutes.JobPath(library, reconciled.JobId), Token),
+                StringComparison.Ordinal);
+            var gateway = new HttpImportIntakeHost(client, client.BaseAddress!, library, new TokenProvider(library, instance, secret));
+            var context = new RequestContext(Guid.NewGuid(), instance);
+            var inspected = RequireDesktop(await gateway.InspectAsync(new(reconciled.JobId), context, Token));
+            var roster = RequireDesktop(await gateway.ListJobsAsync(new(library), context, Token));
+            Assert.Equal(new BeetsMan.Desktop.Application.HostLibrary.ImportPublication("Fixture Album", 2, decision == ImportChoiceKind.KeepTags),
+                inspected.Publication);
+            Assert.Equal(inspected.Publication, Assert.Single(roster.Jobs).Status.Publication);
         }
 
         using (var db = new LiteDatabase(database))
@@ -160,4 +183,8 @@ public sealed partial class PlaylistHttpsIntegrationTests
                 new Verifier(identity, secret, null), credentials, credentials);
         }
     }
+
+    /// <summary>Reads the validated desktop response for the FR-BEETS-001#ac-import publication test.</summary>
+    /// <remarks>2026-11-27: Verify HTTP mapping alongside the direct wire contract.</remarks>
+    private static T RequireDesktop<T>(Outcome<T> response) => Assert.IsType<Outcome<T>.Success>(response).Value;
 }

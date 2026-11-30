@@ -1,11 +1,12 @@
 using BeetsMan.Desktop.Application.Replication;
+using BeetsMan.Desktop.Application.Dispatch;
 
 namespace BeetsMan.Desktop.Application.Playback;
 
 public sealed partial class PlaybackSessionHandlers
 {
     private readonly Dictionary<DeckId, PlaybackPlayOccurrence> playingOccurrences = [];
-    private RecordPlay? pendingPlay;
+    private (RecordPlay Play, DirectPeerCatalogTarget? Catalog, DeckId Deck)? pendingPlay;
 
     /// <summary>Records a new occurrence only after the backend confirms that a start reached Playing.</summary>
     /// <remarks>2026-11-25: Keep pause and resume, repeated queue entries, and failed backends distinct for FR-RECORDS-001#ac-offline.</remarks>
@@ -17,12 +18,14 @@ public sealed partial class PlaybackSessionHandlers
             playingOccurrences.Remove(applied.DeckId);
             current = null;
         }
-        if (listeningScope is null || requested != TransportStatus.Playing || applied.Status != TransportStatus.Playing || current is not null && !newOccurrence)
+        var shared = sharedDecks.GetValueOrDefault(applied.DeckId);
+        if ((shared is null ? listeningScope is null : !shared.RecordHistory) || requested != TransportStatus.Playing ||
+            applied.Status != TransportStatus.Playing || current is not null && !newOccurrence)
             return;
 
         var play = new RecordPlay(Guid.NewGuid(), track, listeningClock.GetUtcNow());
         playingOccurrences[applied.DeckId] = new(play.PlayId, track, entry);
-        pendingPlay = play;
+        pendingPlay = (play, shared?.Target, applied.DeckId);
     }
 
     /// <summary>Preserves continuity only for the primary occurrence that survives a restart.</summary>

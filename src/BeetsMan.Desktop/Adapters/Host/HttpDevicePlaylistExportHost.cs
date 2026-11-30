@@ -142,24 +142,36 @@ public sealed partial class HttpDevicePlaylistExportHost(HttpClient client, Uri 
                 checkpoint.Revision - 1 == command.ExpectedRevision ? MapTransfer(command.TransferId, checkpoint) : null, token);
     }
 
+    /// <summary>Maps the verified progress and optional receiver diagnostics for the requested transfer.</summary>
+    /// <remarks>2026-11-26: Keep legacy checkpoints readable and reject invalid file counts for FR-FILESYNC-001#ac-safety.</remarks>
     private static MediaTransferState? MapTransfer(Guid transferId, Wire.DeviceExportTransferCheckpoint checkpoint)
     {
         if (transferId == Guid.Empty || checkpoint.TransferId != transferId || checkpoint.ShareId == Guid.Empty || checkpoint.Revision <= 0 ||
             checkpoint.BytesVerified < 0 || checkpoint.TotalBytes < 0 || checkpoint.BytesVerified > (checkpoint.TotalBytes ?? 0) ||
+            (checkpoint.FilesVerified is null) != (checkpoint.TotalFiles is null) || checkpoint.FilesVerified < 0 ||
+            checkpoint.TotalFiles < 0 || checkpoint.FilesVerified > checkpoint.TotalFiles ||
+            checkpoint.ReceivingFolder is { } folder && string.IsNullOrWhiteSpace(folder) ||
             checkpoint.FailureCode is { Length: 0 or > 100 } || checkpoint.Retryable && checkpoint.FailureCode is null)
             return null;
         TransferPhase? phase = checkpoint.Phase switch
         {
             Wire.DeviceExportTransferPhase.Queued => TransferPhase.Queued,
             Wire.DeviceExportTransferPhase.AwaitingReceiver => TransferPhase.Running,
-            Wire.DeviceExportTransferPhase.Complete when checkpoint.TotalBytes == checkpoint.BytesVerified && checkpoint.FailureCode is null &&
+            Wire.DeviceExportTransferPhase.Complete when checkpoint.TotalBytes == checkpoint.BytesVerified &&
+                checkpoint.TotalFiles == checkpoint.FilesVerified && checkpoint.FailureCode is null &&
                 !checkpoint.Retryable => TransferPhase.Complete,
             Wire.DeviceExportTransferPhase.Paused => TransferPhase.Paused,
             Wire.DeviceExportTransferPhase.Failed when checkpoint.FailureCode is not null && !checkpoint.Retryable => TransferPhase.Failed,
             _ => null
         };
         return phase is not { } value ? null : new(checkpoint.TransferId, checkpoint.ShareId, checkpoint.Revision, value,
-            checkpoint.BytesVerified, checkpoint.TotalBytes, checkpoint.FailureCode, checkpoint.Retryable);
+            checkpoint.BytesVerified, checkpoint.TotalBytes, checkpoint.FailureCode, checkpoint.Retryable)
+        {
+            ReceivingFolder = checkpoint.ReceivingFolder,
+            FilesVerified = checkpoint.FilesVerified,
+            TotalFiles = checkpoint.TotalFiles,
+            LastVerifiedAt = checkpoint.LastVerifiedAt
+        };
     }
 
     /// <summary>Preserves the typed export result over the shared authenticated host transport.</summary>
@@ -256,11 +268,16 @@ public sealed partial class HttpDevicePlaylistExportHost(HttpClient client, Uri 
             _ => false
         };
 
+    /// <summary>Projects plan entries and any authoritative playlist references from preview.</summary>
+    /// <remarks>2026-11-26: Preserve the host's prepared references for FR-FILESYNC-001#ac-playlist-drop.</remarks>
     private static ExportEntry MapEntry(Wire.ExportEntry entry) => entry switch
     {
         Wire.ExportEntry.Audio audio => new ExportEntry.Audio(audio.EntryId, audio.Destination, audio.TrackId, MapStatus(audio.Status)),
         Wire.ExportEntry.Playlist playlist => new ExportEntry.Playlist(playlist.EntryId, playlist.Destination, playlist.PlaylistId,
-            playlist.Format, [.. playlist.Tracks.Select(track => new ExportTrackReference(track.TrackId, track.Destination, MapStatus(track.Status)))]),
+            playlist.Format, [.. playlist.Tracks.Select(track => new ExportTrackReference(track.TrackId, track.Destination, MapStatus(track.Status))
+            {
+                PlaylistRelativePath = track.PlaylistRelativePath
+            })]),
         _ => throw new InvalidOperationException("Unexpected device export entry type.")
     };
 

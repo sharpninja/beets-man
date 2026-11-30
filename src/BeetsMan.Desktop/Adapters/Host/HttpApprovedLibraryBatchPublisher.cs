@@ -176,6 +176,7 @@ public sealed partial class HttpApprovedLibraryBatchPublisher(HttpClient client,
     private static Wire.ApprovedBatchChange? Project(LibraryBatchChange change) => change switch
     {
         LibraryBatchChange.TrackTags tags => new Wire.ApprovedBatchChange.TrackTags(tags.TrackId, tags.ExpectedRevision, tags.Before, tags.Changes),
+        LibraryBatchChange.TrackRating rating => new Wire.ApprovedBatchChange.TrackRating(rating.TrackId, rating.ExpectedRevision, rating.Before, rating.Rating),
         LibraryBatchChange.Import import => new Wire.ApprovedBatchChange.Import([.. import.Files.Select(file =>
             new Wire.ApprovedBatchImportFile(file.FileId, new(file.Name, file.Size, file.Sha256)))]),
         LibraryBatchChange.Organize { Plan: var plan } when !plan.TrackIds.IsDefaultOrEmpty => new Wire.ApprovedBatchChange.Maintenance(new(plan.PlanId,

@@ -1,0 +1,103 @@
+using BeetsMan.Desktop.Application.Dispatch;
+using BeetsMan.Desktop.Application.Replication;
+
+namespace BeetsMan.Desktop.Application.Playback;
+
+/// <summary>Prepares an exact verified file without resolving its track ID in the private catalog.</summary>
+/// <remarks>2026-11-30: Preserve scoped playback for TR-PEERSYNC-ARCH-001#ac-scoped-effects.</remarks>
+public interface IPlaybackFileTarget
+{
+    /// <summary>Prepares a deck from the supplied local file at the requested position.</summary>
+    Task<Outcome<DeckState>> PrepareFileAsync(DeckId deck, Guid track, string path, TimeSpan position, TransportStatus status,
+        CancellationToken token);
+}
+
+/// <summary>Provides the approved local file and the current shared history permission.</summary>
+/// <remarks>2026-11-30: Keep audio access and play publication separate for FR-PEERSYNC-001#ac-committed-records.</remarks>
+public sealed record SharedPlaybackMedia(string LocalPath, bool RecordHistory);
+
+/// <summary>Returns the saved local checkpoint and whether the agreement admitted the observed play.</summary>
+/// <remarks>2026-11-30: Preserve local playback when authority changes before commitment for FR-PEERSYNC-001#ac-mutual-agreement.</remarks>
+public sealed record SharedPlaybackCheckpoint(PlaybackCheckpoint Checkpoint, bool PlayRecorded);
+
+/// <summary>Resolves playable media and persists plays within a specific shared catalog.</summary>
+/// <remarks>2026-11-30: Bind FR-PLAYER-001#ac-transport and FR-RECORDS-001#ac-offline to the same agreement.</remarks>
+public interface ISharedPlaybackCatalog
+{
+    /// <summary>Resolves the selected track to an approved file on this desktop.</summary>
+    Task<Outcome<SharedPlaybackMedia>> ResolveAsync(DirectPeerCatalogTarget target, Guid track, CancellationToken token);
+
+    /// <summary>Commits the observed play and the playback checkpoint together.</summary>
+    Task<Outcome<SharedPlaybackCheckpoint>> SavePlayAsync(DirectPeerCatalogTarget target, PlaybackCheckpoint checkpoint, long revision,
+        RecordPlay play, CancellationToken token);
+}
+
+public sealed partial class PlaybackSessionHandlers
+{
+    private readonly Dictionary<DeckId, SharedDeckSource> sharedDecks = [];
+
+    /// <summary>Checks the owner of the prepared deck before a scoped control can affect it.</summary>
+    /// <remarks>2026-11-30: Fence same-ID private decks for TR-PEERSYNC-ARCH-001#ac-scoped-effects.</remarks>
+    private bool MatchesDeckCatalog(RequestContext request, DeckId deck) =>
+        request.DirectCatalog is not { } catalog || sharedDecks.GetValueOrDefault(deck)?.Target == catalog;
+
+    /// <summary>Commits a shared start and forgets its occurrence if current authority prevented recording it.</summary>
+    /// <remarks>2026-11-30: Keep restart continuity tied to admitted history for FR-RECORDS-001#ac-offline.</remarks>
+    private async Task<Outcome<PlaybackCheckpoint>> PersistSharedPlayAsync(DirectPeerCatalogTarget target, PlaybackCheckpoint checkpoint,
+        RecordPlay play, DeckId deck, CancellationToken token)
+    {
+        var result = await sharedPlayback!.SavePlayAsync(target, checkpoint, checkpointRevision, play, token).ConfigureAwait(false);
+        if (result is Outcome<SharedPlaybackCheckpoint>.Success { Value: var saved })
+        {
+            if (!saved.PlayRecorded && playingOccurrences.GetValueOrDefault(deck)?.PlayId == play.PlayId)
+                playingOccurrences.Remove(deck);
+            return new Outcome<PlaybackCheckpoint>.Success(saved.Checkpoint);
+        }
+        return result switch
+        {
+            Outcome<SharedPlaybackCheckpoint>.Cancelled => new Outcome<PlaybackCheckpoint>.Cancelled(),
+            Outcome<SharedPlaybackCheckpoint>.Invalid invalid => new Outcome<PlaybackCheckpoint>.Invalid(invalid.Issues),
+            Outcome<SharedPlaybackCheckpoint>.Conflict conflict => new Outcome<PlaybackCheckpoint>.Conflict(conflict.Code, conflict.ActualRevision),
+            Outcome<SharedPlaybackCheckpoint>.DependencyFailure failure => new Outcome<PlaybackCheckpoint>.DependencyFailure(failure.Code, failure.Retryable),
+            _ => throw new InvalidOperationException("Unexpected shared playback checkpoint result.")
+        };
+    }
+
+    /// <summary>Prepares a queue track using the selected catalog and retains the actual owner of each loaded deck.</summary>
+    /// <remarks>2026-11-30: Prevent same-ID fallback during direct playback and automatic fade for TR-PEERSYNC-ARCH-001#ac-scoped-effects.</remarks>
+    private async Task<Outcome<DeckState>> PrepareDeckAsync(IPlaybackTransportTarget transport, DeckId deck, Guid track,
+        TimeSpan position, TransportStatus status, DirectPeerCatalogTarget? catalog, CancellationToken token)
+    {
+        Outcome<DeckState> prepared;
+        if (catalog is { } target)
+        {
+            if (sharedPlayback is null || transport is not IPlaybackFileTarget output)
+                return SharedMediaUnavailable<DeckState>();
+            var resolved = await sharedPlayback.ResolveAsync(target, track, token).ConfigureAwait(false);
+            if (resolved is not Outcome<SharedPlaybackMedia>.Success { Value: var media })
+                return resolved switch
+                {
+                    Outcome<SharedPlaybackMedia>.Cancelled => new Outcome<DeckState>.Cancelled(),
+                    Outcome<SharedPlaybackMedia>.Invalid invalid => new Outcome<DeckState>.Invalid(invalid.Issues),
+                    Outcome<SharedPlaybackMedia>.Conflict conflict => new Outcome<DeckState>.Conflict(conflict.Code, conflict.ActualRevision),
+                    Outcome<SharedPlaybackMedia>.DependencyFailure failure => new Outcome<DeckState>.DependencyFailure(failure.Code, failure.Retryable),
+                    _ => throw new InvalidOperationException("Unexpected shared media resolution result.")
+                };
+            prepared = await output.PrepareFileAsync(deck, track, media.LocalPath, position, status, token).ConfigureAwait(false);
+            if (prepared is Outcome<DeckState>.Success { Value: var loaded } && MatchesDeck(loaded, deck, track))
+            {
+                if (sharedDecks.GetValueOrDefault(deck)?.Target != target && state.Decks.Any(current => current.DeckId == deck && current.Ready))
+                    playingOccurrences.Remove(deck);
+                sharedDecks[deck] = new(target, media.RecordHistory);
+            }
+            return prepared;
+        }
+
+        prepared = await transport.ChangeAsync(deck, track, position, status, token).ConfigureAwait(false);
+        if (prepared is Outcome<DeckState>.Success { Value: var local } && MatchesDeck(local, deck, track) && sharedDecks.Remove(deck))
+            playingOccurrences.Remove(deck);
+        return prepared;
+    }
+
+    private sealed record SharedDeckSource(DirectPeerCatalogTarget Target, bool RecordHistory);
+}

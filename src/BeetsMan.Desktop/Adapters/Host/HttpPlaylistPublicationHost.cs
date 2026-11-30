@@ -35,6 +35,7 @@ public sealed class HttpPlaylistPublicationHost : IPlaylistPublicationHost
     }
 
     /// <inheritdoc />
+    /// <remarks>2026-11-27: Retain the verified catalog revision for FR-LIBRARY-001#ac-browse and FR-PLAYER-001#ac-queue-autosave.</remarks>
     public async Task<Outcome<PlaylistSavedReceipt>> SaveAsync(PendingPlaylistSave operation, RequestContext request, CancellationToken cancellationToken)
     {
         var key = operation.Key;
@@ -65,7 +66,7 @@ public sealed class HttpPlaylistPublicationHost : IPlaylistPublicationHost
                 (result.PlaylistId != backing.PlaylistId || result.PlaylistRevision <= backing.Revision))
                 return new Outcome<PlaylistSavedReceipt>.DependencyFailure("playlist-host-receipt-mismatch", true);
             return new Outcome<PlaylistSavedReceipt>.Success(new(operation.DraftId, result.PlaylistId, result.PlaylistRevision,
-                QueueSessionId: operation.QueueSource?.SessionId));
+                QueueSessionId: operation.QueueSource?.SessionId) { FeedRevision = result.FeedRevision });
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return new Outcome<PlaylistSavedReceipt>.Cancelled(); }
         catch (OperationCanceledException) { return new Outcome<PlaylistSavedReceipt>.DependencyFailure("playlist-host-timeout", true); }

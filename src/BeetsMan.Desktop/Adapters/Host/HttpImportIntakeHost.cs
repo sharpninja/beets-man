@@ -12,7 +12,9 @@ namespace BeetsMan.Desktop.Adapters.Host;
 /// <remarks>2026-11-24: Expose the hosted album review and send the exact choice for FR-BEETS-001#ac-import.</remarks>
 /// <remarks>2026-11-24: Route the same job and operation through guided recovery for FR-BEETS-001#ac-recover.</remarks>
 /// <remarks>2026-11-24: Read and submit track tags through registered HTTPS for FR-BEETS-001#ac-edit and ac-recover.</remarks>
-public sealed class HttpImportIntakeHost(HttpClient client, Uri host, Guid libraryId, IRegisteredHostTokenProvider credentials) : IImportIntakeHost
+/// <remarks>2026-11-26: Publish only acknowledged copy counts for FR-BEETS-001#ac-import.</remarks>
+public sealed class HttpImportIntakeHost(HttpClient client, Uri host, Guid libraryId, IRegisteredHostTokenProvider credentials,
+    Func<ImportCopyProgress, Task>? progress = null) : IImportIntakeHost
 {
     /// <inheritdoc />
     public async Task<Outcome<CompletedImportUpload>> CopyAsync(Guid requestedLibrary, ImmutableArray<string> paths, CommandContext context,
@@ -59,6 +61,8 @@ public sealed class HttpImportIntakeHost(HttpClient client, Uri host, Guid libra
                     response => response.UploadId == uploadId && response.Index == index ? completion : null, token).ConfigureAwait(false);
                 if (copy is not Outcome<CompletedImportUpload>.Success)
                     return copy;
+                if (progress is not null)
+                    await progress(new(libraryId, uploadId, index + 1, paths.Length)).ConfigureAwait(false);
             }
             return new Outcome<CompletedImportUpload>.Success(completion);
         }
@@ -112,6 +116,17 @@ public sealed class HttpImportIntakeHost(HttpClient client, Uri host, Guid libra
     }
 
     /// <inheritdoc />
+    /// <remarks>2026-11-26: Validate the originating desktop, rows and continuation before showing SCR38 for FR-BEETS-001#ac-recover.</remarks>
+    public Task<Outcome<LibraryJobsPage>> ListJobsAsync(ListLibraryJobs request, RequestContext context, CancellationToken token)
+    {
+        if (request.LibraryId != libraryId || request.AfterJobId == Guid.Empty || context.OriginInstanceId is not { } origin || origin == Guid.Empty)
+            return Task.FromResult(Invalid<LibraryJobsPage>("library-job-scope-invalid"));
+        return SendAsync<Wire.LibraryJobsPage, LibraryJobsPage>(HttpMethod.Get, id => Wire.ImportIntakeRoutes.JobsPath(id, request.AfterJobId),
+            null, origin, "library-jobs-read", page => page.LibraryId == libraryId && page.OriginInstanceId == origin
+                ? MapJobPage(page, request.AfterJobId) : null, token);
+    }
+
+    /// <inheritdoc />
     public Task<Outcome<TrackTagSnapshot>> ReadTagsAsync(GetTrackTags request, RequestContext context, CancellationToken token)
     {
         if (request.TrackId == Guid.Empty || context.OriginInstanceId is not { } origin || origin == Guid.Empty)
@@ -156,9 +171,44 @@ public sealed class HttpImportIntakeHost(HttpClient client, Uri host, Guid libra
         return RegisteredHostEndpoint.SendAsync(client, credentials, libraryId, message, origin, operation, $"{operation}-receipt-mismatch", map, token);
     }
 
+    /// <summary>Validates inspected job status and the optional committed import result.</summary>
+    /// <remarks>2026-11-27: Reject incoherent result data while accepting older replies for FR-BEETS-001#ac-import.</remarks>
     private static LibraryJobStatus? MapJob(Wire.ImportJobSnapshot job)
     {
-        var phase = job.Phase switch
+        var phase = MapPhase(job.Phase);
+        var review = MapReview(job.Review);
+        return phase is { } valid && ValidJobStatus(valid, job.CatalogRevision, job.FailureCode, job.Retryable) &&
+            TryMapPublication(job.Publication, valid, out var publication) &&
+            (valid == LibraryJobPhase.ReviewRequired ? review is not null : job.Review is null)
+            ? new(job.JobId, job.LibraryId, job.Revision, valid, review, job.CatalogRevision, job.FailureCode, job.Retryable)
+                { Publication = publication } : null;
+    }
+
+    /// <summary>Rejects malformed, repeated or mismatched rows in an authorized jobs page.</summary>
+    /// <remarks>2026-11-26: Require a strict page continuation for FR-BEETS-001#ac-recover.</remarks>
+    /// <remarks>2026-11-27: Validate optional published import summaries on the same boundary for FR-BEETS-001#ac-import.</remarks>
+    private static LibraryJobsPage? MapJobPage(Wire.LibraryJobsPage page, Guid? afterJobId)
+    {
+        if (page.Jobs.IsDefault || page.Jobs.Length > Wire.LibraryJobsPage.MaximumEntries ||
+            page.NextAfterJobId is { } next && (page.Jobs.Length != Wire.LibraryJobsPage.MaximumEntries || page.Jobs[^1]?.JobId != next))
+            return null;
+        var output = ImmutableArray.CreateBuilder<LibraryJobListItem>(page.Jobs.Length);
+        var seen = new HashSet<Guid>();
+        foreach (var row in page.Jobs)
+        {
+            if (row is null || row.JobId == Guid.Empty || row.JobId == afterJobId || row.Revision <= 0 || !seen.Add(row.JobId) ||
+                MapPhase(row.Phase) is not { } phase || !ValidJobStatus(phase, row.CatalogRevision, row.FailureCode, row.Retryable) ||
+                MapKind(row.Kind) is not { } kind ||
+                (phase == LibraryJobPhase.ReviewRequired || row.Publication is not null) && kind != LibraryJobKind.GuidedImport ||
+                !TryMapPublication(row.Publication, phase, out var publication))
+                return null;
+            output.Add(new(kind, new(row.JobId, page.LibraryId, row.Revision, phase, CatalogRevision: row.CatalogRevision,
+                FailureCode: row.FailureCode, Retryable: row.Retryable) { Publication = publication }));
+        }
+        return new(page.LibraryId, output.MoveToImmutable(), page.NextAfterJobId);
+    }
+
+    private static LibraryJobPhase? MapPhase(Wire.ImportJobPhase phase) => phase switch
         {
             Wire.ImportJobPhase.Accepted => LibraryJobPhase.Accepted,
             Wire.ImportJobPhase.Running => LibraryJobPhase.Running,
@@ -168,11 +218,34 @@ public sealed class HttpImportIntakeHost(HttpClient client, Uri host, Guid libra
             Wire.ImportJobPhase.Skipped => LibraryJobPhase.Skipped,
             _ => (LibraryJobPhase?)null
         };
-        var review = MapReview(job.Review);
-        return phase is { } valid && (valid == LibraryJobPhase.Published ? job.CatalogRevision is > 0 : job.CatalogRevision is null) &&
-            (job.FailureCode is null or { Length: > 0 and <= 100 }) && (!job.Retryable || valid == LibraryJobPhase.Failed) &&
-            (valid == LibraryJobPhase.ReviewRequired ? review is not null : job.Review is null)
-            ? new(job.JobId, job.LibraryId, job.Revision, valid, review, job.CatalogRevision, job.FailureCode, job.Retryable) : null;
+
+    private static LibraryJobKind? MapKind(Wire.LibraryJobKind kind) => kind switch
+    {
+        Wire.LibraryJobKind.GuidedImport => LibraryJobKind.GuidedImport,
+        Wire.LibraryJobKind.TrackTags => LibraryJobKind.TrackTags,
+        Wire.LibraryJobKind.Organize => LibraryJobKind.Organize,
+        Wire.LibraryJobKind.RemoveCatalog => LibraryJobKind.RemoveCatalog,
+        Wire.LibraryJobKind.RemoveAudio => LibraryJobKind.RemoveAudio,
+        Wire.LibraryJobKind.Maintenance => LibraryJobKind.Maintenance,
+        _ => null
+    };
+
+    private static bool ValidJobStatus(LibraryJobPhase phase, long? catalogRevision, string? failure, bool retryable) =>
+        (phase == LibraryJobPhase.Published ? catalogRevision is > 0 : catalogRevision is null) &&
+        (failure is null or { Length: > 0 and <= 100 }) && (!retryable || phase == LibraryJobPhase.Failed);
+
+    /// <summary>Maps a published outcome while allowing historical jobs without a summary.</summary>
+    /// <remarks>2026-11-27: Accept summaries only for completed Match or Keep tags jobs under FR-BEETS-001#ac-import.</remarks>
+    private static bool TryMapPublication(Wire.ImportPublication? source, LibraryJobPhase phase, out ImportPublication? publication)
+    {
+        publication = null;
+        if (source is null)
+            return true;
+        if (phase != LibraryJobPhase.Published || string.IsNullOrWhiteSpace(source.AlbumTitle) || source.TrackCount < 1 ||
+            source.Choice is not (Wire.ImportChoiceKind.UseMatch or Wire.ImportChoiceKind.KeepTags))
+            return false;
+        publication = new(source.AlbumTitle, source.TrackCount, source.Choice == Wire.ImportChoiceKind.KeepTags);
+        return true;
     }
 
     /// <summary>Validates and maps the same public review in direct and batched guided imports.</summary>

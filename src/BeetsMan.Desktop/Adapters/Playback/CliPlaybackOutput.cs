@@ -8,7 +8,8 @@ namespace BeetsMan.Desktop.Adapters.Playback;
 
 /// <summary>Adapts a validated CLI profile to the desktop single-deck playback transport.</summary>
 /// <remarks>2026-11-25: Project CLI status without starting a worker before Play for FR-CLI-001#ac-switch and TEST-CLI-001/002.</remarks>
-public sealed class CliPlaybackOutput : IDesktopPlaybackOutput, ICliPlaybackTarget
+/// <remarks>2026-11-30: Use the verified file for shared playback under TR-PEERSYNC-ARCH-001#ac-scoped-effects.</remarks>
+public sealed class CliPlaybackOutput : IDesktopPlaybackOutput, ICliPlaybackTarget, IPlaybackFileTarget
 {
     private readonly CliProfileDraft profile;
     private readonly ImmutableDictionary<CliPlaybackAction, CliActionMapping> actions;
@@ -72,6 +73,12 @@ public sealed class CliPlaybackOutput : IDesktopPlaybackOutput, ICliPlaybackTarg
             var position = status == TransportStatus.Stopped ? TimeSpan.Zero : selected.Position;
             return await ApplyAsync(trackId, activePath!, action, position, status, selected.Duration, ct).ConfigureAwait(false);
         }, token);
+
+    /// <inheritdoc />
+    public Task<Outcome<DeckState>> PrepareFileAsync(DeckId deck, Guid track, string path, TimeSpan position, TransportStatus status,
+        CancellationToken token) => OnLaneAsync(ct => deck != DeckId.A || track == Guid.Empty || string.IsNullOrWhiteSpace(path) ||
+        position < TimeSpan.Zero || status != TransportStatus.Playing ? Task.FromResult(Invalid("invalid-cli-transport")) :
+        ApplyAsync(track, path, CliPlaybackAction.Play, position, status, null, ct), token);
 
     /// <inheritdoc />
     public Task<Outcome<DeckState>> SeekAsync(DeckId deck, Guid trackId, TimeSpan position, CancellationToken token) => OnLaneAsync(async ct =>

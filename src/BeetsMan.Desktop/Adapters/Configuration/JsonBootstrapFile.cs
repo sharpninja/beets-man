@@ -111,7 +111,11 @@ public sealed class JsonBootstrapFile(BootstrapSettings defaults) : IBootstrapFi
                 return Broken(stamp);
             return new(root, ReadSettings(root, stamp));
         }
-        catch (JsonException) { return Broken(stamp); }
+        catch (JsonException error)
+        {
+            return Broken(stamp, error.LineNumber is { } line && error.BytePositionInLine is { } column
+                ? new(line + 1, column + 1) : null);
+        }
         catch (InvalidOperationException) { return Broken(stamp); }
         catch (FormatException) { return Broken(stamp); }
     }
@@ -169,8 +173,13 @@ public sealed class JsonBootstrapFile(BootstrapSettings defaults) : IBootstrapFi
         return created;
     }
 
-    private static Document Broken(string stamp) => new(null,
-        new(stamp, true, null, false, [new("malformed-configuration", nameof(BootstrapSettings.SettingsPath))]));
+    /// <summary>Reports a structural failure with location metadata and keeps the original bytes intact.</summary>
+    /// <remarks>2026-11-26: Bind the line and byte column shown by SCR02 for FR-CONFIG-001#ac-repair.</remarks>
+    private static Document Broken(string stamp, ConfigurationParseLocation? location = null) => new(null,
+        new BootstrapFileRead(stamp, true, null, false, [new("malformed-configuration", nameof(BootstrapSettings.SettingsPath))])
+        {
+            ParseLocation = location
+        });
 
     private static string Stamp(ReadOnlySpan<byte> bytes) => Convert.ToHexString(SHA256.HashData(bytes));
     private sealed record Document(JsonObject? Root, BootstrapFileRead Snapshot);

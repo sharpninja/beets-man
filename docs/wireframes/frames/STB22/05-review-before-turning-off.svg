@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="690" viewBox="0 0 1120 690" role="img" aria-labelledby="title" data-screen-id="SCR56" data-state-id="SCR56.STB22-5" data-storyboard-id="STB22" data-step-id="STB22-5">
+  <title id="title">Review library changes · Resolve the pending edits to turn batch mode off</title>
+  <g font-family="Liberation Sans,sans-serif">
+    <use href="../../shared/library-batch.svg#review-body" />
+    <text x="57" y="113" font-size="14" fill="#4c5953">Commit or revert these changes to turn batch mode off.</text>
+    <use href="../../shared/library-batch.svg#review-actions" />
+  </g>
+</svg>

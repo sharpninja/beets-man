@@ -19,6 +19,39 @@ public sealed partial class LiteDbHostPlaylistStore
         private readonly Dictionary<string, AndroidLayoutProfile> layouts = profiles.ToDictionary(profile => profile.Id, StringComparer.Ordinal);
 
         /// <inheritdoc />
+        /// <remarks>2026-11-26: Resolve the exact configured identity without creating a receipt for FR-FILESYNC-001#ac-mirror and ac-layouts.</remarks>
+        public Task<HostOutcome<MediaPairingCandidateResponse>> ReadPairingCandidateAsync(Guid libraryId, AuthenticatedHostInstance caller,
+            MediaPairingCandidateRequest request, CancellationToken token) => store.OnLaneAsync<MediaPairingCandidateResponse>(() =>
+            {
+                var read = ReadDirectory(libraryId, caller);
+                if (read is not HostOutcome<MediaMirrorDirectory>.Success { Value: var directory })
+                    return read.PropagateFailure<MediaPairingCandidateResponse>();
+
+                var matches = ActiveNativeRegistrations(libraryId, request.SyncthingDeviceId);
+                if (matches.Length == 0)
+                    return new HostOutcome<MediaPairingCandidateResponse>.Rejected("pairing-peer-unavailable");
+                if (matches.Length > 1)
+                    return new HostOutcome<MediaPairingCandidateResponse>.Rejected("pairing-device-ambiguous", Conflict: true);
+
+                var row = matches[0];
+                var peerId = row["_id"].AsGuid;
+                var profileId = request.Kind == MediaPeerType.Android && store.ReadRegisteredAndroidExport(libraryId, peerId) is { } current
+                    ? store.ReadExportAssignment(current).Profile?.ProfileId : null;
+                if (ResolveDestination(libraryId, directory, row, peerId, request.SyncthingDeviceId, request.Kind, profileId) is not
+                    HostOutcome<PairingDestination>.Success { Value: var destination })
+                    return new HostOutcome<MediaPairingCandidateResponse>.Rejected("pairing-peer-unavailable");
+                return new HostOutcome<MediaPairingCandidateResponse>.Success(new(peerId, destination.Target.Name, request.SyncthingDeviceId,
+                    request.Kind, destination.Target.ReceiverRoot, destination.Layout?.Id, directory.Revision));
+            }, token);
+
+        /// <summary>Finds enough same-library registrations to distinguish a unique active native ID from an ambiguous one.</summary>
+        /// <remarks>2026-11-26: Apply the same identity check in SCR51 lookup and approval for FR-FILESYNC-001#ac-safety.</remarks>
+        private BsonDocument[] ActiveNativeRegistrations(Guid libraryId, string nativeId) => store.database
+            .GetCollection<BsonDocument>("registered_instances").Find(Query.EQ("LibraryId", libraryId))
+            .Where(row => row["_id"].IsGuid && Text(row, "Status") == "Active" &&
+                string.Equals(Text(row, "SyncthingDeviceId"), nativeId, StringComparison.Ordinal)).Take(2).ToArray();
+
+        /// <inheritdoc />
         public Task<HostOutcome<MediaPairingPreparation>> ReservePairingAsync(Guid libraryId, AuthenticatedHostInstance caller,
             MediaPairingRequest request, CancellationToken token) => store.ExecuteAsync<MediaPairingPreparation>(_ =>
             {
@@ -117,6 +150,9 @@ public sealed partial class LiteDbHostPlaylistStore
             if (peer is null || !peer["LibraryId"].IsGuid || peer["LibraryId"].AsGuid != libraryId || Text(peer, "Status") != "Active" ||
                 Text(peer, "SyncthingDeviceId") is not { Length: > 0 } receiverId)
                 return new HostOutcome<PairingScope>.Rejected("pairing-peer-unavailable");
+            if (request.ExpectedSyncthingDeviceId is { } expected && (expected != receiverId ||
+                ActiveNativeRegistrations(libraryId, expected) is not [var registered] || registered["_id"].AsGuid != request.PeerId))
+                return new HostOutcome<PairingScope>.Rejected("pairing-native-identity-changed", directory.Revision, Conflict: true);
 
             var key = OperationId(new(caller.InstanceId, request.OperationId));
             var prior = store.database.GetCollection<BsonDocument>("operation_receipts").FindById(key);
@@ -124,40 +160,10 @@ public sealed partial class LiteDbHostPlaylistStore
             if (prior is not null && (!prior["Receipt"].IsDocument || Text(prior["Receipt"].AsDocument, "PairingRequestHash") != requestHash))
                 return new HostOutcome<PairingScope>.Rejected("operation-intent-mismatch", Conflict: true);
 
-            RegisteredMediaPairing target;
-            AndroidLayoutProfile? layout = null;
-            AndroidHostExport? route = null;
-            PcMirrorBinding? mirror = null;
-            bool? caseSensitivePaths = null;
-            if (request.Kind == MediaPeerType.PcMirror)
-            {
-                mirror = directory.Mirrors.FirstOrDefault(candidate => candidate.Native.PeerId == request.PeerId);
-                if (mirror is null || request.ProfileId is not null)
-                    return new HostOutcome<PairingScope>.Rejected("pairing-mirror-unavailable");
-                var native = mirror.Native;
-                target = new(libraryId, request.PeerId, mirror.Name, request.Kind, native.FolderId, native.SenderEndpoint, native.SenderDeviceId,
-                    native.MusicRoot, native.ReceiverEndpoint, native.ReceiverDeviceId, native.ReceiverRoot);
-            }
-            else
-            {
-                route = options.AndroidExports.FirstOrDefault(candidate => candidate.DeviceId == request.PeerId);
-                if (Text(peer, "Role") != "Android" || route is null)
-                    return new HostOutcome<PairingScope>.Rejected("pairing-android-unavailable");
-                if (!layouts.TryGetValue(request.ProfileId ?? AndroidLayoutProfile.DefaultId, out layout))
-                    return new HostOutcome<PairingScope>.Rejected("pairing-layout-unavailable");
-                var existing = store.ReadRegisteredAndroidExport(libraryId, request.PeerId);
-                var receiver = route.ReceiverEndpoint ?? existing?.ReceiverEndpoint;
-                var receiverRoot = route.ReceiverRoot ?? layout.SuggestedRoot;
-                if (receiver is null || !SyncthingReceiverInventory.IsTrustedEndpoint(receiver) || receiver == route.Sender.Endpoint ||
-                    peer["AndroidExport"].IsDocument && existing is null || existing is not null &&
-                    (existing.ShareId != route.FolderId || existing.ReceiverEndpoint != receiver ||
-                        existing.ReceiverRoot is { } previousRoot && !PcMirrorNativePath.Matches(receiverRoot, previousRoot) ||
-                        existing.ApprovedSenderId is { } previousSender && previousSender != route.Sender.DeviceId))
-                    return new HostOutcome<PairingScope>.Rejected("pairing-android-route-unavailable");
-                caseSensitivePaths = existing?.CaseSensitivePaths ?? route.CaseSensitivePaths;
-                target = new(libraryId, request.PeerId, PeerName(peer, request.PeerId), request.Kind, route.FolderId, route.Sender.Endpoint,
-                    route.Sender.DeviceId, route.Sender.ExportRoot, receiver, receiverId, receiverRoot);
-            }
+            var resolved = ResolveDestination(libraryId, directory, peer, request.PeerId, receiverId, request.Kind, request.ProfileId);
+            if (resolved is not HostOutcome<PairingDestination>.Success { Value: var destination })
+                return resolved.PropagateFailure<PairingScope>();
+            var (target, layout, route, mirror, caseSensitivePaths) = destination;
             if (!PcMirrorNativePath.Matches(request.DestinationRoot, target.ReceiverRoot))
                 return new HostOutcome<PairingScope>.Rejected("pairing-destination-unavailable");
 
@@ -167,6 +173,48 @@ public sealed partial class LiteDbHostPlaylistStore
                 CaseSensitivePaths = caseSensitivePaths
             })));
             return new HostOutcome<PairingScope>.Success(new(directory, peer, target, layout, route, mirror, key, intent, requestHash, prior));
+        }
+
+        /// <summary>Resolves trusted native endpoints and configured paths for both a read and an approval.</summary>
+        /// <remarks>2026-11-26: Make the SCR51 preview and approval share the same destination rules for FR-FILESYNC-001#ac-mirror and ac-layouts.</remarks>
+        private HostOutcome<PairingDestination> ResolveDestination(Guid libraryId, MediaMirrorDirectory directory, BsonDocument peer,
+            Guid peerId, string receiverId, MediaPeerType kind, string? profileId)
+        {
+            RegisteredMediaPairing target;
+            AndroidLayoutProfile? layout = null;
+            AndroidHostExport? route = null;
+            PcMirrorBinding? mirror = null;
+            bool? caseSensitivePaths = null;
+            if (kind == MediaPeerType.PcMirror)
+            {
+                mirror = directory.Mirrors.FirstOrDefault(candidate => candidate.Native.PeerId == peerId);
+                if (mirror is null || profileId is not null)
+                    return new HostOutcome<PairingDestination>.Rejected("pairing-mirror-unavailable");
+                var native = mirror.Native;
+                target = new(libraryId, peerId, mirror.Name, kind, native.FolderId, native.SenderEndpoint, native.SenderDeviceId,
+                    native.MusicRoot, native.ReceiverEndpoint, native.ReceiverDeviceId, native.ReceiverRoot);
+            }
+            else
+            {
+                route = options.AndroidExports.FirstOrDefault(candidate => candidate.DeviceId == peerId);
+                if (Text(peer, "Role") != "Android" || route is null)
+                    return new HostOutcome<PairingDestination>.Rejected("pairing-android-unavailable");
+                if (!layouts.TryGetValue(profileId ?? AndroidLayoutProfile.DefaultId, out layout))
+                    return new HostOutcome<PairingDestination>.Rejected("pairing-layout-unavailable");
+                var existing = store.ReadRegisteredAndroidExport(libraryId, peerId);
+                var receiver = route.ReceiverEndpoint ?? existing?.ReceiverEndpoint;
+                var receiverRoot = route.ReceiverRoot ?? layout.SuggestedRoot;
+                if (receiver is null || !SyncthingReceiverInventory.IsTrustedEndpoint(receiver) || receiver == route.Sender.Endpoint ||
+                    peer["AndroidExport"].IsDocument && existing is null || existing is not null &&
+                    (existing.ShareId != route.FolderId || existing.ReceiverEndpoint != receiver ||
+                        existing.ReceiverRoot is { } previousRoot && !PcMirrorNativePath.Matches(receiverRoot, previousRoot) ||
+                        existing.ApprovedSenderId is { } previousSender && previousSender != route.Sender.DeviceId))
+                    return new HostOutcome<PairingDestination>.Rejected("pairing-android-route-unavailable");
+                caseSensitivePaths = existing?.CaseSensitivePaths ?? route.CaseSensitivePaths;
+                target = new(libraryId, peerId, PeerName(peer, peerId), kind, route.FolderId, route.Sender.Endpoint,
+                    route.Sender.DeviceId, route.Sender.ExportRoot, receiver, receiverId, receiverRoot);
+            }
+            return new HostOutcome<PairingDestination>.Success(new(target, layout, route, mirror, caseSensitivePaths));
         }
 
         /// <summary>Loads the exact response or proves that the operation still owns the pending target.</summary>
@@ -190,6 +238,10 @@ public sealed partial class LiteDbHostPlaylistStore
         private sealed record PairingScope(MediaMirrorDirectory Directory, BsonDocument Peer, RegisteredMediaPairing Target,
             AndroidLayoutProfile? Layout, AndroidHostExport? AndroidRoute, PcMirrorBinding? Mirror, string Key, string Intent, string RequestHash,
             BsonDocument? StoredReceipt);
+
+        /// <summary>Contains the host-only binding behind a reviewed destination.</summary>
+        private sealed record PairingDestination(RegisteredMediaPairing Target, AndroidLayoutProfile? Layout, AndroidHostExport? Route,
+            PcMirrorBinding? Mirror, bool? CaseSensitivePaths);
 
         /// <summary>Distinguishes a pending matching receipt from an absent one.</summary>
         private sealed record PairingReceipt(MediaPairingResponse? Response);

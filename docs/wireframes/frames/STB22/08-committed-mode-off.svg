@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="690" viewBox="0 0 1120 690" role="img" aria-labelledby="title" data-screen-id="SCR08" data-state-id="SCR08.STB22-8" data-storyboard-id="STB22" data-step-id="STB22-8">
+  <title id="title">Tracks · Batch committed, mode now off</title>
+  <g font-family="Liberation Sans,sans-serif">
+    <use href="../../shared/library-batch.svg#workspace" /><use href="../../shared/library-batch.svg#toggle-off" />
+    <text x="347" y="243" font-size="13" fill="#4c5953" data-control-id="Library.Batch.Status">Batch committed</text>
+  </g>
+</svg>

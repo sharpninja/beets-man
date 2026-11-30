@@ -49,6 +49,13 @@ Run the driver smoke test with `./build.ps1 TestGroups --test-groups 'BeetsMan.D
 - Integration `TEST-LIBRARY-002`: Open a real LiteDB cache and resolve tracks against a prepared local music tree while disconnected. Clean up only case-owned files, workers, and shares.
 - [Storyboard paths](coverage.md#stb03-browse-the-music-catalog)
 
+## TEST-LIBRARY-003 · Review and apply a batch of library edits
+
+- Requirement `FR-LIBRARY-002`, technical obligation `TR-LIBRARY-ARCH-002`, actor Library operator.
+- `LibraryBatchPresentationMockTests`, `LibraryBatchLifecycleMockTests`, `LibraryBatchMutationMockTests`, `LibraryBatchQueueMockTests`, and `LibraryBatchImportMockTests` cover local staging, ordered review, approval identity, commit, revert and dirty toggle-off. Their independent controls reject early publication, wrong revisions and omitted changes.
+- Integration `TEST-LIBRARY-004` covers desktop and host persistence, approved delivery and recovery, private copies, and peer propagation. `LibraryBatchScreenTests` opens the real review dialog and checks its five change families, the Cancel return, exact Commit and Revert requests, and the wait pointer. `BatchGuidedImportScreenTests` checks the album comparison and resumption against the original approved batch.
+- [Storyboard paths](coverage.md#stb22-review-and-resolve-a-local-library-edit-batch)
+
 ## TEST-PLAYER-001 · Play and mix music
 
 - Requirement: `FR-PLAYER-001`; technical obligation: `TR-PLAYER-ARCH-001`; actor: Listener.

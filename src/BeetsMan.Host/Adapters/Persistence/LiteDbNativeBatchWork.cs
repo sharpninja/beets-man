@@ -9,6 +9,7 @@ namespace BeetsMan.Host.Adapters.Persistence;
 /// <summary>Owns the execution cursor, playlist reservation and publication transaction for approved native batches.</summary>
 /// <remarks>2026-11-24: Recover the reviewed order and publish one peer revision for FR-LIBRARY-002#ac-batch-commit and FR-BEETS-001#ac-recover.</remarks>
 /// <remarks>2026-11-24: Store prepared and read-back albums within the same approval for FR-LIBRARY-002#ac-batch-commit.</remarks>
+/// <remarks>2026-11-27: Verify and publish rating changes in the same feed revision for FR-LIBRARY-003#ac-rating-batch.</remarks>
 public sealed partial class LiteDbHostPlaylistStore : INativeBatchWorkStore
 {
     /// <inheritdoc />
@@ -27,7 +28,7 @@ public sealed partial class LiteDbHostPlaylistStore : INativeBatchWorkStore
                 return new HostOutcome<NativeBatchWork?>.Unavailable("library-batch-journal-unavailable");
             var entries = rows.Select(entry => new ApprovedBatchEntry(entry["EntryOperationId"].AsGuid, entry["Position"].AsInt32,
                 ReadStored<ApprovedBatchChange>(entry["Payload"]))).ToArray();
-            if (entries.Any(entry => entry.Change is not (ApprovedBatchChange.TrackTags or ApprovedBatchChange.Playlist or ApprovedBatchChange.Import or
+            if (entries.Any(entry => entry.Change is not (ApprovedBatchChange.TrackTags or ApprovedBatchChange.TrackRating or ApprovedBatchChange.Playlist or ApprovedBatchChange.Import or
                     ApprovedBatchChange.Maintenance { Plan.Kind: LibraryMaintenanceKind.RemoveCatalog or LibraryMaintenanceKind.Organize, AudioDeletionApproved: false } or
                     ApprovedBatchChange.Maintenance { Plan.Kind: LibraryMaintenanceKind.RemoveAudio, AudioDeletionApproved: true })))
             {
@@ -63,6 +64,8 @@ public sealed partial class LiteDbHostPlaylistStore : INativeBatchWorkStore
                 rejection = "library-batch-origin-unavailable";
             else if (!TargetsCurrent(work) || !TagProjectionAvailable(work))
                 rejection = "library-batch-track-baseline-changed";
+            else if (PrepareBatchRatings(library, ApprovedEntries(work), rejectRunning: true) is HostOutcome<Dictionary<Guid, int?>>.Rejected rating)
+                rejection = rating.Code;
             else if (!DestinationsUnclaimed(library, work.Entries.SelectMany(entry => entry.Moves).Select(move => move.Destination)))
                 rejection = "library-batch-organization-path-conflict";
             else if (!AudioPathsAreExclusive(library, [.. work.Entries.Where(entry => entry.DeletesAudio).SelectMany(entry => entry.Targets)]))
@@ -153,8 +156,11 @@ public sealed partial class LiteDbHostPlaylistStore : INativeBatchWorkStore
         var status = work.Status;
         var library = status.LibraryId;
         var playlists = PrepareBatchPlaylists(library, ApprovedEntries(work));
+        var batchRatings = PrepareBatchRatings(library, ApprovedEntries(work), rejectRunning: false);
         var paths = work.Entries.SelectMany(entry => entry.Moves).ToDictionary(move => move.TrackId, move => move.Destination);
-        if (playlists is not HostOutcome<PreparedBatchPlaylists>.Success { Value: var prepared } || !TargetsCurrent(work) || !DestinationsUnclaimed(library, paths.Values))
+        if (playlists is not HostOutcome<PreparedBatchPlaylists>.Success { Value: var prepared } ||
+            batchRatings is not HostOutcome<Dictionary<Guid, int?>>.Success { Value: var ratings } ||
+            !TargetsCurrent(work) || !DestinationsUnclaimed(library, paths.Values))
             return new HostOutcome<bool>.Unavailable("library-batch-publication-baseline-changed");
 
         var head = ReadFeedHead(database, library);
@@ -181,20 +187,28 @@ public sealed partial class LiteDbHostPlaylistStore : INativeBatchWorkStore
                 }
                 continue;
             }
-            IEnumerable<Guid> edited = entry.Approved.Change is ApprovedBatchChange.TrackTags edit ? [edit.TrackId] : entry.Moves.Select(move => move.TrackId);
+            IEnumerable<Guid> edited = entry.Approved.Change switch
+            {
+                ApprovedBatchChange.TrackTags edit => [edit.TrackId],
+                ApprovedBatchChange.TrackRating edit => [edit.TrackId],
+                _ => entry.Moves.Select(move => move.TrackId)
+            };
             foreach (var trackId in edited)
             {
                 if (removed.Contains(trackId))
                     continue;
                 var hadPatch = patches.Remove(trackId, out var patch);
                 var hadPath = paths.Remove(trackId, out var path);
-                if (!hadPatch && !hadPath)
+                var hadRating = ratings.Remove(trackId, out var rating);
+                if (!hadPatch && !hadPath && !hadRating)
                     continue;
                 var track = ReadTagTrack(library, trackId)!;
                 if (hadPatch && !ApplyTagProjection(library, track, patch!, revision, updates))
                     return new HostOutcome<bool>.Unavailable("tag-catalog-artist-ambiguous");
                 if (hadPath)
                     track["RelativePath"] = path;
+                if (hadRating)
+                    ApplyRating(track, rating);
                 WriteCatalogChange(tracks, track, "Track", revision, updates);
             }
         }

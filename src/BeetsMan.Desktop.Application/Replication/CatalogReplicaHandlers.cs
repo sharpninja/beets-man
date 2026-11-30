@@ -20,6 +20,9 @@ public interface ICatalogReplicaHost
 public interface ICatalogReplicaStore
 {
     Task<Outcome<ReplicationState>> ReadReplicaAsync(Guid library, Guid instance, CancellationToken token);
+    /// <summary>Reads the exact saved playlist reapply in the current replica scope.</summary>
+    /// <remarks>2026-11-27: Expose durable STB09 publication status for FR-RECORDS-001#ac-offline.</remarks>
+    Task<Outcome<ReplicaPlaylistReplay>> ReadPlaylistReplayAsync(LibraryRecordScope scope, GetReplicaPlaylistReplay request, CancellationToken token);
     Task<Outcome<ReplicationState>> ApplyCatalogPageAsync(CatalogFeedPage page, CancellationToken token);
     Task<Outcome<ReplicationState>> RequireCatalogSnapshotAsync(Guid library, Guid instance, long cursor, CancellationToken token);
     /// <summary>Stages the next bounded page and replaces the live projection only when it is complete.</summary>
@@ -32,23 +35,32 @@ public interface ICatalogReplicaStore
 /// <remarks>2026-11-25: Serialize automatic refresh with manual recovery and acknowledge each confirmed cursor for FR-RECORDS-001#ac-notify.</remarks>
 public sealed class CatalogReplicaHandlers(Guid library, Guid instance, ICatalogReplicaHost host, ICatalogReplicaStore store,
     LibraryRecordHandlers? records = null) :
-    IQueryHandler<GetReplicationStatus, ReplicationState>, ICommandHandler<ResumeReplication, ReplicationState>,
+    IQueryHandler<GetReplicationStatus, ReplicationState>, IQueryHandler<GetReplicaPlaylistReplay, ReplicaPlaylistReplay>, ICommandHandler<ResumeReplication, ReplicationState>,
     ICommandHandler<RefreshReplication, ReplicationState>
 {
     private readonly SemaphoreSlim resumeLane = new(1, 1);
     private long acknowledgedThrough;
+    private long latestObservedThrough = -1;
 
     /// <summary>Registers the replica status and recovery requests on the typed dispatcher.</summary>
     public RequestDispatcher.Builder Register(RequestDispatcher.Builder builder)
     {
-        builder.RegisterQuery<GetReplicationStatus, ReplicationState>(this).RegisterCommand<ResumeReplication, ReplicationState>(this)
+        builder.RegisterQuery<GetReplicationStatus, ReplicationState>(this).RegisterQuery<GetReplicaPlaylistReplay, ReplicaPlaylistReplay>(this)
+            .RegisterCommand<ResumeReplication, ReplicationState>(this)
             .RegisterCommand<RefreshReplication, ReplicationState>(this);
         return records?.Register(builder) ?? builder;
     }
 
     /// <inheritdoc />
-    public Task<Outcome<ReplicationState>> HandleAsync(GetReplicationStatus query, RequestContext context, CancellationToken token) =>
-        Authorized(query.LibraryId, query.InstanceId, context) ? store.ReadReplicaAsync(library, instance, token) : Task.FromResult(Rejected());
+    /// <remarks>2026-11-27: Report authenticated host and acknowledgment observations separately for FR-RECORDS-001#ac-notify.</remarks>
+    public async Task<Outcome<ReplicationState>> HandleAsync(GetReplicationStatus query, RequestContext context, CancellationToken token) =>
+        Authorized(query.LibraryId, query.InstanceId, context) ? Observe(await store.ReadReplicaAsync(library, instance, token).ConfigureAwait(false)) : Rejected();
+
+    /// <inheritdoc />
+    public Task<Outcome<ReplicaPlaylistReplay>> HandleAsync(GetReplicaPlaylistReplay query, RequestContext context, CancellationToken token) =>
+        Authorized(library, instance, context) && query.ConflictId != Guid.Empty && query.OperationId != Guid.Empty
+            ? store.ReadPlaylistReplayAsync(new(library, instance), query, token)
+            : Task.FromResult<Outcome<ReplicaPlaylistReplay>>(new Outcome<ReplicaPlaylistReplay>.Invalid([new("replica-playlist-replay-unavailable")]));
 
     /// <inheritdoc />
     public Task<Outcome<ReplicationState>> HandleAsync(ResumeReplication command, CommandContext context, CancellationToken token)
@@ -70,7 +82,7 @@ public sealed class CatalogReplicaHandlers(Guid library, Guid instance, ICatalog
     private async Task<Outcome<ReplicationState>> OnLaneAsync(Func<Task<Outcome<ReplicationState>>> refresh, CancellationToken token)
     {
         await resumeLane.WaitAsync(token).ConfigureAwait(false);
-        try { return await refresh().ConfigureAwait(false); }
+        try { return Observe(await refresh().ConfigureAwait(false)); }
         finally { resumeLane.Release(); }
     }
 
@@ -99,6 +111,7 @@ public sealed class CatalogReplicaHandlers(Guid library, Guid instance, ICatalog
                 page.AfterRevision != state.Cursor || (upper.HasValue && upper != page.UpperRevision))
                 return new Outcome<ReplicationState>.DependencyFailure("catalog-page-mismatch", true);
             upper = page.UpperRevision;
+            Interlocked.Exchange(ref latestObservedThrough, Math.Max(latestObservedThrough, page.UpperRevision));
             current = await store.ApplyCatalogPageAsync(page, token).ConfigureAwait(false);
             if (current is not Outcome<ReplicationState>.Success { Value: var applied })
                 return current;
@@ -132,6 +145,7 @@ public sealed class CatalogReplicaHandlers(Guid library, Guid instance, ICatalog
                 (capturedRevision.HasValue && (capturedRevision != page.UpperRevision || total != page.TotalCount)))
                 return new Outcome<ReplicationState>.DependencyFailure("catalog-snapshot-page-mismatch", true);
             capturedRevision = page.UpperRevision;
+            Interlocked.Exchange(ref latestObservedThrough, Math.Max(latestObservedThrough, page.UpperRevision));
             total = page.TotalCount;
             current = await store.ApplySnapshotPageAsync(page, expectedCursor, token).ConfigureAwait(false);
             if (current is not Outcome<ReplicationState>.Success { Value: var replaced })
@@ -155,10 +169,19 @@ public sealed class CatalogReplicaHandlers(Guid library, Guid instance, ICatalog
                 return Failure(ack);
             if (receipt.LibraryId != library || receipt.RecipientInstanceId != instance || receipt.ThroughRevision != state.Cursor)
                 return new Outcome<ReplicationState>.DependencyFailure("catalog-ack-mismatch", true);
-            acknowledgedThrough = state.Cursor;
+            Interlocked.Exchange(ref acknowledgedThrough, state.Cursor);
         }
         return new Outcome<ReplicationState>.Success(operation is { } id ? state with { RecoveryOperationId = id } : state);
     }
+
+    /// <summary>Combines known session-level delivery observations with the local replica's committed state.</summary>
+    /// <remarks>2026-11-27: Use only validated host responses for the SCR45 revision badges for FR-RECORDS-001#ac-notify.</remarks>
+    private Outcome<ReplicationState> Observe(Outcome<ReplicationState> result) => result is Outcome<ReplicationState>.Success { Value: var state }
+        ? new Outcome<ReplicationState>.Success(state with
+        {
+            LatestHostCursor = Interlocked.Read(ref latestObservedThrough) is >= 0 and var latest ? latest : null,
+            AcknowledgedCursor = Interlocked.Read(ref acknowledgedThrough) is > 0 and var ack ? ack : null
+        }) : result;
 
     private bool Authorized(Guid scope, Guid origin, RequestContext context) => scope == library && origin == instance &&
         library != Guid.Empty && instance != Guid.Empty && context.OriginInstanceId == instance;

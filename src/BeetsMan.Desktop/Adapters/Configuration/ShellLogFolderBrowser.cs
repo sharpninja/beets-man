@@ -27,7 +27,9 @@ internal sealed class ShellLogFolderBrowser(Func<ProcessStartInfo, bool>? launch
         return (launch ?? Start)(new ProcessStartInfo { FileName = absoluteDirectory, UseShellExecute = true });
     }, token);
 
-    private static bool Start(ProcessStartInfo request)
+    /// <summary>Hands a validated file or directory path to its operating system association.</summary>
+    /// <remarks>2026-11-26: Reuse the native handoff for FR-CONFIG-001#ac-repair and ac-logs.</remarks>
+    internal static bool Start(ProcessStartInfo request)
     {
         // A successful shell handoff can reuse an existing file manager without returning a process.
         using var process = Process.Start(request);

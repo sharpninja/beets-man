@@ -3,7 +3,6 @@ using System.Collections.Immutable;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Net.Security;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
@@ -29,6 +28,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Xunit;
 using DesktopSync = BeetsMan.Desktop.Application.MediaSync;
+using JsonSerializer = System.Text.Json.JsonSerializer;
 
 namespace BeetsMan.Host.IntegrationTests;
 
@@ -502,7 +502,7 @@ public sealed partial class PlaylistHttpsIntegrationTests : IDisposable
         string[] profiles;
         bool started;
         int unauthorized;
-        bool idle, followed, stoppedAtTerminal, cleared, cancelled, alerted;
+        bool idle, followed, stoppedAtTerminal, isolated, cancelled, alerted;
         await using (var host = Startable(settings))
         {
             await host.StartAsync(Token);
@@ -540,7 +540,13 @@ public sealed partial class PlaylistHttpsIntegrationTests : IDisposable
             stoppedAtTerminal = tracking.Reads == reads;
 
             await models.Sync.LoadCommand.ExecuteAsync(second.DeviceId);
-            cleared = models.Sync.Transfer is null;
+            // 2026-11-26: SCR50 retains the original peer's checkpoint for FR-FILESYNC-001#ac-safety.
+            isolated = models.Sync.SelectedPeerId == second.DeviceId && models.Sync.TransferForDevice(second.DeviceId) is null &&
+                models.Sync.TransferForDevice(first.DeviceId)?.TransferId == firstComplete.TransferId;
+            await models.Sync.LoadCommand.ExecuteAsync(first.DeviceId);
+            isolated &= models.Sync.SelectedPeerId == first.DeviceId && models.Sync.TransferForDevice(first.DeviceId) == firstComplete;
+            await models.Sync.LoadCommand.ExecuteAsync(second.DeviceId);
+            isolated &= models.Sync.SelectedPeerId == second.DeviceId && models.Sync.TransferForDevice(second.DeviceId) is null;
             tracking.HoldNextRead();
             secondReceipt = await PublishAsync(second, "Second", "poweramp", 3);
             await tracking.Entered.Task.WaitAsync(TimeSpan.FromSeconds(8), Token);
@@ -604,7 +610,7 @@ public sealed partial class PlaylistHttpsIntegrationTests : IDisposable
             !File.Exists(Path.Combine(exportA, secondFile)), !File.Exists(Path.Combine(exportB, firstFile)), [.. syncthing.Scanned.Order(StringComparer.Ordinal)],
             firstComplete.Phase == DesktopSync.TransferPhase.Complete && secondComplete.Phase == DesktopSync.TransferPhase.Complete &&
             firstComplete.ShareId != secondComplete.ShareId && firstComplete.BytesTransferred > 0 && secondComplete.BytesTransferred > 0,
-            unauthorized, storeReopened, overlapRejected, idle, followed, stoppedAtTerminal, cleared, cancelled, alerted));
+            unauthorized, storeReopened, overlapRejected, idle, followed, stoppedAtTerminal, isolated, cancelled, alerted));
 
         WebApplication Startable(LibraryHostOptions options)
         {
@@ -874,7 +880,11 @@ public sealed partial class PlaylistHttpsIntegrationTests : IDisposable
             firstPublish is Outcome<DesktopSync.DeviceExportSubmission>.DependencyFailure { Code: "export-publish-host-unreachable", Retryable: true },
             published.PublicationId, published.TransferId, published == replay, manifest.Revision));
         Assert.Equal("reviewed audio", await File.ReadAllTextAsync(Path.Combine(share, "Music", "Missing.flac"), Token));
+        // 2026-11-26: Compare the exact reported reference with published bytes for FR-FILESYNC-001#ac-playlist-drop.
         Assert.Equal("#EXTM3U\n../Music/Missing.flac\n", await File.ReadAllTextAsync(Path.Combine(share, "Playlists", "Ready.m3u8"), Token));
+        var reviewedPlaylist = Assert.Single(preview.Plan.Entries.OfType<DesktopSync.ExportEntry.Playlist>());
+        var reviewedTrack = Assert.Single(reviewedPlaylist.Tracks);
+        Assert.Equal("../Music/Missing.flac", reviewedTrack.PlaylistRelativePath);
 
         async Task<HttpResponseMessage> PostPreviewAsync(Guid target, PrepareDeviceExportRequest body, string? credential)
         {
@@ -890,12 +900,20 @@ public sealed partial class PlaylistHttpsIntegrationTests : IDisposable
 
     /// <summary>Reads durable receiver progress and retries one checkpoint through the desktop commands and actual HTTPS.</summary>
     /// <remarks>2026-11-24: Bind scoped inspection, lost retry receipt and verified progress for TEST-FILESYNC-001/002.</remarks>
-    [Fact]
-    public async Task DesktopInspectsAndRetriesTheSamePublishedTransferOverHttps()
+    /// <remarks>2026-11-26: Exercise persisted optional SCR55 diagnostics for FR-FILESYNC-001#ac-safety.</remarks>
+    internal async Task VerifyTransferRecoveryAgainstHttpsAsync()
     {
         var databasePath = Path.Combine(root, "host.db");
-        var receiver = new RegisteredAndroidExport(library, Guid.NewGuid(), 1, "android-progress", "receiver-progress", new("https://receiver.test/"), false);
+        var receiver = new RegisteredAndroidExport(library, Guid.NewGuid(), 1, "android-progress", "receiver-progress", new("https://receiver.test/"), false)
+            { ReceiverRoot = TransferDiagnosticTests.Folder };
         SeedHost(databasePath, [receiver]);
+        using (var fixture = new LiteDatabase(databasePath))
+        {
+            var instances = fixture.GetCollection<BsonDocument>("registered_instances");
+            var row = instances.FindById(receiver.DeviceId);
+            row["AndroidExport"].AsDocument["ReceiverRoot"] = receiver.ReceiverRoot;
+            instances.Update(row);
+        }
         using var store = LiteDbHostPlaylistStore.Open(databasePath, false);
         var caller = new AuthenticatedHostInstance(library, instance);
         var track = Guid.NewGuid();
@@ -917,7 +935,7 @@ public sealed partial class PlaylistHttpsIntegrationTests : IDisposable
         var publisher = new HostDeviceExportPublisher(store, store, new FileDeviceExportStepWriter(share, work, receiver, payloads));
         var published = HostValue(await publisher.ResumeAsync(library, caller, publication, Token));
         var transfer = published.TransferId!.Value;
-        var clock = new TransferClock(DateTimeOffset.UtcNow);
+        var clock = new TransferClock(TransferDiagnosticTests.Observation);
         var scan = new TransferSender();
         var dispatchScan = new DeviceExportScanDispatcher(store, scan, clock);
         Assert.True(HostValue(await dispatchScan.RunNextAsync(Token)));
@@ -939,6 +957,7 @@ public sealed partial class PlaylistHttpsIntegrationTests : IDisposable
             .Build(typeof(DesktopSync.GetMediaTransfer), typeof(DesktopSync.ResumeMediaTransfer));
         var context = new RequestContext(Guid.NewGuid(), instance);
         var failed = await InspectAsync();
+        TransferDiagnosticTests.Verify(await ReadDiagnosticAsync(), TransferDiagnosticTests.Folder, null, null, null);
         var stale = Assert.IsType<Outcome<DesktopSync.MediaTransferState>.Conflict>(await dispatcher.SendAsync(
             new DesktopSync.ResumeMediaTransfer(transfer, failed.Revision - 1), new(context, Guid.NewGuid()), Token));
         Assert.Equal(failed.Revision, stale.ActualRevision);
@@ -955,6 +974,7 @@ public sealed partial class PlaylistHttpsIntegrationTests : IDisposable
         var delivery = new DeviceExportReceiverDispatcher(store, verifier, clock);
         Assert.True(HostValue(await delivery.RunNextAsync(Token)));
         var partial = await InspectAsync();
+        TransferDiagnosticTests.Verify(await ReadDiagnosticAsync(), TransferDiagnosticTests.Folder, 1, 2, TransferDiagnosticTests.Observation);
 
         clock.Advance(TimeSpan.FromSeconds(11));
         verifier.FailOnce = true;
@@ -965,15 +985,21 @@ public sealed partial class PlaylistHttpsIntegrationTests : IDisposable
         await media.InspectTransferCommand.ExecuteAsync(transfer);
         Assert.True(media.RetryTransferCommand.CanExecute(null));
         var beforeViewRetry = Assert.IsType<DesktopSync.MediaTransferState>(media.Transfer);
+        TransferDiagnosticTests.Verify(await ReadDiagnosticAsync(), TransferDiagnosticTests.Folder, 1, 2, TransferDiagnosticTests.Observation);
+        TransferDiagnosticTests.Verify(JsonSerializer.SerializeToElement(beforeViewRetry, JsonSerializerOptions.Web),
+            TransferDiagnosticTests.Folder, 1, 2, TransferDiagnosticTests.Observation);
         transport.DropNextSuccess = true;
         await media.RetryTransferCommand.ExecuteAsync(null);
         Assert.Equal("export-transfer-retry-host-unreachable", media.Failure?.Code);
         await media.RetryTransferCommand.ExecuteAsync(null);
         var viewReplaySucceeded = media.Transfer?.Revision == beforeViewRetry.Revision + 1 && media.Failure is null;
+        TransferDiagnosticTests.Verify(JsonSerializer.SerializeToElement(media.Transfer, JsonSerializerOptions.Web),
+            TransferDiagnosticTests.Folder, 1, 2, TransferDiagnosticTests.Observation);
 
         verifier.AllArrived = true;
         Assert.True(HostValue(await delivery.RunNextAsync(Token)));
         var complete = await InspectAsync();
+        TransferDiagnosticTests.Verify(await ReadDiagnosticAsync(), TransferDiagnosticTests.Folder, 2, 2, clock.GetUtcNow());
         var replay = TransferValue(await dispatcher.SendAsync(retry, retryOperation, Token));
         Assert.Equal(complete, await InspectAsync());
         await media.InspectTransferCommand.ExecuteAsync(transfer);
@@ -991,6 +1017,14 @@ public sealed partial class PlaylistHttpsIntegrationTests : IDisposable
 
         Task<string> StoreAsync(string content) => payloads.StoreAsync([.. System.Text.Encoding.UTF8.GetBytes(content)], Token);
         async Task<DesktopSync.MediaTransferState> InspectAsync() => TransferValue(await dispatcher.QueryAsync(new DesktopSync.GetMediaTransfer(transfer), context, Token));
+        async Task<JsonElement> ReadDiagnosticAsync()
+        {
+            using var message = new HttpRequestMessage(HttpMethod.Get, DeviceExportTransferRoutes.ReadPath(library, transfer));
+            message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", secret);
+            using var response = await client.SendAsync(message, Token);
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadFromJsonAsync<JsonElement>(Token);
+        }
         static DesktopSync.MediaTransferState TransferValue(Outcome<DesktopSync.MediaTransferState> outcome) =>
             Assert.IsType<Outcome<DesktopSync.MediaTransferState>.Success>(outcome).Value;
         static T HostValue<T>(HostOutcome<T> outcome) => Assert.IsType<HostOutcome<T>.Success>(outcome).Value;
@@ -1034,39 +1068,12 @@ public sealed partial class PlaylistHttpsIntegrationTests : IDisposable
 
     /// <summary>Creates a caller-owned loopback certificate for the host HTTPS fixtures.</summary>
     /// <remarks>2026-11-26: Supply a Schannel-compatible key for TEST-BEETS-002 and TEST-RECORDS-002, preserving the exact certificate pin.</remarks>
-    private static X509Certificate2 CreateCertificate()
-    {
-        using var key = RSA.Create(2048);
-        var request = new CertificateRequest("CN=127.0.0.1", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
-        var names = new SubjectAlternativeNameBuilder();
-        names.AddIpAddress(IPAddress.Loopback);
-        request.CertificateExtensions.Add(names.Build());
-        var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddHours(1));
-        if (!OperatingSystem.IsWindows())
-            return certificate;
+    /// <remarks>2026-11-27: Reuse the same loopback certificate fixture in the host and desktop integration suites for TEST-RECORDS-002.</remarks>
+    private static X509Certificate2 CreateCertificate() => LoopbackHttpsFixture.CreateCertificate();
 
-        using (certificate)
-        {
-            var bundle = certificate.Export(X509ContentType.Pkcs12);
-            try
-            {
-                return X509CertificateLoader.LoadPkcs12(bundle, null, X509KeyStorageFlags.UserKeySet);
-            }
-            finally
-            {
-                CryptographicOperations.ZeroMemory(bundle);
-            }
-        }
-    }
-
-    private static HttpClientHandler CreateClientHandler(X509Certificate2 certificate) => new()
-    {
-        AllowAutoRedirect = false,
-        UseProxy = false,
-        ServerCertificateCustomValidationCallback = (_, remote, _, errors) =>
-            remote is not null && (errors & ~SslPolicyErrors.RemoteCertificateChainErrors) == SslPolicyErrors.None &&
-            CryptographicOperations.FixedTimeEquals(remote.GetCertHash(HashAlgorithmName.SHA256), certificate.GetCertHash(HashAlgorithmName.SHA256))
-    };
+    /// <summary>Creates a pinned client for the caller-owned test certificate.</summary>
+    /// <remarks>2026-11-27: Share the unchanged pin policy with the desktop integration suite for TEST-RECORDS-002.</remarks>
+    private static HttpClientHandler CreateClientHandler(X509Certificate2 certificate) => LoopbackHttpsFixture.CreateClientHandler(certificate);
 
     private async Task<HttpResponseMessage> PostAsync(HttpClient client, Guid target, PlaylistSaveRequest request, string? credential)
     {
@@ -1307,9 +1314,10 @@ public sealed partial class PlaylistHttpsIntegrationTests : IDisposable
             ImmutableArray<DeviceExportTransferItem> items, CancellationToken token)
         {
             if (!FailOnce)
-                return Task.FromResult<HostOutcome<DeviceExportReceiverProgress>>(new HostOutcome<DeviceExportReceiverProgress>.Success(new(AllArrived ? 9 : 4, 9, AllArrived)));
+                return Task.FromResult<HostOutcome<DeviceExportReceiverProgress>>(new HostOutcome<DeviceExportReceiverProgress>.Success(
+                    new(AllArrived ? 9 : 4, 9, AllArrived) { FilesVerified = AllArrived ? 2 : 1, TotalFiles = 2 }));
             FailOnce = false;
-            return Task.FromResult<HostOutcome<DeviceExportReceiverProgress>>(new HostOutcome<DeviceExportReceiverProgress>.Unavailable("export-receiver-unavailable"));
+            return Task.FromResult<HostOutcome<DeviceExportReceiverProgress>>(new HostOutcome<DeviceExportReceiverProgress>.Unavailable("export-receiver-folder-unavailable"));
         }
     }
 

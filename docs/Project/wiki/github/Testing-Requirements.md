@@ -116,6 +116,11 @@ For FR-LIBRARY-002#ac-batch-local, FR-LIBRARY-002#ac-batch-review, FR-LIBRARY-00
 For FR-LIBRARY-002#ac-batch-local, FR-LIBRARY-002#ac-batch-review, FR-LIBRARY-002#ac-batch-commit and FR-LIBRARY-002#ac-batch-revert, exercise real desktop and host stores, scratch media, beets and registered peer replicas. Verify private files and records across restart, exact mixed-batch approval, commit and peer delivery, uncertain commit recovery and full revert. At the screen phase verify the toggle, complete change list and revision-bound approval dialog using the actual desktop. Include FR-LIBRARY-002#ac-batch-toggle-off by proving the dirty batch survives cancellation and exits only after commit or revert.
 
 
+### TEST-LIBRARY-005
+
+GridFitAndWrap_MatchesContract: prove divider double-click is distinct from sort/row playback and narrow cells wrap. MusicGroups_MatchContract: prove all four grouping keys, no grouping, missing metadata, duplicate occurrences, filtered pagination and unchanged playback order. TrackRating_MatchesContract: prove set, clear, persistence, correct identity, stale and failed replies, and no favorite or audio mutation. TrackRatingBatch_MatchesContract: prove staging, review, reboot, revert, approved commit and peer visibility, plus standalone behavior. Prove the same assertions against independent correct and deliberately incorrect fakes before binding to production.
+
+
 
 ## TEST-PLAYER
 
@@ -185,7 +190,20 @@ SETTINGSAcceptanceTests.Availability_MatchesContract (FR-SETTINGS-001#ac-availab
 SETTINGSAcceptanceTests.Shortcuts_MatchesContract (FR-SETTINGS-001#ac-shortcuts): Contextual key mappings identify conflicts. Opt-in system playback shortcuts report OS denial and leave in-app mappings usable.
 Run with an independent correct fake and reject a deliberate incorrect outcome for each case. Bind the same cases and assertions to production.
 
+**Acceptance Criteria:**
+- [ ] WhitespacePreference_MatchesContract proves the three values, Normal fallback for absent and invalid stored values, idempotent application, persistence after reopening, stale or failed write recovery, local reset, and no shared publication in connected and standalone composition.
 
 ### TEST-SETTINGS-002
 
 Propagate defaults between running desktops and exercise OS-level hotkey registrations and conflicts.
+
+**Acceptance Criteria:**
+- [ ] WhitespaceLayout_MatchesContract proves the Appearance choices, promotion after Apply, failure and Reset outcomes, ordered spacing on open and newly opened desktop surfaces, restart startup spacing, theme independence, Normal parity, and representative wrapped-grid, font-relative minimum and hit-target behavior in narrow and normal layouts.
+- [ ] FluentSettingsLayout_MatchesContract verifies category navigation, order, action availability, keyboard focus and unclipped card controls at narrow and wide sizes on Windows and Linux. Verify both themes, existing draft, Apply and reset workflows, and standalone and connected Settings. Run discriminating mock cases before implementation and bind the same observations to the real Settings workspace.
+
+
+## TEST-STARTUP
+
+### TEST-STARTUP-001
+
+Verify the repository action, setup contrast, catalog discovery, restart, and read-only audio behavior.

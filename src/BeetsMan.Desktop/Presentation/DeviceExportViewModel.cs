@@ -17,6 +17,7 @@ public sealed partial class DeviceExportViewModel(PresentationServices services,
     [ObservableProperty] private DeviceExportPreview? previewResult;
     [ObservableProperty] private OwnedRemovalProposal? removalProposal;
     [ObservableProperty] private ExportPublicationReceipt? publication;
+    [ObservableProperty] private bool isLayoutEditorOpen;
 
     protected override Guid WriteOwner => syncList.Target.DeviceId;
 
@@ -37,6 +38,37 @@ public sealed partial class DeviceExportViewModel(PresentationServices services,
 
     [RelayCommand(CanExecute = nameof(CanSelectLayout))]
     private Task SelectLayoutAsync(CancellationToken token) => RefreshLayoutAsync(token);
+
+    /// <summary>Opens the layout chooser and refreshes the selected device's eligible profiles.</summary>
+    /// <remarks>2026-11-26: Bind SCR50.C01 to the existing layout read for FR-FILESYNC-001#ac-layouts.</remarks>
+    [RelayCommand]
+    private Task OpenLayoutEditorAsync(CancellationToken token)
+    {
+        if (!CanWrite || !CanSelectLayout())
+            return Task.CompletedTask;
+        IsLayoutEditorOpen = true;
+        return RefreshLayoutAsync(token);
+    }
+
+    /// <summary>Closes the tentative layout choice and leaves the staged list and assigned player intact.</summary>
+    /// <remarks>2026-11-26: Bind SCR52.C02 for FR-FILESYNC-001#ac-layouts and ac-safety.</remarks>
+    [RelayCommand]
+    private void CancelLayoutEditor()
+    {
+        if (!CanWrite)
+            return;
+        OpenLayoutEditorCommand.Cancel();
+        IsLayoutEditorOpen = false;
+        ClearFailure();
+    }
+
+    /// <summary>Prepares a selected layout against the current staged plan without assigning it.</summary>
+    /// <remarks>2026-11-26: Bind SCR52.C01 and advance only on the reviewed result for FR-FILESYNC-001#ac-layouts.</remarks>
+    [RelayCommand]
+    private Task PreviewLayoutAsync(DeviceProfile? profile, CancellationToken token) =>
+        IsLayoutEditorOpen && profile is not null && CanSelectStagingProfile(profile) &&
+        syncList.Plan is { PlanId: not null, PlanRevision: > 0, Entries.IsDefaultOrEmpty: false }
+            ? PrepareAsync(new(profile), token, closeLayoutEditor: true) : Task.CompletedTask;
 
     /// <summary>Loads the layout and confirms any plan query required by its active staging profile.</summary>
     /// <remarks>2026-11-26: Keep incomplete loads retryable for FR-FILESYNC-001#ac-arrival.</remarks>
@@ -76,6 +108,7 @@ public sealed partial class DeviceExportViewModel(PresentationServices services,
     {
         if (target == syncList.Target)
             return;
+        IsLayoutEditorOpen = false;
         syncList.SelectTarget(target);
         Activate(Scope.OwnerId);
         CancelPreview();
@@ -120,7 +153,9 @@ public sealed partial class DeviceExportViewModel(PresentationServices services,
     partial void OnPreviewResultChanged(DeviceExportPreview? value) => OnWriteAvailabilityChanged();
     partial void OnRemovalProposalChanged(OwnedRemovalProposal? value) => ConfirmOwnedRemovalCommand.NotifyCanExecuteChanged();
 
-    private Task PrepareAsync(LayoutPreviewInput input, CancellationToken token)
+    /// <summary>Applies the host's reviewed revision while keeping the staged profile assigned until publication.</summary>
+    /// <remarks>2026-11-26: Move from SCR52 to the returned SCR53 and show the system pointer while blocked for FR-DISPATCH-001#ac-wait-pointer.</remarks>
+    private Task PrepareAsync(LayoutPreviewInput input, CancellationToken token, bool closeLayoutEditor = false)
     {
         var plan = syncList.Plan;
         var device = syncList.Target.DeviceId;
@@ -131,9 +166,12 @@ public sealed partial class DeviceExportViewModel(PresentationServices services,
             PreviewResult = result;
             RemovalProposal = null;
             Publication = null;
+            if (closeLayoutEditor)
+                IsLayoutEditorOpen = false;
         }, token, result => result.Plan.DeviceId == device && syncList.Target.DeviceId == device &&
             result.Plan.ProfileId == input.Profile.ProfileId && result.Plan.ProfileRevision == input.Profile.Revision &&
-            (plan?.PlanId is null || result.Plan.PlanId == plan.PlanId && result.Plan.PlanRevision >= plan.PlanRevision));
+            (plan?.PlanId is null || result.Plan.PlanId == plan.PlanId && result.Plan.PlanRevision >= plan.PlanRevision),
+            blocksInteraction: true);
     }
 
     private bool CanPublish() => CanWrite && RemovalProposal is null && IsCurrentPreview();
@@ -169,6 +207,6 @@ public sealed partial class DeviceExportViewModel(PresentationServices services,
                 DeviceExportSubmission.ConfirmationRequired needed => needed.Proposal.PlanId == id && needed.Proposal.PlanRevision == revision,
                 DeviceExportSubmission.Published published => published.Receipt.PlanId == id && published.Receipt.PlanRevision >= revision,
                 _ => false
-            })
+            }, blocksInteraction: true)
             : Task.CompletedTask;
 }

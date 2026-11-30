@@ -8,7 +8,16 @@ public interface ICommand<TResult>;
 public interface IQuery<TResult>;
 
 /// <summary>Identifies one dispatch attempt and its optional registered origin.</summary>
-public readonly record struct RequestContext(Guid CorrelationId, Guid? OriginInstanceId);
+public readonly record struct RequestContext(Guid CorrelationId, Guid? OriginInstanceId)
+{
+    /// <summary>Gets the selected direct library binding for the current library command or query.</summary>
+    /// <remarks>2026-11-30: Route ordinary CQRS into the explicit shared scope for FR-PEERSYNC-001#ac-committed-records.</remarks>
+    public DirectPeerCatalogTarget? DirectCatalog { get; init; }
+}
+
+/// <summary>Identifies the approved agreement and exact activated catalog selected on this desktop.</summary>
+/// <remarks>2026-11-30: Keep shared and private command scopes distinct for TR-PEERSYNC-ARCH-001#ac-scoped-effects.</remarks>
+public readonly record struct DirectPeerCatalogTarget(Guid AgreementId, Guid LocalCatalogId);
 
 /// <summary>Identifies a mutation and its stable replay identity.</summary>
 public readonly record struct CommandContext(RequestContext Request, Guid OperationId);

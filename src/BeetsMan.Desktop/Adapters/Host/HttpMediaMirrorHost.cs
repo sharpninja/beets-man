@@ -21,6 +21,28 @@ public sealed partial class HttpDevicePlaylistExportHost
     }
 
     /// <inheritdoc />
+    /// <remarks>2026-11-26: Verify the SCR51 native ID and share kind before projecting FR-FILESYNC-001#ac-mirror and ac-layouts review fields.</remarks>
+    public Task<Outcome<MediaPairingCandidate>> ReadPairingCandidateAsync(GetMediaPairingCandidate query, RequestContext context, CancellationToken token)
+    {
+        if (context.OriginInstanceId is not { } origin || origin == Guid.Empty)
+            return Task.FromResult(Invalid<MediaPairingCandidate>("media-pairing-origin-required"));
+        if (string.IsNullOrWhiteSpace(query.SyncthingDeviceId) || !Enum.IsDefined(query.Kind))
+            return Task.FromResult(Invalid<MediaPairingCandidate>("invalid-media-pairing-candidate"));
+
+        var kind = query.Kind == MediaPeerKind.PcMirror ? Wire.MediaPeerType.PcMirror : Wire.MediaPeerType.Android;
+        var deviceId = query.SyncthingDeviceId.Trim();
+        var route = RegisteredHostEndpoint.Resolve(host, libraryId, Wire.MediaMirrorRoutes.PairCandidatePath);
+        var body = new Wire.MediaPairingCandidateRequest(deviceId, kind);
+        return RegisteredHostEndpoint.SendAsync<Wire.MediaPairingCandidateResponse, MediaPairingCandidate>(client, credentials, libraryId,
+            new(HttpMethod.Post, route) { Content = JsonContent.Create(body) }, origin, "media-pairing-candidate", "media-pairing-candidate-mismatch",
+            response => response.PeerId != Guid.Empty && response.SyncthingDeviceId == deviceId && response.Kind == kind && response.Revision >= 0 &&
+                !string.IsNullOrWhiteSpace(response.Name) && !string.IsNullOrWhiteSpace(response.DestinationRoot) &&
+                (kind == Wire.MediaPeerType.PcMirror ? response.ProfileId is null : !string.IsNullOrWhiteSpace(response.ProfileId))
+                ? new(response.PeerId, response.Name, deviceId, new(query.Kind, response.DestinationRoot, response.ProfileId), response.Revision) : null,
+            token, "pairing-peer-unavailable");
+    }
+
+    /// <inheritdoc />
     public Task<Outcome<MediaSyncState>> PairMediaPeerAsync(PairMediaPeer command, CommandContext context, CancellationToken token)
     {
         if (context.Request.OriginInstanceId is not { } origin || origin == Guid.Empty || context.OperationId == Guid.Empty)
@@ -31,7 +53,7 @@ public sealed partial class HttpDevicePlaylistExportHost
         var kind = selection.Kind == MediaPeerKind.PcMirror ? Wire.MediaPeerType.PcMirror : Wire.MediaPeerType.Android;
         var route = RegisteredHostEndpoint.Resolve(host, libraryId, Wire.MediaMirrorRoutes.PairPath);
         var body = new Wire.MediaPairingRequest(origin, context.OperationId, command.PeerId, kind, selection.LocalRoot,
-            selection.ProfileId, command.ExpectedRevision);
+            selection.ProfileId, command.ExpectedRevision) { ExpectedSyncthingDeviceId = command.ExpectedSyncthingDeviceId };
         return SendAsync<Wire.MediaPairingResponse, MediaSyncState>(new(HttpMethod.Post, route) { Content = JsonContent.Create(body) },
             origin, "media-pairing", "media-pairing-receipt-mismatch", response =>
                 response.OperationId == body.OperationId && response.PeerId == body.PeerId &&
@@ -69,6 +91,8 @@ public sealed partial class HttpDevicePlaylistExportHost
             }, token);
     }
 
+    /// <summary>Projects authorized peer status and accepts only a display-sized Android ID prefix.</summary>
+    /// <remarks>2026-11-26: Leave absent or malformed display metadata blank for FR-FILESYNC-001#ac-layouts.</remarks>
     private static MediaSyncState? MapMedia(Wire.MediaSyncSnapshot state)
     {
         if (state.Revision < 0 || state.Peers.IsDefault || state.Shares.IsDefault ||
@@ -84,7 +108,11 @@ public sealed partial class HttpDevicePlaylistExportHost
             return null;
         return new(state.Revision, [.. state.Peers.Select(peer => new MediaPeer(peer.PeerId, peer.Name,
                 peer.Kind == Wire.MediaPeerType.PcMirror ? MediaPeerKind.PcMirror : MediaPeerKind.Android, peer.Connected, peer.ConnectionGeneration)
-                { ConnectionKnown = peer.ConnectionKnown })],
+                {
+                    ConnectionKnown = peer.ConnectionKnown,
+                    SyncthingDeviceIdPrefix = peer.Kind == Wire.MediaPeerType.Android && peer.SyncthingDeviceIdPrefix is { Length: 7 } prefix &&
+                        prefix.All(character => character is (>= 'A' and <= 'Z') or (>= '2' and <= '7')) ? prefix : null
+                })],
             [.. state.Shares.Select(share => new MediaShare(share.ShareId, share.PeerId, share.Paused, share.Revision)
             {
                 Progress = share.Phase == Wire.MediaSharePhase.Unknown ? null : new((MediaSharePhase)share.Phase, share.FilesReceived,

@@ -138,10 +138,17 @@ public sealed partial class LiteDbHostPlaylistStore
 
     /// <summary>Reads a checkpoint under its original scope and applies a compatible paired receiver root.</summary>
     /// <remarks>2026-11-24: Recheck older transfer destinations for FR-FILESYNC-001#ac-safety.</remarks>
+    /// <remarks>2026-11-26: Leave missing legacy progress fields unknown for FR-FILESYNC-001#ac-safety.</remarks>
     private DeviceExportScanCheckpoint ReadScan(BsonDocument row) => new(row["_id"].AsGuid, row["PlanId"].AsGuid, row["PlanRevision"].AsInt64,
         row["ManifestRevision"].AsInt64, row["Revision"].AsInt64, ReadStoredExportTarget(row["Destination"]),
         Enum.Parse<DeviceExportScanState>(row["State"].AsString), row["Attempts"].AsInt32, Text(row, "FailureCode"),
-        row["BytesVerified"].IsInt64 ? row["BytesVerified"].AsInt64 : 0, row["TotalBytes"].IsInt64 ? row["TotalBytes"].AsInt64 : null);
+        row["BytesVerified"].IsInt64 ? row["BytesVerified"].AsInt64 : 0, row["TotalBytes"].IsInt64 ? row["TotalBytes"].AsInt64 : null)
+    {
+        FilesVerified = row["FilesVerified"].IsInt32 ? row["FilesVerified"].AsInt32 : null,
+        TotalFiles = row["TotalFiles"].IsInt32 ? row["TotalFiles"].AsInt32 : null,
+        LastVerifiedAt = row["LastVerifiedUtcTicks"].IsInt64 && row["LastVerifiedUtcTicks"].AsInt64 is var ticks &&
+            ticks >= 0 && ticks <= DateTime.MaxValue.Ticks ? new DateTimeOffset(ticks, TimeSpan.Zero) : null
+    };
 
     private static void EnsureExportScanIndexes(ILiteDatabase database)
     {

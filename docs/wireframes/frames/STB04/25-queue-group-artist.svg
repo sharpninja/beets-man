@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="690" viewBox="0 0 1120 690" role="img" aria-labelledby="title" data-screen-id="SCR13" data-state-id="SCR13.STB04-25" data-storyboard-id="STB04" data-step-id="STB04-25">
+  <title id="title">Queue: Queue displays Artist headings. Both Harbor Lights occurrences retain their original positions. Drag reordering is unavailable while grouped.</title>
+  <g font-family="Liberation Sans,sans-serif">
+    <use href="../../shared/music-groups.svg#queue" />
+    <use href="../../shared/music-groups.svg#queue-actions" />
+    <g transform="translate(0 277)" role="rowgroup" aria-label="Juniper Static"><use href="../../shared/music-groups.svg#queue-group" /><text x="64" y="18" fill="#235943" font-size="13" font-weight="700">Juniper Static</text></g>
+    <g transform="translate(0 304)" role="row" data-queue-position="1">
+      <use href="../../shared/music-groups.svg#queue-row" />
+      <g fill="#202724" font-size="13">
+        <text x="48" y="23" role="cell">1</text><text x="121" y="23" role="cell">Low Current</text>
+        <text x="439" y="23" role="cell">Juniper Static</text><text x="702" y="23" role="cell">Low Current</text><text x="980" y="23" role="cell">3:43</text>
+      </g>
+    </g>
+    <g transform="translate(0 341)" role="rowgroup" aria-label="Lena Vale"><use href="../../shared/music-groups.svg#queue-group" /><text x="64" y="18" fill="#235943" font-size="13" font-weight="700">Lena Vale</text></g>
+    <g transform="translate(0 368)" role="row" data-queue-position="3">
+      <use href="../../shared/music-groups.svg#queue-row" />
+      <g fill="#202724" font-size="13">
+        <text x="48" y="23" role="cell">3</text><text x="121" y="23" role="cell">Harbor Lights</text>
+        <text x="439" y="23" role="cell">Lena Vale</text><text x="702" y="23" role="cell">Northern Lines</text><text x="980" y="23" role="cell">4:26</text>
+      </g>
+    </g>
+    <g transform="translate(0 405)" role="row" data-queue-position="4">
+      <use href="../../shared/music-groups.svg#queue-row" />
+      <g fill="#202724" font-size="13">
+        <text x="48" y="23" role="cell">4</text><text x="121" y="23" role="cell">Harbor Lights</text>
+        <text x="439" y="23" role="cell">Lena Vale</text><text x="702" y="23" role="cell">Northern Lines</text><text x="980" y="23" role="cell">4:26</text>
+      </g>
+    </g>
+    <g transform="translate(0 442)" role="rowgroup" aria-label="The Switchyards"><use href="../../shared/music-groups.svg#queue-group" /><text x="64" y="18" fill="#235943" font-size="13" font-weight="700">The Switchyards</text></g>
+    <g transform="translate(0 469)" role="row" data-queue-position="2">
+      <use href="../../shared/music-groups.svg#queue-row" />
+      <g fill="#202724" font-size="13">
+        <text x="48" y="23" role="cell">2</text><text x="121" y="23" role="cell">Branch Signal</text>
+        <text x="439" y="23" role="cell">The Switchyards</text><text x="702" y="23" role="cell">Quiet Stations</text><text x="980" y="23" role="cell">4:02</text>
+      </g>
+    </g>
+    <g transform="translate(36 199)" data-control-id="Queue.GroupBy" role="combobox" aria-label="Group by" aria-expanded="false">
+      <use href="../../shared/music-groups.svg#picker" />
+      <text x="76" y="22" fill="#202724" font-size="13">Artist</text>
+    </g>
+  </g>
+</svg>

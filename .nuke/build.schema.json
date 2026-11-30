@@ -26,7 +26,12 @@
       "enum": [
         "Compile",
         "CompileWindows",
+        "CompileWindowsDesktop",
+        "DeployOmarchy",
         "MigrationIntegrationTests",
+        "PublishAppImage",
+        "PublishLinux",
+        "PublishWindows",
         "Test",
         "TestGroups"
       ]
@@ -102,6 +107,14 @@
   "allOf": [
     {
       "properties": {
+        "appimage-tool": {
+          "type": "string",
+          "description": "Path to the appimagetool executable"
+        },
+        "linux-artifacts": {
+          "type": "string",
+          "description": "Directory for a staged Linux publish"
+        },
         "test-binaries": {
           "type": "string",
           "description": "Directory containing each prebuilt test project output"
@@ -120,6 +133,10 @@
         "windows-artifacts": {
           "type": "string",
           "description": "Artifact directory for the Windows x64 build"
+        },
+        "windows-publish": {
+          "type": "string",
+          "description": "Directory for a staged Windows publish"
         }
       }
     },

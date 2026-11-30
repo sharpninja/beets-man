@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="690" viewBox="0 0 1120 690" role="img" aria-labelledby="title" data-screen-id="SCR12" data-state-id="SCR12.STB15-7" data-storyboard-id="STB15" data-step-id="STB15-7">
+  <title id="title">Now Playing · Studio CLI exited after Play and can be tried again</title>
+  <g font-family="Liberation Sans,sans-serif">
+    <use href="../../shared/cli-now-playing.svg#stopped" />
+    <text x="437" y="316" font-size="14" fill="#101010">cli-process-exited</text>
+  </g>
+</svg>

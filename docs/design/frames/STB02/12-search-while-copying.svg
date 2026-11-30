@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="690" viewBox="0 0 1120 690" role="img" aria-labelledby="title" data-screen-id="SCR09" data-state-id="SCR09.STB02-12" data-storyboard-id="STB02" data-step-id="STB02-12">
+  <title id="title">Search · Harbor Demo appears while the last import copy is pending</title>
+  <g font-family="Liberation Sans,sans-serif">
+    <g>
+      <g>
+        <rect width="1120" height="690" fill="#ffffff" />
+        <path d="M160 0v638M0 638h1120" fill="none" stroke="#d4dbd5" />
+        <g fill="#e9eeea">
+          <rect x="14" y="18" width="132" height="30" rx="4" />
+          <rect x="14" y="52" width="132" height="30" rx="4" />
+          <rect x="14" y="86" width="132" height="30" rx="4" />
+          <rect x="14" y="120" width="132" height="30" rx="4" />
+          <rect x="14" y="154" width="132" height="30" rx="4" />
+          <rect x="14" y="188" width="132" height="30" rx="4" />
+        </g>
+        <g fill="#202724" font-size="14">
+          <text x="22" y="38">Overview</text>
+          <text x="22" y="72">Artists</text>
+          <text x="22" y="106">Albums</text>
+          <text x="22" y="140">Tracks</text>
+          <text x="22" y="174">Search</text>
+          <text x="22" y="208">Playlists</text>
+        </g>
+        <text x="16" y="673" fill="#202724" font-size="14" font-weight="700">No track selected</text>
+        <g color="#747f79" opacity=".65" aria-hidden="true">
+          <rect x="406" y="652" width="48" height="28" rx="4" fill="#e9eeea" />
+          <rect x="460" y="652" width="48" height="28" rx="4" fill="#e9eeea" />
+          <rect x="514" y="652" width="48" height="28" rx="4" fill="#e9eeea" />
+          <g transform="translate(418 654)">
+            <path d="m19 4-11 8 11 8zM5 4v16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+          <g transform="translate(472 654)">
+            <path d="m7 4 12 8-12 8z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+          <g transform="translate(526 654)">
+            <path d="m5 4 11 8-11 8zM19 4v16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+        </g>
+        <text x="580" y="671" fill="#4c5953" font-size="13">0:00</text>
+        <path d="M628 666h425" stroke="#c9cecb" stroke-width="2" />
+        <circle cx="628" cy="666" r="9" fill="#c9cecb" />
+        <text x="1070" y="671" fill="#4c5953" font-size="13">--:--</text>
+      </g>
+      <rect x="14" y="154" width="132" height="30" rx="4" fill="#e0ede4" />
+      <text x="22" y="174" fill="#235943" font-size="14">Search</text>
+      <rect x="14" y="222" width="132" height="30" rx="4" fill="#e9eeea" />
+      <text x="22" y="242" fill="#202724" font-size="14">Queue</text>
+      <g transform="translate(0 34)">
+        <g>
+          <rect x="14" y="224" width="32" height="28" rx="4" fill="#e9eeea" />
+          <g color="#202724" transform="translate(19 227)" role="button" aria-label="Import" data-control-id="Library.Import">
+            <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+          <g role="button" aria-label="Library jobs" data-control-id="Library.OpenJobs">
+            <rect x="14" y="254" width="32" height="28" rx="4" fill="#e0ede4" />
+            <g color="#235943" transform="translate(21 259) scale(.8)">
+              <path d="M4 6h16M4 12h16M4 18h16M8 6v12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+            </g>
+          </g>
+          <rect x="14" y="286" width="132" height="30" rx="4" fill="#e9eeea" />
+          <text x="22" y="306" fill="#202724" font-size="14">Now Playing</text>
+          <text x="14" y="335" fill="#202724" font-size="14" font-weight="700">Saved playlists</text>
+        </g>
+      </g>
+      <text x="180" y="44" fill="#202724" font-size="27" font-weight="700">Search</text>
+      <text x="180" y="68" fill="#202724" font-size="14">Music library</text>
+      <rect x="180" y="85" width="160" height="31" rx="4" fill="#ffffff" stroke="#82968b" />
+      <text x="192" y="106" fill="#202724" font-size="14" data-control-id="Library.SearchText">harbor</text>
+      <g role="button" aria-label="Submit search" data-control-id="Library.SubmitSearch">
+        <rect x="349" y="87" width="32" height="27" rx="4" fill="#e9eeea" />
+        <g color="#202724" transform="translate(355 90) scale(.8)">
+          <path d="M10 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12zm5 11 5 5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+        </g>
+      </g>
+      <g aria-hidden="true" color="#78817c">
+        <rect x="390" y="87" width="32" height="27" rx="4" fill="#e9eeea" />
+        <g transform="translate(397 90) scale(.8)">
+          <path d="m7 4 12 8-12 8z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+        </g>
+        <rect x="431" y="87" width="32" height="27" rx="4" fill="#e9eeea" />
+        <g transform="translate(437 90) scale(.8)">
+          <path d="M4 6h16M4 11h16M4 16h8m5-2v8m-4-4h8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+        </g>
+      </g>
+      <g role="table" aria-label="Search results">
+        <path d="M180 161h642m-642 34h642m-592-65v65m124-65v65m86-65v65m78-65v65m147-65v65m79-65v65" fill="none" stroke="#d4dbd5" />
+        <g role="row" fill="#4c5953" font-size="12">
+          <text x="191" y="149" role="columnheader">#</text>
+          <text x="242" y="149" role="columnheader">Title</text>
+          <text x="365" y="149" role="columnheader">Length</text>
+          <text x="452" y="149" role="columnheader">Rating</text>
+          <text x="529" y="149" role="columnheader">Contributing artist</text>
+          <text x="676" y="149" role="columnheader">Album</text>
+          <text x="755" y="149" role="columnheader">Genre</text>
+        </g>
+        <g role="row" fill="#202724" font-size="14">
+          <text x="242" y="182" role="cell">Harbor Demo</text>
+          <text x="451" y="182" role="cell" aria-label="Unrated">☆☆☆☆☆</text>
+        </g>
+      </g>
+      <path d="M840 0v638M856 150h244" fill="none" stroke="#d4dbd5" />
+      <rect x="856" y="11" width="61" height="29" rx="4" fill="#e0ede4" />
+      <rect x="927" y="11" width="62" height="29" rx="4" fill="#e9eeea" />
+      <text x="865" y="31" fill="#235943" font-size="14" font-weight="700">Queue</text>
+      <text x="934" y="31" fill="#202724" font-size="14">Playlist</text>
+      <text x="856" y="77" fill="#202724" font-size="22" font-weight="700">Queue</text>
+      <text x="856" y="99" fill="#202724" font-size="14">0 tracks</text>
+      <text x="868" y="139" fill="#4c5953" font-size="12">Move</text>
+      <text x="923" y="139" fill="#4c5953" font-size="12">Track</text>
+    </g>
+  </g>
+</svg>

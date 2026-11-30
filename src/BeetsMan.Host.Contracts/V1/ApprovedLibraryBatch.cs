@@ -6,6 +6,7 @@ namespace BeetsMan.Host.Contracts.V1;
 /// <summary>Represents the reviewed effects the desktop may send only after explicit approval.</summary>
 /// <remarks>2026-11-24: Preserve batch intent for FR-LIBRARY-002#ac-batch-review and ac-batch-commit.</remarks>
 [JsonDerivedType(typeof(ApprovedBatchChange.TrackTags), "track-tags")]
+[JsonDerivedType(typeof(ApprovedBatchChange.TrackRating), "track-rating")]
 [JsonDerivedType(typeof(ApprovedBatchChange.Import), "import")]
 [JsonDerivedType(typeof(ApprovedBatchChange.Maintenance), "maintenance")]
 [JsonDerivedType(typeof(ApprovedBatchChange.Playlist), "playlist")]
@@ -16,6 +17,11 @@ public abstract record ApprovedBatchChange
     /// <summary>Preserves the exact before values and reviewed patch at the selected track revision.</summary>
     public sealed record TrackTags(Guid TrackId, long ExpectedRevision, ImmutableSortedDictionary<string, string> Before,
         ImmutableSortedDictionary<string, string?> Changes) : ApprovedBatchChange;
+
+    /// <summary>Preserves the before and after ratings in the exact approved order.</summary>
+    /// <remarks>2026-11-27: Publish rated tracks through the existing batch revision for FR-LIBRARY-003#ac-rating-batch.</remarks>
+    public sealed record TrackRating(Guid TrackId, long ExpectedRevision, [property: JsonRequired] int? Before,
+        [property: JsonRequired] int? Rating) : ApprovedBatchChange;
 
     /// <summary>Describes the ordered private copies without disclosing original paths.</summary>
     public sealed record Import(ImmutableArray<ApprovedBatchImportFile> Files) : ApprovedBatchChange;

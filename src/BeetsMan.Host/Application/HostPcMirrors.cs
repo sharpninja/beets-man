@@ -44,6 +44,8 @@ internal sealed record MediaMirrorDirectory(long Revision, ImmutableDictionary<G
     public StoredPcMirror? Find(PcMirrorBinding mirror) =>
         Observations.GetValueOrDefault(mirror.ShareId) is { } known && known.Scope == mirror.Scope ? known : null;
 
+    /// <summary>Returns the authorized directory with a short display identity for each Android receiver.</summary>
+    /// <remarks>2026-11-26: Retain the full registered ID on the host for FR-FILESYNC-001#ac-layouts while supplying SCR50.</remarks>
     public MediaSyncSnapshot Project(AndroidArrivalHub arrivals)
     {
         var peers = ImmutableArray.CreateBuilder<MediaPeerSnapshot>();
@@ -71,11 +73,20 @@ internal sealed record MediaMirrorDirectory(long Revision, ImmutableDictionary<G
         foreach (var (target, name, folder) in Android)
         {
             var status = observed.GetValueOrDefault(target.DeviceId);
-            peers.Add(new(target.DeviceId, name, MediaPeerType.Android, status?.Connected == true, status is not null, 0));
+            peers.Add(new(target.DeviceId, name, MediaPeerType.Android, status?.Connected == true, status is not null, 0)
+                { SyncthingDeviceIdPrefix = ShortDeviceId(target.SyncthingDeviceId) });
             shares.Add(new(target.MediaShareId, target.DeviceId, folder.Phase == MediaSharePhase.Paused, 0, folder.Phase,
                 FailureCode: folder.FailureCode));
         }
         return new(Revision, peers.ToImmutable(), shares.ToImmutable());
+    }
+
+    /// <summary>Derives the display prefix from a registration in a recognized Syncthing ID format.</summary>
+    private static string? ShortDeviceId(string id)
+    {
+        var normalized = id.Replace("-", string.Empty, StringComparison.Ordinal).Replace(" ", string.Empty, StringComparison.Ordinal).ToUpperInvariant();
+        return normalized.Length is (52 or 56) && normalized.All(character => character is (>= 'A' and <= 'Z') or (>= '2' and <= '7'))
+            ? normalized[..7] : null;
     }
 }
 
@@ -95,6 +106,10 @@ internal interface IPcMirrorStore
         MediaMirrorControlRequest request, string fingerprint, CancellationToken token);
     Task<HostOutcome<MediaMirrorControlResponse>> CompleteAsync(Guid libraryId, AuthenticatedHostInstance caller, PcMirrorBinding mirror,
         MediaMirrorControlRequest request, string fingerprint, PcMirrorNativeState observation, CancellationToken token);
+    /// <summary>Finds the exact registered identity and its approved destination without offering a share.</summary>
+    /// <remarks>2026-11-26: Provide the SCR51 review for FR-FILESYNC-001#ac-mirror and ac-layouts.</remarks>
+    Task<HostOutcome<MediaPairingCandidateResponse>> ReadPairingCandidateAsync(Guid libraryId, AuthenticatedHostInstance caller,
+        MediaPairingCandidateRequest request, CancellationToken token);
     /// <summary>Resolves and fences the approved pairing before any native write.</summary>
     Task<HostOutcome<MediaPairingPreparation>> ReservePairingAsync(Guid libraryId, AuthenticatedHostInstance caller,
         MediaPairingRequest request, CancellationToken token);
@@ -112,6 +127,18 @@ internal sealed class HostPcMirrors(IPcMirrorStore store, IPcMirrorControl nativ
     IAndroidShareStatus androidShares, AndroidArrivalHub arrivals) : IDisposable
 {
     private readonly SemaphoreSlim lane = new(1, 1);
+
+    /// <summary>Loads a proposed destination through the same pairing lane used for approval.</summary>
+    /// <remarks>2026-11-26: Keep SCR51 review scoped to the authenticated library for FR-FILESYNC-001#ac-mirror and ac-layouts.</remarks>
+    public Task<HostOutcome<MediaPairingCandidateResponse>> FindPairingCandidateAsync(Guid libraryId, AuthenticatedHostInstance caller,
+        MediaPairingCandidateRequest request, CancellationToken token) => OnLaneAsync(() =>
+        {
+            if (caller.LibraryId != libraryId)
+                return Task.FromResult<HostOutcome<MediaPairingCandidateResponse>>(new HostOutcome<MediaPairingCandidateResponse>.Forbidden());
+            if (string.IsNullOrWhiteSpace(request.SyncthingDeviceId) || !Enum.IsDefined(request.Kind))
+                return Task.FromResult<HostOutcome<MediaPairingCandidateResponse>>(new HostOutcome<MediaPairingCandidateResponse>.Rejected("invalid-media-pairing-candidate"));
+            return store.ReadPairingCandidateAsync(libraryId, caller, request with { SyncthingDeviceId = request.SyncthingDeviceId.Trim() }, token);
+        }, token);
 
     /// <summary>Offers the approved native share and returns its committed peer projection.</summary>
     /// <remarks>2026-11-24: Hold pairing and mirror controls on the same lane for FR-FILESYNC-001#ac-mirror and ac-layouts.</remarks>

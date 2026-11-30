@@ -23,6 +23,7 @@ public sealed class PLUGINSAcceptanceTests : IDisposable
 
     /// <summary>Installs, trusts, enables, upgrades, disables and removes the exact selected package version.</summary>
     /// <remarks>2026-11-26: Bind the named package management case for FR-PLUGINS-001#ac-manage.</remarks>
+    /// <remarks>2026-11-26: Fence SCR23 approval to the copied archive for FR-PLUGINS-001#ac-manage.</remarks>
     [Fact]
     public async Task Manage_MatchesContract()
     {
@@ -40,12 +41,17 @@ public sealed class PLUGINSAcceptanceTests : IDisposable
         PluginRegistryAssertions.VerifyInstalled(firstInstalled, Plugin, "1.0.0", PluginTrust.Untrusted, false);
         Assert.Equal("plugin-local-trust-required", Issue(await Submit(new SetPluginEnabled(Plugin, "1.0.0", true))));
         var digest = Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(first, token)));
+        Assert.Equal(digest, Assert.Single(firstInstalled.Plugins).VerifiedPackage?.ArchiveSha256);
         var archiveCopy = Path.Combine(root.FullName, "plugins", "archives", $"{digest}.zip");
         Assert.Equal(await File.ReadAllBytesAsync(first, token), await File.ReadAllBytesAsync(archiveCopy, token));
         Assert.Equal(firstInstalled.Revision, Value(await Submit(new InstallPluginPackage(tools.SelectPackage(first)))).Revision);
         Assert.Equal("plugin-version-content-changed", Assert.IsType<Outcome<PluginState>.Conflict>(
             await Submit(new InstallPluginPackage(tools.SelectPackage(altered)))).Code);
-        Value(await Submit(new SetPluginTrust(Plugin, "1.0.0", PluginTrust.Local)));
+        Assert.Equal("plugin-trust-archive-changed", Assert.IsType<Outcome<PluginState>.Conflict>(
+            await Submit(new SetPluginTrust(Plugin, "1.0.0", PluginTrust.Local) { ExpectedArchiveSha256 = new string('0', 64) })).Code);
+        PluginRegistryAssertions.VerifyInstalled(Value(await bus.QueryAsync(new GetPluginState(Plugin, "1.0.0"), context, token)),
+            Plugin, "1.0.0", PluginTrust.Untrusted, false);
+        Value(await Submit(new SetPluginTrust(Plugin, "1.0.0", PluginTrust.Local) { ExpectedArchiveSha256 = digest }));
         Value(await Submit(new SetPluginEnabled(Plugin, "1.0.0", true)));
         var update = Value(await Submit(new InstallPluginPackage(tools.SelectPackage(second))));
         PluginRegistryAssertions.VerifyInstalled(update, Plugin, "1.0.0", PluginTrust.Local, true);

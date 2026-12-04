@@ -1,0 +1,157 @@
+using Xunit;
+using Xunit.Sdk;
+
+namespace BeetsMan.Desktop.Tests;
+
+/// <summary>Proves the latest-route and recovery assertions against a test-owned navigation fixture.</summary>
+/// <remarks>2026-12-04: Define the mock-first cases for TEST-DESKTOPNAV-001 and FR-DESKTOPNAV-001#ac-latest-navigation.</remarks>
+public sealed class DesktopNavigationContractMockTests
+{
+    private static readonly RouteFailure Unavailable = new("catalog-unavailable");
+    private static readonly RouteFailure LateFailure = new("obsolete-read-failed");
+
+    /// <summary>Exercises a current failure with a late success or failure from the abandoned view.</summary>
+    /// <remarks>2026-12-04: Preserve Albums, its accepted rows and scoped retry for FR-DESKTOPNAV-001#ac-latest-navigation.</remarks>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RapidNavigationKeepsLatestResult(bool oldRequestFails)
+    {
+        using var fixture = new NavigationFixture();
+        await VerifyLatestResult(fixture, oldRequestFails);
+    }
+
+    /// <summary>Requires the same assertions to reject intentionally wrong navigation outcomes.</summary>
+    /// <remarks>2026-12-04: Exercise discriminating negative controls for TEST-DESKTOPNAV-001.</remarks>
+    [Theory]
+    [InlineData("LeaveOlderRunning", false, "cancel the superseded Tracks request")]
+    [InlineData("DiscardAcceptedRows", false, "preserve its last accepted rows")]
+    [InlineData("HideCurrentFailure", false, "show its own recoverable error")]
+    [InlineData("DropCurrentLog", false, "log the current scoped failure once")]
+    [InlineData("ApplyStaleSuccess", false, "ignore the late Tracks completion")]
+    [InlineData("ApplyStaleFailure", true, "ignore the late Tracks completion")]
+    [InlineData("RetryWrongRoute", false, "retry the same Albums route")]
+    public async Task RapidNavigationRejectsWrongFixture(string defect, bool oldRequestFails, string expectedFailure)
+    {
+        using var fixture = new NavigationFixture(defect);
+        var rejection = await Assert.ThrowsAnyAsync<XunitException>(() => VerifyLatestResult(fixture, oldRequestFails));
+        Assert.Contains(expectedFailure, rejection.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>Runs ordered requests and observes the accepted rows, feedback, cancellation and logging.</summary>
+    internal static async Task VerifyLatestResult(INavigationObservation navigation, bool oldRequestFails)
+    {
+        var baseline = await navigation.NavigateAsync(Destination.Albums);
+        await navigation.DeliverAsync(baseline, new RouteRows(["Existing album"]));
+        var older = await navigation.NavigateAsync(Destination.Tracks);
+        var current = await navigation.NavigateAsync(Destination.Albums);
+        Assert.NotEqual(older.Id, current.Id);
+        Assert.True(older.Cancellation.IsCancellationRequested && !current.Cancellation.IsCancellationRequested,
+            "The new navigation must cancel the superseded Tracks request.");
+
+        await navigation.DeliverAsync(current, Unavailable);
+        var failed = navigation.Observe();
+        Assert.True(failed.Selected == Destination.Albums && failed.Rows.SequenceEqual(["Existing album"]),
+            "A recoverable Albums failure must preserve its last accepted rows.");
+        Assert.True(failed.Feedback == Unavailable, "Albums must show its own recoverable error.");
+        var failure = new Diagnostic(Destination.Albums, Unavailable.Code);
+        Assert.True(failed.Diagnostics.SequenceEqual([failure]), "Navigation must log the current scoped failure once.");
+
+        RouteRead stale = oldRequestFails ? LateFailure : new RouteRows(["Obsolete track"]);
+        await navigation.DeliverAsync(older, stale);
+        var afterOlder = navigation.Observe();
+        Assert.True(afterOlder.Selected == failed.Selected && afterOlder.Rows.SequenceEqual(failed.Rows) &&
+            afterOlder.Feedback == failed.Feedback && afterOlder.Diagnostics.SequenceEqual(failed.Diagnostics),
+            "The active Albums view must ignore the late Tracks completion.");
+
+        var retry = await navigation.RetryAsync();
+        Assert.True(retry.Destination == Destination.Albums && retry.Id != current.Id,
+            "Recovery must retry the same Albums route using a new request.");
+        await navigation.DeliverAsync(retry, new RouteRows(["New album"]));
+        var recovered = navigation.Observe();
+        Assert.Equal(Destination.Albums, recovered.Selected);
+        Assert.Equal(new[] { "New album" }, recovered.Rows);
+        Assert.Null(recovered.Feedback);
+        Assert.Equal(failure, Assert.Single(recovered.Diagnostics));
+    }
+
+    /// <summary>Supplies the navigation observations used by the mock and subsequent production binding.</summary>
+    internal interface INavigationObservation
+    {
+        Task<Request> NavigateAsync(Destination destination);
+        Task<Request> RetryAsync();
+        Task DeliverAsync(Request request, RouteRead read);
+        Projection Observe();
+    }
+
+    internal enum Destination { Albums, Tracks }
+
+    internal sealed record Request(Guid Id, Destination Destination, CancellationToken Cancellation);
+    internal abstract record RouteRead;
+    internal sealed record RouteRows(string[] Values) : RouteRead;
+    internal sealed record RouteFailure(string Code) : RouteRead;
+    internal sealed record Diagnostic(Destination Destination, string Code);
+    internal sealed record Projection(Destination Selected, string[] Rows, RouteFailure? Feedback, Diagnostic[] Diagnostics);
+
+    private sealed class NavigationFixture(string? defect = null) : INavigationObservation, IDisposable
+    {
+        private readonly Dictionary<Destination, string[]> accepted = [];
+        private readonly List<Diagnostic> diagnostics = [];
+        private CancellationTokenSource? pending;
+        private Request? active;
+        private Destination selected;
+        private RouteFailure? feedback;
+
+        public Task<Request> NavigateAsync(Destination destination)
+        {
+            if (pending is not null)
+            {
+                if (defect != "LeaveOlderRunning")
+                    pending.Cancel();
+                pending.Dispose();
+            }
+
+            var cancellation = new CancellationTokenSource();
+            pending = cancellation;
+            selected = destination;
+            feedback = null;
+            var request = new Request(Guid.NewGuid(), destination, cancellation.Token);
+            active = request;
+            return Task.FromResult(request);
+        }
+
+        public Task<Request> RetryAsync() => NavigateAsync(defect == "RetryWrongRoute" ? Destination.Tracks : selected);
+
+        public Task DeliverAsync(Request request, RouteRead read)
+        {
+            if (request != active)
+            {
+                if (defect == "ApplyStaleSuccess" && read is RouteRows)
+                    selected = request.Destination;
+                else if (defect != "ApplyStaleFailure" || read is not RouteFailure)
+                    return Task.CompletedTask;
+            }
+
+            if (read is RouteRows rows)
+            {
+                accepted[request.Destination] = rows.Values;
+                feedback = null;
+            }
+            else if (read is RouteFailure failure)
+            {
+                if (defect == "DiscardAcceptedRows")
+                    accepted.Remove(request.Destination);
+                if (defect != "HideCurrentFailure")
+                    feedback = failure;
+                if (defect != "DropCurrentLog")
+                    diagnostics.Add(new(request.Destination, failure.Code));
+            }
+
+            return Task.CompletedTask;
+        }
+
+        public Projection Observe() => new(selected, accepted.GetValueOrDefault(selected) ?? [], feedback, [.. diagnostics]);
+
+        public void Dispose() => pending?.Dispose();
+    }
+}

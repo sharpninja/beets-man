@@ -1,0 +1,240 @@
+using Xunit;
+using Xunit.Sdk;
+
+namespace BeetsMan.Desktop.Tests;
+
+/// <summary>Proves the shortcut capture and responsive Settings observations before binding the desktop actions.</summary>
+/// <remarks>2026-12-04: Cover TEST-DESKTOPNAV-001, FR-DESKTOPNAV-001#ac-discoverable-assignment and ac-capture-owns-keys, and the applied TEST-SETTINGS-002 card criteria.</remarks>
+public sealed class ShortcutCaptureContractMockTests
+{
+    private const string OpenLibrary = "Open Library";
+    private const string FocusSearch = "Focus search";
+    private const string PlayPause = "Play or pause";
+    private const string Original = "Ctrl+L";
+    private const string Replacement = "Ctrl+Shift+L";
+
+    /// <summary>Exercises save, cancellation, conflict, and OS denial with app gestures before and after capture.</summary>
+    /// <remarks>2026-12-04: Verify both rows and exclusive keyboard ownership for FR-DESKTOPNAV-001.</remarks>
+    [Theory]
+    [InlineData("Save")]
+    [InlineData("Cancel")]
+    [InlineData("Conflict")]
+    [InlineData("Denied")]
+    public void ShortcutCaptureOwnsInput(string resolution) => VerifyCapture(new CaptureFixture(), resolution);
+
+    /// <summary>Checks that the same assertions detect unsafe focus, dispatch, and assignment outcomes.</summary>
+    [Theory]
+    [InlineData("WrongRow", "Save", "Assign must open on the selected row")]
+    [InlineData("NoFocus", "Save", "Assign must open on the selected row")]
+    [InlineData("LeakOrdinary", "Save", "capture must keep both ordinary and modified gestures")]
+    [InlineData("LeakModified", "Conflict", "capture must keep both ordinary and modified gestures")]
+    [InlineData("ApplyEarly", "Save", "must leave the existing binding in place until Save")]
+    [InlineData("ReplaceOnCancel", "Cancel", "Cancel must restore the accepted binding")]
+    [InlineData("AcceptConflict", "Conflict", "rejected assignment must preserve both accepted mappings")]
+    [InlineData("AcceptDenial", "Denied", "rejected assignment must preserve both accepted mappings")]
+    [InlineData("DoNotResume", "Save", "ordinary and modified shortcuts must resume")]
+    public void CaptureRejectsWrongFixture(string defect, string resolution, string expected)
+    {
+        var rejection = Assert.ThrowsAny<XunitException>(() => VerifyCapture(new CaptureFixture(defect), resolution));
+        Assert.Contains(expected, rejection.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>Exercises the changed shortcut card at the four planned viewport widths in both themes and connection states.</summary>
+    /// <remarks>2026-12-04: Verify row ownership, reachability, focus, and retained binding under the TEST-SETTINGS-002 responsive checks.</remarks>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void AdaptiveSettingsRetainsChangedCardValues(bool dark, bool connected)
+    {
+        foreach (var density in new[] { "Minimal", "Normal", "Spacious" })
+            VerifyAdaptive(new CaptureFixture(), dark, connected, density);
+    }
+
+    /// <summary>Rejects an action that clips, detaches, or drops accepted state on a compact Settings surface.</summary>
+    [Theory]
+    [InlineData("ClipCompact", "complete Assign target")]
+    [InlineData("DetachAssign", "owning shortcut row")]
+    [InlineData("LoseAcceptedOnResize", "accepted shortcut must survive resize")]
+    public void AdaptiveSettingsRejectsWrongFixture(string defect, string expected)
+    {
+        var rejection = Assert.ThrowsAny<XunitException>(() => VerifyAdaptive(new CaptureFixture(defect), true, true, "Spacious"));
+        Assert.Contains(expected, rejection.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>Runs the same keyboard and write assertions on whichever shortcut surface supplies observations.</summary>
+    internal static void VerifyCapture(ICaptureObservation surface, string resolution)
+    {
+        surface.Press("Space");
+        surface.Press("Ctrl+F");
+        Assert.Equal(new[] { PlayPause, FocusSearch }, surface.Dispatched);
+
+        surface.Assign(OpenLibrary);
+        var opened = surface.Capture();
+        Assert.True(opened is { Action: OpenLibrary, KeyboardFocused: true, Current: Original },
+            "Assign must open on the selected row with keyboard focus and the accepted shortcut.");
+        surface.Press("Space");
+        Assert.Equal("Space", surface.Capture()?.Draft);
+        var gesture = resolution == "Conflict" ? "Ctrl+F" : Replacement;
+        surface.Press(gesture);
+        Assert.Equal(gesture, surface.Capture()?.Draft);
+        Assert.True(surface.Dispatched.SequenceEqual([PlayPause, FocusSearch]), "The capture must keep both ordinary and modified gestures.");
+        Assert.True(surface.Binding(OpenLibrary) == Original && surface.SaveAttempts.Count == 0,
+            "Capture must leave the existing binding in place until Save.");
+
+        if (resolution == "Cancel")
+        {
+            surface.Cancel();
+            Assert.True(surface.Binding(OpenLibrary) == Original && surface.SaveAttempts.Count == 0,
+                "Cancel must restore the accepted binding without a write.");
+        }
+        else
+        {
+            var denial = resolution switch { "Conflict" => "assigned", "Denied" => "denied", _ => null };
+            surface.Save(denial);
+            Assert.Equal(new Assignment(OpenLibrary, gesture), Assert.Single(surface.SaveAttempts));
+            if (denial is null)
+                Assert.Equal(Replacement, surface.Binding(OpenLibrary));
+            else
+            {
+                Assert.True(surface.Binding(OpenLibrary) == Original && surface.Binding(FocusSearch) == "Ctrl+F",
+                    "A rejected assignment must preserve both accepted mappings.");
+                Assert.Equal(denial, surface.Capture()?.Feedback);
+                surface.Cancel();
+            }
+        }
+
+        Assert.Null(surface.Capture());
+        surface.Press("Space");
+        surface.Press("Ctrl+F");
+        surface.Press(resolution == "Save" ? Replacement : Original);
+        Assert.True(surface.Dispatched.SequenceEqual([PlayPause, FocusSearch, PlayPause, FocusSearch, OpenLibrary]),
+            "The ordinary and modified shortcuts must resume after capture closes.");
+    }
+
+    /// <summary>Verifies the approved shortcut card retains its action, value, theme, and spacing across resize.</summary>
+    internal static void VerifyAdaptive(ICaptureObservation surface, bool dark, bool connected, string density)
+    {
+        surface.ShowSettings(1280, dark, connected, density);
+        surface.Assign(OpenLibrary);
+        surface.Press(Replacement);
+        surface.Save(null);
+
+        foreach (var width in new[] { 1008, 1007, 700, 1280 })
+        {
+            surface.ShowSettings(width, dark, connected, density);
+            var card = surface.ReadCard();
+            Assert.True(card.Selected == OpenLibrary && card.AssignOwner == OpenLibrary,
+                "Assign must remain on its owning shortcut row.");
+            Assert.True(card.AssignWidth > 0 && card.VisibleAssignWidth == card.AssignWidth,
+                "The complete Assign target must be reachable in the active layout.");
+            Assert.True(card.Binding == Replacement, "The accepted shortcut must survive resize.");
+            Assert.Equal(width < 1008, card.Compact);
+            Assert.Equal(dark, card.Dark);
+            Assert.Equal(connected, card.Connected);
+            Assert.Equal(density switch { "Minimal" => 12, "Spacious" => 20, _ => 16 }, card.CardPadding);
+            surface.Assign(card.AssignOwner);
+            Assert.True(surface.Capture() is { Action: OpenLibrary, KeyboardFocused: true, Current: Replacement });
+            surface.Cancel();
+        }
+        Assert.Single(surface.SaveAttempts);
+    }
+
+    /// <summary>Supplies observations of the same commands and rendered state later bound to the desktop.</summary>
+    internal interface ICaptureObservation
+    {
+        IReadOnlyList<string> Dispatched { get; }
+        IReadOnlyList<Assignment> SaveAttempts { get; }
+        void ShowSettings(int width, bool dark, bool connected, string density);
+        Card ReadCard();
+        void Assign(string action);
+        void Press(string gesture);
+        void Save(string? rejection);
+        void Cancel();
+        string Binding(string action);
+        CaptureState? Capture();
+    }
+
+    internal sealed record Assignment(string Action, string Gesture);
+    internal sealed record CaptureState(string Action, bool KeyboardFocused, string Current, string? Draft = null, string? Feedback = null);
+    internal sealed record Card(string Selected, string AssignOwner, string Binding, bool Compact, bool Dark, bool Connected,
+        int CardPadding, int AssignWidth, int VisibleAssignWidth);
+
+    private sealed class CaptureFixture(string? defect = null) : ICaptureObservation
+    {
+        private readonly Dictionary<string, string> bindings = new(StringComparer.Ordinal)
+            { [OpenLibrary] = Original, [FocusSearch] = "Ctrl+F", [PlayPause] = "Space" };
+        private readonly List<string> dispatches = [];
+        private readonly List<Assignment> attempts = [];
+        private CaptureState? capture;
+        private Card card = new(OpenLibrary, OpenLibrary, Original, false, false, false, 16, 64, 64);
+        private bool assignmentFinished;
+
+        public IReadOnlyList<string> Dispatched => dispatches;
+        public IReadOnlyList<Assignment> SaveAttempts => attempts;
+
+        public void ShowSettings(int width, bool dark, bool connected, string density)
+        {
+            var compact = width < 1008;
+            card = new(OpenLibrary, compact && defect == "DetachAssign" ? FocusSearch : OpenLibrary,
+                compact && defect == "LoseAcceptedOnResize" ? Original : Binding(OpenLibrary),
+                compact, dark, connected, density switch { "Minimal" => 12, "Spacious" => 20, _ => 16 },
+                64, compact && defect == "ClipCompact" ? 43 : 64);
+        }
+
+        public Card ReadCard() => card;
+
+        public void Assign(string action)
+        {
+            var target = defect == "WrongRow" ? FocusSearch : action;
+            capture = new(target, defect != "NoFocus", Binding(target));
+        }
+
+        public void Press(string gesture)
+        {
+            if (capture is { } current)
+            {
+                capture = current with { Draft = gesture, Feedback = null };
+                if (defect == "ApplyEarly")
+                    bindings[current.Action] = gesture;
+                if (defect != (gesture.Contains('+', StringComparison.Ordinal) ? "LeakModified" : "LeakOrdinary"))
+                    return;
+            }
+
+            if (assignmentFinished && defect == "DoNotResume")
+                return;
+            foreach (var (action, binding) in bindings)
+            {
+                if (binding == gesture)
+                    dispatches.Add(action);
+            }
+        }
+
+        public void Save(string? rejection)
+        {
+            var draft = capture ?? throw new InvalidOperationException("Capture is closed.");
+            var gesture = draft.Draft ?? throw new InvalidOperationException("No replacement gesture entered.");
+            attempts.Add(new(draft.Action, gesture));
+            if (rejection is null || rejection == "assigned" && defect == "AcceptConflict" || rejection == "denied" && defect == "AcceptDenial")
+            {
+                bindings[draft.Action] = gesture;
+                capture = null;
+                assignmentFinished = true;
+            }
+            else
+                capture = draft with { Feedback = rejection };
+        }
+
+        public void Cancel()
+        {
+            if (defect == "ReplaceOnCancel" && capture is { Draft: { } gesture } current)
+                bindings[current.Action] = gesture;
+            capture = null;
+            assignmentFinished = true;
+        }
+
+        public string Binding(string action) => bindings[action];
+        public CaptureState? Capture() => capture;
+    }
+}

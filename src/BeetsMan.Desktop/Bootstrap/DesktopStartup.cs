@@ -253,6 +253,9 @@ public sealed partial class DesktopStartup : IAsyncDisposable
                 .RegisterQuery<GetDiagnostics, DiagnosticsPage>(diagnostics)
                 .RegisterCommand<OpenLogFolder, FolderOpenReceipt>(diagnostics)
                 .RegisterQuery<BrowseCatalog, CatalogPage>(catalog)
+                .RegisterQuery<OpenMusicGrid, MusicGridResult>(catalog)
+                .RegisterQuery<ReadMusicGridRange, MusicGridRange>(catalog)
+                .RegisterQuery<ResolveMusicGridSelection, MusicGridSelection>(catalog)
                 .RegisterQuery<GetTrackAvailability, TrackAvailabilitySnapshot>(catalog);
             // 2026-11-25: Bind local YAML profile commands for FR-CLI-001#ac-profiles.
             var cliProfiles = new YamlCliProfileStore(settings.SettingsPath);
@@ -293,7 +296,8 @@ public sealed partial class DesktopStartup : IAsyncDisposable
                 typeof(DecideDirectPeerProposal), typeof(RevokeDirectPeerAgreement), typeof(StartDirectPeerSync), typeof(GetDirectPeerCatalogPage),
                 typeof(GetDirectPeerConflicts), typeof(ResolveDirectPeerConflict),
                 typeof(ApproveDirectPeerReceivingRoot), typeof(GetDirectPeerReceivingRoots), typeof(GetDirectPeerAudioTrack), typeof(RequestDirectPeerAudio),
-                typeof(SavePlaybackForRestart), typeof(BrowseCatalog), typeof(GetTrackRating), typeof(SetTrackRating),
+                typeof(SavePlaybackForRestart), typeof(BrowseCatalog), typeof(OpenMusicGrid), typeof(ReadMusicGridRange),
+                typeof(ResolveMusicGridSelection), typeof(GetTrackRating), typeof(SetTrackRating),
                 typeof(GetPreference), typeof(GetPreferenceCategory), typeof(SetLocalOverride),
                 typeof(GetPreferenceResetPlan), typeof(ResetLocalPreferences), typeof(GetLibraryBatchReview),
                 // 2026-11-26: Require queue row playback for FR-PLAYER-001#ac-transport in every desktop mode.

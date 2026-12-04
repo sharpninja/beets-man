@@ -92,7 +92,11 @@ internal sealed class DirectPeerCatalogDispatcher(RequestDispatcher primary, Lit
         var batch = new LibraryBatchHandlers(scope, store, ratings);
         var routes = new RequestDispatcher.Builder();
         var browse = new DirectCatalogBrowse(store, target, scope, media);
-        routes.RegisterQuery<BrowseCatalog, CatalogPage>(browse).RegisterQuery<GetTrackAvailability, TrackAvailabilitySnapshot>(browse);
+        routes.RegisterQuery<BrowseCatalog, CatalogPage>(browse)
+            .RegisterQuery<OpenMusicGrid, MusicGridResult>(browse)
+            .RegisterQuery<ReadMusicGridRange, MusicGridRange>(browse)
+            .RegisterQuery<ResolveMusicGridSelection, MusicGridSelection>(browse)
+            .RegisterQuery<GetTrackAvailability, TrackAvailabilitySnapshot>(browse);
         new DirectPeerTagHandlers(target.LocalCatalogId, new DirectCatalogTags(store, target, scope), batch).Register(routes);
         new DirectPeerRemovalHandlers(new DirectCatalogRemoval(store, target, scope), batch).Register(routes);
         batch.Register(routes);
@@ -101,7 +105,8 @@ internal sealed class DirectPeerCatalogDispatcher(RequestDispatcher primary, Lit
         var storage = new DirectCatalogPlaylists(store, target, origin);
         var playlists = new PlaylistWorkspaceHandlers(storage, storage, storage, storage, origin, batch);
         playlists.Register(routes);
-        var dispatcher = routes.Build(typeof(BrowseCatalog), typeof(GetTrackAvailability), typeof(GetTrackTags), typeof(EditTrackTags), typeof(GetLibraryJob),
+        var dispatcher = routes.Build(typeof(BrowseCatalog), typeof(OpenMusicGrid), typeof(ReadMusicGridRange), typeof(ResolveMusicGridSelection),
+            typeof(GetTrackAvailability), typeof(GetTrackTags), typeof(EditTrackTags), typeof(GetLibraryJob),
             typeof(GetTrackRating), typeof(SetTrackRating), typeof(GetLibraryBatchReview),
             typeof(GetRemovalPlan), typeof(RemoveTracks),
             typeof(CommitLibraryBatch), typeof(RevertLibraryBatch), typeof(GetFavorite), typeof(SetFavorite),

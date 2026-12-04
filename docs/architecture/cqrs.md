@@ -114,6 +114,18 @@ Handlers use the typed [LiteDB repository ports and write unit of work](persiste
 - **File publication.** Device export mutations scope work to the selected device, share, and profile version. Compare intended paths against destination availability and the export manifest before publication. After publication, `GetMediaTransfer` reads the verified receiver checkpoint. `ResumeMediaTransfer` makes eligible work due again at the expected revision and can replay its original accepted response. Device export owns staged files and any replay or reconciliation records.
 - **Media pairing.** `GetMediaPairingCandidate(syncthingDeviceId, kind)` resolves one active, configured peer in the caller's library. It returns the peer identity, approved destination, Android profile when applicable and media directory revision. `PairMediaPeer` submits the registered peer, share kind, approved destination and optional Android layout at the expected media directory revision. SCR51 also supplies the reviewed native ID. The host rejects a changed or ambiguous registration before offering a share. It omits the optional ID when serializing legacy approvals to preserve their receipt hashes. The response returns the registered peer and share snapshot, and retries with the same operation and intent recover that original result. The receiving peer accepts the share through Syncthing. `GetMediaSyncState` checks that the accepted Android folder still matches the approved scope and advances the directory revision when its observed condition changes.
 
+## Continuous music results
+
+| Query | Result |
+| --- | --- |
+| `OpenMusicGrid` carries the surface identity, category, filter, sort and grouping. | `MusicGridResult` returns a result identity, the accepted query and catalog revision, the complete row count and ordered group boundaries, and the initial `MusicGridRange`. |
+| `ReadMusicGridRange` carries the surface and result identities, absolute start and count. | `MusicGridRange` returns rows at that offset under the same result identity. A retired identity or changed catalog revision returns a typed conflict. |
+| `ResolveMusicGridSelection` carries the current surface and result identities plus individual row keys or group IDs. | `MusicGridSelection` returns the union in result display order. It retains distinct occurrences of the same recording and includes group members outside the viewport. |
+
+The desktop index scopes each result to its originating surface and catalog. Shared reads still pass through the selected agreement's authorization and revision checks. Grouping changes the display order. The playback and playlist owners retain their stored order. The index keeps session state in memory and reads persistent music records through the existing desktop catalog repository.
+
+The shared grid invokes the existing typed commands for activation, draft additions, Queue edits, and nullable track ratings. A range or group response for a retired result cannot drive an action. Catalog maintenance and synchronization retain their existing domain owners.
+
 ## Initial request families
 
 The names and fields below specify application intents and results. The feature adapters can exercise these boundaries with headless callers.

@@ -231,7 +231,9 @@ public sealed class ShortcutHandlers(IShortcutStore store, ISystemPlaybackShortc
     }
 
     private static IEnumerable<ShortcutBinding> Effective(StoredShortcuts current) => ShortcutCatalog.Defaults
-        .Where(builtIn => !current.Overrides.Any(binding => (binding.ActionId, binding.Scope) == (builtIn.ActionId, builtIn.Scope)))
+        .Where(builtIn => !current.Overrides.Any(binding => string.Equals(binding.Scope, builtIn.Scope, StringComparison.Ordinal) &&
+            (string.Equals(binding.ActionId, builtIn.ActionId, StringComparison.Ordinal) ||
+                string.Equals(binding.Gesture, builtIn.Gesture, StringComparison.Ordinal))))
         .Concat(current.Overrides).OrderBy(binding => binding.Scope, StringComparer.Ordinal).ThenBy(binding => binding.ActionId, StringComparer.Ordinal);
 
     private static bool IsEditorScope(string? scope) => scope == ShortcutScopes.All || ShortcutScopes.IsContext(scope);

@@ -15,8 +15,12 @@ internal sealed record DirectCatalogBrowseState(Guid CatalogId, Guid AgreementId
 /// <summary>Exposes Library filters and playback availability against one selected agreement.</summary>
 /// <remarks>2026-11-30: Use the normal Library CQRS contract for FR-PEERSYNC-001#ac-committed-records.</remarks>
 internal sealed class DirectCatalogBrowse(LiteDbDesktopPlaylistStore store, DirectPeerCatalogTarget target, LibraryBatchScope batchScope, LocalCatalogMedia media) :
-    IQueryHandler<BrowseCatalog, CatalogPage>, IQueryHandler<GetTrackAvailability, TrackAvailabilitySnapshot>
+    IQueryHandler<BrowseCatalog, CatalogPage>, IQueryHandler<GetTrackAvailability, TrackAvailabilitySnapshot>,
+    IQueryHandler<OpenMusicGrid, MusicGridResult>, IQueryHandler<ReadMusicGridRange, MusicGridRange>,
+    IQueryHandler<ResolveMusicGridSelection, MusicGridSelection>
 {
+    private readonly MusicGridCatalogIndex musicGrid = new();
+
     /// <inheritdoc />
     public Task<Outcome<CatalogPage>> HandleAsync(BrowseCatalog query, RequestContext context, CancellationToken token) =>
         store.BrowseDirectCatalogAsync(target, batchScope, query, media, token);
@@ -24,14 +28,50 @@ internal sealed class DirectCatalogBrowse(LiteDbDesktopPlaylistStore store, Dire
     /// <inheritdoc />
     public Task<Outcome<TrackAvailabilitySnapshot>> HandleAsync(GetTrackAvailability query, RequestContext context, CancellationToken token) =>
         store.ReadDirectTrackAvailabilityAsync(target, batchScope, query, media, token);
+
+    /// <inheritdoc />
+    public Task<Outcome<MusicGridResult>> HandleAsync(OpenMusicGrid query, RequestContext context, CancellationToken token)
+    {
+        if (!MusicGridCatalogIndex.IsValid(query))
+            return Task.FromResult<Outcome<MusicGridResult>>(new Outcome<MusicGridResult>.Invalid([new("invalid-music-grid-criteria")]));
+
+        var attempt = musicGrid.BeginOpen(query.SurfaceId, context.OriginInstanceId);
+        return store.ReadDirectCatalogProjectionAsync<MusicGridResult>(target, batchScope, media,
+            projection => LiteDbCatalogReader.OpenSharedGrid(musicGrid, query, context.OriginInstanceId, attempt, projection.State,
+                projection.ReadCatalog(), projection.Availability, token), token);
+    }
+
+    /// <inheritdoc />
+    public Task<Outcome<MusicGridRange>> HandleAsync(ReadMusicGridRange query, RequestContext context, CancellationToken token) =>
+        store.ReadDirectCatalogProjectionAsync<MusicGridRange>(target, batchScope, media,
+            projection => musicGrid.Read(query, context.OriginInstanceId, LiteDbCatalogReader.SharedGridRevision(projection.State), projection.Availability, token),
+            token);
+
+    /// <inheritdoc />
+    public Task<Outcome<MusicGridSelection>> HandleAsync(ResolveMusicGridSelection query, RequestContext context, CancellationToken token) =>
+        store.ReadDirectCatalogProjectionAsync<MusicGridSelection>(target, batchScope, media,
+            projection => musicGrid.Resolve(query, context.OriginInstanceId, LiteDbCatalogReader.SharedGridRevision(projection.State), projection.Availability, token),
+            token);
 }
+
+/// <summary>Exposes the current shared catalog data while its owning repository lane is held.</summary>
+/// <remarks>2026-12-04: Validate shared grid results against the selected agreement and current catalog for TR-MUSICGRID-ARCH-001#ac-contract.</remarks>
+internal sealed record DirectCatalogBrowseProjection(DirectCatalogBrowseState State,
+    Func<IReadOnlyDictionary<CatalogCategory, Dictionary<Guid, BsonDocument>>> ReadCatalog, MusicGridAvailability Availability);
 
 public sealed partial class LiteDbDesktopPlaylistStore
 {
     /// <summary>Reads selected catalog editions and private staged changes in one coherent page.</summary>
     /// <remarks>2026-11-30: Retain the selected catalog while discovery is disabled for FR-PEERSYNC-001#ac-committed-records.</remarks>
     internal Task<Outcome<CatalogPage>> BrowseDirectCatalogAsync(DirectPeerCatalogTarget target, LibraryBatchScope batchScope, BrowseCatalog query,
-        LocalCatalogMedia media, CancellationToken token) => InDirectCatalogAsync<CatalogPage>(target, false, (repository, local, progress) =>
+        LocalCatalogMedia media, CancellationToken token) => ReadDirectCatalogProjectionAsync<CatalogPage>(target, batchScope, media,
+        projection => LiteDbCatalogReader.BrowseShared(query, projection.State, projection.ReadCatalog, projection.Availability.Invoke, token), token);
+
+    /// <summary>Reads or fences a shared projection under the selected catalog's store lane.</summary>
+    /// <remarks>2026-12-04: Authorize every open, range, and selection and resolve current revisions and media for TR-MUSICGRID-ARCH-001.</remarks>
+    internal Task<Outcome<TResult>> ReadDirectCatalogProjectionAsync<TResult>(DirectPeerCatalogTarget target, LibraryBatchScope batchScope,
+        LocalCatalogMedia media, Func<DirectCatalogBrowseProjection, Outcome<TResult>> read, CancellationToken token) =>
+        InDirectCatalogAsync<TResult>(target, false, (repository, local, progress) =>
     {
         var manifest = progress.Manifest!;
         var consent = repository.Find(target.AgreementId)!;
@@ -40,8 +80,8 @@ public sealed partial class LiteDbDesktopPlaylistStore
         var discovery = ReadDiscovery(database.GetCollection<BsonDocument>(PreferenceOverrides));
         var offline = !consent.IsActive || !progress.PeerConfirmed || discovery is not Outcome<DirectPeerDiscoveryPreference>.Success { Value.Enabled: true };
         var state = new DirectCatalogBrowseState(target.LocalCatalogId, target.AgreementId, manifest.SnapshotId, revision, batch, offline);
-        return LiteDbCatalogReader.BrowseShared(query, state, () => DirectBrowseDocuments(repository, target, manifest, consent.Transcript.Terms.RecordKinds, batch, token),
-            (track, _) => DirectTrackAvailability(repository, local, progress, target, track, media), token);
+        return read(new(state, () => DirectBrowseDocuments(repository, target, manifest, consent.Transcript.Terms.RecordKinds, batch, token),
+            (track, _) => DirectTrackAvailability(repository, local, progress, target, track, media)));
     }, token);
 
     /// <summary>Reports local availability for the exact visible shared track versions.</summary>

@@ -14,7 +14,7 @@ namespace BeetsMan.Desktop.Adapters.Persistence;
 /// <remarks>2026-11-24: Read the local tag baseline for FR-LIBRARY-002#ac-batch-local.</remarks>
 /// <remarks>2026-11-24: Project staged maintenance in the owning desktop's working catalog for FR-LIBRARY-002#ac-batch-local and ac-batch-revert.</remarks>
 /// <remarks>2026-11-30: Apply the same browsing rules to the selected agreement for FR-PEERSYNC-001#ac-committed-records.</remarks>
-public sealed class LiteDbCatalogReader : IQueryHandler<BrowseCatalog, CatalogPage>,
+public sealed partial class LiteDbCatalogReader : IQueryHandler<BrowseCatalog, CatalogPage>,
     IQueryHandler<GetTrackAvailability, TrackAvailabilitySnapshot>, IPublishedPlaylistReader, ICachedTrackTags
 {
     private const int DefaultPageSize = 100;

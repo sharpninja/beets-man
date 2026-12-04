@@ -23,6 +23,7 @@ public static class ShortcutCatalog
     public const string PlayPause = "playback.play-pause";
     public const string ToggleAutoFade = "playback.toggle-auto-fade";
     public const string SearchLibrary = "library.search";
+    public const string OpenLibrary = "library.open";
     public const string CloseDialog = "shell.close-dialog";
     public const string SkipNext = "playback.next";
     public const string SkipPrevious = "playback.previous";
@@ -31,7 +32,8 @@ public static class ShortcutCatalog
     public static ImmutableArray<ShortcutBinding> DefaultSystemBindings { get; } = [new(PlayPause, ShortcutScopes.System, "MediaPlayPause")];
 
     internal static ImmutableArray<ShortcutBinding> Defaults { get; } =
-        [new(PlayPause, ShortcutScopes.Player, "Space"), new(SearchLibrary, ShortcutScopes.Library, "Ctrl+F"),
+        [new(PlayPause, ShortcutScopes.Player, "Space"), new(OpenLibrary, ShortcutScopes.Player, "Ctrl+L"),
+            new(SearchLibrary, ShortcutScopes.Library, "Ctrl+F"),
             new(CloseDialog, ShortcutScopes.Dialog, "Esc")];
 
     private static readonly string[] Modifiers = ["Ctrl", "Alt", "Shift", "Meta"];
@@ -42,7 +44,7 @@ public static class ShortcutCatalog
     /// <summary>Checks an action's allowed local scopes before an assignment is admitted.</summary>
     public static bool AllowedInContext(string? action, string? scope) => action switch
     {
-        PlayPause or ToggleAutoFade or SkipNext or SkipPrevious or Stop => scope == ShortcutScopes.Player,
+        PlayPause or ToggleAutoFade or SkipNext or SkipPrevious or Stop or OpenLibrary => scope == ShortcutScopes.Player,
         SearchLibrary => scope is ShortcutScopes.Library or ShortcutScopes.Player,
         CloseDialog => scope == ShortcutScopes.Dialog,
         _ => false

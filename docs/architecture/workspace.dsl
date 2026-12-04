@@ -10,7 +10,9 @@ workspace "Beets Man" "Stage 0 architecture candidate" {
             desktop = container "Desktop app" "Local browsing, playback, configuration, and user actions." "Avalonia 12 and .NET 10" {
                 views = component "Presentation boundary" "Avalonia binds MVVM Toolkit ViewModels, typed CQRS commands, adaptive Settings navigation, and the wait cursor for logically blocked scopes."
                 dispatcher = component "Avalonia dispatcher adapter" "Applies all application-driven presentation updates on UIThread."
-                projection = component "Presentation projection" "Owns active ViewModels, shares playback state, groups Queue for display, fits and wraps grid columns from loaded values, refreshes visible PC mirrors independently of confirmed Android transfers, and delivers live alerts using effective notification settings."
+                projection = component "Presentation projection" "Owns active ViewModels, shares playback state, projects the latest navigation and music result, refreshes visible PC mirrors independently of confirmed Android transfers, and delivers live alerts using effective notification settings."
+                musicGrid = component "Shared music grid" "Provides continuous virtual scrolling, column gestures, rating controls, occurrence selection, drag, and supported reorder for each music surface."
+                musicGridResults = component "Music grid result index" "Owns in-memory result identities, ordered rows and group boundaries scoped to the origin, surface, catalog, and revisions. Rejects stale ranges and selections."
                 batchPresentation = component "Library batch ViewModel" "Projects the toggle, stage receipts from library edits, ordered review, commit recovery, revert, and guided import decisions."
                 cqrs = component "CQRS and Unit of Work" "Dispatches typed commands and queries to exactly one handler and returns a typed outcome. Coordinates writes by state owner."
                 bootstrap = component "Desktop bootstrap" "Composes first-run and repair commands, waits for the explicit interactive setup choice, and opens the active workspace when configuration is ready. Checkpoints playback before releasing its resources."
@@ -18,7 +20,7 @@ workspace "Beets Man" "Stage 0 architecture candidate" {
                 shortcuts = component "Shortcut settings" "Resolves the active dialog and views in precedence order, commits contextual overrides, and coordinates opt-in system playback registrations through a platform port."
                 windowsKeys = component "Windows playback keys" "Owns registered user32 hotkeys and delivers accepted activations from a background message thread without creating a window."
                 linuxKeys = component "Linux playback keys" "Owns an approved XDG GlobalShortcuts session, reads actual trigger descriptions, and removes revoked registrations."
-                catalog = component "Catalog queries" "Reads indexed Library projections and applies the originating desktop's pending maintenance and rating changes. Groups filtered track rows before paging and projects nullable release year. Resolves playback from committed paths."
+                catalog = component "Catalog queries" "Reads indexed personal and selected peer catalog projections and applies the originating desktop's pending maintenance and rating changes. Sorts and groups complete filtered music results. Resolves playback from committed paths."
                 ratings = component "Track rating handler" "Reads the effective track rating and routes revision-pinned edits to the standalone catalog, authenticated host or local library batch."
                 playlists = component "Playlist workspace" "Maintains ordered drafts, publishes standalone or hosted playlist versions, and retains the exact save receipt. Replays pending saves and preserves drafts after revision conflicts."
                 batches = component "Local library batch control" "Stores private changes and the approved revision. Standalone approval publishes final rating, playlist, and favorite values in one transaction. Revert discards local entries after withdrawing any pending approval."
@@ -132,6 +134,11 @@ workspace "Beets Man" "Stage 0 architecture candidate" {
         cqrs -> config "Resolves preferences"
         cqrs -> cliProfiles "Lists saved profiles, loads the selected profile, validates, and saves an editable profile"
         cqrs -> catalog "Queries Library views and validates playable selections"
+        views -> musicGrid "Hosts the same grid with surface-specific columns and available actions"
+        musicGrid -> projection "Supplies sort, range, rating, activation, selection, and drag intents"
+        projection -> cqrs "Submits the current music result intent through typed requests"
+        cqrs -> musicGridResults "Opens a result, reads a range, or resolves complete selection"
+        musicGridResults -> catalog "Reads scoped ordered rows and checks the catalog and staged revisions"
         catalog -> desktopPersistence "Reads indexed catalog, availability, and the scoped maintenance effects on one store lane"
         cqrs -> ratings "Reads or changes the selected track's nullable rating"
         ratings -> desktopPersistence "Reads the rating and commits standalone changes with their operation receipts"
@@ -416,6 +423,21 @@ workspace "Beets Man" "Stage 0 architecture candidate" {
             cqrs -> projection "Publishes ready, first-run or repair state"
             projection -> dispatcher "Posts the matching startup state"
             dispatcher -> views "Applies the startup state on UIThread"
+            autoLayout lr
+        }
+        dynamic desktop "ContinuousMusicGrid" {
+            views -> musicGrid "Hosts the shared grid for the selected music workspace"
+            musicGrid -> projection "Requests the filter, sort, grouping and observed viewport"
+            projection -> cqrs "Opens the music result and requests ranges of the same identity"
+            cqrs -> musicGridResults "Reads the exact surface and result identity"
+            musicGridResults -> catalog "Binds the complete ordered keys to the current catalog and staged revisions"
+            catalog -> desktopPersistence "Reads the indexed projection on the owning store lane"
+            cqrs -> projection "Returns the ordered boundaries and current range or a typed stale outcome"
+            projection -> dispatcher "Schedules the matching navigation and grid update"
+            dispatcher -> views "Applies the current result on UIThread with its retained selection"
+            musicGrid -> projection "Selects or drags the complete group from its header"
+            projection -> cqrs "Resolves exact group or occurrence keys for the same result"
+            cqrs -> musicGridResults "Returns complete membership in display order"
             autoLayout lr
         }
         dynamic desktop "LibraryWorkspace" {

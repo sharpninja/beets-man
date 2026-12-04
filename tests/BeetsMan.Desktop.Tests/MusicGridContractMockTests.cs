@@ -26,7 +26,7 @@ public sealed class MusicGridContractMockTests
     [InlineData("Truncate", "whole filtered count")]
     [InlineData("ResetRange", "same result at the requested offset")]
     [InlineData("StaleRead", "superseded result")]
-    [InlineData("ReuseFilteredResult", "filter change must create a new result")]
+    [InlineData("ReuseFilteredResult", "Changing the filter must create a new result")]
     [InlineData("PageAction", "no page actions")]
     public void ContinuousScrollRejectsWrongFixture(string defect, string expectedFailure)
     {

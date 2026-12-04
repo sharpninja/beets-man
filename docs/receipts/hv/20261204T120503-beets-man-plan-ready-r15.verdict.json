@@ -1,0 +1,164 @@
+{
+  "candidate_commit": "f4608c913a52fd1c6a11f2f3e7b16f785e4045f9",
+  "review_model": "gpt-6.2-astra",
+  "review_effort": "xhigh",
+  "profile_loaded": false,
+  "OverallVerdict": "AGREE",
+  "accuracy": 99,
+  "completeness": 99,
+  "counts": {
+    "substantive_evidence_groups": {
+      "PASS": 18,
+      "FAIL": 0,
+      "UNKNOWN": 0
+    },
+    "missing_required_claims": 0,
+    "stages": {
+      "AGREE": 3,
+      "DISAGREE": 0
+    },
+    "tasks": {
+      "AGREE": 7,
+      "DISAGREE": 0
+    },
+    "previously_accepted_charters_checked": 6,
+    "regressions_invalidating_previously_accepted_charters": 0
+  },
+  "stages": {
+    "c4-model-exit": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99
+    },
+    "ui-artifacts-exit": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99
+    },
+    "plan-ready": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99
+    }
+  },
+  "tasks": {
+    "SLICE-BEETSMAN-001": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "review": "regression",
+      "regression": "none"
+    },
+    "SLICE-BEETSMAN-002": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "review": "regression",
+      "regression": "none"
+    },
+    "SLICE-BEETSMAN-003": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "review": "regression",
+      "regression": "none"
+    },
+    "SLICE-BEETSMAN-004": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "review": "regression",
+      "regression": "none"
+    },
+    "SLICE-BEETSMAN-005": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "review": "regression",
+      "regression": "none"
+    },
+    "SLICE-BEETSMAN-006": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "review": "regression",
+      "regression": "none"
+    },
+    "SLICE-BEETSMAN-007": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "review": "full",
+      "assigned_criterion_rows": 13
+    }
+  },
+  "round_14_recheck": {
+    "R14-01": {
+      "result": "PASS",
+      "disposition": "closed",
+      "evidence": "Both active Done routes restore the local occurrence and Pause control. Reopen enters pending lookup. Zero transport commands is an explicit mock and same-case production-binding obligation."
+    },
+    "R14-02": {
+      "result": "PASS",
+      "disposition": "closed",
+      "evidence": "Active Studio embed and autoplay rejection each show the specific reason, retain local playback, and return to the highlighted Studio row."
+    }
+  },
+  "findings": [],
+  "infrastructure": {
+    "host": "PAYTON-LEGION2",
+    "runtime_verified": true,
+    "thread_id": "01a2423b-5b8d-77d2-a2fe-c49ce3f10450",
+    "native_turn_id": "01a2423b-5eef-78d2-8569-9ad9e36a239d",
+    "plugin": "mcpserver-codex-plugin 1.122.0",
+    "profile_skill_executed": true,
+    "profile_load_status": "partial; exact Beets Man Workspace scope unavailable",
+    "global_profile_files_read": 1,
+    "global_memories_read": 12,
+    "global_memories_total": 12,
+    "global_memory_request": "req-20261204T180829Z-c52d",
+    "resolved_marker": "C:\\Users\\kingd\\AGENTS-README-FIRST.yaml",
+    "resolved_marker_workspace": "kingd",
+    "resolved_marker_signature_valid": true,
+    "resolved_marker_health_nonce_verified": true,
+    "exact_beets_man_marker_available": false,
+    "beets_man_workspace_memory_count": null,
+    "plugin_initial_status": "no-session",
+    "plugin_final_status": "available",
+    "plugin_final_has_session": true,
+    "plugin_final_has_current_turn": false,
+    "pending_count": 0,
+    "failsafe_count": 0,
+    "dedicated_reviewer_session_written": false,
+    "reviewer_session_id": null,
+    "reviewer_request_id": null,
+    "trusted_linux_full_response_persistence": "pending requestor",
+    "response_stream_progress_percent_verified": [
+      0,
+      10,
+      35,
+      72,
+      94
+    ],
+    "initial_runner_error": "timed out after 15000ms connecting runner pipe-in",
+    "reviewer_process_deviation": "One read-only Python parser-availability probe during profile loading. It supplied no verdict evidence.",
+    "plan_revision": "hv-candidate-draft-016",
+    "plan_sha256": "D25B8896CEE1BA11707654A669848D6E57AD636C57AAA3D170CBED860C5B90D5",
+    "c4_model_sha256": "A2530385608FCA0A3F52F47EB9D8AF0597A0647EE7ED4AD02E927BCA79C3E261",
+    "ui_sha256": "16C83DD7A5E69FE12F72C8925078A60ED6142AE886E548E6937E3FBBAF8EF7AE",
+    "ui_approval_disposition": "Operator directs the existing approval to carry through in-scope review fixes.",
+    "implementation_authorization": "pending accountable human approval of exact plan revision and scope",
+    "implementation_approval_record_ref": null,
+    "fresh_phase_zero_exit": false,
+    "fresh_product_test_run": false,
+    "build_or_restore_performed": false,
+    "deployment_performed": false,
+    "implementation_started": false,
+    "source_edits": false,
+    "todo_changes": false,
+    "final_git_status": "clean"
+  },
+  "reviewerThreadId": "01a2423b-5b8d-77d2-a2fe-c49ce3f10450",
+  "responseSha256": "7B7A4B1B65610B2DD17EA72DFAC6E903330A204CC38852B214006AD34AC37159",
+  "verdictSha256": "46E0C924386D5135330D71958AD1EBEDA48B9A7C7FB78628082012C2823753AC"
+}

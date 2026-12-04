@@ -1,0 +1,990 @@
+[
+  {
+    "symbol": "desktopPlaylist",
+    "role": "Desktop",
+    "collection": "catalog_playlists",
+    "documentShape": "_id: PlaylistId (Guid). LibraryId: Guid. SourceRevision and PlaylistRevision: Int64. Name: string. Entries: ordered { EntryId: Guid, TrackId: Guid } list.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "desktopNativeKey",
+        "meaning": "Ordered entries by TrackId"
+      }
+    ]
+  },
+  {
+    "symbol": "desktopListening",
+    "role": "Desktop",
+    "collection": "listening_records",
+    "documentShape": "_id: stable PlayId or derived library and track Guid for favorites. LibraryId, ListenerId and TrackId: Guid. The shared profile is the library ID. Kind: Play or Favorite. SourceRevision: Int64. PlayedAtUtcTicks: Int64 for plays. Deleted: Boolean on retained tombstones.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "desktopNativeKey",
+        "meaning": "TrackId"
+      }
+    ]
+  },
+  {
+    "symbol": "desktopSharedPreference",
+    "role": "Desktop",
+    "collection": "shared_preference_cache",
+    "documentShape": "_id: Guid derived from library and preference key. LibraryId: Guid. Kind: SharedDefault. PreferenceKey: string. RegistryVersion: Int32. SourceRevision: Int64. Live records contain exactly one of DurationTicks: Int64, Flag: Boolean, or Text: string. Deleted: Boolean on retained tombstones.",
+    "status": "retained",
+    "relationships": []
+  },
+  {
+    "symbol": "desktopDraft",
+    "role": "Desktop",
+    "collection": "playlist_drafts",
+    "documentShape": "_id: DraftId (Guid) for a private draft or direct/AgreementId/DraftId for a shared draft. PlaylistId: Guid?. ExpectedHostRevision: Int64?. DraftRevision: Int64. ProposedName: string. Entries: ordered { EntryId: Guid, TrackId: Guid } list.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "desktopPlaylist",
+        "meaning": "Optional target PlaylistId"
+      },
+      {
+        "to": "desktopNativeKey",
+        "meaning": "Ordered draft entries by TrackId"
+      }
+    ]
+  },
+  {
+    "symbol": "desktopPlayback",
+    "role": "Desktop",
+    "collection": "playback_sessions",
+    "documentShape": "_id: SessionId (Guid). CheckpointRevision, QueueRevision and PositionTicks: Int64. ActiveEntryId: Guid?. WasPlaying: Boolean, absent on older checkpoints and then read as false. ActivePlay: optional {PlayId, TrackId, QueueEntryId} for the open primary occurrence. Shuffle: Boolean. Repeat: string enum. Queue: ordered { EntryId: Guid, TrackId: Guid } list. PlaylistBacking: optional { PlaylistId: Guid, Revision: Int64, Name: string, DirectCatalog: optional {AgreementId: Guid, LocalCatalogId: Guid}, LastSave: direct operation key?, StagedSave: optional { OperationId and BatchId: Guid, Revision: Int64, Position: Int32 } }.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "desktopNativeKey",
+        "meaning": "Ordered queue entries by TrackId"
+      },
+      {
+        "to": "desktopOperation",
+        "meaning": "Commits an observed play and its original operation with the playback checkpoint"
+      },
+      {
+        "to": "desktopBatchReceipt",
+        "meaning": "Reconciles staged auto-save and published playlist version by BatchId and OperationId"
+      },
+      {
+        "to": "desktopRecordingRelation",
+        "meaning": "Playback resolves each ordered occurrence to an available accepted recording"
+      }
+    ]
+  },
+  {
+    "symbol": "desktopOverride",
+    "role": "Desktop",
+    "collection": "preference_overrides",
+    "documentShape": "_id: PreferenceKey (string). RegistryVersion: Int32. LocalRevision: Int64. Value: typed preference. The playback restart toggle is Boolean and local only. Automatic fade duration uses Int64 ticks. Appearance theme and desktop-local whitespace use canonical text. The direct-peer.discoveryEnabled Boolean has its own compare-and-set revision. Null retains the local revision after an override is cleared.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "desktopSharedPreference",
+        "meaning": "Resolves the next preference source by key"
+      }
+    ]
+  },
+  {
+    "symbol": "desktopShortcuts",
+    "role": "Desktop",
+    "collection": "shortcut_bindings",
+    "documentShape": "_id: singleton 'local'. RegistryVersion: Int32. Revision: Int64. Overrides: { ActionId, Scope, Gesture } entries keyed by scope and action with canonical gesture values. Actual OS registrations use a separate runtime revision.",
+    "status": "retained",
+    "relationships": []
+  },
+  {
+    "symbol": "desktopPluginRegistry",
+    "role": "Desktop",
+    "collection": "plugin_registry",
+    "documentShape": "_id: singleton 'local'. Revision: Int64. Versions: entries keyed by PluginId and Version with MinimumProtocol and MaximumProtocol: Int32, EntryPoint and ArchiveSha256: string, Trust: enum, Enabled: Boolean, and Contributions { Id, Kind, HostAction?: string, Panel?: { Title, ActionId, Fields [{ Id, Label, Kind, Required, MaximumLength }] } }. Local only.",
+    "status": "retained",
+    "relationships": []
+  },
+  {
+    "symbol": "desktopOperation",
+    "role": "Desktop",
+    "collection": "pending_operations",
+    "documentShape": "_id: (OriginInstanceId, OperationId), both Guid. A shared playlist save prefixes that key with direct/AgreementId and stores a nullable Guid DirectAgreementId. CommandType and State: string. State index supports pending named saves. SavePlaylist adds DraftId and QueueSessionId: Guid?, ExpectedRevision: Int64?, and BSON Payload with Version: Int32, DraftRevision: Int64, PlaylistId: Guid?, Name: string, Entries: ordered EntryId and TrackId pairs, CommittedPlaylistId: Guid?, CommittedRevision, CommittedDraftRevision and CommittedFeedRevision: Int64?. QueueSource optionally holds QueueRevision: Int64, IntentHash: string, Predecessor: operation key?, and ExpectedRevisionPinned: Boolean. ConflictCode: string?, ActualHostRevision: Int64?, and Issues: { Code: string, Field: string? } list. Listener operations use LibraryId and RecordId: Guid, Predecessor: Guid?, indexed ListenerScope and ListenerRecordKey: string, Order and optional ReceiptRevision: Int64, optional RevisionPinned: Boolean, immutable OriginalPayload and pinned Payload JSON. Named playlist and listener conflict resolutions use LibraryId, optional JSON ResolutionIntent and optional Guid ResolutionOperationId. Standalone ratings, shared rating, metadata and listener edits, and local batch approval or withdrawal use LibraryId and optional RatingIntent and RatingReceipt JSON strings. Shared record receipts carry the exact agreement and local catalog selection in the intent. A shared tag edit or catalog-only removal stores its published job and resulting revision in RatingReceipt.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "desktopDraft",
+        "meaning": "Optional DraftId retained for reconciliation"
+      },
+      {
+        "to": "desktopPlayback",
+        "meaning": "Optional QueueSessionId for ordered auto-save replay"
+      },
+      {
+        "to": "desktopCheckpoint",
+        "meaning": "Allocates the listener operation order in the staging transaction"
+      }
+    ]
+  },
+  {
+    "symbol": "desktopBatchMode",
+    "role": "Desktop",
+    "collection": "library_batch_modes",
+    "documentShape": "_id: (LibraryId, OriginInstanceId). Both IDs: Guid. Direct peer scopes prefix their keys with direct/ and use the AgreementId as LibraryId. Payload JSON: BatchId and ReviewId: Guid?, Revision: Int64, ChangeCount: Int32, and optional Seal with the approved Command and commit OperationId.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "desktopBatchEntry",
+        "meaning": "BatchId and positions from 1 through ChangeCount"
+      }
+    ]
+  },
+  {
+    "symbol": "desktopBatchEntry",
+    "role": "Desktop",
+    "collection": "library_batch_entries",
+    "documentShape": "_id: (LibraryId, OriginInstanceId, BatchId, Position). BatchKey: scope and BatchId. OperationId: Guid. Position: Int32. Payload JSON: typed tag, rating, favorite, import, organize, remove, or playlist change in review order. A rating carries TrackId, expected track revision, previous nullable rating and proposed nullable rating. A favorite carries TrackId, expected record revision, and previous and proposed Boolean values. Maintenance retains the plan ID, ordered track IDs, catalog revision and exact paths, with explicit removal mode when applicable.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "desktopBatchReceipt",
+        "meaning": "OperationId identifies the staged intent"
+      }
+    ]
+  },
+  {
+    "symbol": "desktopBatchReceipt",
+    "role": "Desktop",
+    "collection": "library_batch_receipts",
+    "documentShape": "_id: (LibraryId, OriginInstanceId, OperationId). All IDs: Guid. Kind: Stage, Commit, or Direct. Stage Payload JSON holds fingerprint, staged receipt and optional published queue source and playlist version. Commit Payload holds approved command and original publication receipt. Direct Payload is serialized JSON null.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "desktopBatchMode",
+        "meaning": "Origin scope and batch version"
+      }
+    ]
+  },
+  {
+    "symbol": "desktopBatchImportCopy",
+    "role": "Desktop",
+    "collection": "library_batch_import_copies",
+    "documentShape": "_id: (LibraryId, OriginInstanceId, OperationId). ScopeKey: LibraryId and OriginInstanceId. OperationId: Guid. Owns a private staged folder until the corresponding import entry is retired.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "desktopBatchEntry",
+        "meaning": "OperationId identifies the active ordered import manifest"
+      }
+    ]
+  },
+  {
+    "symbol": "desktopCheckpoint",
+    "role": "Desktop",
+    "collection": "sync_checkpoints",
+    "documentShape": "_id: (LibraryId, catalog) for host replication; (LibraryId, local-catalog) for standalone indexing and publication; (LibraryId, OriginInstanceId, listener-outbox) for operation order. LibraryId: Guid. Feed: string on host checkpoints. AppliedRevision or LastOrder: Int64. OriginInstanceId and LastSnapshotId: Guid?. SnapshotRequired: Boolean?.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "desktopPlaylist",
+        "meaning": "Commits with the applied playlist page"
+      },
+      {
+        "to": "desktopListening",
+        "meaning": "Commits with the applied listening records"
+      },
+      {
+        "to": "desktopSharedPreference",
+        "meaning": "Commits with the applied shared defaults"
+      },
+      {
+        "to": "desktopApply",
+        "meaning": "Registered-host cursor advances after verified application"
+      }
+    ]
+  },
+  {
+    "symbol": "desktopSchema",
+    "role": "Desktop",
+    "collection": "store_schema",
+    "documentShape": "_id: singleton 'store'. StoreId: Guid and stable identity of the single playback session in this local store. StoreRole: Desktop. SchemaVersion: Int32.",
+    "status": "retained",
+    "relationships": []
+  },
+  {
+    "symbol": "hostPlaylist",
+    "role": "Host",
+    "collection": "saved_playlists",
+    "documentShape": "_id: PlaylistId (Guid). LibraryId: Guid. Revision: Int64. Name: string. Entries: ordered { EntryId: Guid, TrackId: Guid } list.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "hostNativeKey",
+        "meaning": "Ordered entries by TrackId"
+      }
+    ]
+  },
+  {
+    "symbol": "hostListening",
+    "role": "Host",
+    "collection": "listening_records",
+    "documentShape": "_id: stable PlayId or derived library and track Guid for favorites. LibraryId, ListenerId and TrackId: Guid. The shared profile is the library ID. Kind: Play or Favorite. Revision: Int64. PlayedAtUtcTicks: Int64 for plays. Deleted: Boolean on retained tombstones.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "hostNativeKey",
+        "meaning": "TrackId"
+      }
+    ]
+  },
+  {
+    "symbol": "hostPreference",
+    "role": "Host",
+    "collection": "shared_preferences",
+    "documentShape": "_id: Guid derived from library and preference key. LibraryId: Guid. Kind: SharedDefault. PreferenceKey: string. RegistryVersion: Int32. Revision: Int64. Live records contain exactly one of DurationTicks: Int64, Flag: Boolean, or Text: string. Deleted: Boolean on retained tombstones.",
+    "status": "retained",
+    "relationships": []
+  },
+  {
+    "symbol": "hostInstance",
+    "role": "Host",
+    "collection": "registered_instances",
+    "documentShape": "_id: InstanceId (Guid). LibraryId: Guid. Role and Status: string. Enrolled desktops have Name and AccessRole (Operator or Listener). LastSeenUtcTicks: optional Int64, updated separately from the registry revision. SyncthingDeviceId and PendingMediaPairing: string?. AndroidExport: optional { Revision: Int64, ShareId and ReceiverEndpoint: string, CaseSensitivePaths: Boolean, ReceiverRoot, ApprovedSenderId and InitialProfileId: string?, InitialProfileRevision: Int64?, ReceiverAcceptedAtOffer: Boolean?, ReceiverSharePhase and ReceiverFailureCode: string? }.",
+    "status": "retained",
+    "relationships": []
+  },
+  {
+    "symbol": "hostDesktopRegistryHead",
+    "role": "Host",
+    "collection": "desktop_registry_heads",
+    "documentShape": "_id: LibraryId (Guid). Revision: Int64. Advances with enrollment or revocation in the same transaction as the instance and operation receipt.",
+    "status": "retained",
+    "relationships": []
+  },
+  {
+    "symbol": "hostBeetsSetup",
+    "role": "Host",
+    "collection": "beets_library_setup",
+    "documentShape": "_id: LibraryId (Guid). Revision: Int64. Pending JSON: Origin and Operation Guid, Fingerprint, optional Prepared with StageId (Guid) and catalog and configuration SHA-256. Configuration JSON: provisioned catalog, YAML and music paths, naming template, import behavior, and selected approved plugin IDs.",
+    "status": "retained",
+    "relationships": []
+  },
+  {
+    "symbol": "hostJob",
+    "role": "Host",
+    "collection": "library_jobs",
+    "documentShape": "_id: JobId (Guid). LibraryId, OriginInstanceId, and OperationId: Guid. Kind and Status: string. Revision: Int64. UploadId: Guid?. Review JSON: ordered sources, edition and tag comparison, public match IDs and private release track identities. ApprovedChoice BSON: OperationId and ReviewItemId: Guid, ReviewRevision: Int64, Decision: string, ProviderKey: string?, and NativeMatch: optional approved native match JSON. NativeAttempted: Boolean?, default false. NativePreparation JSON: private matched copy paths, sizes and hashes in source order. ImportPublication BSON?: AlbumTitle (string) and TrackCount (Int32) from the committed reconciliation. TrackTagEdit: TrackId (Guid), ExpectedTrackRevision and BeetsTrackId (Int64), RelativePath (string), and TagChanges and TagBaseline (JSON strings). LibraryMaintenance: MaintenancePlanId (Guid), MaintenanceMode (string), AudioDeletionApproved (Boolean). OrganizationCopies JSON: ordered approved track, destination, source length and SHA-256. FailedFromPhase and FailureCode: string?. Retryable: Boolean?. ExpectedRevision and PublishedRevision: Int64?. PublicationFingerprint: SHA-256 of the reconciled album observation.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "hostInstance",
+        "meaning": "OriginInstanceId"
+      },
+      {
+        "to": "hostNativeKey",
+        "meaning": "TrackId and expected track revision for a tag edit"
+      },
+      {
+        "to": "hostMaintenancePlan",
+        "meaning": "MaintenancePlanId binds the reviewed effects"
+      },
+      {
+        "to": "hostReceipt",
+        "meaning": "Submission and review decision receipts by origin and operation ID"
+      },
+      {
+        "to": "hostChange",
+        "meaning": "PublishedRevision when reconciled"
+      }
+    ]
+  },
+  {
+    "symbol": "hostMaintenancePlan",
+    "role": "Host",
+    "collection": "library_maintenance_plans",
+    "documentShape": "_id: PlanId (Guid). LibraryId and OriginInstanceId: Guid. Plan JSON: kind, catalog revision, ordered track IDs and exact moves or audio paths. Targets JSON: ordered track ID, native beets ID, revision, and relative source path. AudioFiles JSON: ordered reviewed path, length and SHA-256 for explicit audio deletion. JobId or BatchOperationId: Guid? identifying the accepted execution path.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "hostNativeKey",
+        "meaning": "Selected track IDs and catalog revisions"
+      },
+      {
+        "to": "hostBatchPublication",
+        "meaning": "BatchOperationId reserves the plan for the approved batch"
+      }
+    ]
+  },
+  {
+    "symbol": "hostBatchPublication",
+    "role": "Host",
+    "collection": "library_batch_publications",
+    "documentShape": "_id: (OriginInstanceId, OperationId). BatchKey: unique library, desktop and batch ID. LibraryId, OriginInstanceId, OperationId, BatchId and ReviewId: Guid. BatchRevision: Int64. EntryCount and ImportPartCount: Int32. Phase: Accepted, Running, Published, Rejected or Withdrawn. Status JSON carries the authoritative phase and result. A withdrawal can reserve an approval before admission. NextPosition: Int32. EntryAttempted: Boolean. LockedPlaylists: Guid array during execution.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "hostReceipt",
+        "meaning": "Approval, withdrawal and per-entry operation reservations"
+      },
+      {
+        "to": "hostPlaylist",
+        "meaning": "LockedPlaylists prevents competing edits during native execution"
+      }
+    ]
+  },
+  {
+    "symbol": "hostBatchEntry",
+    "role": "Host",
+    "collection": "library_batch_publication_entries",
+    "documentShape": "_id: (PublicationKey, Position). PublicationKey: (OriginInstanceId, OperationId). Position: Int32. EntryOperationId: Guid. Kind: typed change discriminator. Payload JSON: exact approved effects. Optional TagTarget pins track revision, beets ID and path. Optional OrganizationCopies records approved paths and source fingerprints. Optional TaggedFile records length and SHA-256 after verified tag edits. Optional ImportReview JSON carries album candidates and private match identities. ImportReviewRevision: Int64 when reviewed. Optional ImportChoice JSON records the approved action and receipt. Optional PreparedImport JSON pins matched copy hashes. Optional ObservedImport JSON binds native album and track readback to the choice operation. An approval withdrawn before admission has no entries.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "hostBatchPublication",
+        "meaning": "PublicationKey and Position identify the reviewed entry"
+      },
+      {
+        "to": "hostMaintenancePlan",
+        "meaning": "Maintenance plan supplies the independently approved audio paths and fingerprints"
+      }
+    ]
+  },
+  {
+    "symbol": "hostBatchImportPart",
+    "role": "Host",
+    "collection": "library_batch_import_parts",
+    "documentShape": "_id: (PublicationKey, Position, Index). PublicationKey: (OriginInstanceId, OperationId). Position and Index: Int32. Receipt JSON: library, origin, approval, entry, and file IDs and ordinals. Recorded after the approved hash and size verify.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "hostBatchEntry",
+        "meaning": "PublicationKey and Position bind the exact verified file manifest"
+      }
+    ]
+  },
+  {
+    "symbol": "hostImportUpload",
+    "role": "Host",
+    "collection": "import_uploads",
+    "documentShape": "_id: (LibraryId, OriginInstanceId, UploadId). All three IDs: Guid. Files: ordered name, byte size and SHA-256 records. JobId: Guid?, set once after all private copies verify.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "hostInstance",
+        "meaning": "OriginInstanceId"
+      },
+      {
+        "to": "hostJob",
+        "meaning": "JobId after accepted upload"
+      }
+    ]
+  },
+  {
+    "symbol": "hostReceipt",
+    "role": "Host",
+    "collection": "operation_receipts",
+    "documentShape": "_id: (OriginInstanceId, OperationId). Both IDs: Guid. IntentFingerprint: string. Receipt: BSON document with Type: string, Version: Int32, and operation-specific fields. Result is JSON for receipt types that store a serialized outcome. PlaylistSaved carries SourceKind: Int32, SourceId and PlaylistId: Guid, and PlaylistRevision and FeedRevision: Int64.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "hostInstance",
+        "meaning": "OriginInstanceId"
+      },
+      {
+        "to": "hostDesktopRegistryHead",
+        "meaning": "Registry revision in an enrollment or revocation receipt"
+      },
+      {
+        "to": "hostBeetsSetup",
+        "meaning": "Setup or configuration operation and the committed revision"
+      },
+      {
+        "to": "hostChange",
+        "meaning": "Feed revision in a playlist save receipt"
+      },
+      {
+        "to": "hostExport",
+        "meaning": "Plan ID and original plan revision in a device staging receipt"
+      },
+      {
+        "to": "hostExportJournal",
+        "meaning": "Reservation receipt before file effects"
+      },
+      {
+        "to": "hostExportManifest",
+        "meaning": "Committed device publication and manifest revision"
+      },
+      {
+        "to": "hostPcMirrorState",
+        "meaning": "Pending and completed PC mirror controls"
+      },
+      {
+        "to": "hostInstance",
+        "meaning": "Pairing reservation key and the committed Android export binding"
+      },
+      {
+        "to": "hostNativeApply",
+        "meaning": "Verified owning-store outcome appears in the operation receipt"
+      }
+    ]
+  },
+  {
+    "symbol": "hostRevision",
+    "role": "Host",
+    "collection": "revision_heads",
+    "documentShape": "_id: LibraryId (Guid). CurrentRevision and MinRetainedRevision: Int64.",
+    "status": "retained",
+    "relationships": []
+  },
+  {
+    "symbol": "hostChange",
+    "role": "Host",
+    "collection": "revision_changes",
+    "documentShape": "_id: (LibraryId, Revision). LibraryId, OriginInstanceId and OperationId: Guid. Revision: Int64. Changes: versioned entity updates or tombstones. A Track Delete payload identifies _id, LibraryId and removal Revision.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "hostRevision",
+        "meaning": "LibraryId and issued revision"
+      },
+      {
+        "to": "hostPlaylist",
+        "meaning": "Versioned playlist updates"
+      },
+      {
+        "to": "hostNativeKey",
+        "meaning": "Track upserts and deletion tombstones"
+      },
+      {
+        "to": "hostNativeKey",
+        "meaning": "Publishes scoped native identities and versioned effects"
+      }
+    ]
+  },
+  {
+    "symbol": "hostDelivery",
+    "role": "Host",
+    "collection": "notification_deliveries",
+    "documentShape": "_id: (LibraryId, Revision, RecipientInstanceId). Both IDs: Guid. Revision: Int64. Status: Pending or Acknowledged.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "hostChange",
+        "meaning": "LibraryId and revision to deliver"
+      },
+      {
+        "to": "hostInstance",
+        "meaning": "RecipientInstanceId"
+      }
+    ]
+  },
+  {
+    "symbol": "hostExport",
+    "role": "Host",
+    "collection": "device_exports",
+    "documentShape": "_id: ExportId (Guid). LibraryId and DeviceId: Guid. ScopeKey: unique library, device and profile key. ShareId and ProfileId: string. ProfileVersion and ManifestRevision (staged revision): Int64. CaseSensitivePaths: Boolean. PublicationState: string. PreparedPreviewIdentity: optional SHA-256 digest of the private preview descriptor.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "hostInstance",
+        "meaning": "Registered DeviceId"
+      }
+    ]
+  },
+  {
+    "symbol": "hostExportEntry",
+    "role": "Host",
+    "collection": "device_export_entries",
+    "documentShape": "_id: (ExportId, hash(PathKey)). ExportId, EntryId and SourceEntityId: Guid. RelativePath and PathKey: string. Ordinal: Int32. SourceKind: Playlist or Audio. Playlist: Format: string, ContentIdentity: string?, and ordered Tracks: { TrackId: Guid, Destination: string, AudioStatus: Int32 } references. Audio: AudioStatus: Int32 and optional IsDirect: Boolean. An absent IsDirect is false and the audio remains a playlist dependency.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "hostExport",
+        "meaning": "ExportId"
+      },
+      {
+        "to": "hostPlaylist",
+        "meaning": "SourceEntityId when SourceKind is Playlist"
+      },
+      {
+        "to": "hostNativeKey",
+        "meaning": "SourceEntityId when SourceKind is Audio"
+      }
+    ]
+  },
+  {
+    "symbol": "hostExportManifest",
+    "role": "Host",
+    "collection": "device_export_manifests",
+    "documentShape": "_id: (LibraryId, DeviceId, hash(ShareId)). LibraryId, DeviceId and PublicationId: Guid. ShareId: string. Revision: Int64. Active layout: ProfileId and ProfileRevision, optional on legacy manifests.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "hostInstance",
+        "meaning": "Registered DeviceId"
+      }
+    ]
+  },
+  {
+    "symbol": "hostExportOwnedFile",
+    "role": "Host",
+    "collection": "device_export_owned_files",
+    "documentShape": "_id: (ManifestKey, hash(PathKey)). ManifestKey, PathKey, RelativePath and ContentIdentity: string. SourceEntityId: Guid. SourceKind: Int32.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "hostExportManifest",
+        "meaning": "ManifestKey"
+      },
+      {
+        "to": "hostPlaylist",
+        "meaning": "SourceEntityId when SourceKind is Playlist"
+      },
+      {
+        "to": "hostNativeKey",
+        "meaning": "SourceEntityId when SourceKind is Audio"
+      }
+    ]
+  },
+  {
+    "symbol": "hostExportJournal",
+    "role": "Host",
+    "collection": "device_export_publication_journal",
+    "documentShape": "_id: PublicationId (Guid). ManifestKey: unique share scope. LibraryId, DeviceId, PlanId, OriginInstanceId and OperationId: Guid. ProfileId: string. PlanRevision, ProfileRevision and ManifestRevision: Int64. Destination: receiver registration snapshot. NextStep, StepCount and OwnedFileCount: Int32. LayoutEntryCount: optional Int32. NextProfileId and NextProfileRevision: optional reviewed assignment committed after file effects.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "hostExport",
+        "meaning": "PlanId and recorded plan revision"
+      },
+      {
+        "to": "hostExportManifest",
+        "meaning": "ManifestKey and base ownership revision"
+      }
+    ]
+  },
+  {
+    "symbol": "hostExportJournalItem",
+    "role": "Host",
+    "collection": "device_export_publication_items",
+    "documentShape": "_id: (PublicationId, Kind, Ordinal). PublicationId: Guid. Kind: Step, NextOwned or LayoutEntry. Ordinal: Int32. Payload: versioned file operation, owned file, or reviewed staged entry and playlist digest.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "hostExportJournal",
+        "meaning": "PublicationId"
+      }
+    ]
+  },
+  {
+    "symbol": "hostExportScan",
+    "role": "Host",
+    "collection": "device_export_scans",
+    "documentShape": "_id: TransferId (the PublicationId, Guid). ManifestKey: registered share scope. LibraryId and PlanId: Guid. PlanRevision, ManifestRevision and Revision: Int64. Destination: receiver registration snapshot. State: queued, awaiting receiver, completed, blocked, or superseded. Attempts: Int32. ItemCount, FilesVerified and TotalFiles: optional Int32. BytesVerified and DueUtcTicks: Int64. TotalBytes, LastVerifiedUtcTicks and LeaseUntilUtcTicks: optional Int64. Optional LeaseId and FailureCode.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "hostExportManifest",
+        "meaning": "ManifestKey and queued ownership revision"
+      },
+      {
+        "to": "hostExport",
+        "meaning": "PlanId and published plan revision"
+      }
+    ]
+  },
+  {
+    "symbol": "hostExportScanItem",
+    "role": "Host",
+    "collection": "device_export_scan_items",
+    "documentShape": "_id: (TransferId, hash(Path)). TransferId: Guid. Path: string. ContentIdentity: SHA-256 of the requested file, or null for removal. Bytes and Version: optional sender index evidence pinned before observing the receiver.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "hostExportScan",
+        "meaning": "TransferId and exact published effects"
+      }
+    ]
+  },
+  {
+    "symbol": "hostPcMirrorState",
+    "role": "Host",
+    "collection": "pc_mirror_states",
+    "documentShape": "_id: LibraryId (Guid). Revision: Int64 for the projection. Observations: by ShareId, with native scope fingerprint, control revision, connection generation, last verified status and progress, and optional pending operation key.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "hostInstance",
+        "meaning": "Directory revision advances with changes in verified Android folder status"
+      }
+    ]
+  },
+  {
+    "symbol": "hostSchema",
+    "role": "Host",
+    "collection": "store_schema",
+    "documentShape": "_id: singleton 'store'. StoreId: Guid. StoreRole: Host. SchemaVersion: Int32.",
+    "status": "retained",
+    "relationships": []
+  },
+  {
+    "symbol": "directIdentity",
+    "role": "Desktop",
+    "collection": "direct_peer_identity",
+    "documentShape": "_id: singleton 'device'. InstanceId: Guid. PublicKey: byte array. KeyReference: opaque OS key-store reference. Revision: Int64.",
+    "status": "retained",
+    "relationships": []
+  },
+  {
+    "symbol": "directProposal",
+    "role": "Desktop",
+    "collection": "direct_peer_proposals",
+    "documentShape": "_id: ProposalId (Guid). LibraryId, InitiatorId, ResponderId and BaselineSourceId: Guid. PeerKeys and Nonces each contain Initiator and Responder bytes. AllowedRecordKinds, RecordDirections and AudioDirections: bit sets. ScopeDigest: SHA-256. ExpiresAtUtcTicks: Int64. Decisions contains InitiatorDecision and ResponderDecision. Revision: Int64. RevocationProof remains available even when final approval was delayed. Status follows signed decisions and expiry.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "directIdentity",
+        "meaning": "Binds both approvals to the exact application identities"
+      }
+    ]
+  },
+  {
+    "symbol": "directAgreement",
+    "role": "Desktop",
+    "collection": "direct_peer_agreements",
+    "documentShape": "_id: AgreementId (same Guid as ProposalId). LibraryId, InitiatorId and ResponderId: Guid. ScopeDigest and Revision pin the source proposal. State: Active or Revoked. Optional LocalJob contains JobId (Guid), ExpectedAgreementRevision (Int64), LocalCatalogId (Guid), CatalogChoice (Int32) and ReceivingRootId (nullable Guid). PendingSnapshotId identifies the staged snapshot. Top-level LocalCatalogId and ActiveSnapshotId appear together at publication. BaselinePeerConfirmed is an optional Boolean that records the exact peer receipt, default false.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "directProposal",
+        "meaning": "Retains the accepted proposal identity, digest, and decisions"
+      },
+      {
+        "to": "directAudioRoot",
+        "meaning": "Selects one approved local receiving directory"
+      }
+    ]
+  },
+  {
+    "symbol": "directAdmission",
+    "role": "Desktop",
+    "collection": "direct_peer_admissions",
+    "documentShape": "_id: (LocalInstanceId, OperationId) as two string UUIDs. RequestKind selects the command. ProposalId: Guid. Existing agreement commands store an IntentDigest and typed Result. Offer Result contains Delivered (Boolean), CandidateId (Guid), CandidateRevision (Int64) and ResponderTicket (bytes). Decision and revocation Result contains Delivered, LocallyApproved and RemotelyApproved (Boolean), ProofKind and Status (Int32), and Revision (Int64). Sync start Result contains JobId (Guid). Conflict resolution Result contains VersionOperationId (Guid). An audio request retains TrackId, VersionOriginId, VersionOperationId (Guid), ExpectedRevision (Int64) and an optional terminal FailureCode. GetRemovalPlan stores its reviewed local catalog, catalog revision and ordered track IDs in Result.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "directProposal",
+        "meaning": "Pins proposal command receipts to the original application intent"
+      },
+      {
+        "to": "directChange",
+        "meaning": "Pins the exact locally authored resolution version"
+      }
+    ]
+  },
+  {
+    "symbol": "directChange",
+    "role": "Desktop",
+    "collection": "direct_peer_changes",
+    "documentShape": "_id: (AgreementId, OriginInstanceId, Sequence). AgreementId, SnapshotId, LibraryId, OriginInstanceId, RootOperationId, OperationId and RecordId: Guid. Sequence: Int64. Kind: Int32. Parents contain OriginInstanceId and OperationId. VersionKey and RecordKey index immutable version and scoped record history. AuthorKey scopes locally authored delivery and is null for received changes. Tombstone: Boolean. PayloadDigest: SHA-256. Payload: versioned record bytes.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "directAgreement",
+        "meaning": "Committed record effects follow the agreed delivery scope"
+      }
+    ]
+  },
+  {
+    "symbol": "directReceipt",
+    "role": "Desktop",
+    "collection": "direct_peer_receipts",
+    "documentShape": "_id: (AgreementId, OriginInstanceId, OperationId). AgreementId, SnapshotId, LibraryId, OriginInstanceId, OperationId and RecordId: Guid. Sequence: Int64. Kind: Int32. PayloadDigest: SHA-256. Effect: Applied or ConflictStored. Result: optional conflict ID. The original result survives replay.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "directChange",
+        "meaning": "Pins the received origin, operation, sequence, and digest"
+      },
+      {
+        "to": "desktopApply",
+        "meaning": "Outcome digest records native or listener readback before acknowledgement"
+      }
+    ]
+  },
+  {
+    "symbol": "directCheckpoint",
+    "role": "Desktop",
+    "collection": "direct_peer_checkpoints",
+    "documentShape": "_id: (AgreementId, OriginInstanceId) as two string UUIDs. AgreementId, OriginInstanceId, LibraryId and ActiveSnapshotId: Guid. ThroughSequence: last contiguous durable receive position (Int64). PeerAcknowledgedThrough: highest verified acknowledgment of local delivery (Int64). Both starting cursors commit with baseline activation.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "directReceipt",
+        "meaning": "Advances with an applied operation or durably retained conflict"
+      }
+    ]
+  },
+  {
+    "symbol": "directSnapshot",
+    "role": "Desktop",
+    "collection": "direct_peer_snapshots",
+    "documentShape": "_id: (AgreementId, SnapshotId) as two string UUIDs. AgreementId, SnapshotId, LibraryId, SourceInstanceId and TargetInstanceId: Guid. ManifestDigest: SHA-256. SourceThroughSequence: Int64. NextOffset and RowCount: Int32. State: Staging, Verified or Activated.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "directCheckpoint",
+        "meaning": "Activates the baseline and starting checkpoint together"
+      },
+      {
+        "to": "directAgreement",
+        "meaning": "Uses the approved source, target and shared library"
+      }
+    ]
+  },
+  {
+    "symbol": "directSnapshotRow",
+    "role": "Desktop",
+    "collection": "direct_peer_snapshot_rows",
+    "documentShape": "_id: (AgreementId, SnapshotId, Offset). AgreementId, SnapshotId and RecordId: Guid. Offset and Kind: Int32. RecordVersion: Int64. Payload: verified serialized catalog record bytes.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "directSnapshot",
+        "meaning": "Pins verified rows to the agreed snapshot and offset"
+      }
+    ]
+  },
+  {
+    "symbol": "directAudioRoot",
+    "role": "Desktop",
+    "collection": "direct_peer_audio_roots",
+    "documentShape": "_id: ReceivingRootId (Guid). Path: normalized absolute path explicitly approved on this desktop.",
+    "status": "retained",
+    "relationships": []
+  },
+  {
+    "symbol": "directTransfer",
+    "role": "Desktop",
+    "collection": "direct_peer_transfers",
+    "documentShape": "_id: (AgreementId, TransferId). AgreementId, TransferId, LibraryId, SourceInstanceId, TrackId, VersionOriginId, VersionOperationId and ReceivingRootId: Guid. RelativePath and PendingFileKey: validated receiver scope. ReceivingRootPath: local approved pathname once publishing starts. ContentDigest and VerifiedPrefixDigest: SHA-256. TotalBytes and VerifiedBytes: Int64. State: Offered, Staging, Publishing, Available or DestinationConflict. PublishedAs: Available or Existing.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "directAgreement",
+        "meaning": "Rechecks current audio permissions and receiver scope"
+      },
+      {
+        "to": "directAdmission",
+        "meaning": "Uses the original request operation as the transfer ID"
+      },
+      {
+        "to": "directAudioRoot",
+        "meaning": "Stages and publishes under the approved local root"
+      }
+    ]
+  },
+  {
+    "symbol": "directFile",
+    "role": "Desktop",
+    "collection": "direct_peer_files",
+    "documentShape": "_id: (AgreementId, TrackId). AgreementId, TrackId, TransferId, LibraryId, ReceivingRootId, VersionOriginId and VersionOperationId: Guid. ReceivingRootPath and LocalPathKey: verified local root and relative file path. TotalBytes: Int64. ContentDigest: SHA-256. State: Available.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "directTransfer",
+        "meaning": "Records the receipt of verified published bytes"
+      }
+    ]
+  },
+  {
+    "symbol": "desktopNativeBinding",
+    "role": "Desktop",
+    "collection": "native_library_bindings",
+    "documentShape": "_id: ProfileId (Guid). LibraryId and LocalCatalogId: Guid. ConfigPath, CatalogPath and MusicRoot: normalized local paths. CapabilityDigest: SHA-256. MigrationReviewId: Guid?. Revision: Int64.",
+    "status": "planned",
+    "relationships": []
+  },
+  {
+    "symbol": "desktopNativeKey",
+    "role": "Desktop",
+    "collection": "native_entity_keys",
+    "documentShape": "_id: (LibraryId, EntityKind, StableEntityId). LibraryId and StableEntityId: Guid. EntityKind: Item or Album. LocalCatalogId: Guid. NativeKey: Int64. LastObservedRevision: Int64. NativeIdentityDigest: SHA-256.",
+    "status": "planned",
+    "relationships": [
+      {
+        "to": "desktopNativeBinding",
+        "meaning": "LocalCatalogId resolves the verified destination for the native key"
+      }
+    ]
+  },
+  {
+    "symbol": "desktopNativeAgreement",
+    "role": "Desktop",
+    "collection": "native_replica_bindings",
+    "documentShape": "_id: (LibraryId, AgreementId). Both IDs: Guid. LocalCatalogId, PeerInstanceId: Guid. Transport: Direct or RegisteredHost. ApprovedScopeDigest: SHA-256. ApprovalRevision: Int64. State: Active or Revoked.",
+    "status": "planned",
+    "relationships": [
+      {
+        "to": "desktopNativeBinding",
+        "meaning": "Library and local catalog bind the accepted replica"
+      },
+      {
+        "to": "directAgreement",
+        "meaning": "Approved direct scope and revision refer to the exact Direct Sync agreement"
+      }
+    ]
+  },
+  {
+    "symbol": "desktopApply",
+    "role": "Desktop",
+    "collection": "native_apply_journal",
+    "documentShape": "_id: (LibraryId, AgreementId, OriginInstanceId, OperationId). All IDs: Guid. TargetKind and StableEntityId identify the owning record. ApprovedIntentDigest: SHA-256. ExpectedRevision: Int64?. State: Prepared, Applied or Conflict. VerifiedOutcome: versioned outcome and readback digest.",
+    "status": "planned",
+    "relationships": [
+      {
+        "to": "desktopNativeAgreement",
+        "meaning": "Library and agreement authorize the exact operation"
+      },
+      {
+        "to": "desktopNativeKey",
+        "meaning": "Stable native identity selects and verifies the owner"
+      }
+    ]
+  },
+  {
+    "symbol": "desktopNativeOutbox",
+    "role": "Desktop",
+    "collection": "native_edit_outbox",
+    "documentShape": "_id: (LibraryId, OriginInstanceId, OperationId). All IDs: Guid. StableEntityId, ReviewId and BatchId: Guid. ApprovedBaselineRevision: Int64. Intent: versioned reviewed native change. DeliveryState records the target agreement positions.",
+    "status": "planned",
+    "relationships": [
+      {
+        "to": "desktopBatchReceipt",
+        "meaning": "Batch, review and operation identify approved local changes"
+      },
+      {
+        "to": "desktopNativeKey",
+        "meaning": "Stable record is located before delivery"
+      }
+    ]
+  },
+  {
+    "symbol": "desktopNativeConflict",
+    "role": "Desktop",
+    "collection": "native_edit_conflicts",
+    "documentShape": "_id: (LibraryId, AgreementId, ConflictId). All IDs: Guid. StableEntityId: Guid. CompetingOperations: origin and operation ID pairs. BothNativeRevisions and BothValues remain durable. ResolutionOperationId: Guid?. State: Pending or Resolved.",
+    "status": "planned",
+    "relationships": [
+      {
+        "to": "desktopApply",
+        "meaning": "Competing originating operations and their observed values"
+      }
+    ]
+  },
+  {
+    "symbol": "desktopProfile",
+    "role": "Desktop",
+    "collection": "playback_profiles",
+    "documentShape": "_id: ProfileId (Guid). Revision: Int64. Name: string. Gains: ten ordered frequency and gain pairs. PreampDb: Double. Kind: BuiltIn or Custom.",
+    "status": "planned",
+    "relationships": []
+  },
+  {
+    "symbol": "desktopTrackOptions",
+    "role": "Desktop",
+    "collection": "track_playback_options",
+    "documentShape": "_id: (LibraryId, StableTrackId). Both IDs: Guid. Revision: Int64. IntegratedLufs: Double?. CrossfadeOffsetTicks: Int64?. EqProfileId: Guid?. PreferredVideo: optional typed provider and video ID for this exact track.",
+    "status": "planned",
+    "relationships": [
+      {
+        "to": "desktopNativeKey",
+        "meaning": "StableTrackId binds the exact local file for playback"
+      },
+      {
+        "to": "desktopProfile",
+        "meaning": "Optional EqProfileId selects the applied profile"
+      }
+    ]
+  },
+  {
+    "symbol": "desktopAlbumOptions",
+    "role": "Desktop",
+    "collection": "album_playback_options",
+    "documentShape": "_id: (LibraryId, StableAlbumId). Both IDs: Guid. Revision: Int64. EqProfileId: Guid?. CheckedTrackIds: ordered stable track IDs scoped to Album mode.",
+    "status": "planned",
+    "relationships": [
+      {
+        "to": "desktopNativeKey",
+        "meaning": "StableAlbumId and checked identities bind the current native album"
+      },
+      {
+        "to": "desktopProfile",
+        "meaning": "Optional EqProfileId supplies the album default"
+      }
+    ]
+  },
+  {
+    "symbol": "desktopRecordingRelation",
+    "role": "Desktop",
+    "collection": "recording_versions",
+    "documentShape": "_id: (LibraryId, SubjectTrackId). Both IDs: Guid. Revision: Int64. PreferredTrackId: Guid?. Relations: distinct confirmed {StableTrackId, Classification, ConfirmationRevision} records.",
+    "status": "planned",
+    "relationships": [
+      {
+        "to": "desktopNativeKey",
+        "meaning": "Subject, preferred and related IDs resolve distinct recordings"
+      }
+    ]
+  },
+  {
+    "symbol": "hostNativeKey",
+    "role": "Host",
+    "collection": "native_entity_keys",
+    "documentShape": "_id: (LibraryId, EntityKind, StableEntityId). LibraryId and StableEntityId: Guid. EntityKind: Item or Album. NativeKey: Int64. PublishedRevision: Int64. NativeIdentityDigest: SHA-256.",
+    "status": "planned",
+    "relationships": []
+  },
+  {
+    "symbol": "hostNativeAgreement",
+    "role": "Host",
+    "collection": "native_replica_agreements",
+    "documentShape": "_id: (LibraryId, AgreementId). Both IDs: Guid. InstanceId: Guid. ScopeDigest: SHA-256. AgreementRevision: Int64. State: Active or Revoked.",
+    "status": "planned",
+    "relationships": [
+      {
+        "to": "hostInstance",
+        "meaning": "Enrolled instance and library bind scope and revocation"
+      }
+    ]
+  },
+  {
+    "symbol": "hostNativeApply",
+    "role": "Host",
+    "collection": "native_apply_journal",
+    "documentShape": "_id: (LibraryId, AgreementId, OriginInstanceId, OperationId). All IDs: Guid. StableEntityId: Guid. ApprovedIntentDigest: SHA-256. ExpectedRevision: Int64?. State: Prepared, Applied or Conflict. VerifiedOutcome: native record and applicable file verification.",
+    "status": "planned",
+    "relationships": [
+      {
+        "to": "hostNativeAgreement",
+        "meaning": "Exact scope and operation precede the native effect"
+      },
+      {
+        "to": "hostNativeKey",
+        "meaning": "Stable identity locates the native host record for readback"
+      }
+    ]
+  },
+  {
+    "symbol": "hostNativeConflict",
+    "role": "Host",
+    "collection": "native_edit_conflicts",
+    "documentShape": "_id: (LibraryId, AgreementId, ConflictId). All IDs: Guid. StableEntityId: Guid. CompetingOperations and NativeValues retain both variants. ResolutionOperationId: Guid?. State: Pending or Resolved.",
+    "status": "planned",
+    "relationships": [
+      {
+        "to": "hostNativeApply",
+        "meaning": "Retains both observed operations until an approved resolution"
+      }
+    ]
+  }
+]

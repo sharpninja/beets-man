@@ -53,6 +53,18 @@
       <text x="58" y="397">Evening mix</text>
       <text x="43" y="652" class="label">Settings</text>
     </g>
+    <g id="settings-sidebar">
+      <path d="M234 59v628" class="line"/>
+      <text x="43" y="97" class="label">‹ Library</text>
+      <text x="43" y="137" class="section">Settings</text>
+      <text x="58" y="177">Library</text>
+      <text x="58" y="215">Playback</text>
+      <text x="58" y="253">Appearance</text>
+      <text x="58" y="291">Notifications</text>
+      <text x="58" y="329">Shortcuts</text>
+      <text x="58" y="367">Plugins</text>
+      <text x="58" y="405">Diagnostics</text>
+    </g>
     <g id="transport">
       <path d="M27 699h1145" class="line"/>
       <rect x="392" y="721" width="405" height="4" rx="2" fill="#cad6eb"/>

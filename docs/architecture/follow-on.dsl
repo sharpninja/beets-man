@@ -18,7 +18,9 @@ workspace "Beets Man follow-on" "Target architecture for the observations requir
                 trackDetails = component "Track Details workflows" "Uses native tag actions, app-owned playback options, and the shared metadata selection."
                 metadataLookup = component "Shared metadata lookup" "Reads the effective capability and source preference. Serves CD identification, guided import and Track Details."
                 player = component "Queue and playback policy" "Resolves occurrences, recording versions, checks, gain, EQ and transitions."
-                video = component "Video visualization" "Uses occurrence-scoped matching and coordinates an exclusive audio handoff."
+                extensions = component "Plugin supervisor" "Existing trusted activation, disablement, contribution validation, and recovery boundary."
+                pluginProcess = component "Plugin worker IPC" "Existing correlated and versioned worker IPC; reports the end of an activation."
+                video = component "Host-owned video visualization" "Owns the embed, active occurrence, and single audio source. Consumes only descriptors from a validated activation."
             }
             adapter = container "Native beets boundary" "Uses native commands for ordinary operations and an approved Library API adapter for metadata-only creation and replication." "Native beets interfaces"
             catalog = container "Native desktop library" "The writable album, track and metadata catalog on each enrolled desktop." "beets database" {
@@ -51,6 +53,7 @@ workspace "Beets Man follow-on" "Target architecture for the observations requir
             peer = container "Another Beets Man desktop" "Runs its own writable native replica with the complete verified media." "Avalonia, beets, and application state"
             ffmpeg = container "Media worker" "Reports capabilities and converts selected local audio streams or captured disc audio." "FFmpeg process"
             disc = container "Optical disc reader" "Reads an audio CD track layout and captures disc audio." "Platform adapter"
+            videoWorker = container "Video visualization plugin worker" "Trusted version supplies source descriptors and matches through the existing plugin protocol. Runs separately from the host embed and player." ".NET plugin worker"
             package = container "Beets Man installer" "Installs the Windows app and provisions FFmpeg when a usable installation is absent." "WiX MSI and setup bundle"
         }
 
@@ -99,11 +102,18 @@ workspace "Beets Man follow-on" "Target architecture for the observations requir
         metadataLookup -> providers "Uses the exact configured provider for a supported lookup"
         jobs -> ffmpeg "Checks capabilities and runs the approved conversion"
         jobs -> library "Hands verified tagged output to the native import workflow"
+        video -> extensions "Requests a match under the exact enabled activation and recording occurrence"
+        extensions -> pluginProcess "Starts and supervises the trusted version and stops it on retirement or disablement"
+        pluginProcess -> videoWorker "Sends the correlated versioned request over bounded IPC"
+        videoWorker -> pluginProcess "Returns a bounded descriptor for the exact request or loses its activation on exit"
+        pluginProcess -> extensions "Reports validated contributions and activation failures"
+        extensions -> video "Supplies an active descriptor or removes it on disablement, timeout or worker exit"
         video -> youtube "Embeds the authorized video and observes player state"
         video -> player "Coordinates a single active audio source"
         listener -> package "Installs or upgrades the Windows desktop"
         package -> windows "Installs app packages and verified prerequisites"
         package -> ffmpeg "Provisions the selected verified payload when necessary"
+        !include follow-on-litedb-entities.dsl
     }
 
     views {
@@ -163,5 +173,21 @@ workspace "Beets Man follow-on" "Target architecture for the observations requir
             metadataLookup -> providers "Uses a supported remote operation only for a selected capable provider"
             autolayout lr
         }
+        dynamic desktop "VideoExtensionRecovery" "Use a validated plugin activation and recover the same audio occurrence" {
+            dispatch -> video "Open a video for the exact active occurrence"
+            video -> extensions "Request a descriptor from the enabled trusted activation"
+            extensions -> pluginProcess "Use the existing supervisor and worker lifetime"
+            pluginProcess -> videoWorker "Send the scoped request"
+            videoWorker -> pluginProcess "Return a descriptor through versioned IPC"
+            pluginProcess -> extensions "Report a validated descriptor"
+            extensions -> video "Deliver the current activation's contribution"
+            video -> youtube "Render the authorized embed in the desktop"
+            video -> player "Transfer sole playback authority to the supported embed"
+            pluginProcess -> extensions "Report worker exit or retire a disabled activation"
+            extensions -> video "Remove the contribution and discard late results"
+            video -> player "Retain or restore usable local playback for the exact current occurrence"
+            autolayout lr
+        }
+        !include follow-on-litedb-views.dsl
     }
 }

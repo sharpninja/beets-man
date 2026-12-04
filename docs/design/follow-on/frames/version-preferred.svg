@@ -1,0 +1,85 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='1200' height='760' viewBox='0 0 1200 760' role='img' aria-labelledby='title' data-frame-id='version-preferred'>
+<title id='title'>Track Details · Versions</title>
+<defs xmlns="http://www.w3.org/2000/svg"><linearGradient id="page" x2="0" y2="1"><stop stop-color="#f1f3fc" /><stop offset="1" stop-color="#e9eef6" /></linearGradient><style>
+      text { font-family: "Segoe UI", sans-serif; fill: #20212a; font-size: 15px; }
+      .title { font-size: 33px; font-weight: 600; }
+      .section { font-size: 19px; font-weight: 600; }
+      .label { font-size: 14px; font-weight: 600; }
+      .small { font-size: 13px; }
+      .muted { fill: #505568; }
+      .key { fill: #204d84; }
+      .white { fill: #fff; }
+      .surface { fill: #fff; stroke: #d8dce8; }
+      .field { fill: #fbfcff; stroke: #abb3c6; }
+      .line { stroke: #d9deeb; }
+      .accent { fill: #185abd; }
+      .selected { fill: #e3edff; }
+      .warning { fill: #fff2d5; stroke: #dfba65; }
+      .error { fill: #fce9eb; stroke: #d5989f; }
+      .success { fill: #e5f5ed; stroke: #a8d1ba; }
+      .dark { fill: #172334; }
+      .light { fill: #e6efff; }
+      .startup-background { fill: #f6f7fb; }
+      .startup-link { text-decoration: underline; }
+      .startup-light .accent.hovered { fill: #124c9f; }
+      .startup-light .accent.pressed { fill: #103d7a; }
+      .startup-dark .startup-background { fill: #18202d; }
+      .startup-dark text { fill: #f4f7fe; }
+      .startup-dark .muted { fill: #c5cfdf; }
+      .startup-dark .field { fill: #292f3d; stroke: #828da2; }
+      .startup-dark .accent { fill: #205eb9; }
+      .startup-dark .accent.hovered { fill: #184b99; }
+      .startup-dark .accent.pressed { fill: #133d7e; }
+    </style><g id="shell"><rect width="1200" height="760" fill="url(#page)" /><rect x="16" y="58" width="1168" height="630" rx="12" class="surface" /><text x="28" y="33" class="section">Beets Man</text><path d="M1097 26h12m18-5h10v10h-10zm29 0 10 10m0-10-10 10" fill="none" stroke="#444e60" stroke-width="1.4" /></g><g id="sidebar"><path d="M234 59v628" class="line" /><text x="43" y="97" class="label">Music library</text><text x="58" y="155">Tracks</text><text x="58" y="193">Artists</text><text x="58" y="231">Albums</text><text x="58" y="269">Genres</text><text x="58" y="307">Years</text><text x="43" y="358" class="label">Playlists</text><text x="58" y="397">Evening mix</text><text x="43" y="652" class="label">Settings</text></g><g id="settings-sidebar"><path d="M234 59v628" class="line" /><text x="43" y="97" class="label">‹ Library</text><text x="43" y="137" class="section">Settings</text><text x="58" y="177">Library</text><text x="58" y="215">Playback</text><text x="58" y="253">Appearance</text><text x="58" y="291">Notifications</text><text x="58" y="329">Shortcuts</text><text x="58" y="367">Plugins</text><text x="58" y="405">Diagnostics</text></g><g id="transport"><path d="M27 699h1145" class="line" /><rect x="392" y="721" width="405" height="4" rx="2" fill="#cad6eb" /><path d="M328 713v20m3-10 14 9v-18zM842 713v20m-4-10-14-9v18z" fill="#314965" stroke="#314965" /><path d="M1016 721h6l7-6v16l-7-6h-6z" fill="#314965" /><rect x="1044" y="723" width="102" height="3" rx="1" fill="#a6bfdc" /><circle cx="1101" cy="725" r="6" class="accent" /></g><g id="fullscreen-transport"><path d="M38 675h1124" stroke="#435973" /><text x="49" y="708" class="label white">Night Drive</text><text x="49" y="730" class="small light">Aster and the Coast</text><path d="M348 695v20m3-10 14 9v-18zm23-10v20l16-10zM846 695v20m-4-10-14-9v18z" class="light" stroke="#e6efff" /><rect x="420" y="703" width="385" height="4" rx="2" fill="#435973" /><rect x="420" y="703" width="113" height="4" rx="2" fill="#8ebaff" /><circle cx="533" cy="705" r="6" fill="#8ebaff" /><text x="415" y="728" class="small light">0:58</text><text x="777" y="728" class="small light">3:46</text><path d="M1016 703h6l7-6v16l-7-6h-6z" class="light" /><rect x="1045" y="705" width="102" height="3" rx="1" fill="#789cc8" /><circle cx="1101" cy="706" r="6" fill="#a7ccff" /></g></defs>
+<use href='#shell'/>
+<use href='#transport'/>
+<use href='#sidebar'/>
+<text x='265' y='91' class='label'>Library</text>
+<text x='365' y='91' class='label'>Queue</text>
+<text x='447' y='91' class='label'>Playlist</text>
+<text x='543' y='91' class='label'>Sync</text>
+<text x='33' y='726' class='label'>Night Drive</text>
+<text x='33' y='746' class='small muted'>Aster and the Coast</text>
+<rect x='392' y='721' width='104' height='4' rx='2' class='accent'/>
+<circle cx='496' cy='723' r='6' class='accent'/>
+<text x='383' y='747' class='small muted'>0:58</text>
+<text x='769' y='747' class='small muted'>3:46</text>
+<path d='M353 713v20l16-10z' fill='#314965'/>
+<path d='M245 106h922' class='line'/>
+<text x='268' y='151' class='title'>Track Details · Versions</text>
+<text x='269' y='177' class='small muted'>Preferred exact recording: Night Drive · At Cobalt Hall</text>
+<rect x='270' y='195' width='92' height='34' rx='6' class='accent'/>
+<text x='285' y='217' class='white label'>Done</text>
+<rect x='270' y='244' width='878' height='192' rx='6' class='surface'/>
+<rect x='270' y='244' width='878' height='38' rx='6' class='selected'/>
+<text x='281' y='269' class='label'>Recording</text>
+<text x='597' y='269' class='label'>Album</text>
+<path d='M586,244 v38' class='line'/>
+<text x='825' y='269' class='label'>Format</text>
+<path d='M814,244 v38' class='line'/>
+<text x='1010' y='269' class='label'>Available</text>
+<path d='M999,244 v38' class='line'/>
+<text x='281' y='305' class='small'>Studio</text>
+<text x='597' y='305' class='small'>Open Water</text>
+<text x='825' y='305' class='small'>FLAC</text>
+<text x='1010' y='305' class='small'>Yes</text>
+<path d='M270,318 h878' class='line'/>
+<text x='281' y='342' class='small'>Studio</text>
+<text x='597' y='342' class='small'>Sessions</text>
+<text x='825' y='342' class='small'>MP3</text>
+<text x='1010' y='342' class='small'>Yes</text>
+<path d='M270,355 h878' class='line'/>
+<rect x='271' y='356' width='876' height='37' rx='0' class='selected'/>
+<text x='281' y='379' class='small'>Live · Preferred</text>
+<text x='597' y='379' class='small'>At Cobalt Hall</text>
+<text x='825' y='379' class='small'>FLAC</text>
+<text x='1010' y='379' class='small'>Yes</text>
+<path d='M270,392 h878' class='line'/>
+<text x='281' y='416' class='small'>Karaoke</text>
+<text x='597' y='416' class='small'>Practice Tracks</text>
+<text x='825' y='416' class='small'>FLAC</text>
+<text x='1010' y='416' class='small'>No</text>
+<path d='M270,429 h878' class='line'/>
+<rect x='269' y='634' width='879' height='38' rx='6' class='selected'/>
+<text x='282' y='658' class='small'>At Cobalt Hall live recording set as preferred for Night Drive.</text>
+</svg>

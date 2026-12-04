@@ -30,10 +30,11 @@
       .startup-dark .accent { fill: #205eb9; }
       .startup-dark .accent.hovered { fill: #184b99; }
       .startup-dark .accent.pressed { fill: #133d7e; }
-    </style><g id="shell"><rect width="1200" height="760" fill="url(#page)" /><rect x="16" y="58" width="1168" height="630" rx="12" class="surface" /><text x="28" y="33" class="section">Beets Man</text><path d="M1097 26h12m18-5h10v10h-10zm29 0 10 10m0-10-10 10" fill="none" stroke="#444e60" stroke-width="1.4" /></g><g id="sidebar"><path d="M234 59v628" class="line" /><text x="43" y="97" class="label">Music library</text><text x="58" y="155">Tracks</text><text x="58" y="193">Artists</text><text x="58" y="231">Albums</text><text x="58" y="269">Genres</text><text x="58" y="307">Years</text><text x="43" y="358" class="label">Playlists</text><text x="58" y="397">Evening mix</text><text x="43" y="652" class="label">Settings</text></g><g id="transport"><path d="M27 699h1145" class="line" /><rect x="392" y="721" width="405" height="4" rx="2" fill="#cad6eb" /><path d="M328 713v20m3-10 14 9v-18zM842 713v20m-4-10-14-9v18z" fill="#314965" stroke="#314965" /><path d="M1016 721h6l7-6v16l-7-6h-6z" fill="#314965" /><rect x="1044" y="723" width="102" height="3" rx="1" fill="#a6bfdc" /><circle cx="1101" cy="725" r="6" class="accent" /></g><g id="fullscreen-transport"><path d="M38 675h1124" stroke="#435973" /><text x="49" y="708" class="label white">Night Drive</text><text x="49" y="730" class="small light">Aster and the Coast</text><path d="M348 695v20m3-10 14 9v-18zm23-10v20l16-10zM846 695v20m-4-10-14-9v18z" class="light" stroke="#e6efff" /><rect x="420" y="703" width="385" height="4" rx="2" fill="#435973" /><rect x="420" y="703" width="113" height="4" rx="2" fill="#8ebaff" /><circle cx="533" cy="705" r="6" fill="#8ebaff" /><text x="415" y="728" class="small light">0:58</text><text x="777" y="728" class="small light">3:46</text><path d="M1016 703h6l7-6v16l-7-6h-6z" class="light" /><rect x="1045" y="705" width="102" height="3" rx="1" fill="#789cc8" /><circle cx="1101" cy="706" r="6" fill="#a7ccff" /></g></defs>
+    </style><g id="shell"><rect width="1200" height="760" fill="url(#page)" /><rect x="16" y="58" width="1168" height="630" rx="12" class="surface" /><text x="28" y="33" class="section">Beets Man</text><path d="M1097 26h12m18-5h10v10h-10zm29 0 10 10m0-10-10 10" fill="none" stroke="#444e60" stroke-width="1.4" /></g><g id="sidebar"><path d="M234 59v628" class="line" /><text x="43" y="97" class="label">Music library</text><text x="58" y="155">Tracks</text><text x="58" y="193">Artists</text><text x="58" y="231">Albums</text><text x="58" y="269">Genres</text><text x="58" y="307">Years</text><text x="43" y="358" class="label">Playlists</text><text x="58" y="397">Evening mix</text><text x="43" y="652" class="label">Settings</text></g><g id="settings-sidebar"><path d="M234 59v628" class="line" /><text x="43" y="97" class="label">‹ Library</text><text x="43" y="137" class="section">Settings</text><text x="58" y="177">Library</text><text x="58" y="215">Playback</text><text x="58" y="253">Appearance</text><text x="58" y="291">Notifications</text><text x="58" y="329">Shortcuts</text><text x="58" y="367">Plugins</text><text x="58" y="405">Diagnostics</text></g><g id="transport"><path d="M27 699h1145" class="line" /><rect x="392" y="721" width="405" height="4" rx="2" fill="#cad6eb" /><path d="M328 713v20m3-10 14 9v-18zM842 713v20m-4-10-14-9v18z" fill="#314965" stroke="#314965" /><path d="M1016 721h6l7-6v16l-7-6h-6z" fill="#314965" /><rect x="1044" y="723" width="102" height="3" rx="1" fill="#a6bfdc" /><circle cx="1101" cy="725" r="6" class="accent" /></g><g id="fullscreen-transport"><path d="M38 675h1124" stroke="#435973" /><text x="49" y="708" class="label white">Night Drive</text><text x="49" y="730" class="small light">Aster and the Coast</text><path d="M348 695v20m3-10 14 9v-18zm23-10v20l16-10zM846 695v20m-4-10-14-9v18z" class="light" stroke="#e6efff" /><rect x="420" y="703" width="385" height="4" rx="2" fill="#435973" /><rect x="420" y="703" width="113" height="4" rx="2" fill="#8ebaff" /><circle cx="533" cy="705" r="6" fill="#8ebaff" /><text x="415" y="728" class="small light">0:58</text><text x="777" y="728" class="small light">3:46</text><path d="M1016 703h6l7-6v16l-7-6h-6z" class="light" /><rect x="1045" y="705" width="102" height="3" rx="1" fill="#789cc8" /><circle cx="1101" cy="706" r="6" fill="#a7ccff" /></g></defs>
 <use href='#shell'/>
 <use href='#transport'/>
-<use href='#sidebar'/>
+<use href='#settings-sidebar'/>
+<rect x='43' y='311' width='3' height='24' rx='6' class='accent'/>
 <text x='33' y='726' class='label'>Night Drive</text>
 <text x='33' y='746' class='small muted'>Aster and the Coast</text>
 <rect x='392' y='721' width='104' height='4' rx='2' class='accent'/>
@@ -41,37 +42,23 @@
 <text x='383' y='747' class='small muted'>0:58</text>
 <text x='769' y='747' class='small muted'>3:46</text>
 <path d='M353 713v20l16-10z' fill='#314965'/>
-<text x='265' y='91' class='label'>Library</text>
-<text x='365' y='91' class='label'>Queue</text>
-<text x='447' y='91' class='label'>Playlist</text>
-<text x='543' y='91' class='label'>Sync</text>
 <path d='M245 106h922' class='line'/>
 <text x='268' y='151' class='title'>Assign Open Library</text>
 <text x='269' y='177' class='small muted'>Press the key combination you want to use.</text>
-<rect x='270' y='238' width='878' height='155' rx='6' class='surface'/>
-<rect x='270' y='238' width='878' height='38' rx='6' class='selected'/>
-<text x='281' y='263' class='label'>Title</text>
-<text x='597' y='263' class='label'>Contributing artist</text>
-<path d='M586,238 v38' class='line'/>
-<text x='825' y='263' class='label'>Album</text>
-<path d='M814,238 v38' class='line'/>
-<text x='1010' y='263' class='label'>Length</text>
-<path d='M999,238 v38' class='line'/>
-<text x='281' y='299' class='small'>Night Drive</text>
-<text x='597' y='299' class='small'>Aster and the Coast</text>
-<text x='825' y='299' class='small'>Open Water</text>
-<text x='1010' y='299' class='small'>3:46</text>
-<path d='M270,312 h878' class='line'/>
-<text x='281' y='336' class='small'>Grey Streets</text>
-<text x='597' y='336' class='small'>Juniper Line</text>
-<text x='825' y='336' class='small'>Winter Signals</text>
-<text x='1010' y='336' class='small'>4:12</text>
-<path d='M270,349 h878' class='line'/>
-<text x='281' y='373' class='small'>Orbit</text>
-<text x='597' y='373' class='small'>Juniper Line</text>
-<text x='825' y='373' class='small'>Winter Signals</text>
-<text x='1010' y='373' class='small'>3:14</text>
-<path d='M270,386 h878' class='line'/>
+<text x='272' y='231' class='label'>Play or pause</text>
+<rect x='493' y='207' width='654' height='35' rx='6' class='field'/>
+<text x='504' y='230' class='small'>Ctrl+P</text>
+<text x='272' y='279' class='label'>Next track</text>
+<rect x='493' y='255' width='654' height='35' rx='6' class='field'/>
+<text x='504' y='278' class='small'>Ctrl+Right</text>
+<text x='272' y='327' class='label'>Open Library</text>
+<rect x='493' y='303' width='537' height='35' rx='6' class='field'/>
+<text x='504' y='326' class='small'>Ctrl+L</text>
+<rect x='1042' y='303' width='105' height='35' rx='6' class='field'/>
+<text x='1055' y='326' class='label'>Assign</text>
+<text x='272' y='375' class='label'>Focus search</text>
+<rect x='493' y='351' width='654' height='35' rx='6' class='field'/>
+<text x='504' y='374' class='small'>Ctrl+F</text>
 <rect x='16' y='58' width='1168' height='630' rx='12' fill='#15243a' opacity='.38'/>
 <rect x='286' y='123' width='731' height='489' rx='14' class='surface'/>
 <text x='316' y='171' class='section'>Assign Open Library</text>

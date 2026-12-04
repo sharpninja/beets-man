@@ -47,7 +47,7 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
 ### Sequence: Assign a shortcut and switch Library views {#obs-shortcuts}
 
 - `frames/shortcuts-list.svg` {#shortcuts-list}
-  - Next: shortcuts-capture
+  - Branch: Select Assign on the Open Library row -> shortcuts-capture
 - `frames/shortcuts-capture.svg` {#shortcuts-capture}
   - Branch: Save an available binding -> shortcuts-saved
   - Branch: Enter an assigned or denied gesture -> shortcuts-denied
@@ -63,8 +63,14 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
 - `frames/native-splash.svg` {#native-splash}
   - Next: native-profile
   - Branch: Open setup in dark mode -> native-profile-dark
-  - Branch: The configured library is unavailable -> native-repair
+  - Branch: The configured catalog is unavailable -> native-catalog-repair
+  - Branch: The configuration cannot be read -> native-repair
   - Branch: A valid library is already configured -> native-browse
+- `frames/native-catalog-repair.svg` {#native-catalog-repair}
+  - Next: native-catalog-selected
+- `frames/native-catalog-selected.svg` {#native-catalog-selected}
+  - Next: native-browse
+  - Loop: Choose a different catalog -> native-catalog-repair
 - `frames/native-profile.svg` {#native-profile}
   - Branch: Open the selected native catalog -> native-browse
   - Branch: Migrate a folder-index profile -> native-migrate
@@ -99,9 +105,18 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
 - `frames/native-query.svg` {#native-query}
   - Next: native-bulk-review
 - `frames/native-bulk-review.svg` {#native-bulk-review}
+  - Branch: View affected paths -> native-bulk-paths-a
   - Branch: Target changed after review -> native-stale
   - Branch: Review organize and removal options -> native-organize
   - Loop: Apply and return to query -> native-query
+- `frames/native-bulk-paths-a.svg` {#native-bulk-paths-a}
+  - Branch: Scroll down -> native-bulk-paths-b
+  - Loop: Back to review -> native-bulk-review
+- `frames/native-bulk-paths-b.svg` {#native-bulk-paths-b}
+  - Branch: Scroll down -> native-bulk-paths-c
+  - Loop: Back to review -> native-bulk-review
+- `frames/native-bulk-paths-c.svg` {#native-bulk-paths-c}
+  - Loop: Back to review -> native-bulk-review
 - `frames/native-stale.svg` {#native-stale}
   - Loop: Refresh query and selection -> native-query
 - `frames/native-organize.svg` {#native-organize}
@@ -111,16 +126,22 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Branch: Confirm file and catalog deletion -> native-delete-result
   - Loop: Cancel deletion -> native-organize
 - `frames/native-delete-result.svg` {#native-delete-result}
-  - Loop: Return to Library -> native-browse
+  - Next: native-after-delete
+- `frames/native-after-delete.svg` {#native-after-delete}
 - `frames/native-import.svg` {#native-import}
   - Next: native-import-result
   - Branch: Selected source cannot match the album -> native-import-provider
 - `frames/native-import-provider.svg` {#native-import-provider}
-  - Loop: Use MusicBrainz -> native-import
+  - Branch: Use MusicBrainz -> native-import-provider-match
   - Branch: Continue with embedded tags only -> native-import-embedded
+- `frames/native-import-provider-match.svg` {#native-import-provider-match}
+  - Next: native-import-matched-result
+  - Loop: Choose a different source -> native-import-provider
+- `frames/native-import-matched-result.svg` {#native-import-matched-result}
 - `frames/native-import-embedded.svg` {#native-import-embedded}
-  - Next: native-import-result
+  - Next: native-import-embedded-result
   - Loop: Return to the import workflow -> native-import
+- `frames/native-import-embedded-result.svg` {#native-import-embedded-result}
 - `frames/native-import-result.svg` {#native-import-result}
   - Loop: Done -> native-browse
 - `frames/native-inspect.svg` {#native-inspect}
@@ -136,7 +157,13 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Branch: Both parties approve -> replica-pending
   - Branch: Approval expires or is refused -> replica-denied
 - `frames/replica-host.svg` {#replica-host}
-  - Next: replica-pending
+  - Next: replica-host-pending
+- `frames/replica-host-pending.svg` {#replica-host-pending}
+  - Next: replica-host-local
+- `frames/replica-host-local.svg` {#replica-host-local}
+  - Branch: Revoke the registered-host agreement -> replica-host-revoke
+- `frames/replica-host-revoke.svg` {#replica-host-revoke}
+  - Next: replica-revoked-local
 - `frames/replica-denied.svg` {#replica-denied}
   - Loop: Review again -> replica-agree
 - `frames/replica-pending.svg` {#replica-pending}
@@ -149,7 +176,11 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Branch: Reconnect with competing edits -> replica-conflict
   - Branch: Revoke this agreement -> replica-revoke
 - `frames/replica-batch.svg` {#replica-batch}
-  - Loop: Revert batch or commit locally -> replica-local
+  - Branch: Commit batch -> replica-batch-committed
+  - Branch: Revert batch -> replica-batch-reverted
+- `frames/replica-batch-committed.svg` {#replica-batch-committed}
+- `frames/replica-batch-reverted.svg` {#replica-batch-reverted}
+  - Loop: Return to the direct replica -> replica-local
 - `frames/replica-conflict.svg` {#replica-conflict}
   - Branch: Keep local -> replica-resolved
   - Branch: Keep peer -> replica-resolved-peer
@@ -205,6 +236,11 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Next: media-saved
 - `frames/media-saved.svg` {#media-saved}
 - `frames/media-imported.svg` {#media-imported}
+  - Next: media-cd-native-review
+- `frames/media-cd-native-review.svg` {#media-cd-native-review}
+  - Branch: Import the reviewed files -> media-cd-native-result
+  - Loop: Cancel and keep the verified files -> media-imported
+- `frames/media-cd-native-result.svg` {#media-cd-native-result}
 - `frames/media-error.svg` {#media-error}
   - Loop: Review the selected disc output -> media-encoding
   - Loop: Review the selected video stream -> media-video
@@ -234,16 +270,25 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
 - `frames/version-links.svg` {#track-versions}
   - Loop: Return to Track Details tags -> track-tags
 - `frames/track-provider.svg` {#track-provider}
-  - Loop: Choose MusicBrainz and review results -> track-tags
+  - Branch: Choose MusicBrainz and review results -> track-provider-match
   - Branch: Read embedded tags only -> track-provider-embedded
+- `frames/track-provider-match.svg` {#track-provider-match}
+  - Next: track-provider-draft
+  - Loop: Choose another source -> track-provider
+- `frames/track-provider-draft.svg` {#track-provider-draft}
+  - Branch: Save the reviewed tags -> track-saved
+  - Loop: Cancel draft and return to Tags -> track-tags
 - `frames/track-provider-embedded.svg` {#track-provider-embedded}
   - Loop: Return to Track Details -> track-tags
 - `frames/track-overrides.svg` {#track-overrides}
   - Branch: Choose a named EQ profile -> track-eq
   - Branch: Save playback options -> track-saved
   - Branch: Change audio output processing -> track-device
+  - Branch: Inspect the enabled video preference -> track-video-preference
 - `frames/track-eq.svg` {#track-eq}
   - Branch: Edit genre priorities -> track-genre
+  - Loop: Return to playback options -> track-overrides
+- `frames/track-video-preference.svg` {#track-video-preference}
   - Loop: Return to playback options -> track-overrides
 - `frames/track-genre.svg` {#track-genre}
   - Loop: Return to active track profile -> track-eq
@@ -261,6 +306,14 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
 
 - `frames/version-links.svg` {#version-links}
   - Next: version-mode
+  - Branch: Link another recording -> version-link-review
+  - Branch: Set the selected live recording as preferred -> version-preferred
+- `frames/version-link-review.svg` {#version-link-review}
+  - Next: version-linked
+  - Loop: Return to the Versions list -> version-links
+- `frames/version-linked.svg` {#version-linked}
+  - Next: version-mode
+- `frames/version-preferred.svg` {#version-preferred}
 - `frames/version-mode.svg` {#version-mode}
   - Branch: Play in the current album context -> version-playing
   - Branch: No verified playable match -> version-fallback
@@ -279,10 +332,40 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
 - `frames/queue-album.svg` {#queue-album}
   - Next: queue-full-hidden
 - `frames/queue-playlist.svg` {#queue-playlist}
+  - Branch: Show full-screen Now Playing -> queue-playlist-full
   - Loop: Switch source -> queue-source
+- `frames/queue-playlist-full.svg` {#queue-playlist-full}
+  - Branch: Show queue -> queue-playlist-full-shown
+  - Branch: Open visualizer -> queue-playlist-visualizer
+  - Loop: Exit full screen -> queue-playlist
+- `frames/queue-playlist-full-shown.svg` {#queue-playlist-full-shown}
+  - Branch: Open full-screen visualizer -> queue-playlist-visualizer
+  - Loop: Hide queue -> queue-playlist-full
+  - Loop: Exit full screen -> queue-playlist
+- `frames/queue-playlist-visualizer.svg` {#queue-playlist-visualizer}
+  - Branch: Show queue in visualizer -> queue-playlist-visualizer-shown
+  - Loop: Return to Now Playing -> queue-playlist-full
+- `frames/queue-playlist-visualizer-shown.svg` {#queue-playlist-visualizer-shown}
+  - Loop: Hide queue -> queue-playlist-visualizer
+  - Loop: Return to Now Playing -> queue-playlist-full
 - `frames/queue-manual.svg` {#queue-manual}
+  - Branch: Show full-screen Now Playing -> queue-manual-full
   - Branch: Uncheck the remaining occurrence -> queue-empty
   - Loop: Switch source -> queue-source
+- `frames/queue-manual-full.svg` {#queue-manual-full}
+  - Branch: Show queue -> queue-manual-full-shown
+  - Branch: Open visualizer -> queue-manual-visualizer
+  - Loop: Exit full screen -> queue-manual
+- `frames/queue-manual-full-shown.svg` {#queue-manual-full-shown}
+  - Branch: Open full-screen visualizer -> queue-manual-visualizer
+  - Loop: Hide queue -> queue-manual-full
+  - Loop: Exit full screen -> queue-manual
+- `frames/queue-manual-visualizer.svg` {#queue-manual-visualizer}
+  - Branch: Show queue in visualizer -> queue-manual-visualizer-shown
+  - Loop: Return to Now Playing -> queue-manual-full
+- `frames/queue-manual-visualizer-shown.svg` {#queue-manual-visualizer-shown}
+  - Loop: Hide queue -> queue-manual-visualizer
+  - Loop: Return to Now Playing -> queue-manual-full
 - `frames/queue-disc.svg` {#queue-disc}
   - Loop: Switch source -> queue-source
 - `frames/queue-empty.svg` {#queue-empty}
@@ -291,11 +374,14 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Branch: Show queue in Now Playing -> queue-full-shown
   - Branch: Open full-screen visualizer -> queue-visualizer
 - `frames/queue-full-shown.svg` {#queue-full-shown}
+  - Branch: Open full-screen visualizer -> queue-visualizer
   - Loop: Hide the queue -> queue-full-hidden
 - `frames/queue-visualizer.svg` {#queue-visualizer}
   - Next: queue-visualizer-shown
+  - Loop: Return to Now Playing -> queue-full-hidden
 - `frames/queue-visualizer-shown.svg` {#queue-visualizer-shown}
   - Loop: Hide the queue -> queue-visualizer
+  - Loop: Return to Now Playing -> queue-full-hidden
 
 ### Sequence: Watch a matching video for the current recording {#obs-video}
 
@@ -306,7 +392,12 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Branch: Embed is unavailable -> video-fallback
   - Branch: Switch to the next queue occurrence before video lookup completes -> video-next-occurrence
 - `frames/video-playing.svg` {#video-playing}
+  - Branch: Back to local audio -> video-return-unsaved
+  - Branch: Save as preferred -> video-preferred
+- `frames/video-preferred.svg` {#video-preferred}
   - Next: video-return
+- `frames/video-return-unsaved.svg` {#video-return-unsaved}
+  - Loop: Choose a different video -> video-choose
 - `frames/video-return.svg` {#video-return}
   - Loop: Choose a different video -> video-choose
 - `frames/video-fallback.svg` {#video-fallback}

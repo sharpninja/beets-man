@@ -99,8 +99,15 @@ function Get-FormControl($State,[int]$X,[int]$Y,[int]$Width) {
             "<circle cx='$switchThumb' cy='$($Y + 18)' r='6' fill='#fff' stroke='#abb7ca'/>"
             Get-TextElement ($X + 272) ($Y + 23) $value 'small'
         } else {
-            Get-SvgRect ($X + 221) $Y ($Width - 221) 35 'field'
+            $rowAction = if ($State.RowActions) { $State.RowActions[$label] }
+            $fieldWidth = if ($rowAction) { $Width - 338 } else { $Width - 221 }
+            Get-SvgRect ($X + 221) $Y $fieldWidth 35 'field'
             Get-TextElement ($X + 232) ($Y + 23) $value 'small'
+            if ($rowAction) {
+                $buttonX = $X + $Width - 105
+                Get-SvgRect $buttonX $Y 105 35 'field'
+                Get-TextElement ($buttonX + 13) ($Y + 23) $rowAction 'label'
+            }
         }
         $Y += 48
     }
@@ -153,7 +160,7 @@ function Get-StartupSurface($State) {
     '</g>'
 }
 
-function Get-ReviewFrame($State) {
+function Get-ReviewFrame($State,$Transport) {
     $frameId = ConvertTo-SvgText $State.Id
     $title = ConvertTo-SvgText $State.Title
     $parts = @(
@@ -179,11 +186,21 @@ function Get-ReviewFrame($State) {
         $parts += '</svg>'
         return $parts -join "`n"
     }
-    $parts += @("<use href='#shell'/>","<use href='#transport'/>","<use href='#sidebar'/>")
-    $parts += @(Get-TextElement 33 726 ($State.Track ?? 'Night Drive') 'label')
-    $parts += @(Get-TextElement 33 746 ($State.Artist ?? 'Aster and the Coast') 'small muted')
-    $elapsed = $State.Elapsed ?? '0:58'
-    $duration = $State.Duration ?? '3:46'
+    $parts += @("<use href='#shell'/>","<use href='#transport'/>")
+    $settings = $State.Category
+    if ($settings) {
+        $parts += "<use href='#settings-sidebar'/>"
+        $selected = @{Library=159;Playback=197;Appearance=235;Notifications=273;Shortcuts=311;Plugins=349;Diagnostics=387}[$settings]
+        if (!$selected) { throw "Unknown Settings category $settings." }
+        $parts += @(Get-SvgRect 43 $selected 3 24 'accent')
+    } else {
+        $parts += "<use href='#sidebar'/>"
+        $parts += @(Get-TextElement 265 91 'Library' 'label';Get-TextElement 365 91 'Queue' 'label';Get-TextElement 447 91 'Playlist' 'label';Get-TextElement 543 91 'Sync' 'label')
+    }
+    $parts += @(Get-TextElement 33 726 ($State.Track ?? $Transport.Track ?? 'Night Drive') 'label')
+    $parts += @(Get-TextElement 33 746 ($State.Artist ?? $Transport.Artist ?? 'Aster and the Coast') 'small muted')
+    $elapsed = $State.Elapsed ?? $Transport.Elapsed ?? '0:58'
+    $duration = $State.Duration ?? $Transport.Duration ?? '3:46'
     $elapsedSeconds = [TimeSpan]::ParseExact($elapsed, 'm\:ss', [Globalization.CultureInfo]::InvariantCulture).TotalSeconds
     $durationSeconds = [TimeSpan]::ParseExact($duration, 'm\:ss', [Globalization.CultureInfo]::InvariantCulture).TotalSeconds
     $progressWidth = [int](405 * $elapsedSeconds / $durationSeconds)
@@ -196,16 +213,15 @@ function Get-ReviewFrame($State) {
     } else {
         "<path d='M353 713v20l16-10z' fill='#314965'/>"
     }
-    if ($State.Nav) {
+    if ($State.Nav -and !$settings) {
         $navY = @{ Tracks=137;Artists=175;Albums=213;Genres=251;Years=289;Playlist=379;Settings=633 }[$State.Nav]
         if ($navY) {
             $parts += @(Get-SvgRect 40 $navY 3 23 'accent')
         }
     }
-    $parts += @(Get-TextElement 265 91 'Library' 'label';Get-TextElement 365 91 'Queue' 'label';Get-TextElement 447 91 'Playlist' 'label';Get-TextElement 543 91 'Sync' 'label')
     $parts += "<path d='M245 106h922' class='line'/>"
     $parts += @(Get-TextElement 268 151 $State.Title 'title')
-    $parts += @(Get-TextElement 269 177 $State.Subtitle 'small muted')
+    if ($State.Subtitle -ne 'Settings') { $parts += @(Get-TextElement 269 177 $State.Subtitle 'small muted') }
     switch ($State.Kind) {
         'Grid' {
             if ($State.Actions) { $parts += @(Get-ActionBar $State.Actions 270 195) }
@@ -217,7 +233,12 @@ function Get-ReviewFrame($State) {
         }
         'Dialog' {
             $backdrop = @{Columns=@('Title','Contributing artist','Album','Length');Rows=@('Night Drive|Aster and the Coast|Open Water|3:46','Grey Streets|Juniper Line|Winter Signals|4:12','Orbit|Juniper Line|Winter Signals|3:14')}
-            $parts += @(Get-MusicGrid $backdrop 270 238 878)
+            if ($settings -eq 'Shortcuts') {
+                $shortcuts = $inputData.Storyboards.Frames | Where-Object Id -CEQ 'shortcuts-list'
+                $parts += @(Get-FormControl $shortcuts 272 207 875)
+            } else {
+                $parts += @(Get-MusicGrid $backdrop 270 238 878)
+            }
             $parts += "<rect x='16' y='58' width='1168' height='630' rx='12' fill='#15243a' opacity='.38'/>"
             $parts += @(Get-SvgRect 286 123 731 489 'surface' 14)
             $parts += @(Get-TextElement 316 171 $State.Title 'section')
@@ -263,7 +284,7 @@ foreach ($storyboard in $inputData.Storyboards) {
         }
         $file = "frames/$($frame.Reuse ?? $frame.Id).svg"
         if (!$frame.Reuse) {
-            $svg = Get-ReviewFrame $frame
+            $svg = Get-ReviewFrame $frame $storyboard.Transport
             $null = [xml]$svg
             $written[$file] = $svg
         }

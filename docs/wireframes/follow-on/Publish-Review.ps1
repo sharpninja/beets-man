@@ -1,0 +1,242 @@
+﻿<#
+.SYNOPSIS
+Publishes the follow-on Asset Review catalog from reusable SVG components and authored states.
+#>
+[CmdletBinding(SupportsShouldProcess)]
+param()
+
+$ErrorActionPreference = 'Stop'
+$docs = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$shared = [xml](Get-Content (Join-Path $docs 'wireframes/shared/follow-on-review.svg') -Raw)
+$destination = Join-Path $docs 'design/follow-on'
+$inputData = Import-PowerShellDataFile (Join-Path $PSScriptRoot 'ReviewStates.psd1')
+
+function ConvertTo-SvgText([string]$Value) {
+    [Security.SecurityElement]::Escape($Value)
+}
+
+function Get-TextElement([int]$X,[int]$Y,[string]$Value,[string]$Style='') {
+    "<text x='$X' y='$Y' class='$Style'>$(ConvertTo-SvgText $Value)</text>"
+}
+
+function Get-SvgRect([int]$X,[int]$Y,[int]$Width,[int]$Height,[string]$Style,[int]$Radius=6) {
+    "<rect x='$X' y='$Y' width='$Width' height='$Height' rx='$Radius' class='$Style'/>"
+}
+
+function Get-ActionBar($Actions,[int]$X,[int]$Y) {
+    for ($index = 0; $index -lt $Actions.Count; $index++) {
+        $name = $Actions[$index]
+        $width = [Math]::Max(92,[int](7.6 * $name.Length + 32))
+        $background = if ($index -eq 0) { 'accent' } else { 'field' }
+        $label = if ($index -eq 0) { 'white label' } else { 'label' }
+        Get-SvgRect $X $Y $width 34 $background
+        Get-TextElement ($X + 15) ($Y + 22) $name $label
+        $X += $width + 12
+    }
+}
+
+function Get-StatusElement($State,[int]$X,[int]$Y,[int]$Width) {
+    if (!$State.Status) { return }
+    $class = $State.Tone ?? 'selected'
+    Get-SvgRect $X $Y $Width 38 $class
+    Get-TextElement ($X + 13) ($Y + 24) $State.Status 'small'
+}
+
+function Get-MusicGrid($State,[int]$X,[int]$Y,[int]$Width) {
+    $columns = @($State.Columns ?? @('Title','Contributing artist','Album','Length','Rating'))
+    $fractions = $State.Fractions ?? $(switch ($columns.Count) {
+        3 { @(0,0.47,0.78) }
+        4 { @(0,0.36,0.62,0.83) }
+        default { @(0,0.31,0.53,0.78,0.87) }
+    })
+    $rowHeight = $State.RowHeight ?? 37
+    $listHeight = [Math]::Min(373,44 + $State.Rows.Count * $rowHeight)
+    Get-SvgRect $X $Y $Width $listHeight 'surface'
+    Get-SvgRect $X $Y $Width 38 'selected'
+    for ($index = 0; $index -lt $columns.Count; $index++) {
+        $cell = $X + [int]($Width * $fractions[$index])
+        Get-TextElement ($cell + 11) ($Y + 25) $columns[$index] 'label'
+        if ($index) { "<path d='M$cell,$Y v38' class='line'/>" }
+    }
+    for ($index = 0; $index -lt $State.Rows.Count; $index++) {
+        $top = $Y + 38 + $index * $rowHeight
+        $row = $State.Rows[$index]
+        if ($row.StartsWith('@')) {
+            Get-SvgRect ($X + 1) $top ($Width - 2) $rowHeight 'selected' 0
+            Get-TextElement ($X + 12) ($top + 23) ([char]0x25BE + '  ' + $row.Substring(1)) 'label key'
+            continue
+        }
+        if ($row.StartsWith('>')) {
+            Get-SvgRect ($X + 1) $top ($Width - 2) $rowHeight 'selected' 0
+            $row = $row.Substring(1)
+        }
+        $cells = $row.Split('|')
+        for ($cell = 0; $cell -lt $columns.Count; $cell++) {
+            $cellX = $X + 11 + [int]($Width * $fractions[$cell])
+            $lines = if ($null -eq $cells[$cell]) { @('') } else { @($cells[$cell].Split('~')) }
+            for ($i = 0; $i -lt $lines.Count; $i++) {
+                Get-TextElement $cellX ($top + 23 + 17 * $i) $lines[$i] 'small'
+            }
+        }
+        "<path d='M$X,$($top + $rowHeight - 1) h$Width' class='line'/>"
+    }
+    if ($State.Scroll) {
+        Get-SvgRect ($X + $Width - 9) ($Y + 42) 5 ($listHeight - 47) 'selected'
+        Get-SvgRect ($X + $Width - 9) ($Y + $State.Scroll) 5 24 'accent'
+    }
+}
+
+function Get-FormControl($State,[int]$X,[int]$Y,[int]$Width) {
+    foreach ($item in $State.Fields) {
+        $label,$value = $item.Split('|',2)
+        Get-TextElement $X ($Y + 24) $label 'label'
+        if ($value -in @('On','Off')) {
+            $switchX = $X + 221
+            $isOn = $value -eq 'On'
+            $switchStyle = if ($isOn) { 'accent' } else { 'field' }
+            $switchThumb = if ($isOn) { $switchX + 29 } else { $switchX + 10 }
+            Get-SvgRect $switchX ($Y + 8) 39 20 $switchStyle 10
+            "<circle cx='$switchThumb' cy='$($Y + 18)' r='6' fill='#fff' stroke='#abb7ca'/>"
+            Get-TextElement ($X + 272) ($Y + 23) $value 'small'
+        } else {
+            Get-SvgRect ($X + 221) $Y ($Width - 221) 35 'field'
+            Get-TextElement ($X + 232) ($Y + 23) $value 'small'
+        }
+        $Y += 48
+    }
+}
+
+function Get-VideoSurface($State) {
+    Get-SvgRect 278 183 585 338 'dark' 10
+    if ($State.Video -eq 'Active') {
+        "<path d='M278 395 425 257l65 40 110-71 143 93 120-37v177H278z' fill='#355b7b'/>"
+        "<circle cx='741' cy='255' r='37' fill='#bdd6ed'/>"
+        Get-TextElement 297 213 'Night Drive · Official music video' 'white label'
+        "<rect x='294' y='467' width='552' height='3' fill='#b3bfca'/><rect x='294' y='467' width='150' height='3' fill='#e1373e'/>"
+        "<path d='M302 482v20h4v-20zm8 0v20h4v-20z' fill='white'/>"
+        Get-TextElement 724 499 'YouTube' 'white label'
+    } else {
+        Get-TextElement 306 235 $State.Video 'white section'
+        Get-TextElement 306 270 'Night Drive · Aster and the Coast' 'white'
+        "<path d='M320 365q35-68 70 0t70 0 70 0 70 0 70 0 70 0' fill='none' stroke='#91bafd' stroke-width='3'/>"
+    }
+    Get-TextElement 891 211 'Now playing' 'section'
+    Get-TextElement 891 245 'Night Drive' 'label'
+    Get-TextElement 891 269 'Aster and the Coast' 'small muted'
+    if ($State.Fields) { Get-TextElement 891 317 $State.Fields[0] 'small key' }
+}
+
+function Get-ReviewFrame($State) {
+    $frameId = ConvertTo-SvgText $State.Id
+    $title = ConvertTo-SvgText $State.Title
+    $parts = @(
+        "<svg xmlns='http://www.w3.org/2000/svg' width='1200' height='760' viewBox='0 0 1200 760' role='img' aria-labelledby='title' data-frame-id='$frameId'>"
+        "<title id='title'>$title</title>"
+        $shared.DocumentElement.defs.OuterXml
+    )
+    if ($State.Kind -eq 'Full') {
+        $parts += @(Get-SvgRect 0 0 1200 760 'dark' 0)
+        $parts += @(Get-TextElement 47 113 $State.Title 'title white')
+        $parts += @(Get-TextElement 48 148 $State.Subtitle 'small white')
+        $parts += @(Get-ActionBar $State.Actions 47 171)
+        $parts += "<path d='M55 419q31-118 62 0t62 0 62 0 62 0 62 0 62 0 62 0 62 0' fill='none' stroke='#a7c8ff' stroke-width='3'/>"
+        if ($State.Rows) {
+            $parts += @(Get-MusicGrid $State 680 171 461)
+        }
+        $parts += "<use href='#fullscreen-transport'/>"
+        $parts += '</svg>'
+        return $parts -join "`n"
+    }
+    $parts += @("<use href='#shell'/>","<use href='#transport'/>","<use href='#sidebar'/>")
+    if ($State.Nav) {
+        $navY = @{ Tracks=137;Artists=175;Albums=213;Genres=251;Years=289;Playlist=379;Settings=633 }[$State.Nav]
+        if ($navY) {
+            $parts += @(Get-SvgRect 40 $navY 3 23 'accent')
+        }
+    }
+    $parts += @(Get-TextElement 265 91 'Library' 'label';Get-TextElement 365 91 'Queue' 'label';Get-TextElement 447 91 'Playlist' 'label';Get-TextElement 543 91 'Sync' 'label')
+    $parts += "<path d='M245 106h922' class='line'/>"
+    $parts += @(Get-TextElement 268 151 $State.Title 'title')
+    $parts += @(Get-TextElement 269 177 $State.Subtitle 'small muted')
+    switch ($State.Kind) {
+        'Grid' {
+            if ($State.Actions) { $parts += @(Get-ActionBar $State.Actions 270 195) }
+            $parts += @(Get-MusicGrid $State 270 244 878)
+        }
+        'Form' {
+            $parts += @(Get-FormControl $State 272 207 875)
+            $parts += @(Get-ActionBar $State.Actions 272 553)
+        }
+        'Dialog' {
+            $backdrop = @{Columns=@('Title','Contributing artist','Album','Length');Rows=@('Night Drive|Aster and the Coast|Open Water|3:46','Grey Streets|Juniper Line|Winter Signals|4:12','Orbit|Juniper Line|Winter Signals|3:14')}
+            $parts += @(Get-MusicGrid $backdrop 270 238 878)
+            $parts += "<rect x='16' y='58' width='1168' height='630' rx='12' fill='#15243a' opacity='.38'/>"
+            $parts += @(Get-SvgRect 286 123 731 489 'surface' 14)
+            $parts += @(Get-TextElement 316 171 $State.Title 'section')
+            $parts += @(Get-TextElement 316 197 $State.Subtitle 'small muted')
+            $parts += @(Get-FormControl $State 316 221 666)
+            $parts += @(Get-ActionBar $State.Actions 316 548)
+            $parts += @(Get-StatusElement $State 316 497 666)
+        }
+        'Video' {
+            $parts += @(Get-VideoSurface $State)
+            $parts += @(Get-ActionBar $State.Actions 276 545)
+        }
+        default { throw "Unknown frame layout: $($State.Kind)." }
+    }
+    if ($State.Kind -ne 'Dialog') { $parts += @(Get-StatusElement $State 269 634 879) }
+    $parts += '</svg>'
+    $parts -join "`n"
+}
+
+$inventory = Get-Content -Raw (Join-Path $docs 'stage-0/follow-on-requirements.json') | ConvertFrom-Json
+$frames = @($inputData.Storyboards | ForEach-Object { $_.Frames })
+if ($frames.Count -ne @($frames.Id | Sort-Object -Unique).Count) { throw 'Duplicate frame ID.' }
+$manifest = [Collections.Generic.List[string]]::new()
+$manifest.Add('# Beets Man follow-on design review')
+$manifest.Add('')
+$manifest.Add('Follow-on workflows for the observations requirement layer. Select a choice or a return to see the UI state after that action.')
+$manifest.Add('')
+$trace = [Collections.Generic.List[string]]::new()
+$trace.Add('# Follow-on UI traceability')
+$trace.Add('')
+$trace.Add('The titles in the Asset Review catalog identify visible application states. The QBrain use-case criteria and planned contract cases are defined in the [requirement inventory](../../stage-0/follow-on-requirements.json).')
+$trace.Add('')
+$trace.Add('| QBrain use case | Storyboard | Frame | Step or branch | Functional criteria |')
+$trace.Add('| --- | --- | --- | --- | --- |')
+$written = @{}
+foreach ($storyboard in $inputData.Storyboards) {
+    $manifest.Add("### Sequence: $($storyboard.Title) {#$($storyboard.Id)}")
+    $manifest.Add('')
+    $localFrames = @($storyboard.Frames.Id)
+    foreach ($frame in $storyboard.Frames) {
+        $file = "frames/$($frame.Id).svg"
+        $svg = Get-ReviewFrame $frame
+        $null = [xml]$svg
+        $written[$file] = $svg
+        $manifest.Add(('- `{0}` {{#{1}}}' -f $file,$frame.Id))
+        foreach ($transition in ($frame.To ?? @())) {
+            $target = ($transition -split ': | -> ')[-1]
+            if ($target -cnotin $localFrames) { throw "Unknown transition in $($storyboard.Id): $transition" }
+            $manifest.Add("  - $transition")
+        }
+        $criteria = @(foreach ($entry in $frame.Criteria) {
+            $fr,$criterion = $entry.Split('#',2)
+            $record = $inventory.records | Where-Object id -CEQ $fr
+            if ($criterion -cnotin $record.acceptanceCriteria.id) { throw "Unknown criterion $entry." }
+            "``$entry``"
+        })
+        $trace.Add("| $($storyboard.Case) | ``$($storyboard.Id)`` | [$($frame.Id)]($file) | $($frame.Step) | $($criteria -join ', ') |")
+    }
+    $manifest.Add('')
+}
+$trace.Add('')
+$trace.Add('Use case 20028 is an operator verification workflow. Its Windows unattended and opt-in LAN checks are covered by TEST-UNATTENDED-001.')
+if (!$PSCmdlet.ShouldProcess($destination,"Publish $($frames.Count) wireframes, storyboards and trace links")) { return }
+New-Item -Path (Join-Path $destination 'frames') -ItemType Directory -Force | Out-Null
+foreach ($name in $written.Keys) {
+    ($written[$name] + "`n") | Set-Content -LiteralPath (Join-Path $destination $name) -NoNewline -Encoding utf8NoBOM
+}
+$manifest | Set-Content -LiteralPath (Join-Path $destination '_manifest.md') -Encoding utf8NoBOM
+$trace | Set-Content -LiteralPath (Join-Path $destination 'traceability.md') -Encoding utf8NoBOM
+"Published $($inputData.Storyboards.Count) storyboards and $($frames.Count) SVG frames."

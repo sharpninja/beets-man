@@ -1,0 +1,2198 @@
+# yaml-language-server: $schema=./BDPv4-QBrain-Implementation-Plan.schema.json
+# Keep the schema JSON next to this YAML file, or update the relative path when moving it.
+
+# AGENT PROMPT: POPULATE THIS BDPv4 + QBRAIN IMPLEMENTATION PLAN
+#
+# Act as the planning agent for the user's exact request in the intended QBrain
+# workspace. Produce a populated implementation plan, not production code or a
+# release. Copy this template to its planFile path; keep this header and the
+# schema. Replace example values and placeholder rows. Never treat the
+# illustrative example as project scope or evidence.
+#
+# 1. Establish authority. Use the supported QBrain workspace bootstrap. Read
+#    the exact user request and decisions, applicable BDPv4 and workspace
+#    policy, current requirements, approved architecture, and relevant source
+#    and test baselines. Resolve references at immutable revisions or record a
+#    verifiable snapshot. Search results and chat summaries are leads only.
+#    If trust or a required source is missing, record the blocker; do not
+#    guess or claim a durable QBrain update.
+# 2. Define the outcome. Record the problem, users, measurable result, scope,
+#    exclusions, changed behavior, constraints, and accountable roles. Set the
+#    ship boundary and explicitly assess UI impact. Put unresolved decisions
+#    in openDecisions with owner and impact; never invent IDs, evidence,
+#    approvals, or design decisions to get past a gate.
+# 3. Link the design. Reference the versioned Structurizr DSL, required C4
+#    views, validation command and evidence. For new or changed UI, reference
+#    the use cases, SVG wireframes, and AssetReview storyboard manifest, and
+#    trace each affected flow and branch to its frames, SVGs, FR/AC, and
+#    slice. For no UI impact, record why. Propose missing artifacts in their
+#    owning sources only within the authorized planning scope.
+# 4. Sequence the work. Give every phase a canonical phaseId. In v0.8 use
+#    exactly one sliceRef with kind todo (exact TODO ID) or task-group
+#    (canonical group UUID). A native group must resolve in the current
+#    workspace under metadata.umbrellaTodoId. If native Task Groups are
+#    unavailable, use ordinary TODO-backed slices: reuse verified slice TODOs
+#    or propose missing ones in the planning ledger. Legacy checklist rows
+#    are not IDs. An authorized write step may provision them through the
+#    supported TODO create tool, then bind only the read-back IDs. Leave an
+#    unbound draft explicitly blocked; do not use fake IDs or mirror groups.
+#    Choose one inline defaultSlice or a nonempty sliceRefs list resolving to
+#    delivery.slices, never both in one phase. Omit delivery.slices when all
+#    phases use the inline form. Use the same typed identity for artifact edges
+#    and slice-scoped completion and receipts. An inline slice has the same gates.
+#    Read v0.7 TODO-only plans in place; treat legacy IDs as TODO slice references
+#    without rewriting the plan or receipt IDs. Do not mix version-specific fields.
+#    Keep membership, dependencies, assignment and live task state in QBrain.
+#    Register each artifact once
+#    under its canonical artifactId, then link its versions to the slices that
+#    consume or produce them. Record gate timing and prior versions. Link FR/TR/TEST/UC
+#    and qualified AC IDs to checks and architecture; do not duplicate their
+#    text. If authorized to write QBrain records, bind turns to planFile and
+#    the actual TODO (use the umbrella TODO for native groups) and relevant
+#    native Task/turn, and verify durable persistence. Otherwise report missing
+#    records as pending rather than minting IDs.
+# 5. Set the gates and evidence. Specify checks, scopes, commands, owners,
+#    and evidence locations. Keep pre-code mock-first TDD and full unit
+#    regression separate from integration, human validation, and deployment.
+#    Before production, require a zero-failure, zero-skip contract suite against
+#    a test-owned fake plus a wrong-fake negative control rejected by the same
+#    assertions. Retain both receipts; reuse the same cases against the real
+#    implementation. For native Task Groups:
+#    - At slice-entry verify only inputs needed for design and mocks. Design
+#      and mock-test members in parallel while Planning when those inputs are
+#      available, even with unfinished execution predecessors. Every v0.8
+#      implementation slice lists execution-entry and implementation-exit in
+#      its own gateIds, inline or explicit. Verification-only slices do not
+#      declare implementation gates. At execution-entry
+#      verify implementation inputs and execution prerequisites; for native
+#      Tasks do this at Ready -> Started, with every member's current design
+#      and applicable mock evidence. Verification-only Tasks need reviewed
+#      pass criteria and inputs, not a mock suite.
+#    - A TODO-backed consumer of a native group's output cannot implement until
+#      execution-entry verifies both the exact artifact version and that group
+#      is Completed with current final HV AGREE. Derive the producer from the
+#      artifact edge; do not put its UUID in the legacy TODO dependency list.
+#      A pending-group early handoff requires a scoped, expiring human approval
+#      and current evidence; it cannot override failed HV, native prerequisites,
+#      or phase exit. At phase-exit verify every native group is Completed with
+#      its current final HV, in addition to the separate phase review.
+#    - Let members pass their own gates and reach Success before the last HV
+#      Task. It must depend on every other member and independently inspect
+#      their exact evidence, requiring AGREE at 98/98 or the higher configured
+#      floor. Require different agent/model families per the workflow
+#      contract. Keep separate slice and phase reviews at their own scope.
+#    - Dispatch only independent groups with satisfied prerequisites. Keep
+#      at most one Started Task per group and one active assignment. Assign
+#      one integration owner per shared project file, package pin or generated
+#      build file. Separate worktrees, outputs and disposable fixtures, check
+#      combined disk needs, and permit one Nuke invocation per worktree.
+#    - Log collisions/reruns in the group. Lead Task updates with the latest
+#      verified checkpoint, revision, host, receipt and next unmet AC. Use
+#      those records to decide whether to continue parallel dispatch.
+#    Every applicable stage exit requires its own current independent HV:
+#    AGREE, accuracy >= 98 and completeness >= 98, with no FAIL, UNKNOWN or
+#    missing required claims. Keep approval and HV distinct. Do not record a
+#    pass for future work, stale evidence, or an unrun review.
+#    Link authoritative completion records and receipts. Populate live
+#    tracking only in a generated snapshot, not in the plan revision.
+# 6. Verify and hand off. Parse the YAML, check references and dependency
+#    cycles, reconcile coverage and gate applicability, and save the draft.
+#    Verify artifact availability before use. When an artifact changes, derive
+#    the affected slices and receipts from the map; do not maintain a second list.
+#    Finish initial creation or migration before preparing any HV packet or
+#    requesting HV. Schema validation, reference resolution, TODO readback,
+#    and ledger reconciliation are preflight, not HV. If the plan is still a
+#    draft or required bindings are unresolved, report the blockers and stop
+#    before HV. Once creation or migration is complete, pin the exact saved
+#    plan and review inputs at an immutable Git revision, then prepare
+#    plan-ready HV when authorized and available. Collect execution evidence
+#    at its declared gates, not for plan-ready. Report the plan path, revision,
+#    verified evidence, and blockers. Request human approval of the exact
+#    revision after plan readiness passes. Do not implement under an unapproved plan.
+#
+# END AGENT PROMPT
+#
+# Copy this file to docs/plans/PLAN-<AREA>-<NNN>.yaml and replace the placeholders.
+# Drafts may contain nulls and empty lists. Resolve applicable fields before approval.
+# This is a proposed BDPv4 plan format, not a native QBrain import or API payload.
+---
+schemaVersion: "0.8"
+kind: BdpImplementationPlan
+metadata:
+  planId: PLAN-BEETSMAN-001
+  title: Beets Man v1 implementation, observation follow-on, and lab release
+  revision: hv-candidate-draft-002
+  workspaceId: /home/sharpninja/github/beets-man
+  planFile: docs/plans/PLAN-BEETSMAN-001.yaml
+  umbrellaTodoId: PLAN-BEETSMAN-001
+intent:
+  problem: Phase 0 is frozen for independent review. The observations define needed corrections to music browsing, native library management and sync, local media, playback and Now Playing.
+  intendedUsers:
+    - Windows and Linux desktop listeners
+    - Operators enrolling and reconciling desktop music libraries
+    - Lab verification operators
+  measurableOutcome: Deliver full-result music browsing, writable offline replicas with complete audio and eventual reconciliation, native maintenance, CD and local media workflows, and album-aware playback with verifiable QBrain acceptance criteria.
+  viability: Reuse Avalonia, CommunityToolkit.Mvvm, typed CQRS, native beets commands, app-owned LiteDB, registered host and Direct Sync. Native cutover depends on a demonstrated and approved documented Library API adapter on both platforms.
+  value: Let listeners manage and play their complete music library on each desktop and reconcile approved changes when peers reconnect.
+  inScope:
+    - Frozen Phase 0 checkpoint review and evidence traceability
+    - Observation tasks 1 to 6 and scoped criteria
+    - Nuke packaging and Windows/Linux lab release for the accepted follow-on candidate
+  outOfScope:
+    - macOS release and HV gate
+    - Administrative table refactoring
+    - Direct writes to the beets SQLite schema and new Python tooling
+    - GitHub pipelines
+    - Physical audio-output measurement beyond the Phase 0 app-stream evidence
+    - Upstream plugin parity beyond approved extensions
+  changedExistingBehavior:
+    - Continuous virtualized music results and whole-group selection replace paging
+    - Native beets setup and reviewed reference migration replace the folder-index profile workflow
+    - Enrolled registered-host and Direct Sync desktops take complete writable local native metadata and audio replicas
+    - Queue modes, checked occurrences, exact recording selection and optional embedded video
+  compatibilityConstraints:
+    - C4 and typed CQRS first, Toolkit ViewModels and commands next, screens last
+    - Windows x64 and Omarchy Linux. Keep native Wayland with X11 fallback and self-contained ReadyToRun publication on Linux
+    - Run Windows validation locally on Legion2 from Linux-built binaries
+    - Use action-only SharpNinja.Avalonia.RemoteControl and an explicitly free display for headless X11 on Wayland
+    - Keep previous native libraries, accepted data, external edits, explicit file removal review and read-only recovery snapshot behavior
+  externalDependencies:
+    - Operator-approved Library API adapter with Windows and Linux capability proof
+    - Physical audio CD and available optical drives for platform verification
+    - Usable FFmpeg or verified vetted Windows setup payload
+    - Configured metadata providers and optional supported YouTube embed
+    - Prepared opt-in LAN test lane
+  uiImpact: changes-ui
+  uiImpactRationaleRef: https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#follow-on-implementation
+  shipBoundary: release
+roles:
+  accountableHuman: Payton (project owner)
+  implementationOwner: Codex
+  validationOwner: Codex
+  independentReviewer: Independent Codex CLI on PAYTON-LEGION2, GPT-6.2-Astra at xhigh
+  releaseOwner: Payton (project owner)
+authority:
+  bdp:
+    version: "4"
+    sourceUri: https://github.com/sharpninja/McpServer/blob/911cb810fbf1e005e2cbbbc426daeea7300319a2/docs/Development-Process-draft-v4.md
+    expectedBlobSha: 655cd6fee0f8c341ba54e7a5c09d72b76eeb9b46
+  workspacePolicyRefs:
+    - AGENTS-README-FIRST.yaml (trusted local workspace marker)
+    - QBrain Global MEMORY-BESTPRACTICE-100
+    - QBrain Global MEMORY-HV-100
+    - QBrain Global MEMORY-PROCEDURE-105
+  tailoringDecisionRefs:
+    - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#baseline-and-acceptance
+    - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#follow-on-acceptance-and-release
+    - https://github.com/sharpninja/beets-man/blob/b57bb022da88806f4f9b5a433540e0eabcb9a8ff/docs/stage-0/ui-review-evidence.md#current-phase-0-checkpoint
+    - docs/plans/PLAN-BEETSMAN-001.migration.md
+  requirementBaseline:
+    catalogRef: QBrain workspace /home/sharpninja/github/beets-man, effective layers layer-1 and observations
+    revision: 12b6a8c9bf030e364d28acd155b5b2f04453d705
+    snapshotRef: https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/follow-on-requirements.json
+    snapshotDigest: 53A12D564BD755098233CD213C5F36D301380FCCE2DD16142A384690D2F351F3
+    scope:
+      functionalRequirementIds:
+        - FR-BEETS-001
+        - FR-CLI-001
+        - FR-CONFIG-001
+        - FR-DESKTOPNAV-001
+        - FR-DISPATCH-001
+        - FR-FILESYNC-001
+        - FR-LIBRARY-001
+        - FR-LIBRARY-002
+        - FR-LIBRARY-003
+        - FR-LIBRARYREPLICA-001
+        - FR-MEDIAWORKFLOW-001
+        - FR-MUSICGRID-001
+        - FR-MUSICVIDEO-001
+        - FR-NATIVELIBRARY-001
+        - FR-PEERSYNC-001
+        - FR-PLAYBACKPROFILE-001
+        - FR-PLAYER-001
+        - FR-PLAYQUEUE-001
+        - FR-PLUGINS-001
+        - FR-RECORDS-001
+        - FR-SETTINGS-001
+        - FR-STARTUP-001
+        - FR-TRACKVERSION-001
+        - FR-UNATTENDED-001
+      technicalRequirementIds:
+        - TR-BEETS-ARCH-001
+        - TR-CLI-ARCH-001
+        - TR-CONFIG-ARCH-001
+        - TR-DESKTOPNAV-ARCH-001
+        - TR-DISPATCH-ARCH-001
+        - TR-FILESYNC-ARCH-001
+        - TR-LIBRARY-ARCH-001
+        - TR-LIBRARY-ARCH-002
+        - TR-LIBRARY-GRID-001
+        - TR-LIBRARYREPLICA-ARCH-001
+        - TR-MEDIAWORKFLOW-ARCH-001
+        - TR-MUSICGRID-ARCH-001
+        - TR-MUSICVIDEO-ARCH-001
+        - TR-NATIVELIBRARY-ARCH-001
+        - TR-PEERSYNC-ARCH-001
+        - TR-PLAYBACKPROFILE-ARCH-001
+        - TR-PLAYER-ARCH-001
+        - TR-PLAYQUEUE-ARCH-001
+        - TR-PLUGINS-ARCH-001
+        - TR-RECORDS-ARCH-001
+        - TR-SETTINGS-ARCH-001
+        - TR-STARTUP-DESKTOP-001
+        - TR-TRACKVERSION-ARCH-001
+        - TR-UNATTENDED-ARCH-001
+      testRequirementIds:
+        - TEST-BEETS-001
+        - TEST-BEETS-002
+        - TEST-CLI-001
+        - TEST-CLI-002
+        - TEST-CONFIG-001
+        - TEST-CONFIG-002
+        - TEST-DESKTOPNAV-001
+        - TEST-DISPATCH-001
+        - TEST-DISPATCH-002
+        - TEST-FILESYNC-001
+        - TEST-FILESYNC-002
+        - TEST-LIBRARY-001
+        - TEST-LIBRARY-002
+        - TEST-LIBRARY-003
+        - TEST-LIBRARY-004
+        - TEST-LIBRARY-005
+        - TEST-LIBRARYREPLICA-001
+        - TEST-MEDIAWORKFLOW-001
+        - TEST-MUSICGRID-001
+        - TEST-MUSICVIDEO-001
+        - TEST-NATIVELIBRARY-001
+        - TEST-PEERSYNC-001
+        - TEST-PLAYBACKPROFILE-001
+        - TEST-PLAYER-001
+        - TEST-PLAYER-002
+        - TEST-PLAYQUEUE-001
+        - TEST-PLUGINS-001
+        - TEST-PLUGINS-002
+        - TEST-RECORDS-001
+        - TEST-RECORDS-002
+        - TEST-SETTINGS-001
+        - TEST-SETTINGS-002
+        - TEST-STARTUP-001
+        - TEST-TRACKVERSION-001
+        - TEST-UNATTENDED-001
+      useCaseIds:
+        - "10026"
+        - "10027"
+        - "10028"
+        - "10029"
+        - "10030"
+        - "10031"
+        - "10032"
+        - "10033"
+        - "10034"
+        - "10035"
+        - "20026"
+        - "20027"
+        - "20028"
+        - "20029"
+        - "20030"
+        - "20031"
+        - "20032"
+        - "20033"
+        - "20034"
+        - "20035"
+  architectureBaseline:
+    revision: 12b6a8c9bf030e364d28acd155b5b2f04453d705
+    documentRefs:
+      - https://github.com/sharpninja/beets-man/blob/b57bb022da88806f4f9b5a433540e0eabcb9a8ff/docs/architecture/README.md
+      - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/architecture/follow-on-design.md
+      - docs/architecture/follow-on-views/README.md
+    adrRefs: []
+    publicContractRefs:
+      - https://github.com/sharpninja/beets-man/blob/b57bb022da88806f4f9b5a433540e0eabcb9a8ff/docs/architecture/cqrs.md
+      - https://github.com/sharpninja/beets-man/blob/b57bb022da88806f4f9b5a433540e0eabcb9a8ff/docs/architecture/ui-commands.md
+      - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/architecture/follow-on-design.md
+  uiDesign:
+    revision: C2FCD58F646005F9A3D5991EA6378F37D79F75ECE16C4E4E2C868E3FF499CD1B
+    useCases:
+      catalogRef: https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/use-cases/README.md#follow-on-use-cases
+      ids:
+        - "20026"
+        - "20027"
+        - "20029"
+        - "20030"
+        - "20031"
+        - "20032"
+        - "20033"
+        - "20034"
+        - "20035"
+    wireframes:
+      format: SVG
+      assetRefs:
+        - docs/design/follow-on/frames/ffmpeg-bundle.svg
+        - docs/design/follow-on/frames/ffmpeg-check.svg
+        - docs/design/follow-on/frames/ffmpeg-download.svg
+        - docs/design/follow-on/frames/ffmpeg-ready.svg
+        - docs/design/follow-on/frames/ffmpeg-reuse.svg
+        - docs/design/follow-on/frames/grid-fit.svg
+        - docs/design/follow-on/frames/grid-group-dropped.svg
+        - docs/design/follow-on/frames/grid-group-selected.svg
+        - docs/design/follow-on/frames/grid-grouped.svg
+        - docs/design/follow-on/frames/grid-last.svg
+        - docs/design/follow-on/frames/grid-library.svg
+        - docs/design/follow-on/frames/grid-playlist.svg
+        - docs/design/follow-on/frames/grid-queue.svg
+        - docs/design/follow-on/frames/grid-rating-review.svg
+        - docs/design/follow-on/frames/grid-rating-stale.svg
+        - docs/design/follow-on/frames/grid-rating.svg
+        - docs/design/follow-on/frames/grid-search.svg
+        - docs/design/follow-on/frames/grid-wrap.svg
+        - docs/design/follow-on/frames/media-audio.svg
+        - docs/design/follow-on/frames/media-cd.svg
+        - docs/design/follow-on/frames/media-converted.svg
+        - docs/design/follow-on/frames/media-encoding.svg
+        - docs/design/follow-on/frames/media-error.svg
+        - docs/design/follow-on/frames/media-extraction-ready.svg
+        - docs/design/follow-on/frames/media-file-only.svg
+        - docs/design/follow-on/frames/media-imported.svg
+        - docs/design/follow-on/frames/media-jobs.svg
+        - docs/design/follow-on/frames/media-match.svg
+        - docs/design/follow-on/frames/media-provider.svg
+        - docs/design/follow-on/frames/media-saved.svg
+        - docs/design/follow-on/frames/media-video.svg
+        - docs/design/follow-on/frames/native-browse.svg
+        - docs/design/follow-on/frames/native-bulk-review.svg
+        - docs/design/follow-on/frames/native-import-result.svg
+        - docs/design/follow-on/frames/native-import.svg
+        - docs/design/follow-on/frames/native-inspect.svg
+        - docs/design/follow-on/frames/native-migrate.svg
+        - docs/design/follow-on/frames/native-organize.svg
+        - docs/design/follow-on/frames/native-profile.svg
+        - docs/design/follow-on/frames/native-query.svg
+        - docs/design/follow-on/frames/native-repair.svg
+        - docs/design/follow-on/frames/native-settings.svg
+        - docs/design/follow-on/frames/native-stale.svg
+        - docs/design/follow-on/frames/queue-album.svg
+        - docs/design/follow-on/frames/queue-disc.svg
+        - docs/design/follow-on/frames/queue-empty.svg
+        - docs/design/follow-on/frames/queue-full-hidden.svg
+        - docs/design/follow-on/frames/queue-full-shown.svg
+        - docs/design/follow-on/frames/queue-manual.svg
+        - docs/design/follow-on/frames/queue-playlist.svg
+        - docs/design/follow-on/frames/queue-source.svg
+        - docs/design/follow-on/frames/queue-visualizer-shown.svg
+        - docs/design/follow-on/frames/queue-visualizer.svg
+        - docs/design/follow-on/frames/replica-agree.svg
+        - docs/design/follow-on/frames/replica-batch.svg
+        - docs/design/follow-on/frames/replica-conflict.svg
+        - docs/design/follow-on/frames/replica-denied.svg
+        - docs/design/follow-on/frames/replica-discovery.svg
+        - docs/design/follow-on/frames/replica-host.svg
+        - docs/design/follow-on/frames/replica-local.svg
+        - docs/design/follow-on/frames/replica-pending.svg
+        - docs/design/follow-on/frames/replica-resolved.svg
+        - docs/design/follow-on/frames/replica-retry.svg
+        - docs/design/follow-on/frames/replica-revoke.svg
+        - docs/design/follow-on/frames/replica-snapshot.svg
+        - docs/design/follow-on/frames/shortcuts-capture.svg
+        - docs/design/follow-on/frames/shortcuts-denied.svg
+        - docs/design/follow-on/frames/shortcuts-list.svg
+        - docs/design/follow-on/frames/shortcuts-nav.svg
+        - docs/design/follow-on/frames/shortcuts-saved.svg
+        - docs/design/follow-on/frames/track-device.svg
+        - docs/design/follow-on/frames/track-eq.svg
+        - docs/design/follow-on/frames/track-genre.svg
+        - docs/design/follow-on/frames/track-overrides.svg
+        - docs/design/follow-on/frames/track-partial.svg
+        - docs/design/follow-on/frames/track-saved.svg
+        - docs/design/follow-on/frames/track-tags.svg
+        - docs/design/follow-on/frames/version-fallback.svg
+        - docs/design/follow-on/frames/version-links.svg
+        - docs/design/follow-on/frames/version-mode.svg
+        - docs/design/follow-on/frames/version-playing.svg
+        - docs/design/follow-on/frames/video-choose.svg
+        - docs/design/follow-on/frames/video-fallback.svg
+        - docs/design/follow-on/frames/video-opt-in.svg
+        - docs/design/follow-on/frames/video-playing.svg
+        - docs/design/follow-on/frames/video-return.svg
+    storyboards:
+      format: AssetReview _manifest.md
+      manifestRef: docs/design/follow-on/_manifest.md
+      storyboardIds:
+        - obs-music-grid
+        - obs-shortcuts
+        - obs-native-library
+        - obs-replicas
+        - obs-media
+        - obs-windows-setup
+        - obs-track-details
+        - obs-versions
+        - obs-queue
+        - obs-video
+    traceabilityRef: docs/design/follow-on/traceability.md
+  c4Model:
+    tool: Structurizr DSL
+    workspaceDslRef: https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/architecture/follow-on.dsl
+    modelRevision: 12b6a8c9bf030e364d28acd155b5b2f04453d705
+    toolVersion: structurizr/structurizr:2026.09.19-noble
+    viewKeys:
+      systemContext:
+        - FollowOnContext
+      container:
+        - FollowOnContainers
+      component:
+        - FollowOnDesktopComponents
+      supplemental:
+        - ContinuousMusicGrid
+        - NativeReplicaApply
+    renderedViewRefs:
+      - docs/architecture/follow-on-views/ContinuousMusicGrid.svg
+      - docs/architecture/follow-on-views/FollowOnContainers.svg
+      - docs/architecture/follow-on-views/FollowOnContext.svg
+      - docs/architecture/follow-on-views/FollowOnDesktopComponents.svg
+      - docs/architecture/follow-on-views/NativeReplicaApply.svg
+    coverageMappingRef: docs/plans/PLAN-BEETSMAN-001.migration.md#scope-and-bindings
+  sourceBaselines:
+    - repository: https://github.com/sharpninja/beets-man
+      commitSha: b57bb022da88806f4f9b5a433540e0eabcb9a8ff
+      buildConfigurationRef: https://github.com/sharpninja/beets-man/blob/b57bb022da88806f4f9b5a433540e0eabcb9a8ff/build/Build.cs
+      unitTestConfigurationRef: https://github.com/sharpninja/beets-man/blob/b57bb022da88806f4f9b5a433540e0eabcb9a8ff/build/Build.cs
+    - repository: https://github.com/sharpninja/beets-man
+      commitSha: 12b6a8c9bf030e364d28acd155b5b2f04453d705
+      buildConfigurationRef: https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/build/Build.cs
+      unitTestConfigurationRef: https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/build/Build.cs
+  approval:
+    required: true
+    recordRef:
+ownership:
+  plan: Sequences delivery and assigns scope and gates. References requirements and architecture.
+  requirements: QBrain requirement layers and use-case catalog own FR, TR, TEST, acceptance criteria and use-case behavior.
+  architecture: Pinned Beets Man architecture and contract documents and Structurizr DSL own model and application boundaries.
+  uiDesign: Versioned SVG assets and the AssetReview manifest own UI layout and frame transitions. The use-case catalog owns behavior; connect them by ID.
+  qbrainTodos: QBrain TODOs or native Task Groups own binding identity, membership, dependencies, assignments and live task state.
+  artifactDependencies: The canonical YAML owns artifact version links after binding. The ledger retains unresolved producer and consumer edges.
+  qbrainSessionLogs: Own turn identity, decisions, actions, blockers and links to evidence.
+  versionedArtifacts: Own immutable evidence artifacts and source version history.
+  projections: Read-only views. Never edit generated TODO YAML.
+identity:
+  scope: 'Workspace-qualified: use metadata.workspaceId with the canonical ID in cross-workspace references.'
+  artifactId: Required, unique and stable for the logical artifact. Reuse its authoritative ID if one exists; otherwise allocate ART-<AREA>-<NAME>-<NNN> in the owning workspace. Never derive identity from filename or revision.
+  artifactVersionId: Required, unique within this plan, and bound to exactly one canonical artifactId. Pin dependency edges to this version ID.
+  phaseId: Required, unique in the owning workspace and stable across revisions. For a new phase allocate PHASE-<AREA>-<NNN>; keep display name and order separate.
+  sliceId: Use one typed sliceRef for the exact TODO ID or native Task Group UUID. Do not allocate a second slice ID.
+  rules:
+    - Reuse established IDs across plans. Keep IDs when artifacts or phases are renamed, moved, reordered or revised; never recycle retired IDs.
+    - One registry record owns each logical identity. Reject duplicate definitions, placeholder or unresolved IDs at plan readiness; references may repeat.
+delivery:
+  phases:
+    - phaseId: PHASE-BEETSMAN-000
+      title: Phase 0 frozen checkpoint
+      objective: Retain the historical candidate b57bb022da88806f4f9b5a433540e0eabcb9a8ff and finish its separately scoped verification.
+      riskRetired: Independent review completeness and preserved legacy traceability.
+      defaultSlice:
+        ownerRef: Codex
+        behaviorBoundary: Review the frozen b57bb022da88806f4f9b5a433540e0eabcb9a8ff candidate and its app and screen task evidence. Preserve the exact per-task review history. Assess only this checkpoint independently. The follow-on replacement behaviors and their design are outside this checkpoint.
+        requirementRefs:
+          functional:
+            - FR-BEETS-001
+            - FR-CLI-001
+            - FR-CONFIG-001
+            - FR-DISPATCH-001
+            - FR-FILESYNC-001
+            - FR-LIBRARY-001
+            - FR-LIBRARY-002
+            - FR-LIBRARY-003
+            - FR-PEERSYNC-001
+            - FR-PLAYER-001
+            - FR-PLUGINS-001
+            - FR-RECORDS-001
+            - FR-SETTINGS-001
+            - FR-STARTUP-001
+          technical:
+            - TR-BEETS-ARCH-001
+            - TR-CLI-ARCH-001
+            - TR-CONFIG-ARCH-001
+            - TR-DISPATCH-ARCH-001
+            - TR-FILESYNC-ARCH-001
+            - TR-LIBRARY-ARCH-001
+            - TR-LIBRARY-ARCH-002
+            - TR-LIBRARY-GRID-001
+            - TR-PEERSYNC-ARCH-001
+            - TR-PLAYER-ARCH-001
+            - TR-PLUGINS-ARCH-001
+            - TR-RECORDS-ARCH-001
+            - TR-SETTINGS-ARCH-001
+            - TR-STARTUP-DESKTOP-001
+          testing:
+            - TEST-BEETS-001
+            - TEST-BEETS-002
+            - TEST-CLI-001
+            - TEST-CLI-002
+            - TEST-CONFIG-001
+            - TEST-CONFIG-002
+            - TEST-DISPATCH-001
+            - TEST-DISPATCH-002
+            - TEST-FILESYNC-001
+            - TEST-FILESYNC-002
+            - TEST-LIBRARY-001
+            - TEST-LIBRARY-002
+            - TEST-LIBRARY-003
+            - TEST-LIBRARY-004
+            - TEST-LIBRARY-005
+            - TEST-PEERSYNC-001
+            - TEST-PLAYER-001
+            - TEST-PLAYER-002
+            - TEST-PLUGINS-001
+            - TEST-PLUGINS-002
+            - TEST-RECORDS-001
+            - TEST-RECORDS-002
+            - TEST-SETTINGS-001
+            - TEST-SETTINGS-002
+            - TEST-STARTUP-001
+          useCases:
+            - "10026"
+            - "10027"
+            - "10028"
+            - "10029"
+            - "10030"
+            - "10031"
+            - "10032"
+            - "10033"
+            - "10034"
+            - "10035"
+        architectureRefs:
+          - https://github.com/sharpninja/beets-man/blob/b57bb022da88806f4f9b5a433540e0eabcb9a8ff/docs/architecture/workspace.dsl
+          - https://github.com/sharpninja/beets-man/blob/b57bb022da88806f4f9b5a433540e0eabcb9a8ff/docs/architecture/cqrs.md
+        c4ElementRefs: []
+        uiTraceRefs:
+          - https://github.com/sharpninja/beets-man/blob/b57bb022da88806f4f9b5a433540e0eabcb9a8ff/docs/testing/ui/coverage.md
+          - https://github.com/sharpninja/beets-man/blob/b57bb022da88806f4f9b5a433540e0eabcb9a8ff/docs/design/_manifest.md
+        acceptanceTrace: []
+        gateIds:
+          - phase-zero-evidence-exit
+        sliceRef:
+          kind: todo
+          todoId: SLICE-BEETSMAN-001
+      exitGateIds:
+        - phase-zero-checkpoint-exit
+    - phaseId: PHASE-BEETSMAN-001
+      title: Observation follow-on
+      objective: Integrate the six planned work packages against the observation requirement layer.
+      riskRetired: Native cutover, offline reconciliation, and continuous music and playback workflows verified before lab release.
+      exitGateIds:
+        - phase-exit
+        - validation-exit
+        - release-exit
+      sliceRefs:
+        - kind: todo
+          todoId: SLICE-BEETSMAN-002
+        - kind: todo
+          todoId: SLICE-BEETSMAN-003
+        - kind: todo
+          todoId: SLICE-BEETSMAN-004
+        - kind: todo
+          todoId: SLICE-BEETSMAN-005
+        - kind: todo
+          todoId: SLICE-BEETSMAN-006
+        - kind: todo
+          todoId: SLICE-BEETSMAN-007
+  slices:
+    - ownerRef: Codex
+      behaviorBoundary: Replace paging with one continuous virtual result and stable catalog and occurrence keys. Share one Avalonia grid across Library, Search, playlists and all queue surfaces. Preserve sorting, resize and fit, wrapping, font- and spacing-based minima, grouping, selection, editable ratings and drag workflows. Select all ordered members of clicked or dragged groups. Drive Library groups through left navigation and retain independent Queue grouping. Make shortcut capture discoverable and exclusive, reject stale navigation results, and keep default Windows test lanes unattended with a prepared opt-in LAN lane.
+      requirementRefs:
+        functional:
+          - FR-MUSICGRID-001
+          - FR-DESKTOPNAV-001
+          - FR-UNATTENDED-001
+        technical:
+          - TR-DESKTOPNAV-ARCH-001
+          - TR-MUSICGRID-ARCH-001
+          - TR-UNATTENDED-ARCH-001
+        testing:
+          - TEST-DESKTOPNAV-001
+          - TEST-MUSICGRID-001
+          - TEST-UNATTENDED-001
+        useCases:
+          - "20026"
+          - "20027"
+          - "20028"
+      architectureRefs:
+        - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/architecture/follow-on-design.md#shared-music-grid-and-desktop-actions
+        - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/architecture/follow-on.dsl
+      c4ElementRefs:
+        - musicGrid
+        - viewModels
+        - dispatch
+      uiTraceRefs:
+        - docs/design/follow-on/traceability.md
+      acceptanceTrace:
+        - requirementId: FR-MUSICGRID-001
+          criterionId: ac-continuous-scroll
+          testRequirementIds:
+            - TEST-MUSICGRID-001
+          unitTestRefs:
+            - planned:xunit-contract/MusicGridContinuousScroll
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L90-L101
+        - requirementId: FR-MUSICGRID-001
+          criterionId: ac-shared-control
+          testRequirementIds:
+            - TEST-MUSICGRID-001
+          unitTestRefs:
+            - planned:xunit-contract/MusicGridSharedBehaviors
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L90-L101
+        - requirementId: FR-MUSICGRID-001
+          criterionId: ac-library-navigation-grouping
+          testRequirementIds:
+            - TEST-MUSICGRID-001
+          unitTestRefs:
+            - planned:xunit-contract/MusicGridSharedBehaviors
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L90-L101
+        - requirementId: FR-MUSICGRID-001
+          criterionId: ac-select-drag-group
+          testRequirementIds:
+            - TEST-MUSICGRID-001
+          unitTestRefs:
+            - planned:xunit-contract/MusicGridSelectsAndDragsCompleteGroup
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L90-L101
+        - requirementId: FR-MUSICGRID-001
+          criterionId: ac-rating
+          testRequirementIds:
+            - TEST-MUSICGRID-001
+          unitTestRefs:
+            - planned:xunit-contract/MusicGridSharedBehaviors
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L90-L101
+        - requirementId: FR-MUSICGRID-001
+          criterionId: ac-rating-batch
+          testRequirementIds:
+            - TEST-MUSICGRID-001
+          unitTestRefs:
+            - planned:xunit-contract/TrackRatingBatch_MatchesContract
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L90-L101
+        - requirementId: FR-DESKTOPNAV-001
+          criterionId: ac-discoverable-assignment
+          testRequirementIds:
+            - TEST-DESKTOPNAV-001
+          unitTestRefs:
+            - planned:xunit-contract/ShortcutCaptureOwnsInput
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L90-L101
+        - requirementId: FR-DESKTOPNAV-001
+          criterionId: ac-capture-owns-keys
+          testRequirementIds:
+            - TEST-DESKTOPNAV-001
+          unitTestRefs:
+            - planned:xunit-contract/ShortcutCaptureOwnsInput
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L90-L101
+        - requirementId: FR-DESKTOPNAV-001
+          criterionId: ac-latest-navigation
+          testRequirementIds:
+            - TEST-DESKTOPNAV-001
+          unitTestRefs:
+            - planned:xunit-contract/RapidNavigationKeepsLatestResult
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L90-L101
+        - requirementId: FR-UNATTENDED-001
+          criterionId: ac-no-prompt
+          testRequirementIds:
+            - TEST-UNATTENDED-001
+          unitTestRefs:
+            - planned:xunit-contract/UnattendedWindowsTestSelection
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L90-L101
+        - requirementId: FR-UNATTENDED-001
+          criterionId: ac-explicit-lan-lane
+          testRequirementIds:
+            - TEST-UNATTENDED-001
+          unitTestRefs:
+            - planned:xunit-contract/UnattendedWindowsTestSelection
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L90-L101
+      gateIds:
+        - slice-entry
+        - mocks-validated
+        - execution-entry
+        - implementation-exit
+      sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-002
+    - ownerRef: Codex
+      behaviorBoundary: Open and inspect existing native beets profiles without writes. Honor effective configuration and review legacy reference migration. Enroll complete writable local native metadata and all audio through registered-host or Direct Sync with mutual approval and renewed terms where needed. Materialize metadata ahead of verified audio, activate baseline with checkpoint, and support durable offline changes, idempotent replay, conflict review and revocation. Prove the approved Library API adapter on Windows and Linux before native apply or cutover.
+      requirementRefs:
+        functional:
+          - FR-NATIVELIBRARY-001
+          - FR-LIBRARYREPLICA-001
+        technical:
+          - TR-LIBRARYREPLICA-ARCH-001
+          - TR-NATIVELIBRARY-ARCH-001
+        testing:
+          - TEST-LIBRARYREPLICA-001
+          - TEST-NATIVELIBRARY-001
+        useCases:
+          - "20029"
+          - "20030"
+      architectureRefs:
+        - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/architecture/follow-on-design.md#native-library-and-complete-replicas
+        - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/architecture/follow-on.dsl
+      c4ElementRefs:
+        - library
+        - adapter
+        - catalog
+        - replica
+        - replicaRepositories
+        - host
+        - peer
+        - music
+        - snapshot
+        - state
+      uiTraceRefs:
+        - docs/design/follow-on/traceability.md
+      acceptanceTrace:
+        - requirementId: FR-NATIVELIBRARY-001
+          criterionId: ac-native-readonly-open
+          testRequirementIds:
+            - TEST-NATIVELIBRARY-001
+          unitTestRefs:
+            - planned:xunit-contract/NativeLibraryOpensWithoutWrites
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L102-L115
+        - requirementId: FR-NATIVELIBRARY-001
+          criterionId: ac-effective-config
+          testRequirementIds:
+            - TEST-NATIVELIBRARY-001
+          unitTestRefs:
+            - planned:xunit-contract/EffectiveBeetsConfigurationControlsWrites
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L102-L115
+        - requirementId: FR-NATIVELIBRARY-001
+          criterionId: ac-legacy-selection
+          testRequirementIds:
+            - TEST-NATIVELIBRARY-001
+          unitTestRefs:
+            - planned:xunit-contract/LegacyProfileRequiresNativeSelection
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L102-L115
+        - requirementId: FR-NATIVELIBRARY-001
+          criterionId: ac-startup-experience
+          testRequirementIds:
+            - TEST-NATIVELIBRARY-001
+          unitTestRefs:
+            - planned:xunit-contract/NativeSetupPreservesStartupExperience
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L102-L115
+        - requirementId: FR-LIBRARYREPLICA-001
+          criterionId: ac-direct-discovery
+          testRequirementIds:
+            - TEST-LIBRARYREPLICA-001
+          unitTestRefs:
+            - planned:xunit-contract/CompleteReplicaAgreementLifecycle
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L102-L115
+        - requirementId: FR-LIBRARYREPLICA-001
+          criterionId: ac-full-replica
+          testRequirementIds:
+            - TEST-LIBRARYREPLICA-001
+          unitTestRefs:
+            - planned:xunit-contract/CompleteReplicaWorksOfflineAndReconciles
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L102-L115
+        - requirementId: FR-LIBRARYREPLICA-001
+          criterionId: ac-mutual-enrollment
+          testRequirementIds:
+            - TEST-LIBRARYREPLICA-001
+          unitTestRefs:
+            - planned:xunit-contract/CompleteReplicaAgreementLifecycle
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L102-L115
+        - requirementId: FR-LIBRARYREPLICA-001
+          criterionId: ac-native-pending-track
+          testRequirementIds:
+            - TEST-LIBRARYREPLICA-001
+          unitTestRefs:
+            - planned:xunit-contract/MetadataOnlyItemExistsInNativeBeets
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L102-L115
+        - requirementId: FR-LIBRARYREPLICA-001
+          criterionId: ac-baseline-resume
+          testRequirementIds:
+            - TEST-LIBRARYREPLICA-001
+          unitTestRefs:
+            - planned:xunit-contract/CompleteReplicaBaselineResumes
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L102-L115
+        - requirementId: FR-LIBRARYREPLICA-001
+          criterionId: ac-durable-reconciliation
+          testRequirementIds:
+            - TEST-LIBRARYREPLICA-001
+          unitTestRefs:
+            - planned:xunit-contract/ReplicaRestartsWithoutDuplicateEffects
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L102-L115
+        - requirementId: FR-LIBRARYREPLICA-001
+          criterionId: ac-local-review
+          testRequirementIds:
+            - TEST-LIBRARYREPLICA-001
+          unitTestRefs:
+            - planned:xunit-contract/ReplicaBatchAndDeletionRemainReviewable
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L102-L115
+        - requirementId: FR-LIBRARYREPLICA-001
+          criterionId: ac-recovery-snapshot
+          testRequirementIds:
+            - TEST-LIBRARYREPLICA-001
+          unitTestRefs:
+            - planned:xunit-contract/ReplicaRecoverySnapshotIsReadOnly
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L102-L115
+      gateIds:
+        - slice-entry
+        - mocks-validated
+        - execution-entry
+        - implementation-exit
+      sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-003
+    - ownerRef: Codex
+      behaviorBoundary: Match native item and album queries, filtered selection, exact bulk and path review, copy/move/in-place imports, duplicate and failure choices, retagging, native update and write, organized moves and repointing, catalog removal and separately approved audio deletion, native fields, statistics and diagnostics.
+      requirementRefs:
+        functional:
+          - FR-NATIVELIBRARY-001
+        technical:
+          - TR-NATIVELIBRARY-ARCH-001
+        testing:
+          - TEST-NATIVELIBRARY-001
+        useCases:
+          - "20029"
+      architectureRefs:
+        - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/architecture/follow-on-design.md#catalog-access-and-state-ownership
+        - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/architecture/follow-on.dsl
+      c4ElementRefs:
+        - musicGrid
+        - library
+        - adapter
+        - catalog
+        - listenerRepositories
+      uiTraceRefs:
+        - docs/design/follow-on/traceability.md
+      acceptanceTrace:
+        - requirementId: FR-NATIVELIBRARY-001
+          criterionId: ac-native-query
+          testRequirementIds:
+            - TEST-NATIVELIBRARY-001
+          unitTestRefs:
+            - planned:xunit-contract/NativeQueriesMatchBeets
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L116-L123
+        - requirementId: FR-NATIVELIBRARY-001
+          criterionId: ac-bulk-review
+          testRequirementIds:
+            - TEST-NATIVELIBRARY-001
+          unitTestRefs:
+            - planned:xunit-contract/BulkReviewPinsExactTargets
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L116-L123
+        - requirementId: FR-NATIVELIBRARY-001
+          criterionId: ac-import-retag
+          testRequirementIds:
+            - TEST-NATIVELIBRARY-001
+          unitTestRefs:
+            - planned:xunit-contract/NativeImportModesAndRetagging
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L116-L123
+        - requirementId: FR-NATIVELIBRARY-001
+          criterionId: ac-native-update-write
+          testRequirementIds:
+            - TEST-NATIVELIBRARY-001
+          unitTestRefs:
+            - planned:xunit-contract/NativeUpdateAndWriteRemainSeparate
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L116-L123
+        - requirementId: FR-NATIVELIBRARY-001
+          criterionId: ac-organize-remove
+          testRequirementIds:
+            - TEST-NATIVELIBRARY-001
+          unitTestRefs:
+            - planned:xunit-contract/NativeOrganizationAndRemovalPreview
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L116-L123
+        - requirementId: FR-NATIVELIBRARY-001
+          criterionId: ac-inspection
+          testRequirementIds:
+            - TEST-NATIVELIBRARY-001
+          unitTestRefs:
+            - planned:xunit-contract/NativeLibraryInspection
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L116-L123
+      gateIds:
+        - slice-entry
+        - mocks-validated
+        - execution-entry
+        - implementation-exit
+      sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-004
+    - ownerRef: Codex
+      behaviorBoundary: Rip physical CDs on Windows and Linux, review provider or embedded tags, and verify track and compilation metadata before beets handoff. Transcode local files and extract a selected video audio stream with compatible stream copy, source preservation and import enabled by default. Discover actual FFmpeg capabilities, use a WiX MSI with installed, vetted bundled or verified downloaded FFmpeg, and preserve Linux self-contained ReadyToRun packaging.
+      requirementRefs:
+        functional:
+          - FR-MEDIAWORKFLOW-001
+        technical:
+          - TR-MEDIAWORKFLOW-ARCH-001
+        testing:
+          - TEST-MEDIAWORKFLOW-001
+        useCases:
+          - "20031"
+      architectureRefs:
+        - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/architecture/follow-on-design.md#media-jobs-metadata-and-distribution
+        - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/architecture/follow-on.dsl
+      c4ElementRefs:
+        - jobs
+        - disc
+        - ffmpeg
+        - providers
+        - library
+        - package
+      uiTraceRefs:
+        - docs/design/follow-on/traceability.md
+      acceptanceTrace:
+        - requirementId: FR-MEDIAWORKFLOW-001
+          criterionId: ac-rip-tagged-disc
+          testRequirementIds:
+            - TEST-MEDIAWORKFLOW-001
+          unitTestRefs:
+            - planned:xunit-contract/RipDiscWithReviewedCompilationTags
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L124-L135
+        - requirementId: FR-MEDIAWORKFLOW-001
+          criterionId: ac-runtime-capabilities
+          testRequirementIds:
+            - TEST-MEDIAWORKFLOW-001
+          unitTestRefs:
+            - planned:xunit-contract/MediaCapabilitiesRejectInvalidSettings
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L124-L135
+        - requirementId: FR-MEDIAWORKFLOW-001
+          criterionId: ac-convert-extract
+          testRequirementIds:
+            - TEST-MEDIAWORKFLOW-001
+          unitTestRefs:
+            - planned:xunit-contract/TranscodeAndExtractPreservingSourceAndTags
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L124-L135
+        - requirementId: FR-MEDIAWORKFLOW-001
+          criterionId: ac-explicit-provider
+          testRequirementIds:
+            - TEST-MEDIAWORKFLOW-001
+          unitTestRefs:
+            - planned:xunit-contract/MetadataProviderIsExplicit
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L124-L135
+        - requirementId: FR-MEDIAWORKFLOW-001
+          criterionId: ac-wix-ffmpeg
+          testRequirementIds:
+            - TEST-MEDIAWORKFLOW-001
+          unitTestRefs:
+            - planned:xunit-contract/WixReusesOrProvisionsFfmpeg
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L124-L135
+      gateIds:
+        - slice-entry
+        - mocks-validated
+        - execution-entry
+        - implementation-exit
+      sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-005
+    - ownerRef: Codex
+      behaviorBoundary: Use one Track Details dialog with exact recording identity, native and embedded tags and separate app state. Preserve failed drafts and stale-write protections. Apply opt-in loudness gain with headroom, per-track crossfade timing and one EQ profile per precedence, including versioned genre curves. Verify endpoint-specific processing bypass. Keep distinct native versions and resolve explicit choice, album context, global preference and verified Concert, Studio or Karaoke classifications with visible fallback.
+      requirementRefs:
+        functional:
+          - FR-PLAYBACKPROFILE-001
+          - FR-TRACKVERSION-001
+        technical:
+          - TR-PLAYBACKPROFILE-ARCH-001
+          - TR-TRACKVERSION-ARCH-001
+        testing:
+          - TEST-PLAYBACKPROFILE-001
+          - TEST-TRACKVERSION-001
+        useCases:
+          - "20032"
+          - "20033"
+      architectureRefs:
+        - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/architecture/follow-on-design.md#playback-policy-and-the-shared-queue
+        - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/architecture/follow-on.dsl
+      c4ElementRefs:
+        - library
+        - adapter
+        - player
+        - listenerRepositories
+        - state
+      uiTraceRefs:
+        - docs/design/follow-on/traceability.md
+      acceptanceTrace:
+        - requirementId: FR-PLAYBACKPROFILE-001
+          criterionId: ac-track-details
+          testRequirementIds:
+            - TEST-PLAYBACKPROFILE-001
+          unitTestRefs:
+            - planned:xunit-contract/TrackDetailsPreservesScopeAndDraft
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L136-L149
+        - requirementId: FR-PLAYBACKPROFILE-001
+          criterionId: ac-loudness
+          testRequirementIds:
+            - TEST-PLAYBACKPROFILE-001
+          unitTestRefs:
+            - planned:xunit-contract/PlaybackProfilesPersistAndAvoidClipping
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L136-L149
+        - requirementId: FR-PLAYBACKPROFILE-001
+          criterionId: ac-crossfade-offset
+          testRequirementIds:
+            - TEST-PLAYBACKPROFILE-001
+          unitTestRefs:
+            - planned:xunit-contract/CrossfadeOffsetStartsAtExpectedPosition
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L136-L149
+        - requirementId: FR-PLAYBACKPROFILE-001
+          criterionId: ac-eq-profiles
+          testRequirementIds:
+            - TEST-PLAYBACKPROFILE-001
+          unitTestRefs:
+            - planned:xunit-contract/PlaybackProfilesPersistAndAvoidClipping
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L136-L149
+        - requirementId: FR-PLAYBACKPROFILE-001
+          criterionId: ac-genre-eq
+          testRequirementIds:
+            - TEST-PLAYBACKPROFILE-001
+          unitTestRefs:
+            - planned:xunit-contract/GenreEqPrecedenceUsesOneProfile
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L136-L149
+        - requirementId: FR-PLAYBACKPROFILE-001
+          criterionId: ac-system-processing
+          testRequirementIds:
+            - TEST-PLAYBACKPROFILE-001
+          unitTestRefs:
+            - planned:xunit-contract/OutputProcessingReportsVerifiedCapability
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L136-L149
+        - requirementId: FR-TRACKVERSION-001
+          criterionId: ac-confirmed-versions
+          testRequirementIds:
+            - TEST-TRACKVERSION-001
+          unitTestRefs:
+            - planned:xunit-contract/VersionResolutionPreservesAlbumAndOccurrence
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L136-L149
+        - requirementId: FR-TRACKVERSION-001
+          criterionId: ac-album-precedence
+          testRequirementIds:
+            - TEST-TRACKVERSION-001
+          unitTestRefs:
+            - planned:xunit-contract/VersionResolutionPreservesAlbumAndOccurrence
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L136-L149
+        - requirementId: FR-TRACKVERSION-001
+          criterionId: ac-verified-modes
+          testRequirementIds:
+            - TEST-TRACKVERSION-001
+          unitTestRefs:
+            - planned:xunit-contract/VersionResolutionPreservesAlbumAndOccurrence
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L136-L149
+      gateIds:
+        - slice-entry
+        - mocks-validated
+        - execution-entry
+        - implementation-exit
+      sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-006
+    - ownerRef: Codex
+      behaviorBoundary: Preserve Album, Playlist and Queue modes, source ordering and checked occurrence behavior. Play physical CDs in Album mode. Let Now Playing and the visualizer show or hide one live full-screen queue. Offer opt-in embedded YouTube matching per recording with exactly one audio source, guarded asynchronous playback and local fallback, while preserving playlists and media.
+      requirementRefs:
+        functional:
+          - FR-PLAYQUEUE-001
+          - FR-MUSICVIDEO-001
+        technical:
+          - TR-MUSICVIDEO-ARCH-001
+          - TR-PLAYQUEUE-ARCH-001
+        testing:
+          - TEST-MUSICVIDEO-001
+          - TEST-PLAYQUEUE-001
+        useCases:
+          - "20034"
+          - "20035"
+      architectureRefs:
+        - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/architecture/follow-on-design.md#playback-policy-and-the-shared-queue
+        - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/architecture/follow-on.dsl
+      c4ElementRefs:
+        - musicGrid
+        - player
+        - disc
+        - video
+        - youtube
+      uiTraceRefs:
+        - docs/design/follow-on/traceability.md
+      acceptanceTrace:
+        - requirementId: FR-PLAYQUEUE-001
+          criterionId: ac-mode-order
+          testRequirementIds:
+            - TEST-PLAYQUEUE-001
+          unitTestRefs:
+            - planned:xunit-contract/QueueModesPreserveOccurrenceAndChecks
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L150-L159
+        - requirementId: FR-PLAYQUEUE-001
+          criterionId: ac-checked-occurrence
+          testRequirementIds:
+            - TEST-PLAYQUEUE-001
+          unitTestRefs:
+            - planned:xunit-contract/QueueModesPreserveOccurrenceAndChecks
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L150-L159
+        - requirementId: FR-PLAYQUEUE-001
+          criterionId: ac-check-persistence
+          testRequirementIds:
+            - TEST-PLAYQUEUE-001
+          unitTestRefs:
+            - planned:xunit-contract/QueueModesPreserveOccurrenceAndChecks
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L150-L159
+        - requirementId: FR-PLAYQUEUE-001
+          criterionId: ac-cd-album-mode
+          testRequirementIds:
+            - TEST-PLAYQUEUE-001
+          unitTestRefs:
+            - planned:xunit-contract/DiscPlaybackSelectsAlbumMode
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L150-L159
+        - requirementId: FR-PLAYQUEUE-001
+          criterionId: ac-fullscreen-queue
+          testRequirementIds:
+            - TEST-PLAYQUEUE-001
+          unitTestRefs:
+            - planned:xunit-contract/FullScreenQueueTogglePreservesPlayback
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L150-L159
+        - requirementId: FR-MUSICVIDEO-001
+          criterionId: ac-video-choice
+          testRequirementIds:
+            - TEST-MUSICVIDEO-001
+          unitTestRefs:
+            - planned:xunit-contract/YouTubeVisualizationUsesOneAudioSource
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L150-L159
+        - requirementId: FR-MUSICVIDEO-001
+          criterionId: ac-single-source-fallback
+          testRequirementIds:
+            - TEST-MUSICVIDEO-001
+          unitTestRefs:
+            - planned:xunit-contract/YouTubeVisualizationUsesOneAudioSource
+          separateValidationRefs:
+            - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L150-L159
+      gateIds:
+        - slice-entry
+        - mocks-validated
+        - execution-entry
+        - implementation-exit
+      sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-007
+artifactDependencies:
+  artifacts:
+    - artifactId: ART-BEETSMAN-PHASE0-EVIDENCE-001
+      kind: evidence
+      ownerRef: Phase 0 verification records
+    - artifactId: ART-BEETSMAN-SOURCE-PLAN-001
+      kind: other
+      ownerRef: Project plan source
+    - artifactId: ART-BEETSMAN-REQUIREMENTS-001
+      kind: requirements
+      ownerRef: QBrain requirements
+    - artifactId: ART-BEETSMAN-C4-001
+      kind: c4-model
+      ownerRef: Architecture source
+    - artifactId: ART-BEETSMAN-CONTRACTS-001
+      kind: architecture
+      ownerRef: Architecture and CQRS contracts
+    - artifactId: ART-BEETSMAN-USECASES-001
+      kind: use-case
+      ownerRef: QBrain use cases
+    - artifactId: ART-BEETSMAN-WIREFRAMES-001
+      kind: wireframe
+      ownerRef: Desktop SVG design source
+    - artifactId: ART-BEETSMAN-STORYBOARD-001
+      kind: storyboard
+      ownerRef: Desktop AssetReview manifest
+    - artifactId: ART-BEETSMAN-GRID-001
+      kind: code
+      ownerRef: Shared music grid workflow
+    - artifactId: ART-BEETSMAN-NATIVE-001
+      kind: code
+      ownerRef: Native replication and opening
+    - artifactId: ART-BEETSMAN-ADAPTER-PROOF-001
+      kind: evidence
+      ownerRef: Approved native Library API adapter capability
+    - artifactId: ART-BEETSMAN-MAINTENANCE-001
+      kind: code
+      ownerRef: Native library management
+    - artifactId: ART-BEETSMAN-MEDIA-001
+      kind: code
+      ownerRef: Optical read and conversion workflows
+    - artifactId: ART-BEETSMAN-PLAYBACK-001
+      kind: code
+      ownerRef: Track profile and version resolution
+    - artifactId: ART-BEETSMAN-QUEUE-001
+      kind: code
+      ownerRef: Queue modes and video extension
+    - artifactId: ART-BEETSMAN-PACKAGES-001
+      kind: package
+      ownerRef: Windows and Linux deliverables
+  versions:
+    - artifactVersionId: phase0.evidence
+      artifactId: ART-BEETSMAN-PHASE0-EVIDENCE-001
+      sourceRef: https://github.com/sharpninja/beets-man/blob/b57bb022da88806f4f9b5a433540e0eabcb9a8ff/docs/stage-0/ui-review-evidence.md
+      sourceKind: baseline
+      baselineRevisionOrDigest: b57bb022da88806f4f9b5a433540e0eabcb9a8ff
+      supersedesVersionId:
+    - artifactVersionId: follow-on.plan
+      artifactId: ART-BEETSMAN-SOURCE-PLAN-001
+      sourceRef: https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md
+      sourceKind: baseline
+      baselineRevisionOrDigest: 12b6a8c9bf030e364d28acd155b5b2f04453d705
+      supersedesVersionId:
+    - artifactVersionId: follow-on.requirements
+      artifactId: ART-BEETSMAN-REQUIREMENTS-001
+      sourceRef: https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/follow-on-requirements.json
+      sourceKind: baseline
+      baselineRevisionOrDigest: 12b6a8c9bf030e364d28acd155b5b2f04453d705
+      supersedesVersionId:
+    - artifactVersionId: phase0.c4
+      artifactId: ART-BEETSMAN-C4-001
+      sourceRef: https://github.com/sharpninja/beets-man/blob/b57bb022da88806f4f9b5a433540e0eabcb9a8ff/docs/architecture/workspace.dsl
+      sourceKind: baseline
+      baselineRevisionOrDigest: b57bb022da88806f4f9b5a433540e0eabcb9a8ff
+      supersedesVersionId:
+    - artifactVersionId: follow-on.c4
+      artifactId: ART-BEETSMAN-C4-001
+      sourceRef: https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/architecture/follow-on.dsl
+      sourceKind: baseline
+      baselineRevisionOrDigest: 12b6a8c9bf030e364d28acd155b5b2f04453d705
+      supersedesVersionId: phase0.c4
+    - artifactVersionId: follow-on.contracts
+      artifactId: ART-BEETSMAN-CONTRACTS-001
+      sourceRef: https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/architecture/follow-on-design.md
+      sourceKind: baseline
+      baselineRevisionOrDigest: 12b6a8c9bf030e364d28acd155b5b2f04453d705
+      supersedesVersionId:
+    - artifactVersionId: follow-on.usecases
+      artifactId: ART-BEETSMAN-USECASES-001
+      sourceRef: https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/use-cases/README.md#follow-on-use-cases
+      sourceKind: baseline
+      baselineRevisionOrDigest: 12b6a8c9bf030e364d28acd155b5b2f04453d705
+      supersedesVersionId:
+    - artifactVersionId: phase0.wireframes
+      artifactId: ART-BEETSMAN-WIREFRAMES-001
+      sourceRef: https://github.com/sharpninja/beets-man/blob/b57bb022da88806f4f9b5a433540e0eabcb9a8ff/docs/design/winui
+      sourceKind: baseline
+      baselineRevisionOrDigest: b57bb022da88806f4f9b5a433540e0eabcb9a8ff
+      supersedesVersionId:
+    - artifactVersionId: follow-on.wireframes
+      artifactId: ART-BEETSMAN-WIREFRAMES-001
+      sourceRef: docs/design/follow-on/frames
+      sourceKind: baseline
+      baselineRevisionOrDigest: C2FCD58F646005F9A3D5991EA6378F37D79F75ECE16C4E4E2C868E3FF499CD1B
+      supersedesVersionId: phase0.wireframes
+    - artifactVersionId: phase0.storyboards
+      artifactId: ART-BEETSMAN-STORYBOARD-001
+      sourceRef: https://github.com/sharpninja/beets-man/blob/b57bb022da88806f4f9b5a433540e0eabcb9a8ff/docs/design/_manifest.md
+      sourceKind: baseline
+      baselineRevisionOrDigest: b57bb022da88806f4f9b5a433540e0eabcb9a8ff
+      supersedesVersionId:
+    - artifactVersionId: follow-on.storyboards
+      artifactId: ART-BEETSMAN-STORYBOARD-001
+      sourceRef: docs/design/follow-on/_manifest.md
+      sourceKind: baseline
+      baselineRevisionOrDigest: C2FCD58F646005F9A3D5991EA6378F37D79F75ECE16C4E4E2C868E3FF499CD1B
+      supersedesVersionId: phase0.storyboards
+    - artifactVersionId: follow-on.grid
+      artifactId: ART-BEETSMAN-GRID-001
+      sourceRef: https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L90-L101
+      sourceKind: slice-output
+      baselineRevisionOrDigest:
+      supersedesVersionId:
+    - artifactVersionId: follow-on.native
+      artifactId: ART-BEETSMAN-NATIVE-001
+      sourceRef: https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L102-L115
+      sourceKind: slice-output
+      baselineRevisionOrDigest:
+      supersedesVersionId:
+    - artifactVersionId: follow-on.adapter-proof
+      artifactId: ART-BEETSMAN-ADAPTER-PROOF-001
+      sourceRef: https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/architecture/follow-on-design.md#approved-beets-api-adapter-boundary
+      sourceKind: slice-output
+      baselineRevisionOrDigest:
+      supersedesVersionId:
+    - artifactVersionId: follow-on.maintenance
+      artifactId: ART-BEETSMAN-MAINTENANCE-001
+      sourceRef: https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L116-L123
+      sourceKind: slice-output
+      baselineRevisionOrDigest:
+      supersedesVersionId:
+    - artifactVersionId: follow-on.media
+      artifactId: ART-BEETSMAN-MEDIA-001
+      sourceRef: https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L124-L135
+      sourceKind: slice-output
+      baselineRevisionOrDigest:
+      supersedesVersionId:
+    - artifactVersionId: follow-on.playback
+      artifactId: ART-BEETSMAN-PLAYBACK-001
+      sourceRef: https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L136-L149
+      sourceKind: slice-output
+      baselineRevisionOrDigest:
+      supersedesVersionId:
+    - artifactVersionId: follow-on.queue
+      artifactId: ART-BEETSMAN-QUEUE-001
+      sourceRef: https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L150-L159
+      sourceKind: slice-output
+      baselineRevisionOrDigest:
+      supersedesVersionId:
+    - artifactVersionId: follow-on.packages
+      artifactId: ART-BEETSMAN-PACKAGES-001
+      sourceRef: https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#follow-on-acceptance-and-release
+      sourceKind: slice-output
+      baselineRevisionOrDigest:
+      supersedesVersionId:
+  edges:
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-001
+      artifactVersionId: phase0.evidence
+      relationship: consumes
+      gateId: phase-zero-evidence-exit
+      purpose: Keep the frozen review tied to its exact scope and bytes.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-001
+      artifactVersionId: phase0.c4
+      relationship: consumes
+      gateId: phase-zero-evidence-exit
+      purpose: Keep the frozen review tied to its exact scope and bytes.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-001
+      artifactVersionId: phase0.wireframes
+      relationship: consumes
+      gateId: phase-zero-evidence-exit
+      purpose: Keep the frozen review tied to its exact scope and bytes.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-001
+      artifactVersionId: phase0.storyboards
+      relationship: consumes
+      gateId: phase-zero-evidence-exit
+      purpose: Keep the frozen review tied to its exact scope and bytes.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-002
+      artifactVersionId: follow-on.plan
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-002
+      artifactVersionId: follow-on.requirements
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-002
+      artifactVersionId: follow-on.c4
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-002
+      artifactVersionId: follow-on.contracts
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-002
+      artifactVersionId: follow-on.usecases
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-002
+      artifactVersionId: follow-on.wireframes
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-002
+      artifactVersionId: follow-on.storyboards
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-003
+      artifactVersionId: follow-on.plan
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-003
+      artifactVersionId: follow-on.requirements
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-003
+      artifactVersionId: follow-on.c4
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-003
+      artifactVersionId: follow-on.contracts
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-003
+      artifactVersionId: follow-on.usecases
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-003
+      artifactVersionId: follow-on.wireframes
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-003
+      artifactVersionId: follow-on.storyboards
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-004
+      artifactVersionId: follow-on.plan
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-004
+      artifactVersionId: follow-on.requirements
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-004
+      artifactVersionId: follow-on.c4
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-004
+      artifactVersionId: follow-on.contracts
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-004
+      artifactVersionId: follow-on.usecases
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-004
+      artifactVersionId: follow-on.wireframes
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-004
+      artifactVersionId: follow-on.storyboards
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-005
+      artifactVersionId: follow-on.plan
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-005
+      artifactVersionId: follow-on.requirements
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-005
+      artifactVersionId: follow-on.c4
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-005
+      artifactVersionId: follow-on.contracts
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-005
+      artifactVersionId: follow-on.usecases
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-005
+      artifactVersionId: follow-on.wireframes
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-005
+      artifactVersionId: follow-on.storyboards
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-006
+      artifactVersionId: follow-on.plan
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-006
+      artifactVersionId: follow-on.requirements
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-006
+      artifactVersionId: follow-on.c4
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-006
+      artifactVersionId: follow-on.contracts
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-006
+      artifactVersionId: follow-on.usecases
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-006
+      artifactVersionId: follow-on.wireframes
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-006
+      artifactVersionId: follow-on.storyboards
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-007
+      artifactVersionId: follow-on.plan
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-007
+      artifactVersionId: follow-on.requirements
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-007
+      artifactVersionId: follow-on.c4
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-007
+      artifactVersionId: follow-on.contracts
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-007
+      artifactVersionId: follow-on.usecases
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-007
+      artifactVersionId: follow-on.wireframes
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-007
+      artifactVersionId: follow-on.storyboards
+      relationship: consumes
+      gateId: slice-entry
+      purpose: Resolve the exact source, UI and contract inputs for this slice before affected design or mock work.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-002
+      artifactVersionId: follow-on.grid
+      relationship: produces
+      gateId: implementation-exit
+      purpose: Shared grid behavior, ordered musical selections and robust desktop navigation.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-003
+      artifactVersionId: follow-on.adapter-proof
+      relationship: produces
+      gateId: mocks-validated
+      purpose: Pin the operator-approved native adapter and verify its two-platform capability before production writes.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-003
+      artifactVersionId: follow-on.adapter-proof
+      relationship: consumes
+      gateId: execution-entry
+      purpose: Require the exact approved adapter proof before native writes and cutover.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-003
+      artifactVersionId: follow-on.native
+      relationship: produces
+      gateId: implementation-exit
+      purpose: Native opening, stable identities and full replica reconciliation.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-004
+      artifactVersionId: follow-on.grid
+      relationship: consumes
+      gateId: execution-entry
+      purpose: Use exact complete-result selections in approved native bulk actions.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-004
+      artifactVersionId: follow-on.native
+      relationship: consumes
+      gateId: execution-entry
+      purpose: Use the native profile and typed native operation boundaries.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-004
+      artifactVersionId: follow-on.maintenance
+      relationship: produces
+      gateId: implementation-exit
+      purpose: Provide the reviewed native catalog maintenance and import paths.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-005
+      artifactVersionId: follow-on.native
+      relationship: consumes
+      gateId: implementation-exit
+      purpose: Verify import against the actual native library after independent media design and mocks.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-005
+      artifactVersionId: follow-on.maintenance
+      relationship: consumes
+      gateId: implementation-exit
+      purpose: Validate the optional import using the regular native import path.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-005
+      artifactVersionId: follow-on.media
+      relationship: produces
+      gateId: implementation-exit
+      purpose: Provide verified optical source, metadata, and converter workflow.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-005
+      artifactVersionId: follow-on.packages
+      relationship: produces
+      gateId: implementation-exit
+      purpose: Provide Nuke packaging, WiX setup and platform capability checks for the release gate.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-006
+      artifactVersionId: follow-on.grid
+      relationship: consumes
+      gateId: execution-entry
+      purpose: Open exact Track Details from the shared grid.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-006
+      artifactVersionId: follow-on.native
+      relationship: consumes
+      gateId: execution-entry
+      purpose: Persist app playback preferences against native identities.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-006
+      artifactVersionId: follow-on.maintenance
+      relationship: consumes
+      gateId: execution-entry
+      purpose: Use the supported native track-tag operation.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-006
+      artifactVersionId: follow-on.playback
+      relationship: produces
+      gateId: implementation-exit
+      purpose: Provide exact recording selection and track playback overrides.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-007
+      artifactVersionId: follow-on.grid
+      relationship: consumes
+      gateId: execution-entry
+      purpose: Reuse the shared grid across queue layouts.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-007
+      artifactVersionId: follow-on.playback
+      relationship: consumes
+      gateId: execution-entry
+      purpose: Resolve the exact queued recording when playing audio or video.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-007
+      artifactVersionId: follow-on.media
+      relationship: consumes
+      gateId: implementation-exit
+      purpose: Verify native audio-CD playback from the real optical source.
+    - sliceRef:
+        kind: todo
+        todoId: SLICE-BEETSMAN-007
+      artifactVersionId: follow-on.queue
+      relationship: produces
+      gateId: implementation-exit
+      purpose: Provide queue modes, full-screen queue, and optional embedded video.
+  rules:
+    - Give every plan artifact one canonical artifactId. Register relevant requirements snapshots, architecture, design, code, tests, packages and evidence when they are plan artifacts; do not register unrelated repository files.
+    - Map every material slice input and output, including reused artifacts. Every version resolves to its one canonical artifact, and supersession can only connect versions of that same artifact.
+    - Resolve IDs and gate applicability. Every slice-output version has exactly one producer; any number of slices can consume that version. Baseline versions have no slice producer.
+    - To update an artifact, consume the prior version and produce a distinct version with supersedesVersionId. A reference to an old version never silently moves to a replacement.
+    - Treat producer gate to consumer gate as the precedence edge. Verify availability before use; reject missing sources, cycles, impossible ordering, or consumption before the producer gate passes. If a gate produces a candidate consumed within that same gate for validation, it is that gate’s local work, not an input marked available beforehand.
+    - Map each input to the earliest gate that actually uses it. Verify design/mock inputs at slice-entry or before use during mocks; do not move a required pre-code input to execution-entry to evade the check.
+    - For required slice outputs, derive the producer from the registered version and its unique produces edge. When that producer is a native group and its consumer a legacy TODO, enforce both artifact evidence and native group completion at execution-entry, even if the artifact was available earlier for design.
+    - Check correspondence with QBrain TODO or Task Group prerequisites for cross-slice ordering. Legacy TODO dependency lists cannot represent a group UUID. Apply the derived cross-kind gate and verify its receipts; do not create mirror TODOs or a separate task graph.
+    - On change, follow reverse consumers and affected outputs transitively. Record impacted slices, gates and receipts; revalidate affected work and preserve unrelated valid evidence.
+gates:
+  - id: c4-model-exit
+    level: plan
+    kind: stage-exit
+    requires: []
+    checkRefs:
+      - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/architecture/follow-on.dsl
+      - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/architecture/follow-on-design.md
+      - docs/plans/PLAN-BEETSMAN-001.migration.md#design-evidence
+    evidenceRef: docs/architecture/follow-on-views/README.md
+    pass:
+      - Create or update the versioned Structurizr DSL model before plan approval. Reference the authoritative model; do not redraw it in the plan.
+      - Provide explicitly keyed System Context and Container views for systems in scope, and Component views for affected containers whose internals change.
+      - Record why a deeper view is not applicable where relevant. Add dynamic, deployment, or code views when needed; this gate never requires a deployed artifact.
+      - Trace impacted FR/TR and slices to stable model element identifiers or view keys. Review boundaries, responsibilities, dependencies and consistency with approved requirements and design decisions.
+      - Run Structurizr validate on the exact workspace DSL using the recorded tool version (validate -workspace <workspace.dsl>). Attach its output and review the rendered required views from that revision.
+  - id: ui-artifacts-exit
+    level: plan
+    kind: stage-exit
+    appliesWhen: intent.uiImpact == changes-ui
+    requires: []
+    checkRefs:
+      - docs/design/follow-on/_manifest.md
+      - docs/design/follow-on/traceability.md
+    evidenceRef: docs/plans/PLAN-BEETSMAN-001.migration.md#design-evidence
+    pass:
+      - Resolve versioned use-case IDs for the new or changed flows. Cover actors, goals, preconditions, main path, applicable alternatives and failures, and outcomes. Link owning FR and AC IDs.
+      - Provide renderable SVG wireframes for each affected screen and relevant state. Reuse the same SVG paths across flows where layout and state match.
+      - 'Author explicit AssetReview sequences in _manifest.md using Sequence: or Storyboard: headings, with stable storyboard IDs, stable frame IDs for traceable steps, and manifest-relative SVG paths. Use listed order for simple sequences; use Next, labeled Branch, and labeled Loop where the workflow calls for them.'
+      - Verify each referenced SVG exists and renders. Open the manifest in AssetReview; walk each required path, branch, and loop exit in review or simulation. No missing frames, invalid targets, or unreachable frames; AssetReview silently skips missing paths in simple sequences, so check existence separately.
+      - Trace use-case steps and branch outcomes to stable storyboard/frame IDs, their wireframes, and the affected slice. Every in-scope UI flow and relevant state is accounted for. Record the reviewed revisions and path-walk results.
+  - id: plan-ready
+    level: plan
+    kind: stage-exit
+    requires:
+      - c4-model-exit
+    requiresWhen:
+      - gateId: ui-artifacts-exit
+        when: intent.uiImpact == changes-ui
+    checkRefs:
+      - docs/plans/PLAN-BEETSMAN-001.migration.md
+    evidenceRef:
+    pass:
+      - Confirm the human problem, scope, ownership, risks, and viability/value.
+      - Resolve UI applicability explicitly. No UI work is exempt by omission; for no UI impact, record the reason.
+      - Resolve contradictory requirements and architecture in their owning artifacts.
+      - Resolve all scope, contract, slice, acceptance trace and gate references.
+      - Verify canonical identity and uniqueness for artifacts, phases and slices. Resolve every phase to its inline default or explicit slices, never both. Match each effective slice to one phase and one exact QBrain TODO or native Task Group. Resolve each group in the plan workspace under its umbrella TODO; reject duplicate definitions, cross-plan or cross-workspace groups, orphan references, aliases, placeholders, and unresolved references.
+      - 'Validate the artifact-to-slice mapping: outputs have an owner, required inputs become available before use, and no dependency contradicts the QBrain work order.'
+      - Verify every slice that implements behavior or consumes an input at execution-entry lists the implementation gate chain in its own gateIds. Do not omit implementation-exit to bypass the check; confirm any verification-only scope.
+      - Confirm applicable QBrain TODO, Task Group and Task prerequisites are resolvable and acyclic.
+      - Complete self-review and review the assembled plan against the modeled architecture before requesting human approval.
+  - id: authorized-to-start
+    level: plan
+    kind: approval
+    requires:
+      - plan-ready
+    checkRefs: []
+    evidenceRef:
+    pass:
+      - The accountable human approved this immutable plan revision and scope.
+      - No implementation under this plan begins without that approval.
+  - id: slice-entry
+    level: slice
+    kind: entry
+    requires:
+      - authorized-to-start
+    checkRefs: []
+    evidenceRef:
+    pass:
+      - Verify workspace identity, applicable revisions, design and mock inputs due at this gate, intended behavior, unit test scope and ownership.
+      - Allow Planning, design and mock work when its required inputs are available, even if execution-only TODO, Task or Group prerequisites are unfinished.
+      - If a design or mock input itself is missing or its required producer gate is not evidenced for the exact version, block only the affected work until that input is valid.
+  - id: mocks-validated
+    level: slice
+    kind: stage-exit
+    requires:
+      - slice-entry
+    checkRefs:
+      - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/follow-on-requirements.json
+      - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#follow-on-acceptance-and-release
+    evidenceRef:
+    pass:
+      - Map every in-scope implementation AC to unit-test evidence.
+      - 'Before production code, run the AC-mapped contract unit suite against an independent, test-owned fake: zero failures and zero skips.'
+      - Supply deliberately incorrect responses or interactions. The same assertions must reject the wrong fake for the intended reason, not a setup error. Capture that negative control without making the passing mock suite fail.
+      - Preserve separately identifiable mock-run and negative-control receipts, including suite, command, scope, counts and rejection, bound to the current contract, inputs, harness and relevant baseline.
+      - Never mock away the behavior under assertion or substitute deployed checks for unit evidence.
+  - id: execution-entry
+    level: slice
+    kind: entry
+    requires:
+      - mocks-validated
+    checkRefs: []
+    evidenceRef:
+    pass:
+      - Before implementation, verify current pre-code evidence, the exact inputs due for execution and applicable completed execution prerequisites. For native Tasks, recheck the group design/mock barrier and native prerequisites at Ready -> Started.
+      - For a TODO-backed consumer, resolve each required native producer through the consumed version and its produces edge. Verify both the exact artifact version and revision/digest in its producer receipt and the same group's Completed state with its current final independent HV AGREE at the applicable 98/98-or-higher floor. Neither artifact publication nor member or slice Success alone is sufficient.
+      - If group HV is only pending, allow early TODO-backed execution only under a current, explicit, human-approved exception for the exact producer group, consumer TODO, artifact revision and permitted limited actions. Otherwise block on pending, failed, stale, missing or unverified group evidence.
+      - Before any early handoff, record the exception and verify its approval, owner, allowed actions, evidence and expiry. Stop affected work and invalidate dependent evidence on failed HV, scope or input change, or expiry. No exception overrides native QBrain prerequisites or waives phase completion.
+  - id: implementation-exit
+    level: slice
+    kind: stage-exit
+    requires:
+      - execution-entry
+    checkRefs:
+      - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/follow-on-requirements.json
+      - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#follow-on-acceptance-and-release
+    evidenceRef:
+    pass:
+      - Bind the same cases, inputs and assertions to the real implementation; run the required current and prior unit suites on the final candidate.
+      - In the QBrain workspace, required scope must show zero failures and zero skips.
+      - A missing execution or a weakened test cannot satisfy the gate.
+  - id: phase-exit
+    level: phase
+    kind: stage-exit
+    requires:
+      - implementation-exit
+    checkRefs: []
+    evidenceRef:
+    pass:
+      - All effective slices in this phase have passed their exits, including the inline default when used.
+      - Every native group in the phase is verified Completed with a current passing receipt from its final independent group HV Task. Early handoff cannot satisfy or waive this check.
+      - Check the combined deliverables against the phase objective, risk and scope; complete the independent phase review separately.
+  - id: validation-exit
+    level: phase
+    kind: stage-exit
+    requires:
+      - phase-exit
+    checkRefs:
+      - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#windows-validation-from-linux-built-binaries
+      - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#follow-on-acceptance-and-release
+    evidenceRef:
+    pass:
+      - All applicable slice gates have passed; run planned integration and human checks separately from unit coverage.
+      - Verify validation results against the exact applicable requirements, acceptance criteria, and candidate revision.
+  - id: release-exit
+    level: release
+    kind: stage-exit
+    appliesWhen: The ship boundary is release.
+    requires:
+      - validation-exit
+    checkRefs:
+      - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#follow-on-acceptance-and-release
+      - docs/plans/PLAN-BEETSMAN-001.migration.md#release-handoff
+    evidenceRef:
+    pass:
+      - Verify the package, environment, rollout, rollback, go/no-go and handoff evidence.
+      - Record release separately from implementation and validation; never backfill unit evidence with deployment results.
+  - id: phase-zero-evidence-exit
+    level: slice
+    kind: stage-exit
+    requires: []
+    checkRefs:
+      - https://github.com/sharpninja/beets-man/blob/b57bb022da88806f4f9b5a433540e0eabcb9a8ff/docs/stage-0/ui-review-evidence.md
+    evidenceRef:
+    pass:
+      - Read the pinned checkpoint and applicable original task evidence. Verify each exact claim with the scoped independent review. Keep accepted historical findings attributable to their original revision.
+  - id: phase-zero-checkpoint-exit
+    level: phase
+    kind: stage-exit
+    requires:
+      - phase-zero-evidence-exit
+    checkRefs:
+      - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#phase-0-checkpoint
+    evidenceRef:
+    pass:
+      - Verify the checkpoint per-task and overall AGREE at 98/98 or higher with original approval and corrective mock dispositions. Keep the checkpoint separate from follow-on implementation and release.
+reviewPolicy:
+  requiredAt: every-applicable-stage-exit
+  reviewerMustBeIndependentOfImplementer: true
+  additionalPolicyRefs:
+    - QBrain Global MEMORY-HV-100
+    - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#follow-on-acceptance-and-release
+  reviewerConfigurationRef: QBrain Global MEMORY-HV-100, cross-machine reviewer and current Codex model selection
+  receiptFormat: jsonl
+  exitGate:
+    verdict: AGREE
+    scoreScaleMaximum: 100
+    accuracyMinimum: 98
+    completenessMinimum: 98
+    failCountMaximum: 0
+    unknownCountMaximum: 0
+    missingRequiredClaimsMaximum: 0
+  reviewAgainst: Exact applicable request, policy, requirements, ACs, stage output and evidence; not a summary alone.
+  applicationRules:
+    - Every declared stage and phase exit, including Phase 0 or other added stages, uses this rule. A phase-wide exit needs review of that phase as a whole, not just a set of slice receipts.
+    - Run independent HV after the stage's underlying checks pass and before advancing. Human approval and entry checks are separate decisions, not substitutes for stage HV.
+    - Store a stage-scoped receipt tied to the exact candidate and evidence. Do not reuse another stage's receipt as proof.
+    - If the verdict, either score, claim coverage, or evidence fails the gate, record findings, correct the work, and rerun HV. No progression without a current passing receipt.
+    - The pre-code mock stage must earn its own HV pass without requiring final or deployed artifacts. A release stage not in scope is not an exit to validate.
+evidence:
+  requiredReceiptFields:
+    - workspaceId
+    - planId
+    - planRevision
+    - todoId
+    - turnRef
+    - gateId
+    - policyAndRequirementRevisions
+    - relevantSourceCommitsOrArtifactDigests
+    - checkOrCommand
+    - executedScope
+    - resultAndCounts
+    - timestampUtc
+    - outputRef
+  whenApplicableReceiptFields:
+    - canonicalPhaseId
+    - sliceRef
+    - nativeTaskIdAndDefinitionVersion
+    - taskGroupAssignmentOrAttemptRef
+    - artifactIdAndVersionIdPairs
+    - reviewerIdentityModelAndEffort
+    - exactReviewRequestRef
+    - claimOutcomes
+    - reviewScoresAndVerdict
+  freshnessRules:
+    - Evaluate each gate against its relevant inputs, not merely the newest commit.
+    - Preserve both pre-code receipts across expected production changes. Rerun the affected suite and negative control if its requirements, contract, task definition or harness changes.
+    - Final regression and review evidence must cover the actual final candidate.
+    - Missing, stale, mismatched or inconclusive evidence blocks the affected gate; preserve unaffected slices.
+  confidentiality: Keep secrets out of plan, evidence and published projections.
+qbrain:
+  bootstrap: Use the trusted workspace bootstrap and supported helpers or REPL.
+  trustFailure: Use BDPv4 local fallback for safe context work. Do not claim durable state or advance a QBrain-controlled gate.
+  firstTurnBinding:
+    planFile: Resolve from metadata.planFile.
+    todoId: Bind the actual slice TODO for TODO-backed work, or the umbrella TODO for plan-level and native group work. Attribute native work to the actual Task/turn through supported tools.
+  persistence: Append evidence, decisions and blockers to the active turn when they occur. Verify durable acknowledgement or read back the exact record.
+  resume:
+    - Load exact approved plan, policy, requirements and architecture revisions.
+    - Resolve the active TODO or Task Group/Task, predecessors, turn and last valid gate receipt.
+    - Continue from the next unfinished step, not the last chat summary.
+  enforcement: JSON Schema checks shape; verify IDs, membership, prerequisites, current evidence and actual tool support separately against trusted workspace records. The toolkit adds no QBrain endpoint.
+  taskWorkflow:
+    architectureRef: https://github.com/sharpninja/McpServer/blob/ea337d4994040ad14f6c7428164fdc685cdfec51/docs/architecture/Task-Workflow-Architecture.md#3511-groupimplementationbarrierpolicy
+    implementationBarrier:
+      - Design and mock-test work may proceed in parallel while members are Planning, including in later groups once the required design/mock inputs are available. Execution prerequisites do not gate that work. This work is not a Started attempt.
+      - Start no implementation until every member has current, reviewed design evidence and all applicable contract mock suites and negative controls are verified. Verification-only tasks need reviewed pass criteria and evidence inputs, not a mock run.
+      - Recheck explicit Task and Group execution prerequisites at Ready -> Started, after the design/mock barrier. Record current definition versions and evidence references in QBrain.
+    groupCompletionHv:
+      - Require exactly one final HV Task, last by group ordinal, with explicit dependencies on every other member. Those members may independently satisfy their acceptance gates and reach Success before the final HV Task starts. Do not make them wait for that verdict.
+      - Use a reviewer from a different agent and model family than every member-attempt author, per the governing contract. Review the exact member evidence; require independent AGREE with both accuracy/correctness and completeness at least 98 (or the configured higher floor). Preserve the independent request, response and verdict receipts.
+      - A group is Completed only after its final HV Task reaches Success. A failed verdict blocks dependent work; use audited correction Tasks for frozen successful work. Apply execution-entry to TODO-backed consumers of native output and require verified native group completion at phase-exit; retain separate slice, stage and phase reviews.
+    parallelDispatch:
+      - Dispatch only independently runnable Task Groups with satisfied prerequisites. Keep at most one Started Task per Group and one active assignment per Group. A plan setting cannot change that sequencing contract.
+      - Before dispatch, assign one integration owner for each shared project file, package pin or generated build file. Separate concurrent worktrees, output paths and disposable fixtures; check combined disk needs. Run at most one Nuke invocation per worktree.
+      - Log collisions and reruns in the group record. Lead each Task update with the last verified checkpoint, revision, host, receipt and next unmet acceptance criterion. Use those records to decide whether parallel dispatch continues in the next group.
+risks:
+  - id: NATIVE-CUTOVER-BEETSMAN
+    summary: Unsupported or unapproved adapter blocks full-replica native writes and cutover. Keep the Phase 0 candidate available.
+    ownerRef: Payton (project owner)
+    affectedScopeRefs:
+      - FR-NATIVELIBRARY-001
+      - FR-LIBRARYREPLICA-001
+    resolutionRef:
+    evidenceRef: https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/architecture/follow-on-design.md
+  - id: UI-TRACE-BEETSMAN
+    summary: Approved Phase 0 assets cover their original states. New observation workflows require their own versioned and approved frames and branch traces.
+    ownerRef: Payton (project owner)
+    affectedScopeRefs:
+      - PHASE-BEETSMAN-001
+    resolutionRef:
+    evidenceRef: docs/plans/PLAN-BEETSMAN-001.migration.md#design-evidence
+openDecisions:
+  - id: BIND-BEETSMAN
+    summary: Confirm and authorize the QBrain umbrella and slice bindings in the migration ledger.
+    ownerRef: Payton (project owner)
+    affectedScopeRefs:
+      - PHASE-BEETSMAN-000
+      - PHASE-BEETSMAN-001
+    resolutionRef: docs/plans/PLAN-BEETSMAN-001.migration.md#scope-and-bindings
+    evidenceRef: docs/plans/PLAN-BEETSMAN-001.migration.md#scope-and-bindings
+  - id: NATIVE-ADAPTER-BEETSMAN
+    summary: Approve a compatible Library API adapter after exact Windows and Linux capability evidence.
+    ownerRef: Payton (project owner)
+    affectedScopeRefs:
+      - FR-NATIVELIBRARY-001
+      - FR-LIBRARYREPLICA-001
+    resolutionRef:
+    evidenceRef: https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/architecture/follow-on-design.md#approved-beets-api-adapter-boundary
+  - id: DELIVERY-OWNERS-BEETSMAN
+    summary: Identify accountable implementation, validation and release owners and the independent reviewers.
+    ownerRef: Payton (project owner)
+    affectedScopeRefs:
+      - PHASE-BEETSMAN-000
+      - PHASE-BEETSMAN-001
+    resolutionRef: docs/plans/PLAN-BEETSMAN-001.migration.md#readiness
+    evidenceRef: docs/plans/PLAN-BEETSMAN-001.migration.md#readiness
+  - id: RELEASE-INPUTS-BEETSMAN
+    summary: Pin the signed-off lab candidate and confirm its rollback, go/no-go, post-deploy checks and handoff.
+    ownerRef: Payton (project owner)
+    affectedScopeRefs:
+      - PHASE-BEETSMAN-001
+    resolutionRef:
+    evidenceRef: docs/plans/PLAN-BEETSMAN-001.migration.md#release-handoff
+exceptions: []
+transition:
+  artifactRef: docs/plans/PLAN-BEETSMAN-001.migration.md#release-handoff
+  environmentReadinessRefs:
+    - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#4-deliver-cd-intake-local-conversion-and-windows-setup
+    - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#windows-validation-from-linux-built-binaries
+  migrationRef: https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/architecture/follow-on-design.md#catalog-access-and-state-ownership
+  rollbackRef: docs/plans/PLAN-BEETSMAN-001.migration.md#release-handoff
+  goNoGoRef: docs/plans/PLAN-BEETSMAN-001.migration.md#release-handoff
+  postDeployVerificationRefs:
+    - docs/plans/PLAN-BEETSMAN-001.migration.md#release-handoff
+  operationalHandoffRef: docs/plans/PLAN-BEETSMAN-001.migration.md#release-handoff
+changeControl:
+  - Change requirements and architecture in their authoritative records.
+  - Update the Structurizr model when architecture changes; regenerate affected views and rerun the affected gates and HV.
+  - When UI scope, flow or layout changes, update affected use-case, wireframe and storyboard sources and rerun the UI artifacts gate and affected downstream gates.
+  - Use artifactDependencies to identify direct and transitive impacts before changing an approved reference; invalidate only evidence tied to affected inputs.
+  - Get renewed approval for material baseline or scope changes.
+  - Preserve superseded receipts for audit, never as current proof.
+  - Keep the Phase 0 scope closures and receipts at layer-1. Use observations for successor requirements and never turn a legacy release or acceptance into a new receipt.
+completionTracking:
+  authority: qbrain
+  recordQueryRef: Trusted workflow.todo.query and exact TODO or Task Group readback after binding.
+  snapshot:
+  rules:
+    - Derive progress from QBrain TODOs or native Task Groups and verified gate outcomes. Include snapshot time and exact plan revision; never write back from a projection.
+    - A verified completion needs current matching receipt IDs. A blocked or failed record identifies the blocker, and a not-applicable result gives its rationale.
+    - Do not infer phase or plan completion from a checklist. Verify constituent slices, applicable gates and required independent HV; track release separately.
+    - Mark affected claims stale when relevant inputs change. Preserve historic receipts; do not carry a verified result to a new baseline by default.
+receiptTracking:
+  authority: qbrain-and-versioned-evidence
+  indexRef:
+  records: []
+  rules:
+    - Reuse the authoritative receipt ID, or allocate a stable workspace-qualified reference if the source has no ID. Never fabricate a missing receipt.
+    - Resolve each referenced receipt to its original QBrain turn or immutable evidence record. Verify scope, relevant revisions, artifacts, outcome and freshness.
+    - Keep failed, stale, and superseded receipts for audit, but only current matching passes support verified completion. Check independent AGREE and both scores at every applicable stage exit.
+    - Do not store report bodies or secrets in the plan. Verify the receipt payload against evidence.requiredReceiptFields and any applicable review fields.
+completion:
+  - All required slices and applicable gates passed on their valid baselines.
+  - Only exclude unresolved scope with recorded approval.
+  - Do not mark the umbrella TODO done while required slices or gates are open.
+  - Report implementation verified, validation verified and released separately.
+architectureTailoring:
+  qbrainCqrs:
+    appliesWhen: The approved architecture uses QBrain CQRS.
+    rule: One application unit of work maps to one command/query and handler. A delivery slice may group multiple units.
+    detail: Link to versioned request, response, error and endpoint contracts, and required activity/sequence diagrams. Define shared rules once.
+references:
+  qbrainWorkspacePolicy: https://github.com/sharpninja/McpServer/blob/911cb810fbf1e005e2cbbbc426daeea7300319a2/AGENTS.md
+  qbrainTodoSchema: https://github.com/sharpninja/McpServer/blob/911cb810fbf1e005e2cbbbc426daeea7300319a2/docs/context/todo-schema.md
+  qbrainSessionLogSchema: https://github.com/sharpninja/McpServer/blob/911cb810fbf1e005e2cbbbc426daeea7300319a2/docs/context/session-log-schema.md
+  qbrainArchitecturePrecedent: https://github.com/sharpninja/McpServer/blob/main/docs/architecture/SessionTurn-Review-AgentContext-Architecture.md
+  qbrainPlanPrecedent: https://github.com/sharpninja/McpServer/blob/main/docs/plans/PLAN-SESSIONTURN-SESSIONREVIEW-001.md
+  assetReviewStoryboardFormat:
+    uri: https://github.com/sharpninja/AssetReview/blob/84f1e4640b544ebc7bdebdffb45570677449c300/README.md#storyboard-sequences
+    readmeBlobSha: 75ef6a606f2ca9ad162dab96fd858842933a1f22
+  c4Model: https://c4model.com/diagrams
+  structurizrDsl: https://docs.structurizr.com/dsl/language
+  structurizrValidate: https://docs.structurizr.com/validate
+  rupPlanning: https://public.dhe.ibm.com/software/rational/web/whitepapers/2003/tp151.pdf
+  projectManagementPlan16326: https://standards.ieee.org/ieee/16326/6769/
+  lifeCycleDocuments15289: https://www.iso.org/standard/74909.html
+  lifeCycleProcesses12207: https://www.iso.org/standard/90219.html

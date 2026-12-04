@@ -56,7 +56,12 @@
 <text x='891' y='245' class='label'>Night Drive</text>
 <text x='891' y='269' class='small muted'>Aster and the Coast</text>
 <g data-video-details='true'>
-<text x='891' y='317' class='small key'>Playback blocked by the autoplay setting</text>
+<text x='891' y='317' class='small key'>Selected video</text>
+<text x='891' y='338' class='small'>Official music video</text>
+</g>
+<g data-video-details='true'>
+<text x='891' y='368' class='small key'>Video playback</text>
+<text x='891' y='389' class='small'>Autoplay is blocked</text>
 </g>
 <rect x='276' y='545' width='207' height='34' rx='6' class='accent'/>
 <text x='291' y='567' class='white label'>Return to video choices</text>

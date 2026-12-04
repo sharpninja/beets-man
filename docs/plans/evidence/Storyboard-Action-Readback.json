@@ -87,5 +87,6 @@
   "queueExplicitStart": "Opening or restoring the manual queue is stopped. Rechecking the first occurrence restores eligibility and keeps Play visible. The separate Play checked action starts playback.",
   "pendingVideoLookup": "Next track retires an in-flight lookup before a chooser exists. The late result leaves Grey Streets as the current local recording at its retained position.",
   "pausedVideoFailures": "Offline and no-match lookup, and blocked embedding and autoplay for either match, retain the same paused local occurrence and position. Returning to choices retains the selected match.",
-  "videoRetryAfterFailure": "Done retains the same paused occurrence. Opening music video starts a fresh lookup, so continued offline or no-match conditions can recur. Match choices appear only through the lookup success branch."
+  "videoRetryAfterFailure": "Done retains the same paused occurrence. Opening music video starts a fresh lookup, so continued offline or no-match conditions can recur. Match choices appear only through the lookup success branch.",
+  "activeVideoFailureRecovery": "While local music is playing, Done closes no-match and blocked-embed feedback. Either selected video offers its actual failure reason and returns to the same selected chooser without interrupting music."
 }

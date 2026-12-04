@@ -1,0 +1,226 @@
+{
+  "candidate_commit": "bad53bf806dd93bad4ac20a1639be2a36482477b",
+  "review_model": "gpt-6.2-astra",
+  "review_effort": "xhigh",
+  "profile_loaded": false,
+  "OverallVerdict": "DISAGREE",
+  "accuracy": 98,
+  "completeness": 97,
+  "counts": {
+    "substantive_evidence_groups": {
+      "PASS": 17,
+      "FAIL": 2,
+      "UNKNOWN": 0
+    },
+    "stages": {
+      "AGREE": 1,
+      "DISAGREE": 2
+    },
+    "tasks": {
+      "AGREE": 6,
+      "DISAGREE": 1
+    },
+    "previously_accepted_slice_charters_checked": 6,
+    "regressions_invalidating_previously_accepted_charters": 0
+  },
+  "stages": {
+    "c4-model-exit": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "findings": []
+    },
+    "ui-artifacts-exit": {
+      "verdict": "DISAGREE",
+      "accuracy": 98,
+      "completeness": 97,
+      "findings": [
+        "R14-01",
+        "R14-02"
+      ]
+    },
+    "plan-ready": {
+      "verdict": "DISAGREE",
+      "accuracy": 98,
+      "completeness": 97,
+      "required_open_gate": "ui-artifacts-exit",
+      "findings": [
+        "R14-01",
+        "R14-02"
+      ]
+    }
+  },
+  "tasks": {
+    "SLICE-BEETSMAN-001": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "review": "regression",
+      "regression": "none"
+    },
+    "SLICE-BEETSMAN-002": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "review": "regression",
+      "regression": "none"
+    },
+    "SLICE-BEETSMAN-003": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "review": "regression",
+      "regression": "none"
+    },
+    "SLICE-BEETSMAN-004": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "review": "regression",
+      "regression": "none"
+    },
+    "SLICE-BEETSMAN-005": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "review": "regression",
+      "regression": "none"
+    },
+    "SLICE-BEETSMAN-006": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "review": "regression",
+      "regression": "none"
+    },
+    "SLICE-BEETSMAN-007": {
+      "verdict": "DISAGREE",
+      "accuracy": 98,
+      "completeness": 97,
+      "review": "full",
+      "trace_rows_resolved": 13,
+      "prior_findings_closed": [
+        "R13-01"
+      ],
+      "findings": [
+        "R14-01",
+        "R14-02"
+      ]
+    }
+  },
+  "round_13_recheck": {
+    "id": "R13-01",
+    "status": "PASS",
+    "held_offline": "PASS through repeated failure and eventual success",
+    "held_no_match": "PASS through repeated failure and eventual success",
+    "paused_known_match_returns": "4 of 4 PASS",
+    "paused_occurrence_position_transport": "PASS in published states",
+    "zero_transport_commands": "Explicit mock and same-case production-binding obligation",
+    "production_executed": false
+  },
+  "findings": [
+    {
+      "id": "R14-01",
+      "status": "FAIL",
+      "scope": [
+        "SLICE-BEETSMAN-007",
+        "ui-artifacts-exit",
+        "plan-ready"
+      ],
+      "use_case": 20035,
+      "criteria": [
+        "FR-MUSICVIDEO-001#ac-single-source-fallback",
+        "TEST-MUSICVIDEO-001#ac-mock-then-bind"
+      ],
+      "observed": "With local playback active, video-no-match displays Done and has zero outgoing transitions. video-fallback displays Try another match and Done but has only a chooser-return transition. Neither dismissal outcome can be walked.",
+      "source": [
+        "docs/stage-0/follow-on-requirements.json:686",
+        "docs/wireframes/follow-on/ReviewStates.psd1:397",
+        "docs/wireframes/follow-on/ReviewStates.psd1:418",
+        "docs/design/follow-on/_manifest.md:967",
+        "docs/design/follow-on/_manifest.md:1038",
+        "docs/design/follow-on/frames/video-no-match.svg:62",
+        "docs/design/follow-on/frames/video-fallback.svg:64"
+      ],
+      "remediation": "Map the two existing Done actions to video-return-unsaved. Preserve Try another match. Exercise both active dismissals in YouTubeVisualizationUsesOneAudioSource with unchanged occurrence, retained position, continuing local playback, and zero dismissal transport commands. Retain the assertions for production binding."
+    },
+    {
+      "id": "R14-02",
+      "status": "FAIL",
+      "scope": [
+        "SLICE-BEETSMAN-007",
+        "ui-artifacts-exit",
+        "plan-ready"
+      ],
+      "use_case": 20035,
+      "criteria": [
+        "FR-MUSICVIDEO-001#ac-video-choice",
+        "FR-MUSICVIDEO-001#ac-single-source-fallback",
+        "TEST-MUSICVIDEO-001#ac-mock-then-bind"
+      ],
+      "observed": "The active video-choose-studio node offers successful playback, selection of Official, and close. It has no blocked-embed or blocked-autoplay route retaining Studio. The existing active failure returns select Official and the paused Studio frames depict a different incoming transport state.",
+      "source": [
+        "observations.md:129",
+        "docs/wireframes/follow-on/ReviewStates.psd1:399",
+        "docs/design/follow-on/_manifest.md:968",
+        "docs/design/follow-on/_manifest.md:975",
+        "docs/design/follow-on/frames/video-choose-studio.svg:74",
+        "docs/plans/PLAN-BEETSMAN-001.migration.md:165",
+        "docs/plans/PLAN-BEETSMAN-001.migration.md:173"
+      ],
+      "remediation": "Represent both active Studio rejection reasons with continuing local playback and retained Studio selection. Return directly to video-choose-studio. Exercise both outcomes and selection-preserving negative controls in the existing mock case and its same-case production binding. Republish and verify the corrected digest under inherited approval."
+    }
+  ],
+  "infrastructure": {
+    "host": "PAYTON-LEGION2",
+    "runtime_verified": true,
+    "thread_id": "01a2422a-d771-73a1-a311-a7adf3d4a35a",
+    "native_turn_id": "01a2422a-db3d-7e23-9558-1183191253d4",
+    "plugin": "mcpserver-codex-plugin 1.122.0",
+    "profile_skill_executed": true,
+    "profile_load_status": "partial",
+    "global_profile_files_read": 1,
+    "global_memories_read": 12,
+    "global_memories_total": 12,
+    "global_memory_request": "req-20261204T174911Z-50d0",
+    "resolved_marker": "C:/Users/kingd/AGENTS-README-FIRST.yaml",
+    "resolved_marker_signature_valid": true,
+    "resolved_marker_workspace": "kingd",
+    "exact_beets_man_marker_available": false,
+    "beets_man_workspace_memory_count": null,
+    "plugin_initial_status": "no-session",
+    "plugin_final_status": "available",
+    "plugin_final_has_session": true,
+    "plugin_final_has_current_turn": false,
+    "pending_count": 0,
+    "failsafe_count": 0,
+    "dedicated_reviewer_session_written": false,
+    "reviewer_session_id": null,
+    "reviewer_request_id": null,
+    "trusted_linux_full_response_persistence": "pending requestor",
+    "response_stream_progress_percent_verified": [
+      0,
+      14,
+      48,
+      78,
+      95
+    ],
+    "initial_runner_error": "timed out after 15000ms connecting runner pipe-in",
+    "reviewer_process_deviation": "One Python parser-availability probe before the profile read finished. It failed and supplied no review evidence.",
+    "c4_model_sha256": "A2530385608FCA0A3F52F47EB9D8AF0597A0647EE7ED4AD02E927BCA79C3E261",
+    "ui_sha256": "62A41E55D49CFEA6149EF8DC1A28572BA5A05C73D2F775FF739EDCB1765EB3C6",
+    "ui_approval_disposition": "Operator directs the existing approval to carry through in-scope review fixes.",
+    "implementation_authorization": "pending",
+    "implementation_approval_record_ref": null,
+    "fresh_phase_zero_exit": false,
+    "fresh_product_test_run": false,
+    "build_or_restore_performed": false,
+    "deployment_performed": false,
+    "implementation_started": false,
+    "source_edits": 0,
+    "final_git_status": "clean"
+  },
+  "reviewerThreadId": "01a2422a-d771-73a1-a311-a7adf3d4a35a",
+  "responseSha256": "2BBDA808DF3E003FC7A07BBCF7A72219F90C6B26DA246CE8E800B52AB7886610",
+  "verdictSha256": "37E6604A90CCF1FE304854831C25E0FA868C5EC58B92B6C362CB81A9E843EB41"
+}

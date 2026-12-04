@@ -1,10 +1,10 @@
 {
   "endpoint": "http://127.0.0.1:38563/api/assets",
-  "aggregateSha256": "62A41E55D49CFEA6149EF8DC1A28572BA5A05C73D2F775FF739EDCB1765EB3C6",
-  "svgCount": 349,
+  "aggregateSha256": "16C83DD7A5E69FE12F72C8925078A60ED6142AE886E548E6937E3FBBAF8EF7AE",
+  "svgCount": 351,
   "sequenceCount": 10,
-  "entryAndNodeCount": 368.0,
-  "transitionCount": 643.0,
+  "entryAndNodeCount": 370.0,
+  "transitionCount": 651.0,
   "verifiedCellTexts": 2438,
   "sequences": [
     {
@@ -4506,6 +4506,14 @@
             "path": "frames/video-choose-studio.svg"
           },
           {
+            "id": "video-studio-embed-blocked",
+            "path": "frames/video-studio-embed-blocked.svg"
+          },
+          {
+            "id": "video-studio-autoplay-blocked",
+            "path": "frames/video-studio-autoplay-blocked.svg"
+          },
+          {
             "id": "video-studio-playing",
             "path": "frames/video-studio-playing.svg"
           },
@@ -5136,6 +5144,12 @@
             "label": "Retry the current recording when online"
           },
           {
+            "fromFrameId": "video-no-match",
+            "toFrameId": "video-return-unsaved",
+            "kind": "branch",
+            "label": "Done and keep current local playback"
+          },
+          {
             "fromFrameId": "video-choose",
             "toFrameId": "video-playing",
             "kind": "branch",
@@ -5179,6 +5193,24 @@
           },
           {
             "fromFrameId": "video-choose-studio",
+            "toFrameId": "video-studio-embed-blocked",
+            "kind": "branch",
+            "label": "Embedding is blocked"
+          },
+          {
+            "fromFrameId": "video-choose-studio",
+            "toFrameId": "video-studio-autoplay-blocked",
+            "kind": "branch",
+            "label": "Autoplay is blocked"
+          },
+          {
+            "fromFrameId": "video-choose-studio",
+            "toFrameId": "video-offline",
+            "kind": "branch",
+            "label": "Connectivity is lost"
+          },
+          {
+            "fromFrameId": "video-choose-studio",
             "toFrameId": "video-choose",
             "kind": "loop",
             "label": "Select the Official music video"
@@ -5188,6 +5220,24 @@
             "toFrameId": "video-return-unsaved",
             "kind": "branch",
             "label": "Close choices and keep local playback"
+          },
+          {
+            "fromFrameId": "video-studio-embed-blocked",
+            "toFrameId": "video-choose-studio",
+            "kind": "loop",
+            "label": "Return to choices with Studio performance selected"
+          },
+          {
+            "fromFrameId": "video-studio-embed-blocked",
+            "toFrameId": "video-return-unsaved",
+            "kind": "branch",
+            "label": "Done and keep current local playback"
+          },
+          {
+            "fromFrameId": "video-studio-autoplay-blocked",
+            "toFrameId": "video-choose-studio",
+            "kind": "loop",
+            "label": "Return to choices with Studio performance selected"
           },
           {
             "fromFrameId": "video-studio-playing",
@@ -5442,6 +5492,12 @@
             "label": "Choose another available match"
           },
           {
+            "fromFrameId": "video-fallback",
+            "toFrameId": "video-return-unsaved",
+            "kind": "branch",
+            "label": "Done and keep current local playback"
+          },
+          {
             "fromFrameId": "video-autoplay-blocked",
             "toFrameId": "video-choose",
             "kind": "loop",
@@ -5461,7 +5517,7 @@
   "files": [
     {
       "path": "_manifest.md",
-      "sha256": "85A733AF352620743E6668A25388C26CC13F4BB797ACA5CF0C6D284B7E55F140"
+      "sha256": "CBEA9AEE332EDA3090845D97427772C0C0C464C5EA038E11B59068F1C2C85971"
     },
     {
       "path": "frames/ffmpeg-bundle.svg",
@@ -6629,7 +6685,7 @@
     },
     {
       "path": "frames/video-autoplay-blocked.svg",
-      "sha256": "C10C64A87B825149046F25EB7418CD73D221E6B2366C51C93EB3E7938F4A30ED"
+      "sha256": "285D1698BF7ABD88354BFF4EEE53B4E6F6736505D2AE50479D968D1570138AD2"
     },
     {
       "path": "frames/video-choose-paused.svg",
@@ -6657,7 +6713,7 @@
     },
     {
       "path": "frames/video-fallback.svg",
-      "sha256": "EA2E4DD76B050107118F101429DEE1196B6C59F026E246E97E2A8DE0B65B8692"
+      "sha256": "198194D567B070A493BA6517F504B7491BB8BEB6B3FFC251C3D8130EF00BCB8D"
     },
     {
       "path": "frames/video-leveling-paused-compact.svg",
@@ -6804,6 +6860,14 @@
       "sha256": "CF507471B49EF5758308EF7CE63CF36F905F373F14C5C20C9417125BA17D1C07"
     },
     {
+      "path": "frames/video-studio-autoplay-blocked.svg",
+      "sha256": "862458E0BADD26FE61976041C9F1F6AE1880669597C1B99D3753E5D1F1F6CC83"
+    },
+    {
+      "path": "frames/video-studio-embed-blocked.svg",
+      "sha256": "3E9FCD9932E1E3F75703E62D42D66CDD32F38B4FCAB58F681C1193DBE34B8778"
+    },
+    {
       "path": "frames/video-studio-playing-paused.svg",
       "sha256": "AC7D8FD7EF72162A2E0C0993C537668199DEFF35F9E74EC7094C90053152C4D1"
     },
@@ -6861,7 +6925,7 @@
     },
     {
       "path": "traceability.md",
-      "sha256": "D2BB520E6E9D2B0EF3154C9291E047A4547B772F6282B1C1D17184AADF0800A6"
+      "sha256": "5856C2205D1057315452D40890D26C7534C626DFA5349C38CA642276D0434135"
     }
   ]
 }

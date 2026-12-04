@@ -965,6 +965,7 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
 - `frames/video-offline.svg` {#video-offline}
   - Loop: Retry the current recording when online -> video-search
 - `frames/video-no-match.svg` {#video-no-match}
+  - Branch: Done and keep current local playback -> video-return-unsaved
 - `frames/video-choose.svg` {#video-choose}
   - Branch: Open the supported embed -> video-playing
   - Branch: Select Studio performance -> video-choose-studio
@@ -974,8 +975,16 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Branch: Connectivity is lost -> video-offline
 - `frames/video-choose-studio.svg` {#video-choose-studio}
   - Branch: Play the selected Studio performance -> video-studio-playing
+  - Branch: Embedding is blocked -> video-studio-embed-blocked
+  - Branch: Autoplay is blocked -> video-studio-autoplay-blocked
+  - Branch: Connectivity is lost -> video-offline
   - Loop: Select the Official music video -> video-choose
   - Branch: Close choices and keep local playback -> video-return-unsaved
+- `frames/video-studio-embed-blocked.svg` {#video-studio-embed-blocked}
+  - Loop: Return to choices with Studio performance selected -> video-choose-studio
+  - Branch: Done and keep current local playback -> video-return-unsaved
+- `frames/video-studio-autoplay-blocked.svg` {#video-studio-autoplay-blocked}
+  - Loop: Return to choices with Studio performance selected -> video-choose-studio
 - `frames/video-studio-playing.svg` {#video-studio-playing}
   - Branch: Save the Studio performance for this exact recording -> video-studio-preferred
   - Branch: Current video ends and restores local playback -> video-return-unsaved
@@ -1037,6 +1046,7 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Loop: Return to the same local audio -> video-preference-cleared
 - `frames/video-fallback.svg` {#video-fallback}
   - Loop: Choose another available match -> video-choose
+  - Branch: Done and keep current local playback -> video-return-unsaved
 - `frames/video-autoplay-blocked.svg` {#video-autoplay-blocked}
   - Loop: Return and explicitly play a selected match -> video-choose
 - `frames/video-next-occurrence.svg` {#video-next-occurrence}

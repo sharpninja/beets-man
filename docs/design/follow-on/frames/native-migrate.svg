@@ -78,7 +78,7 @@
 <text x='316' y='197' class='small muted'>Use a native beets catalog to continue with this profile.</text>
 <text x='316' y='245' class='label'>Native catalog</text>
 <rect x='537' y='221' width='445' height='35' rx='6' class='field'/>
-<text x='548' y='244' class='small'>~/Music/beets.db</text>
+<text x='548' y='244' class='small'>~/.local/share/beets/library.db</text>
 <text x='316' y='293' class='label'>Resolved app references</text>
 <rect x='537' y='269' width='445' height='35' rx='6' class='field'/>
 <text x='548' y='292' class='small'>42 playlists, ratings, and history items</text>
@@ -90,8 +90,8 @@
 <text x='548' y='388' class='small'>Retain original profile</text>
 <rect x='316' y='548' width='154' height='34' rx='6' class='accent'/>
 <text x='331' y='570' class='white label'>Review 2 matches</text>
-<rect x='482' y='548' width='176' height='34' rx='6' class='field'/>
-<text x='497' y='570' class='label'>Open native library</text>
+<rect x='482' y='548' width='92' height='34' rx='6' class='field'/>
+<text x='497' y='570' class='label'>Cancel</text>
 <rect x='316' y='497' width='666' height='38' rx='6' class='selected'/>
 <text x='329' y='521' class='small'>Unmatched references remain available for later resolution.</text>
 </svg>

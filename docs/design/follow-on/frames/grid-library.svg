@@ -66,23 +66,23 @@
 <path d='M955,244 v38' class='line'/>
 <text x='1045' y='269' class='label'>Rating</text>
 <path d='M1034,244 v38' class='line'/>
-<text x='281' y='305' class='small'>Night Drive Through the Docks at First Light</text>
+<text x='281' y='305' class='small'>First Light</text>
 <text x='553' y='305' class='small'>Aster and the Coast</text>
 <text x='746' y='305' class='small'>Open Water</text>
-<text x='966' y='305' class='small'>3:46</text>
-<text x='1045' y='305' class='small'>★★★★☆</text>
+<text x='966' y='305' class='small'>4:10</text>
+<text x='1045' y='305' class='small'>★★★☆☆</text>
 <path d='M270,318 h878' class='line'/>
-<text x='281' y='342' class='small'>First Light</text>
-<text x='553' y='342' class='small'>Aster and the Coast</text>
-<text x='746' y='342' class='small'>Open Water</text>
-<text x='966' y='342' class='small'>4:10</text>
+<text x='281' y='342' class='small'>Grey Streets</text>
+<text x='553' y='342' class='small'>Juniper Line</text>
+<text x='746' y='342' class='small'>Winter Signals</text>
+<text x='966' y='342' class='small'>4:12</text>
 <text x='1045' y='342' class='small'>★★★☆☆</text>
 <path d='M270,355 h878' class='line'/>
-<text x='281' y='379' class='small'>Grey Streets</text>
-<text x='553' y='379' class='small'>Juniper Line</text>
-<text x='746' y='379' class='small'>Winter Signals</text>
-<text x='966' y='379' class='small'>4:12</text>
-<text x='1045' y='379' class='small'>★★★☆☆</text>
+<text x='281' y='379' class='small'>Night Drive Through the Docks at First Light</text>
+<text x='553' y='379' class='small'>Aster and the Coast</text>
+<text x='746' y='379' class='small'>Open Water</text>
+<text x='966' y='379' class='small'>3:46</text>
+<text x='1045' y='379' class='small'>★★★★☆</text>
 <path d='M270,392 h878' class='line'/>
 <text x='281' y='416' class='small'>Orbit</text>
 <text x='553' y='416' class='small'>Juniper Line</text>

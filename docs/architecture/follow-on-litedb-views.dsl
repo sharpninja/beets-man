@@ -1,5 +1,5 @@
         custom "FollowOnDesktopListenerEntities" "Follow On Desktop Listener Entities" {
-            include desktopPlaylist desktopListening desktopSharedPreference desktopDraft desktopPlayback desktopOverride desktopShortcuts desktopPluginRegistry desktopOperation desktopBatchMode desktopBatchEntry desktopBatchReceipt desktopBatchImportCopy desktopSchema desktopNativeBinding desktopNativeKey desktopProfile desktopTrackOptions desktopAlbumOptions desktopRecordingRelation
+            include desktopPlaylist desktopListening desktopSharedPreference desktopDraft desktopPlayback desktopOverride desktopShortcuts desktopPluginRegistry desktopOperation desktopBatchMode desktopBatchEntry desktopBatchReceipt desktopBatchImportCopy desktopCheckpoint desktopSchema desktopNativeBinding desktopNativeKey desktopProfile desktopTrackOptions desktopAlbumOptions desktopAlbumSourceCheck desktopRecordingRelation
             autoLayout lr
         }
         custom "FollowOnDesktopReplicaEntities" "Follow On Desktop Replica Entities" {
@@ -11,6 +11,6 @@
             autoLayout lr
         }
         custom "FollowOnHostMediaEntities" "Follow On Host Media Entities" {
-            include hostInstance hostReceipt hostRevision hostExport hostExportEntry hostExportManifest hostExportOwnedFile hostExportJournal hostExportJournalItem hostExportScan hostExportScanItem hostPcMirrorState
+            include hostPlaylist hostInstance hostReceipt hostRevision hostExport hostExportEntry hostExportManifest hostExportOwnedFile hostExportJournal hostExportJournalItem hostExportScan hostExportScanItem hostPcMirrorState hostNativeKey
             autoLayout lr
         }

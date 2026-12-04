@@ -81,6 +81,6 @@
 <text x='281' y='416' class='small'>Karaoke</text>
 <text x='597' y='416' class='small'>Practice Tracks</text>
 <text x='825' y='416' class='small'>FLAC</text>
-<text x='1010' y='416' class='small'>No</text>
+<text x='1010' y='416' class='small'>Yes</text>
 <path d='M270,429 h878' class='line'/>
 </svg>

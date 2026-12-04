@@ -1,0 +1,269 @@
+{
+  "candidate_commit": "7cff1343a1fefbef8bcaff15120eda2018d3f18f",
+  "review_model": "gpt-6.2-astra",
+  "review_effort": "xhigh",
+  "profile_loaded": false,
+  "OverallVerdict": "DISAGREE",
+  "accuracy": 95,
+  "completeness": 92,
+  "counts": {
+    "passing_evidence_groups": 14,
+    "substantive_fail_findings": 12,
+    "substantive_unknowns": 0,
+    "stages_agree": 0,
+    "stages_disagree": 3,
+    "tasks_agree": 1,
+    "tasks_disagree": 6,
+    "round_2_claims_pass": 11,
+    "round_2_claims_fail": 2
+  },
+  "stages": {
+    "c4-model-exit": {
+      "verdict": "DISAGREE",
+      "accuracy": 96,
+      "completeness": 93,
+      "findings": [
+        "R3-01",
+        "R3-02"
+      ]
+    },
+    "ui-artifacts-exit": {
+      "verdict": "DISAGREE",
+      "accuracy": 94,
+      "completeness": 91,
+      "findings": [
+        "R3-04",
+        "R3-05",
+        "R3-06",
+        "R3-07",
+        "R3-08",
+        "R3-09",
+        "R3-10",
+        "R3-12"
+      ]
+    },
+    "plan-ready": {
+      "verdict": "DISAGREE",
+      "accuracy": 95,
+      "completeness": 92,
+      "findings": [
+        "R3-01",
+        "R3-02",
+        "R3-03",
+        "R3-04",
+        "R3-05",
+        "R3-06",
+        "R3-07",
+        "R3-08",
+        "R3-09",
+        "R3-10",
+        "R3-11",
+        "R3-12"
+      ]
+    }
+  },
+  "tasks": {
+    "SLICE-BEETSMAN-001": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "scope": "Frozen verification charter only",
+      "findings": []
+    },
+    "SLICE-BEETSMAN-002": {
+      "verdict": "DISAGREE",
+      "accuracy": 97,
+      "completeness": 95,
+      "findings": [
+        "R3-04"
+      ]
+    },
+    "SLICE-BEETSMAN-003": {
+      "verdict": "DISAGREE",
+      "accuracy": 95,
+      "completeness": 92,
+      "findings": [
+        "R3-01",
+        "R3-02",
+        "R3-03",
+        "R3-05"
+      ]
+    },
+    "SLICE-BEETSMAN-004": {
+      "verdict": "DISAGREE",
+      "accuracy": 96,
+      "completeness": 94,
+      "findings": [
+        "R3-06",
+        "R3-07"
+      ]
+    },
+    "SLICE-BEETSMAN-005": {
+      "verdict": "DISAGREE",
+      "accuracy": 97,
+      "completeness": 94,
+      "findings": [
+        "R3-07"
+      ]
+    },
+    "SLICE-BEETSMAN-006": {
+      "verdict": "DISAGREE",
+      "accuracy": 94,
+      "completeness": 90,
+      "findings": [
+        "R3-01",
+        "R3-03",
+        "R3-07",
+        "R3-08",
+        "R3-09",
+        "R3-12"
+      ]
+    },
+    "SLICE-BEETSMAN-007": {
+      "verdict": "DISAGREE",
+      "accuracy": 95,
+      "completeness": 91,
+      "findings": [
+        "R3-01",
+        "R3-10",
+        "R3-11",
+        "R3-12"
+      ]
+    }
+  },
+  "findings": [
+    {
+      "id": "R3-01",
+      "status": "FAIL",
+      "source": "observations.md:72,158-163; follow-on-litedb-entities.dsl:5,61-62,159",
+      "claim": "The target shape lacks the persisted per-track dB offset and independent physical-disc check identity.",
+      "remediation": "Specify the required fields and source-scoped identities and include them in parity."
+    },
+    {
+      "id": "R3-02",
+      "status": "FAIL",
+      "source": "PLAN-BEETSMAN-001.migration.md:89; follow-on-litedb-views.dsl; four entity SVGs",
+      "claim": "92 of 100 directed labeled relationships appear in the rendered views.",
+      "remediation": "Include the missing endpoints and verify the union of rendered triples against the inventory."
+    },
+    {
+      "id": "R3-03",
+      "status": "FAIL",
+      "source": "PLAN-BEETSMAN-001.migration.md:111; Todo-Bindings.json; LiteDbC4EntityParityTests.cs:21",
+      "claim": "Task 2's exact production inventory includes later Task 5 mappers without a scoped handoff.",
+      "remediation": "Bind the Task 2 projection at its gate and bind the full inventory after all owners deliver."
+    },
+    {
+      "id": "R3-04",
+      "status": "FAIL",
+      "source": "_manifest.md:36-38; grid-rating, grid-playlist, grid-library, grid-fit, grid-wrap",
+      "claim": "Returning to the playlist reverses a committed rating, and displayed rows contradict Title ascending.",
+      "remediation": "Retain the accepted rating and align the rows with the active sort."
+    },
+    {
+      "id": "R3-05",
+      "status": "FAIL",
+      "source": "UC 20029; _manifest.md:74-104; native-profile, native-migrate, native-settings",
+      "claim": "The selected catalog changes without selection and the ambiguous-match review has no path.",
+      "remediation": "Preserve or explicitly replace the catalog, expose review and identify the resulting active path."
+    },
+    {
+      "id": "R3-06",
+      "status": "FAIL",
+      "source": "_manifest.md:131-146; native-import, native-import-result, native-browse",
+      "claim": "The main import skips exact-input review and returns its pre-import catalog count.",
+      "remediation": "Bind the reviewed item decisions to the outcomes and the post-commit catalog state."
+    },
+    {
+      "id": "R3-07",
+      "status": "FAIL",
+      "source": "observations.md:143-146; media-provider, media-cd, media-provider-unsupported",
+      "claim": "The selected metadata-source change is missing between Settings and its consumers.",
+      "remediation": "Show the accepted source through supported lookup, unsupported CD and explicit fallback."
+    },
+    {
+      "id": "R3-08",
+      "status": "FAIL",
+      "source": "UC 20032; track-provider-draft, track-saved, track-tags, track-partial",
+      "claim": "Reopening loses the reported embedded-tag save and conflates latest accepted and draft values after partial failure.",
+      "remediation": "Read back the exact recording and each store's accepted or pending value."
+    },
+    {
+      "id": "R3-09",
+      "status": "FAIL",
+      "source": "observations.md:113-121,149-163; UC 20033; _manifest.md:307-323",
+      "claim": "The accepted live preference terminates before resolution; the remaining results use a different preference and automatic Concert selection.",
+      "remediation": "Carry the preference through play and fallback and distinguish selected modes and explicit exact-file override."
+    },
+    {
+      "id": "R3-10",
+      "status": "FAIL",
+      "source": "UC 20034; _manifest.md:369-370; queue-disc.svg",
+      "claim": "Physical CD has no route to either full-screen queue with its disc source and checks.",
+      "remediation": "Preserve the disc tracks and checks across show/hide in both surfaces."
+    },
+    {
+      "id": "R3-11",
+      "status": "FAIL",
+      "source": "TR-PLUGINS-ARCH-001; TEST-PLUGINS-002; migration ledger:115; PluginWorkerIntegrationTests.cs:165",
+      "claim": "The new video contribution has simulated recovery and no explicit real-worker native integration assignment.",
+      "remediation": "Bind the existing real-worker requirement to the new video contribution on both native hosts at integrated qualification."
+    },
+    {
+      "id": "R3-12",
+      "status": "FAIL",
+      "source": "observations.md:128,137; track-video-preference, video-return; _manifest.md:395-402",
+      "claim": "Clearing an already-saved video preference has no accepted result for the exact recording.",
+      "remediation": "Show the clear and subsequent per-recording readback."
+    }
+  ],
+  "approval": {
+    "ui_sha256": "A556589EB4CCB6ABD62DBE58A9180C0CA9A455DC6D45BA4D1C25EDA8AD771D88",
+    "ui_digest_verified": true,
+    "ui_approval_disposition": "Operator directs the existing approval to carry through in-scope review fixes.",
+    "ui_approval_session": "Codex-20261204T080142Z-plugin-session",
+    "ui_approval_request": "req-20261204T120534Z-plan-hv-r03-ui-approval",
+    "implementation_owner": "Codex",
+    "validation_owner": "Codex",
+    "release_owner": "Payton",
+    "formal_plan_approval_record": null,
+    "formal_permission_to_implement": false
+  },
+  "infrastructure": {
+    "host": "PAYTON-LEGION2",
+    "native_runtime_identity_verified": true,
+    "codex_thread_id": "01a240f3-9ebc-75b1-b645-440d6e04db88",
+    "codex_turn_id": "01a240f3-a4ed-7e73-b5f4-d1995f66adda",
+    "installed_add_profile_skill_executed": true,
+    "profile_reloaded_after_compaction": true,
+    "local_profile_files_read": 1,
+    "local_profile_loaded": true,
+    "live_global_memories_read_in_full": 12,
+    "trusted_workspace_memories_read": null,
+    "codex_plugin_version": "1.122.0",
+    "trusted_workspace": "/home/sharpninja/github/beets-man",
+    "candidate_marker_present": false,
+    "candidate_cache_marker": "C:/Users/kingd/AGENTS-README-FIRST.yaml",
+    "candidate_cache_has_current_turn": false,
+    "plugin_error": "Cannot find path '/home/sharpninja/github/beets-man' because it does not exist.",
+    "reviewer_qbrain_turn_written": false,
+    "reviewer_qbrain_turn_readback_verified": false,
+    "full_response_logging": "Pending requestor persistence under the trusted Linux workspace.",
+    "infrastructure_score_deduction": 0,
+    "candidate_worktree_clean_at_end": true,
+    "historical_trx_files_verified": 8,
+    "historical_passed": {
+      "LAB-OMARCHY": 1594,
+      "PAYTON-LEGION2": 1589
+    },
+    "historical_failed": 0,
+    "historical_skipped": 0,
+    "fresh_builds_restores_tests_deployments": 0,
+    "source_edits": 0,
+    "phase_zero_checkpoint_exit_assessed": false,
+    "execution_started": false
+  },
+  "reviewerThreadId": "01a240f3-9ebc-75b1-b645-440d6e04db88",
+  "responseSha256": "CDB863317EC198EBA4AF1289C546FB12CD85DD690DB6F8B16DD41CDB9F1EBCE5",
+  "verdictSha256": "6D0D981E8311BE430DA0C3073FC8B6F25EDEF432DFD10B4A6139CF52CCA7576D"
+}

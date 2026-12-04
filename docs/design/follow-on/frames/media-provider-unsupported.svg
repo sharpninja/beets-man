@@ -85,6 +85,9 @@
 <text x='316' y='341' class='label'>Available choices</text>
 <rect x='537' y='317' width='445' height='35' rx='6' class='field'/>
 <text x='548' y='340' class='small'>MusicBrainz · Manual tags</text>
+<text x='316' y='389' class='label'>Scope</text>
+<rect x='537' y='365' width='445' height='35' rx='6' class='field'/>
+<text x='548' y='388' class='small'>One-time choice for this disc</text>
 <rect x='316' y='548' width='146' height='34' rx='6' class='accent'/>
 <text x='331' y='570' class='white label'>Use MusicBrainz</text>
 <rect x='474' y='548' width='176' height='34' rx='6' class='field'/>

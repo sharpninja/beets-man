@@ -48,8 +48,8 @@
 <path d='M245 106h922' class='line'/>
 <text x='268' y='151' class='title'>Track Details · Versions</text>
 <text x='269' y='177' class='small muted'>Preferred exact recording: Night Drive · At Cobalt Hall</text>
-<rect x='270' y='195' width='92' height='34' rx='6' class='accent'/>
-<text x='285' y='217' class='white label'>Done</text>
+<rect x='270' y='195' width='192' height='34' rx='6' class='accent'/>
+<text x='285' y='217' class='white label'>Open playback options</text>
 <rect x='270' y='244' width='878' height='192' rx='6' class='surface'/>
 <rect x='270' y='244' width='878' height='38' rx='6' class='selected'/>
 <text x='281' y='269' class='label'>Recording</text>
@@ -78,7 +78,7 @@
 <text x='281' y='416' class='small'>Karaoke</text>
 <text x='597' y='416' class='small'>Practice Tracks</text>
 <text x='825' y='416' class='small'>FLAC</text>
-<text x='1010' y='416' class='small'>No</text>
+<text x='1010' y='416' class='small'>Yes</text>
 <path d='M270,429 h878' class='line'/>
 <rect x='269' y='634' width='879' height='38' rx='6' class='selected'/>
 <text x='282' y='658' class='small'>At Cobalt Hall live recording set as preferred for Night Drive.</text>

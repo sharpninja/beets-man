@@ -121,7 +121,7 @@ kind: BdpImplementationPlan
 metadata:
   planId: PLAN-BEETSMAN-001
   title: Beets Man v1 implementation, observation follow-on, and lab release
-  revision: hv-candidate-draft-004
+  revision: hv-candidate-draft-005
   workspaceId: /home/sharpninja/github/beets-man
   planFile: docs/plans/PLAN-BEETSMAN-001.yaml
   umbrellaTodoId: PLAN-BEETSMAN-001
@@ -299,7 +299,7 @@ authority:
         - "20034"
         - "20035"
   architectureBaseline:
-    revision: 5826A20E4FE8896F0138878DF3C1BB014D7F881ACE19DE77B58465023EB565FD
+    revision: F2DEF017821B3F89A0CEC4A776CBA1A827EC6952D2D20E1525109435B3577DFC
     documentRefs:
       - https://github.com/sharpninja/beets-man/blob/b57bb022da88806f4f9b5a433540e0eabcb9a8ff/docs/architecture/README.md
       - docs/architecture/follow-on-design.md
@@ -313,7 +313,7 @@ authority:
       - https://github.com/sharpninja/beets-man/blob/b57bb022da88806f4f9b5a433540e0eabcb9a8ff/docs/architecture/ui-commands.md
       - docs/architecture/follow-on-design.md
   uiDesign:
-    revision: A556589EB4CCB6ABD62DBE58A9180C0CA9A455DC6D45BA4D1C25EDA8AD771D88
+    revision: 051234D1ECCED4EF544DE6A6E62A51F7C5871BF7A8A7A7ADE2C062E6FC2B310D
     useCases:
       catalogRef: https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/use-cases/README.md#follow-on-use-cases
       ids:
@@ -340,6 +340,7 @@ authority:
         - docs/design/follow-on/frames/grid-grouped.svg
         - docs/design/follow-on/frames/grid-last.svg
         - docs/design/follow-on/frames/grid-library.svg
+        - docs/design/follow-on/frames/grid-playlist-rated.svg
         - docs/design/follow-on/frames/grid-playlist.svg
         - docs/design/follow-on/frames/grid-queue.svg
         - docs/design/follow-on/frames/grid-rating-review.svg
@@ -363,11 +364,14 @@ authority:
         - docs/design/follow-on/frames/media-match.svg
         - docs/design/follow-on/frames/media-native-result.svg
         - docs/design/follow-on/frames/media-native-review.svg
+        - docs/design/follow-on/frames/media-provider-applied.svg
+        - docs/design/follow-on/frames/media-provider-selection.svg
         - docs/design/follow-on/frames/media-provider-unsupported.svg
         - docs/design/follow-on/frames/media-provider.svg
         - docs/design/follow-on/frames/media-saved.svg
         - docs/design/follow-on/frames/media-video.svg
         - docs/design/follow-on/frames/native-after-delete.svg
+        - docs/design/follow-on/frames/native-after-import.svg
         - docs/design/follow-on/frames/native-browse.svg
         - docs/design/follow-on/frames/native-bulk-paths-a.svg
         - docs/design/follow-on/frames/native-bulk-paths-b.svg
@@ -377,14 +381,20 @@ authority:
         - docs/design/follow-on/frames/native-catalog-selected.svg
         - docs/design/follow-on/frames/native-delete-result.svg
         - docs/design/follow-on/frames/native-delete-review.svg
+        - docs/design/follow-on/frames/native-import-configured-result.svg
+        - docs/design/follow-on/frames/native-import-configured-review.svg
+        - docs/design/follow-on/frames/native-import-configured.svg
         - docs/design/follow-on/frames/native-import-embedded-result.svg
         - docs/design/follow-on/frames/native-import-embedded.svg
         - docs/design/follow-on/frames/native-import-matched-result.svg
         - docs/design/follow-on/frames/native-import-provider-match.svg
         - docs/design/follow-on/frames/native-import-provider.svg
         - docs/design/follow-on/frames/native-import-result.svg
+        - docs/design/follow-on/frames/native-import-review.svg
         - docs/design/follow-on/frames/native-import.svg
         - docs/design/follow-on/frames/native-inspect.svg
+        - docs/design/follow-on/frames/native-migrate-result.svg
+        - docs/design/follow-on/frames/native-migrate-review.svg
         - docs/design/follow-on/frames/native-migrate.svg
         - docs/design/follow-on/frames/native-organize.svg
         - docs/design/follow-on/frames/native-profile-dark-hover.svg
@@ -399,6 +409,12 @@ authority:
         - docs/design/follow-on/frames/native-splash.svg
         - docs/design/follow-on/frames/native-stale.svg
         - docs/design/follow-on/frames/queue-album.svg
+        - docs/design/follow-on/frames/queue-disc-checked.svg
+        - docs/design/follow-on/frames/queue-disc-full-shown.svg
+        - docs/design/follow-on/frames/queue-disc-full.svg
+        - docs/design/follow-on/frames/queue-disc-reopened.svg
+        - docs/design/follow-on/frames/queue-disc-visualizer-shown.svg
+        - docs/design/follow-on/frames/queue-disc-visualizer.svg
         - docs/design/follow-on/frames/queue-disc.svg
         - docs/design/follow-on/frames/queue-empty.svg
         - docs/design/follow-on/frames/queue-full-hidden.svg
@@ -446,26 +462,43 @@ authority:
         - docs/design/follow-on/frames/track-eq.svg
         - docs/design/follow-on/frames/track-genre.svg
         - docs/design/follow-on/frames/track-overrides.svg
+        - docs/design/follow-on/frames/track-partial-reviewed.svg
         - docs/design/follow-on/frames/track-partial.svg
+        - docs/design/follow-on/frames/track-playback-saved.svg
+        - docs/design/follow-on/frames/track-provider-configured-draft.svg
+        - docs/design/follow-on/frames/track-provider-configured.svg
         - docs/design/follow-on/frames/track-provider-draft.svg
         - docs/design/follow-on/frames/track-provider-embedded.svg
         - docs/design/follow-on/frames/track-provider-match.svg
         - docs/design/follow-on/frames/track-provider.svg
         - docs/design/follow-on/frames/track-saved.svg
+        - docs/design/follow-on/frames/track-tags-reopened.svg
+        - docs/design/follow-on/frames/track-tags-saved.svg
         - docs/design/follow-on/frames/track-tags.svg
+        - docs/design/follow-on/frames/track-video-preference-cleared.svg
         - docs/design/follow-on/frames/track-video-preference.svg
+        - docs/design/follow-on/frames/version-explicit.svg
         - docs/design/follow-on/frames/version-fallback.svg
+        - docs/design/follow-on/frames/version-karaoke-choice.svg
+        - docs/design/follow-on/frames/version-karaoke-playing.svg
+        - docs/design/follow-on/frames/version-karaoke.svg
         - docs/design/follow-on/frames/version-link-review.svg
         - docs/design/follow-on/frames/version-linked.svg
         - docs/design/follow-on/frames/version-links.svg
         - docs/design/follow-on/frames/version-mode.svg
         - docs/design/follow-on/frames/version-playing.svg
+        - docs/design/follow-on/frames/version-preference-fallback.svg
+        - docs/design/follow-on/frames/version-preference-playing.svg
+        - docs/design/follow-on/frames/version-preference-resolution.svg
         - docs/design/follow-on/frames/version-preferred.svg
+        - docs/design/follow-on/frames/version-studio-choice.svg
+        - docs/design/follow-on/frames/version-studio.svg
         - docs/design/follow-on/frames/video-choose.svg
         - docs/design/follow-on/frames/video-fallback.svg
         - docs/design/follow-on/frames/video-next-occurrence.svg
         - docs/design/follow-on/frames/video-opt-in.svg
         - docs/design/follow-on/frames/video-playing.svg
+        - docs/design/follow-on/frames/video-preference-cleared.svg
         - docs/design/follow-on/frames/video-preferred.svg
         - docs/design/follow-on/frames/video-response-stale.svg
         - docs/design/follow-on/frames/video-return-unsaved.svg
@@ -488,7 +521,7 @@ authority:
   c4Model:
     tool: Structurizr DSL
     workspaceDslRef: docs/architecture/follow-on.dsl
-    modelRevision: 5826A20E4FE8896F0138878DF3C1BB014D7F881ACE19DE77B58465023EB565FD
+    modelRevision: F2DEF017821B3F89A0CEC4A776CBA1A827EC6952D2D20E1525109435B3577DFC
     toolVersion: structurizr/structurizr:2026.09.19-noble
     viewKeys:
       systemContext:
@@ -862,7 +895,7 @@ delivery:
         kind: todo
         todoId: SLICE-BEETSMAN-002
     - ownerRef: Codex
-      behaviorBoundary: Open and inspect existing native beets profiles without writes. Honor effective configuration and review legacy reference migration. Enroll complete writable local native metadata and all audio through registered-host or Direct Sync with mutual approval and renewed terms where needed. Materialize metadata ahead of verified audio, activate baseline with checkpoint, and support durable offline changes, idempotent replay, conflict review and revocation. Prove the approved Library API adapter on Windows and Linux before native apply or cutover. Retain offline browse and unavailable-media semantics from FR-LIBRARY-001 against the complete native replica. Host-only writes remain unavailable while disconnected; approved enrolled local writes apply locally and reconcile after reconnection.
+      behaviorBoundary: Open and inspect existing native beets profiles without writes. Honor effective configuration and review legacy reference migration. Enroll complete writable local native metadata and all audio through registered-host or Direct Sync with mutual approval and renewed terms where needed. Materialize metadata ahead of verified audio, activate baseline with checkpoint, and support durable offline changes, idempotent replay, conflict review and revocation. Prove the approved Library API adapter on Windows and Linux before native apply or cutover. Retain offline browse and unavailable-media semantics from FR-LIBRARY-001 against the complete native replica. Host-only writes remain unavailable while disconnected; approved enrolled local writes apply locally and reconcile after reconnection. Bind the named native replica mapper projection at this implementation-exit. Bind the entire retained and planned inventory at integrated validation-exit.
       requirementRefs:
         functional:
           - FR-NATIVELIBRARY-001
@@ -1074,6 +1107,8 @@ delivery:
             - docs/architecture/follow-on-views/validation.json
             - existing:integration/LiteDbC4EntityParityTests.DesktopAndHostMappingsMatchDocumentedKeysFieldsAndRelationships
             - docs/plans/PLAN-BEETSMAN-001.migration.md#entity-and-audio-boundaries
+            - artifact:follow-on.native@implementation-exit
+            - artifact:follow-on.packages@validation-exit
         - requirementId: TR-RECORDS-ARCH-001
           criterionId: ac-litedb-c4-entities
           testRequirementIds:
@@ -1086,6 +1121,8 @@ delivery:
             - docs/architecture/follow-on-views/validation.json
             - existing:integration/LiteDbC4EntityParityTests.DesktopAndHostMappingsMatchDocumentedKeysFieldsAndRelationships
             - docs/plans/PLAN-BEETSMAN-001.migration.md#entity-and-audio-boundaries
+            - artifact:follow-on.native@implementation-exit
+            - artifact:follow-on.packages@validation-exit
       gateIds:
         - slice-entry
         - mocks-validated
@@ -1308,7 +1345,7 @@ delivery:
         kind: todo
         todoId: SLICE-BEETSMAN-005
     - ownerRef: Codex
-      behaviorBoundary: Use one Track Details dialog with exact recording identity, native and embedded tags and separate app state. Preserve failed drafts and stale-write protections. Apply opt-in loudness gain with headroom, per-track crossfade timing and one EQ profile per precedence, including versioned genre curves. Verify endpoint-specific processing bypass. Keep distinct native versions and resolve explicit choice, album context, global preference and verified Concert, Studio or Karaoke classifications with visible fallback. Compare all nine preset curves at all ten band centers against the pinned Observation 12 table.
+      behaviorBoundary: Use one Track Details dialog with exact recording identity, native and embedded tags and separate app state. Preserve failed drafts and stale-write protections. Apply opt-in loudness gain with headroom, per-track crossfade timing and one EQ profile per precedence, including versioned genre curves. Verify endpoint-specific processing bypass. Keep distinct native versions and resolve explicit choice, album context, global preference and verified Concert, Studio or Karaoke classifications with visible fallback. Compare all nine preset curves at all ten band centers against the pinned Observation 12 table. Own the playback profile, track options, album EQ options, and recording version mappers, including the track scalar dB offset and global target revision.
       requirementRefs:
         functional:
           - FR-PLAYBACKPROFILE-001
@@ -1470,7 +1507,7 @@ delivery:
         kind: todo
         todoId: SLICE-BEETSMAN-006
     - ownerRef: Codex
-      behaviorBoundary: Preserve Album, Playlist and Queue modes, source ordering and checked occurrence behavior. Play physical CDs in Album mode. Let Now Playing and the visualizer show or hide one live full-screen queue. Offer opt-in embedded YouTube matching per recording with exactly one audio source, guarded asynchronous playback and local fallback, while preserving playlists and media. Reuse the validated plugin activation and worker IPC. Keep host ownership of the embed and one active playback source, with exact occurrence recovery on disable or exit.
+      behaviorBoundary: Preserve Album, Playlist and Queue modes, source ordering and checked occurrence behavior. Play physical CDs in Album mode. Let Now Playing and the visualizer show or hide one live full-screen queue. Offer opt-in embedded YouTube matching per recording with exactly one audio source, guarded asynchronous playback and local fallback, while preserving playlists and media. Reuse the validated plugin activation and worker IPC. Keep host ownership of the embed and one active playback source, with exact occurrence recovery on disable or exit. Own the playback session and durable album and disc check mappers. Qualify the new video contribution using real workers on both native hosts at integrated validation-exit.
       requirementRefs:
         functional:
           - FR-PLAYQUEUE-001
@@ -1479,10 +1516,12 @@ delivery:
         technical:
           - TR-MUSICVIDEO-ARCH-001
           - TR-PLAYQUEUE-ARCH-001
+          - TR-PLUGINS-ARCH-001
         testing:
           - TEST-MUSICVIDEO-001
           - TEST-PLAYQUEUE-001
           - TEST-PLUGINS-001
+          - TEST-PLUGINS-002
         useCases:
           - "20034"
           - "20035"
@@ -1490,6 +1529,7 @@ delivery:
         - docs/architecture/follow-on-design.md#playback-policy-and-the-shared-queue
         - docs/architecture/follow-on.dsl
         - docs/architecture/follow-on-views/VideoExtensionRecovery.svg
+        - docs/architecture/follow-on-litedb-inventory.json
       c4ElementRefs:
         - musicGrid
         - player
@@ -1547,18 +1587,30 @@ delivery:
           criterionId: ac-video-choice
           testRequirementIds:
             - TEST-MUSICVIDEO-001
+            - TEST-PLUGINS-002
           unitTestRefs:
             - planned:xunit-contract/YouTubeVisualizationUsesOneAudioSource
           separateValidationRefs:
             - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L150-L159
+            - docs/plans/PLAN-BEETSMAN-001.migration.md#entity-and-audio-boundaries
+            - artifact:follow-on.packages@validation-exit
+            - existing:integration/PluginWorkerIntegrationTests.WorkspaceSupervisesWorkerExitRestartAndRecovery
+            - existing:integration/PluginWorkerIntegrationTests.InvalidHandshakeRejectsContributionsAndCleansUp
+            - existing:integration/PluginWorkerIntegrationTests.WorkerVisualizationUsesFreshAudioWhilePlaybackRemainsResponsive
         - requirementId: FR-MUSICVIDEO-001
           criterionId: ac-single-source-fallback
           testRequirementIds:
             - TEST-MUSICVIDEO-001
+            - TEST-PLUGINS-002
           unitTestRefs:
             - planned:xunit-contract/YouTubeVisualizationUsesOneAudioSource
           separateValidationRefs:
             - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L150-L159
+            - docs/plans/PLAN-BEETSMAN-001.migration.md#entity-and-audio-boundaries
+            - artifact:follow-on.packages@validation-exit
+            - existing:integration/PluginWorkerIntegrationTests.WorkspaceSupervisesWorkerExitRestartAndRecovery
+            - existing:integration/PluginWorkerIntegrationTests.InvalidHandshakeRejectsContributionsAndCleansUp
+            - existing:integration/PluginWorkerIntegrationTests.WorkerVisualizationUsesFreshAudioWhilePlaybackRemainsResponsive
         - requirementId: TR-PLAYQUEUE-ARCH-001
           criterionId: ac-contract
           testRequirementIds:
@@ -1607,22 +1659,32 @@ delivery:
           criterionId: ac-visualize
           testRequirementIds:
             - TEST-PLUGINS-001
+            - TEST-PLUGINS-002
           unitTestRefs:
             - existing:xunit/PLUGINSAcceptanceTests.Visualize_MatchesContract
             - planned:xunit-contract/YouTubeVisualizationUsesOneAudioSource
           separateValidationRefs:
             - docs/architecture/follow-on-views/VideoExtensionRecovery.svg
             - docs/plans/PLAN-BEETSMAN-001.migration.md#entity-and-audio-boundaries
+            - artifact:follow-on.packages@validation-exit
+            - existing:integration/PluginWorkerIntegrationTests.WorkspaceSupervisesWorkerExitRestartAndRecovery
+            - existing:integration/PluginWorkerIntegrationTests.InvalidHandshakeRejectsContributionsAndCleansUp
+            - existing:integration/PluginWorkerIntegrationTests.WorkerVisualizationUsesFreshAudioWhilePlaybackRemainsResponsive
         - requirementId: FR-PLUGINS-001
           criterionId: ac-recovery
           testRequirementIds:
             - TEST-PLUGINS-001
+            - TEST-PLUGINS-002
           unitTestRefs:
             - existing:xunit/PLUGINSAcceptanceTests.Recovery_MatchesContract
             - planned:xunit-contract/YouTubeVisualizationUsesOneAudioSource
           separateValidationRefs:
             - docs/architecture/follow-on-views/VideoExtensionRecovery.svg
             - docs/plans/PLAN-BEETSMAN-001.migration.md#entity-and-audio-boundaries
+            - artifact:follow-on.packages@validation-exit
+            - existing:integration/PluginWorkerIntegrationTests.WorkspaceSupervisesWorkerExitRestartAndRecovery
+            - existing:integration/PluginWorkerIntegrationTests.InvalidHandshakeRejectsContributionsAndCleansUp
+            - existing:integration/PluginWorkerIntegrationTests.WorkerVisualizationUsesFreshAudioWhilePlaybackRemainsResponsive
       gateIds:
         - slice-entry
         - mocks-validated
@@ -1743,13 +1805,13 @@ artifactDependencies:
       artifactId: ART-BEETSMAN-C4-001
       sourceRef: docs/architecture/follow-on.dsl
       sourceKind: baseline
-      baselineRevisionOrDigest: 5826A20E4FE8896F0138878DF3C1BB014D7F881ACE19DE77B58465023EB565FD
+      baselineRevisionOrDigest: F2DEF017821B3F89A0CEC4A776CBA1A827EC6952D2D20E1525109435B3577DFC
       supersedesVersionId: phase0.c4
     - artifactVersionId: follow-on.contracts
       artifactId: ART-BEETSMAN-CONTRACTS-001
       sourceRef: docs/architecture/follow-on-design.md
       sourceKind: baseline
-      baselineRevisionOrDigest: DC92701C43620F77A081DA6BA8BD5F1F971FC59A9485D8B7542B9D47B941CD87
+      baselineRevisionOrDigest: E613F8CEB33CF53A83680FCED1338B2A1F06E611664AD7A0E35EAE1DEE8D13DC
       supersedesVersionId:
     - artifactVersionId: follow-on.usecases
       artifactId: ART-BEETSMAN-USECASES-001
@@ -1767,7 +1829,7 @@ artifactDependencies:
       artifactId: ART-BEETSMAN-WIREFRAMES-001
       sourceRef: docs/design/follow-on/frames
       sourceKind: baseline
-      baselineRevisionOrDigest: A556589EB4CCB6ABD62DBE58A9180C0CA9A455DC6D45BA4D1C25EDA8AD771D88
+      baselineRevisionOrDigest: 051234D1ECCED4EF544DE6A6E62A51F7C5871BF7A8A7A7ADE2C062E6FC2B310D
       supersedesVersionId: phase0.wireframes
     - artifactVersionId: phase0.storyboards
       artifactId: ART-BEETSMAN-STORYBOARD-001
@@ -1779,7 +1841,7 @@ artifactDependencies:
       artifactId: ART-BEETSMAN-STORYBOARD-001
       sourceRef: docs/design/follow-on/_manifest.md
       sourceKind: baseline
-      baselineRevisionOrDigest: A556589EB4CCB6ABD62DBE58A9180C0CA9A455DC6D45BA4D1C25EDA8AD771D88
+      baselineRevisionOrDigest: 051234D1ECCED4EF544DE6A6E62A51F7C5871BF7A8A7A7ADE2C062E6FC2B310D
       supersedesVersionId: phase0.storyboards
     - artifactVersionId: follow-on.grid
       artifactId: ART-BEETSMAN-GRID-001
@@ -1845,7 +1907,7 @@ artifactDependencies:
       artifactId: ART-BEETSMAN-METADATA-CONTRACT-001
       sourceRef: docs/architecture/follow-on-design.md#media-jobs-metadata-and-distribution
       sourceKind: baseline
-      baselineRevisionOrDigest: DC92701C43620F77A081DA6BA8BD5F1F971FC59A9485D8B7542B9D47B941CD87
+      baselineRevisionOrDigest: E613F8CEB33CF53A83680FCED1338B2A1F06E611664AD7A0E35EAE1DEE8D13DC
       supersedesVersionId:
     - artifactVersionId: follow-on.metadata-provider
       artifactId: ART-BEETSMAN-METADATA-PROVIDER-001
@@ -2680,6 +2742,7 @@ gates:
       - Record why a deeper view is not applicable where relevant. Add dynamic, deployment, or code views when needed; this gate never requires a deployed artifact.
       - Trace impacted FR/TR and slices to stable model element identifiers or view keys. Review boundaries, responsibilities, dependencies and consistency with approved requirements and design decisions.
       - Run Structurizr validate on the exact workspace DSL using the recorded tool version (validate -workspace <workspace.dsl>). Attach its output and review the rendered required views from that revision.
+      - Check exact directed, labeled relationship coverage of the rendered entity views against the target collection inventory.
   - id: ui-artifacts-exit
     level: plan
     kind: stage-exit
@@ -2802,12 +2865,20 @@ gates:
     checkRefs:
       - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#windows-validation-from-linux-built-binaries
       - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#follow-on-acceptance-and-release
+      - docs/plans/PLAN-BEETSMAN-001.migration.md#entity-and-audio-boundaries
+      - docs/architecture/follow-on-litedb-inventory.json
+      - docs/architecture/follow-on-views/validation.json
+      - existing:integration/PluginWorkerIntegrationTests.WorkspaceSupervisesWorkerExitRestartAndRecovery
+      - existing:integration/PluginWorkerIntegrationTests.InvalidHandshakeRejectsContributionsAndCleansUp
+      - existing:integration/PluginWorkerIntegrationTests.WorkerVisualizationUsesFreshAudioWhilePlaybackRemainsResponsive
     evidenceRef:
     pass:
       - All applicable slice gates have passed; run planned integration and human checks separately from unit coverage.
       - Verify validation results against the exact applicable requirements, acceptance criteria, and candidate revision.
       - Use the exact combined package to check the chosen source through CD, guided import and Track Details, embedded-only no-network operation, and verified-output handoff to regular native import.
       - Retain the applicable Windows and Linux native playback qualification in TEST-PLAYER-002. Use the scope and evidence disposition in Inherited regression scope.
+      - After the six slice outputs are combined, bind TEST-RECORDS-002 against the full desktop and host mapper inventories and each target C4 relationship. Capture a distinct receipt from Task 2 native mapper projection parity.
+      - 'Extend TEST-PLUGINS-002 to the new video contribution on both native hosts: real worker IPC with valid and invalid descriptors, termination during an active embed, one current local audio resume, diagnostics, and recovery startup.'
   - id: release-exit
     level: release
     kind: stage-exit

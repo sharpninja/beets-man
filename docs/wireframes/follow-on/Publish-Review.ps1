@@ -9,7 +9,7 @@ $ErrorActionPreference = 'Stop'
 $docs = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $shared = [xml](Get-Content (Join-Path $docs 'wireframes/shared/follow-on-review.svg') -Raw)
 $destination = Join-Path $docs 'design/follow-on'
-$inputData = Import-PowerShellDataFile (Join-Path $PSScriptRoot 'ReviewStates.psd1')
+$inputData = Import-PowerShellDataFile -LiteralPath (Join-Path $PSScriptRoot 'ReviewStates.psd1') -SkipLimitCheck
 
 function ConvertTo-SvgText([string]$Value) {
     [Security.SecurityElement]::Escape($Value)

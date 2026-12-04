@@ -54,7 +54,7 @@
     "symbol": "desktopPlayback",
     "role": "Desktop",
     "collection": "playback_sessions",
-    "documentShape": "_id: SessionId (Guid). CheckpointRevision, QueueRevision and PositionTicks: Int64. ActiveEntryId: Guid?. WasPlaying: Boolean, absent on older checkpoints and then read as false. ActivePlay: optional {PlayId, TrackId, QueueEntryId} for the open primary occurrence. Shuffle: Boolean. Repeat: string enum. Queue: ordered { EntryId: Guid, TrackId: Guid } list. PlaylistBacking: optional { PlaylistId: Guid, Revision: Int64, Name: string, DirectCatalog: optional {AgreementId: Guid, LocalCatalogId: Guid}, LastSave: direct operation key?, StagedSave: optional { OperationId and BatchId: Guid, Revision: Int64, Position: Int32 } }.",
+    "documentShape": "_id: SessionId (Guid). CheckpointRevision, QueueRevision and PositionTicks: Int64. ActiveEntryId: Guid?. WasPlaying: Boolean, absent on older checkpoints and then read as false. ActivePlay: optional {PlayId, TrackId, QueueEntryId} for the open primary occurrence. Shuffle: Boolean. Repeat: string enum. Mode: Album, Playlist or Queue. Source: optional discriminated NativeAlbum, AudioDisc, SavedPlaylist or ManualSession identity. NativeAlbum uses StableAlbumId; AudioDisc uses DiscLayoutDigest; SavedPlaylist uses PlaylistId; ManualSession uses SessionId. Queue: ordered distinct EntryId (Guid) occurrences. Recording reference is either native TrackId (Guid) or AudioDisc { DiscLayoutDigest, TrackNumber }; media byte availability is rechecked on resume. Playlist checked state is load-local and Queue checked state belongs to the current session. Older checkpoints preserve their original queue and playlist backing. PlaylistBacking: optional { PlaylistId: Guid, Revision: Int64, Name: string, DirectCatalog: optional {AgreementId: Guid, LocalCatalogId: Guid}, LastSave: direct operation key?, StagedSave: optional { OperationId and BatchId: Guid, Revision: Int64, Position: Int32 } }.",
     "status": "retained",
     "relationships": [
       {
@@ -68,6 +68,10 @@
       {
         "to": "desktopBatchReceipt",
         "meaning": "Reconciles staged auto-save and published playlist version by BatchId and OperationId"
+      },
+      {
+        "to": "desktopAlbumSourceCheck",
+        "meaning": "Loads durable Album checks only for the active native album or verified physical disc"
       },
       {
         "to": "desktopRecordingRelation",
@@ -893,7 +897,7 @@
     "symbol": "desktopTrackOptions",
     "role": "Desktop",
     "collection": "track_playback_options",
-    "documentShape": "_id: (LibraryId, StableTrackId). Both IDs: Guid. Revision: Int64. IntegratedLufs: Double?. CrossfadeOffsetTicks: Int64?. EqProfileId: Guid?. PreferredVideo: optional typed provider and video ID for this exact track.",
+    "documentShape": "_id: (LibraryId, StableTrackId). Both IDs: Guid. Revision: Int64. IntegratedLufs: Double?. GainOffsetDb: Double? persisted scalar gain for this recording at the referenced global target revision. GainTargetRevision: Int64?. CrossfadeOffsetTicks: Int64?. EqProfileId: Guid?. PreferredVideo: optional typed provider and video ID for this exact track.",
     "status": "planned",
     "relationships": [
       {
@@ -910,16 +914,29 @@
     "symbol": "desktopAlbumOptions",
     "role": "Desktop",
     "collection": "album_playback_options",
-    "documentShape": "_id: (LibraryId, StableAlbumId). Both IDs: Guid. Revision: Int64. EqProfileId: Guid?. CheckedTrackIds: ordered stable track IDs scoped to Album mode.",
+    "documentShape": "_id: (LibraryId, StableAlbumId). Both IDs: Guid. Revision: Int64. EqProfileId: Guid?.",
     "status": "planned",
     "relationships": [
       {
         "to": "desktopNativeKey",
-        "meaning": "StableAlbumId and checked identities bind the current native album"
+        "meaning": "StableAlbumId binds the current native album"
       },
       {
         "to": "desktopProfile",
         "meaning": "Optional EqProfileId supplies the album default"
+      }
+    ]
+  },
+  {
+    "symbol": "desktopAlbumSourceCheck",
+    "role": "Desktop",
+    "collection": "album_source_checks",
+    "documentShape": "_id: (LibraryId, SourceKind, SourceKey). SourceKind: NativeAlbum or AudioDisc. SourceKey: StableAlbumId (Guid) or DiscLayoutDigest (SHA-256 from ordered track ordinals, start sectors and final lead-out). Revision: Int64. Choices: nullable saved ordered entry checks, each keyed by StableTrackId for a native album or TrackNumber for the same physical disc. A missing record starts enabled. Selection is per source and independent of the current drive or playlist load.",
+    "status": "planned",
+    "relationships": [
+      {
+        "to": "desktopNativeKey",
+        "meaning": "Native album and track keys resolve the album choices; optical layouts identify discs independently"
       }
     ]
   },

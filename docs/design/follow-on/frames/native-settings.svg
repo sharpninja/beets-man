@@ -48,18 +48,21 @@
 <text x='272' y='231' class='label'>Configuration</text>
 <rect x='493' y='207' width='654' height='35' rx='6' class='field'/>
 <text x='504' y='230' class='small'>~/.config/beets/config.yaml</text>
-<text x='272' y='279' class='label'>Includes</text>
+<text x='272' y='279' class='label'>Active catalog</text>
 <rect x='493' y='255' width='654' height='35' rx='6' class='field'/>
-<text x='504' y='278' class='small'>paths.yaml, providers.yaml</text>
-<text x='272' y='327' class='label'>Import defaults</text>
+<text x='504' y='278' class='small'>~/.local/share/beets/library.db</text>
+<text x='272' y='327' class='label'>Includes</text>
 <rect x='493' y='303' width='654' height='35' rx='6' class='field'/>
-<text x='504' y='326' class='small'>Copy files · Keep existing artwork</text>
-<text x='272' y='375' class='label'>Path rules</text>
+<text x='504' y='326' class='small'>paths.yaml, providers.yaml</text>
+<text x='272' y='375' class='label'>Import defaults</text>
 <rect x='493' y='351' width='654' height='35' rx='6' class='field'/>
-<text x='504' y='374' class='small'>Album artist / Album / Track</text>
-<text x='272' y='423' class='label'>Metadata provider</text>
+<text x='504' y='374' class='small'>Copy files · Keep existing artwork</text>
+<text x='272' y='423' class='label'>Path rules</text>
 <rect x='493' y='399' width='654' height='35' rx='6' class='field'/>
-<text x='504' y='422' class='small'>MusicBrainz</text>
+<text x='504' y='422' class='small'>Album artist / Album / Track</text>
+<text x='272' y='471' class='label'>Metadata provider</text>
+<rect x='493' y='447' width='654' height='35' rx='6' class='field'/>
+<text x='504' y='470' class='small'>MusicBrainz</text>
 <rect x='272' y='553' width='169' height='34' rx='6' class='accent'/>
 <text x='287' y='575' class='white label'>Review an override</text>
 <rect x='453' y='553' width='161' height='34' rx='6' class='field'/>

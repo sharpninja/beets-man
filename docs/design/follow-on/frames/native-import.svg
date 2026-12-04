@@ -50,7 +50,7 @@
 <text x='269' y='177' class='small muted'>Choose how to import the selected sources.</text>
 <text x='272' y='231' class='label'>Source</text>
 <rect x='493' y='207' width='654' height='35' rx='6' class='field'/>
-<text x='504' y='230' class='small'>3 folders and 1 supported archive</text>
+<text x='504' y='230' class='small'>Two album folders, one track and one archive</text>
 <text x='272' y='279' class='label'>File operation</text>
 <rect x='493' y='255' width='654' height='35' rx='6' class='field'/>
 <text x='504' y='278' class='small'>Copy · Move · In place</text>

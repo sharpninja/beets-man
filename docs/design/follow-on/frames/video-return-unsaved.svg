@@ -58,8 +58,6 @@
 <text x='891' y='317' class='small key'>Previous preference unchanged</text>
 <rect x='276' y='545' width='154' height='34' rx='6' class='accent'/>
 <text x='291' y='567' class='white label'>Open music video</text>
-<rect x='442' y='545' width='154' height='34' rx='6' class='field'/>
-<text x='457' y='567' class='label'>Clear preference</text>
 <rect x='269' y='634' width='879' height='38' rx='6' class='success'/>
 <text x='282' y='658' class='small'>Local audio resumed.</text>
 </svg>

@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-04T05:38:37.4579351-06:00",
+  "checkedAt": "2026-12-04T06:44:22.2853518-06:00",
   "command": [
     "docker",
     "run",
@@ -18,9 +18,9 @@
   "inputGitBlob": "5e39aec53b582b9e3e401521b54ea19374da3516",
   "inputSha256": "B65E76BE466D01CEC1C49D3FA11DCB38AD71A77400890F83A31568EF11878F42",
   "exitCode": 0,
-  "stdout": "",
-  "stderr": "",
-  "modelDigest": "5826A20E4FE8896F0138878DF3C1BB014D7F881ACE19DE77B58465023EB565FD",
+  "stdout": null,
+  "stderr": null,
+  "modelDigest": "F2DEF017821B3F89A0CEC4A776CBA1A827EC6952D2D20E1525109435B3577DFC",
   "inputs": [
     {
       "path": "docs/architecture/follow-on.dsl",
@@ -29,18 +29,18 @@
     },
     {
       "path": "docs/architecture/follow-on-litedb-entities.dsl",
-      "gitBlob": "4c508b037b80e8f38ce1012db0b514cfd8a39a98",
-      "sha256": "6B091E3FC23643566440283BEBE00556AF632F372983C99C4A0F4F4D18F83670"
+      "gitBlob": "7dbdc3d0d97c950254e6699d847f93e0b9dc4ffa",
+      "sha256": "58D209FA28E22AC9D8568363F4C481F02E449B4FAE91DE580E7999620D3BE185"
     },
     {
       "path": "docs/architecture/follow-on-litedb-views.dsl",
-      "gitBlob": "4be148dec5c0fbc1c014f6f883de251188cd3a5a",
-      "sha256": "C18C26978904B77F01D087396DD7BAE4A154040993D77055DB147D15EFC442F0"
+      "gitBlob": "50d04ec60680d7fcee6cd61e000d02aec648c86e",
+      "sha256": "D0E8A53816F6D1E3139596E18EA59641003579F775A4ECE64B376CCFC6450AD3"
     },
     {
       "path": "docs/architecture/follow-on-litedb-inventory.json",
-      "gitBlob": "7168fc0f4689e43827942de59e2dfad61649878e",
-      "sha256": "0F3D156D6772E5FBA18A2825C65872CCA2114CF1E964BF60300D8E25F703ECA9"
+      "gitBlob": "fa0a33956342240d01fa740334c98c850e39784f",
+      "sha256": "332EA8B549C0F1A9EBB38A1B03F4D7C5DB9401C6789AE5A609B75C911DDDA469"
     }
   ],
   "views": [
@@ -62,7 +62,7 @@
     },
     {
       "path": "FollowOnDesktopListenerEntities.svg",
-      "sha256": "A25629CAF826F317A938E4C9CDAB568C32F8F705A1CD0CEEC19A268743F06164"
+      "sha256": "15D468A2480364DC47C1DEC92426C5120B0AF086C9C3BBBFD9467350994EAB34"
     },
     {
       "path": "FollowOnDesktopReplicaEntities.svg",
@@ -70,11 +70,11 @@
     },
     {
       "path": "FollowOnHostMediaEntities.svg",
-      "sha256": "E7846AFB9691EFADAF17CC8D7BE1EF2C29050A6043940FE1603FBB143E914E44"
+      "sha256": "FEE50CD59BC8043C0765E0E602A188D1423868115F07A2185A76D3C6A4982B58"
     },
     {
       "path": "FollowOnHostRecordEntities.svg",
-      "sha256": "C9FB4EBAD6B52DD840873B29798524248568469C56BAE4C848D3B6E07105EE6F"
+      "sha256": "DACCCA58E5A90FA234A9F34CC2D17B8B217870B8FB679E559B713535118D1EB1"
     },
     {
       "path": "NativeReplicaApply.svg",
@@ -97,5 +97,34 @@
       "sha256": "1F53CA4E3CDF2EB8E1E45BEA22B282D8417C0CA6E7A198A7741C154AA6F8F8BC"
     }
   ],
-  "plantUmlSha256": "30A66B81A16127FD3EC560992F31964FE9AE3F1233C614EF4558A4558A21489E"
+  "plantUmlSha256": "30A66B81A16127FD3EC560992F31964FE9AE3F1233C614EF4558A4558A21489E",
+  "renderedEntityCoverage": {
+    "collections": 68,
+    "expectedRelationships": 102,
+    "distinctRenderedRelationships": 102,
+    "missing": [],
+    "extra": [],
+    "views": [
+      {
+        "path": "FollowOnDesktopListenerEntities.svg",
+        "entities": 22,
+        "arrows": 27
+      },
+      {
+        "path": "FollowOnDesktopReplicaEntities.svg",
+        "entities": 20,
+        "arrows": 25
+      },
+      {
+        "path": "FollowOnHostMediaEntities.svg",
+        "entities": 14,
+        "arrows": 22
+      },
+      {
+        "path": "FollowOnHostRecordEntities.svg",
+        "entities": 22,
+        "arrows": 34
+      }
+    ]
+  }
 }

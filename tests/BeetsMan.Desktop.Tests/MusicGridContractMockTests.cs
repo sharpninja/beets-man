@@ -91,10 +91,10 @@ public sealed class MusicGridContractMockTests
     {
         var opened = source.Open("SavedPlaylist", "Match", descending: false, groupByArtist: true);
         var before = source.ReadStoredOrder();
-        var group = Assert.Single(opened.Groups, candidate => candidate.Name == "North");
+        var group = Assert.Single(opened.Groups, candidate => candidate.Name is "North");
         Assert.Equal(0, group.Start);
         Assert.Equal(110, group.Count);
-        Assert.Contains(opened.Groups, candidate => candidate.Name == "Unknown" && candidate.Count == 1);
+        Assert.Contains(opened.Groups, candidate => candidate.Name is "Unknown" && candidate.Count == 1);
         Assert.Equal(ViewportSize, opened.Initial.Length);
 
         var keys = source.SelectGroup(opened.Result, group.Name, drag);
@@ -133,16 +133,16 @@ public sealed class MusicGridContractMockTests
 
         public OpenedGrid Open(string surface, string filter, bool descending, bool groupByArtist)
         {
-            Assert.Contains(surface, new[] { "Library", "Search", "SavedPlaylist", "Queue" });
+            Assert.Contains(surface, new[] { "Library", "Search", "SavedPlaylist", "Queue" }, StringComparer.Ordinal);
             var filtered = Stored.Where(row => row.Title.StartsWith(filter, StringComparison.Ordinal));
             var ordered = descending
                 ? filtered.OrderByDescending(row => row.Title, StringComparer.Ordinal)
                 : filtered.OrderBy(row => row.Title, StringComparer.Ordinal);
             rows = groupByArtist ? ordered.OrderBy(row => row.Artist ?? "Unknown", StringComparer.Ordinal).ToArray() : ordered.ToArray();
-            if (defect == "Truncate")
+            if (defect is "Truncate")
                 rows = rows.Take(PreviousPageLimit).ToArray();
 
-            if (defect != "ReuseFilteredResult" || filter != "Other")
+            if (defect is not "ReuseFilteredResult" || filter is not "Other")
                 active = Guid.NewGuid();
             var groups = new List<GroupBoundary>();
             var start = 0;
@@ -156,15 +156,15 @@ public sealed class MusicGridContractMockTests
                 }
             }
 
-            return new(active, rows.Length, rows.Take(ViewportSize).Select(row => row.Key).ToArray(), [.. groups], defect == "PageAction");
+            return new(active, rows.Length, rows.Take(ViewportSize).Select(row => row.Key).ToArray(), [.. groups], defect is "PageAction");
         }
 
         public GridRange? Read(Guid result, int start, int count)
         {
-            if (result != active && defect != "StaleRead")
+            if (result != active && defect is not "StaleRead")
                 return null;
 
-            var offset = defect == "ResetRange" ? 0 : start;
+            var offset = defect is "ResetRange" ? 0 : start;
             return new(result, offset, rows.Skip(offset).Take(count).Select(row => row.Key).ToArray());
         }
 
@@ -173,7 +173,7 @@ public sealed class MusicGridContractMockTests
             if (result != active)
                 return null;
 
-            var keys = rows.Where(row => (row.Artist ?? "Unknown") == group).Select(row => row.Key);
+            var keys = rows.Where(row => string.Equals(row.Artist ?? "Unknown", group, StringComparison.Ordinal)).Select(row => row.Key);
             return defect switch
             {
                 "OnlyRealized" => keys.Take(ViewportSize).ToArray(),

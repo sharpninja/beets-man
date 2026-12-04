@@ -76,17 +76,17 @@ public sealed class ShortcutCaptureContractMockTests
             "Assign must open on the selected row with keyboard focus and the accepted shortcut.");
         surface.Press("Space");
         Assert.Equal("Space", surface.Capture()?.Draft);
-        var gesture = resolution == "Conflict" ? "Ctrl+F" : Replacement;
+        var gesture = resolution is "Conflict" ? "Ctrl+F" : Replacement;
         surface.Press(gesture);
         Assert.Equal(gesture, surface.Capture()?.Draft);
-        Assert.True(surface.Dispatched.SequenceEqual([PlayPause, FocusSearch]), "The capture must keep both ordinary and modified gestures.");
-        Assert.True(surface.Binding(OpenLibrary) == Original && surface.SaveAttempts.Count == 0,
+        Assert.True(surface.Dispatched.SequenceEqual([PlayPause, FocusSearch], StringComparer.Ordinal), "The capture must keep both ordinary and modified gestures.");
+        Assert.True(surface.Binding(OpenLibrary) is Original && surface.SaveAttempts.Count == 0,
             "Capture must leave the existing binding in place until Save.");
 
-        if (resolution == "Cancel")
+        if (resolution is "Cancel")
         {
             surface.Cancel();
-            Assert.True(surface.Binding(OpenLibrary) == Original && surface.SaveAttempts.Count == 0,
+            Assert.True(surface.Binding(OpenLibrary) is Original && surface.SaveAttempts.Count == 0,
                 "Cancel must restore the accepted binding without a write.");
         }
         else
@@ -98,7 +98,7 @@ public sealed class ShortcutCaptureContractMockTests
                 Assert.Equal(Replacement, surface.Binding(OpenLibrary));
             else
             {
-                Assert.True(surface.Binding(OpenLibrary) == Original && surface.Binding(FocusSearch) == "Ctrl+F",
+                Assert.True(surface.Binding(OpenLibrary) is Original && surface.Binding(FocusSearch) is "Ctrl+F",
                     "A rejected assignment must preserve both accepted mappings.");
                 Assert.Equal(denial, surface.Capture()?.Feedback);
                 surface.Cancel();
@@ -108,8 +108,8 @@ public sealed class ShortcutCaptureContractMockTests
         Assert.Null(surface.Capture());
         surface.Press("Space");
         surface.Press("Ctrl+F");
-        surface.Press(resolution == "Save" ? Replacement : Original);
-        Assert.True(surface.Dispatched.SequenceEqual([PlayPause, FocusSearch, PlayPause, FocusSearch, OpenLibrary]),
+        surface.Press(resolution is "Save" ? Replacement : Original);
+        Assert.True(surface.Dispatched.SequenceEqual([PlayPause, FocusSearch, PlayPause, FocusSearch, OpenLibrary], StringComparer.Ordinal),
             "The ordinary and modified shortcuts must resume after capture closes.");
     }
 
@@ -125,11 +125,11 @@ public sealed class ShortcutCaptureContractMockTests
         {
             surface.ShowSettings(width, dark, connected, density);
             var card = surface.ReadCard();
-            Assert.True(card.Selected == OpenLibrary && card.AssignOwner == OpenLibrary,
+            Assert.True(card is { Selected: OpenLibrary, AssignOwner: OpenLibrary },
                 "Assign must remain on its owning shortcut row.");
             Assert.True(card.AssignWidth > 0 && card.VisibleAssignWidth == card.AssignWidth,
                 "The complete Assign target must be reachable in the active layout.");
-            Assert.True(card.Binding == Replacement, "The accepted shortcut must survive resize.");
+            Assert.True(card.Binding is Replacement, "The accepted shortcut must survive resize.");
             Assert.Equal(width < 1008, card.Compact);
             Assert.Equal(dark, card.Dark);
             Assert.Equal(connected, card.Connected);
@@ -177,18 +177,18 @@ public sealed class ShortcutCaptureContractMockTests
         public void ShowSettings(int width, bool dark, bool connected, string density)
         {
             var compact = width < 1008;
-            card = new(OpenLibrary, compact && defect == "DetachAssign" ? FocusSearch : OpenLibrary,
-                compact && defect == "LoseAcceptedOnResize" ? Original : Binding(OpenLibrary),
+            card = new(OpenLibrary, compact && defect is "DetachAssign" ? FocusSearch : OpenLibrary,
+                compact && defect is "LoseAcceptedOnResize" ? Original : Binding(OpenLibrary),
                 compact, dark, connected, density switch { "Minimal" => 12, "Spacious" => 20, _ => 16 },
-                64, compact && defect == "ClipCompact" ? 43 : 64);
+                64, compact && defect is "ClipCompact" ? 43 : 64);
         }
 
         public Card ReadCard() => card;
 
         public void Assign(string action)
         {
-            var target = defect == "WrongRow" ? FocusSearch : action;
-            capture = new(target, defect != "NoFocus", Binding(target));
+            var target = defect is "WrongRow" ? FocusSearch : action;
+            capture = new(target, defect is not "NoFocus", Binding(target));
         }
 
         public void Press(string gesture)
@@ -196,17 +196,18 @@ public sealed class ShortcutCaptureContractMockTests
             if (capture is { } current)
             {
                 capture = current with { Draft = gesture, Feedback = null };
-                if (defect == "ApplyEarly")
+                if (defect is "ApplyEarly")
                     bindings[current.Action] = gesture;
-                if (defect != (gesture.Contains('+', StringComparison.Ordinal) ? "LeakModified" : "LeakOrdinary"))
+                var leakingDefect = gesture.Contains('+', StringComparison.Ordinal) ? "LeakModified" : "LeakOrdinary";
+                if (!string.Equals(defect, leakingDefect, StringComparison.Ordinal))
                     return;
             }
 
-            if (assignmentFinished && defect == "DoNotResume")
+            if (assignmentFinished && defect is "DoNotResume")
                 return;
             foreach (var (action, binding) in bindings)
             {
-                if (binding == gesture)
+                if (string.Equals(binding, gesture, StringComparison.Ordinal))
                     dispatches.Add(action);
             }
         }
@@ -216,7 +217,7 @@ public sealed class ShortcutCaptureContractMockTests
             var draft = capture ?? throw new InvalidOperationException("Capture is closed.");
             var gesture = draft.Draft ?? throw new InvalidOperationException("No replacement gesture entered.");
             attempts.Add(new(draft.Action, gesture));
-            if (rejection is null || rejection == "assigned" && defect == "AcceptConflict" || rejection == "denied" && defect == "AcceptDenial")
+            if (rejection is null || rejection is "assigned" && defect is "AcceptConflict" || rejection is "denied" && defect is "AcceptDenial")
             {
                 bindings[draft.Action] = gesture;
                 capture = null;
@@ -228,7 +229,7 @@ public sealed class ShortcutCaptureContractMockTests
 
         public void Cancel()
         {
-            if (defect == "ReplaceOnCancel" && capture is { Draft: { } gesture } current)
+            if (defect is "ReplaceOnCancel" && capture is { Draft: { } gesture } current)
                 bindings[current.Action] = gesture;
             capture = null;
             assignmentFinished = true;

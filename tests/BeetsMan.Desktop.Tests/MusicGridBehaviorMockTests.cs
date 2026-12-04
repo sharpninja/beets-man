@@ -202,19 +202,19 @@ public sealed class MusicGridBehaviorMockTests
         public GridView SortByTitle() => Project(Rows.OrderBy(row => row.Title, StringComparer.Ordinal));
 
         public double ResizeTitle(double width, double fontSize, double padding) =>
-            Math.Max(width, defect == "FixedMinimum" ? 30 : Math.Ceiling(3 * fontSize + 2 * padding));
+            Math.Max(width, defect is "FixedMinimum" ? 30 : Math.Ceiling(3 * fontSize + 2 * padding));
 
-        public GridFitWrapAssertions.Fit FitTitle() => new(defect == "BadFit" ? 66 : 142, 70, 180, 66, 142, true, [56, 80], [56, 80], 0, 0);
-        public GridFitWrapAssertions.Wrapped ReadWrappedTitle() => new(20, defect == "NoWrap" ? 20 : 42, 2, true);
+        public GridFitWrapAssertions.Fit FitTitle() => new(defect is "BadFit" ? 66 : 142, 70, 180, 66, 142, true, [56, 80], [56, 80], 0, 0);
+        public GridFitWrapAssertions.Wrapped ReadWrappedTitle() => new(20, defect is "NoWrap" ? 20 : 42, 2, true);
         public void Select(int[] occurrenceIds) => SelectedOccurrences = occurrenceIds;
-        public int Activate(int occurrenceId) => defect == "ActivateWrongOccurrence" ? 11 : occurrenceId;
+        public int Activate(int occurrenceId) => defect is "ActivateWrongOccurrence" ? 11 : occurrenceId;
         public int[] ReadDragSelection() => [.. SelectedOccurrences];
-        public int[] ReadStoredOrder() => defect == "ChangeStoredOrder" ? [12, 11, 13] : [11, 12, 13];
+        public int[] ReadStoredOrder() => defect is "ChangeStoredOrder" ? [12, 11, 13] : [11, 12, 13];
 
         public GroupView NavigateLibraryGroup(CatalogGrouping grouping)
         {
             libraryGrouping = grouping;
-            if (defect == "GroupsQueueToo")
+            if (defect is "GroupsQueueToo")
                 queueGrouping = grouping;
             return Groups();
         }
@@ -228,24 +228,24 @@ public sealed class MusicGridBehaviorMockTests
         private GridView Project(IEnumerable<Row> rows)
         {
             var ordered = rows.ToArray();
-            string[] columns = defect == "SwapColumns" ? ["Title", "#", "Length", "Rating", "Contributing artist", "Album", "Genre"] :
+            string[] columns = defect is "SwapColumns" ? ["Title", "#", "Length", "Rating", "Contributing artist", "Album", "Genre"] :
                 ["#", "Title", "Length", "Rating", "Contributing artist", "Album", "Genre"];
-            return new(defect == "OwnControl" && host == "Queue" ? "QueueGrid" : "MusicGridControl", columns,
+            return new(defect is "OwnControl" && host is "Queue" ? "QueueGrid" : "MusicGridControl", columns,
                 ordered.Select(row => row.Occurrence).ToArray(),
-                ordered.Select((row, index) => defect == "NumberIsPosition" ? index + 1 : row.Number).ToArray());
+                ordered.Select((row, index) => defect is "NumberIsPosition" ? index + 1 : row.Number).ToArray());
         }
 
         private GroupView Groups()
         {
             var groups = Rows.GroupBy(GroupKey, StringComparer.Ordinal)
-                .OrderBy(group => group.Key == "Unknown")
+                .OrderBy(group => group.Key is "Unknown")
                 .ThenBy(group => group.Key, StringComparer.Ordinal)
                 .ToArray();
             string[] headings = libraryGrouping == CatalogGrouping.None ? [] :
-                groups.Where(group => defect != "MissingUnknown" || group.Key != "Unknown").Select(group => group.Key).ToArray();
+                groups.Where(group => defect is not "MissingUnknown" || group.Key is not "Unknown").Select(group => group.Key).ToArray();
             var order = groups.SelectMany(group => group).Select(row => row.Occurrence).ToArray();
             return new(headings, order,
-                defect == "ToolbarGrouping", libraryGrouping, queueGrouping, [11, 12, 13], [13, 12, 11], [11, 13]);
+                defect is "ToolbarGrouping", libraryGrouping, queueGrouping, [11, 12, 13], [13, 12, 11], [11, 13]);
         }
 
         private string GroupKey(Row row) => libraryGrouping switch
@@ -281,7 +281,7 @@ public sealed class MusicGridBehaviorMockTests
 
         public void Write(string gesture, int occurrence, int? value, long revision)
         {
-            writes.Add(new(gesture, occurrence is 11 or 13 ? 8 : 9, value, defect == "WrongRevision" && writes.Count == 2 ? revision - 1 : revision));
+            writes.Add(new(gesture, occurrence is 11 or 13 ? 8 : 9, value, defect is "WrongRevision" && writes.Count == 2 ? revision - 1 : revision));
             if (revision != durableRevision)
             {
                 rejectedProposal = value;
@@ -296,16 +296,16 @@ public sealed class MusicGridBehaviorMockTests
 
         public void Reload()
         {
-            if (defect == "ImplicitRetry" && error is not null)
+            if (defect is "ImplicitRetry" && error is not null)
                 writes.Add(new("Keyboard", 8, rejectedProposal, durableRevision));
-            visible = defect == "RestoreRejectedProposal" && error is not null ? rejectedProposal : accepted;
+            visible = defect is "RestoreRejectedProposal" && error is not null ? rejectedProposal : accepted;
             visibleRevision = durableRevision;
             error = null;
         }
 
         public void Reopen()
         {
-            if (defect == "LoseAcceptedOnRestart")
+            if (defect is "LoseAcceptedOnRestart")
                 accepted = null;
             Reload();
         }

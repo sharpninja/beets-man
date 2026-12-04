@@ -41,12 +41,12 @@ public sealed class UnattendedTestSelectionMockTests
         Assert.True(!unit.CaseNames.Contains("LinuxOnly", StringComparer.Ordinal) &&
             !integration.CaseNames.Contains("LinuxOnly", StringComparer.Ordinal),
             "Windows must keep its platform selection.");
-        Assert.Contains("DesktopCommands", unit.CaseNames);
-        Assert.Contains("HostAcceptsLibrary", integration.CaseNames);
+        Assert.Contains("DesktopCommands", unit.CaseNames, StringComparer.Ordinal);
+        Assert.Contains("HostAcceptsLibrary", integration.CaseNames, StringComparer.Ordinal);
         Assert.True(unit.FirewallOperations == 0 && integration.FirewallOperations == 0,
             "The tests must leave firewall configuration untouched.");
 
-        if (networkFlag == "1")
+        if (networkFlag is "1")
         {
             Assert.True(integration.CaseNames.Contains(Discovery, StringComparer.Ordinal) &&
                 integration.CaseNames.Contains(Listener, StringComparer.Ordinal) &&
@@ -87,15 +87,15 @@ public sealed class UnattendedTestSelectionMockTests
 
         public LaneRun RunWindows(Lane lane, string? networkFlag)
         {
-            var includeNetwork = networkFlag == "1" || defect == "AllowByDefault" ||
-                (defect == "AllowTruthy" && bool.TryParse(networkFlag, out var flag) && flag);
-            var selected = Cases.Where(test => test.Lane == lane && (!test.Linux || defect == "IncludeLinuxOnly"))
+            var includeNetwork = networkFlag is "1" || defect is "AllowByDefault" ||
+                (defect is "AllowTruthy" && bool.TryParse(networkFlag, out var flag) && flag);
+            var selected = Cases.Where(test => test.Lane == lane && (!test.Linux || defect is "IncludeLinuxOnly"))
                 .Where(test => !test.Network || includeNetwork)
-                .Where(test => defect != "OmitListener" || test.Name != Listener)
+                .Where(test => defect is not "OmitListener" || test.Name is not Listener)
                 .Select(test => test.Name)
                 .ToArray();
             return new(selected, selected.Contains(Discovery, StringComparer.Ordinal),
-                selected.Contains(Listener, StringComparer.Ordinal), defect == "AlterFirewall" ? 1 : 0);
+                selected.Contains(Listener, StringComparer.Ordinal), defect is "AlterFirewall" ? 1 : 0);
         }
     }
 

@@ -55,7 +55,9 @@
 <text x='891' y='211' class='section'>Now playing</text>
 <text x='891' y='245' class='label'>Night Drive</text>
 <text x='891' y='269' class='small muted'>Aster and the Coast</text>
+<g data-video-details='true'>
 <text x='891' y='317' class='small key'>No suitable video for this recording</text>
+</g>
 <rect x='276' y='545' width='92' height='34' rx='6' class='accent'/>
 <text x='291' y='567' class='white label'>Done</text>
 <rect x='269' y='634' width='879' height='38' rx='6' class='warning'/>

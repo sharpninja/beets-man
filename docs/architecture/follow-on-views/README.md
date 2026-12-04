@@ -1,6 +1,6 @@
 # Follow-on C4 views
 
-These views render the [follow-on Structurizr model](../follow-on.dsl) and its two entity includes. The validation receipt pins the root, includes, collection inventory, and combined input digest `3D5D2F20A8DD52946D3F367CA7CCDE91C3140F2787E33A2DC39892D821E4E591`. The [Phase 0 model](../workspace.dsl) remains available for its separate review.
+These views render the [follow-on Structurizr model](../follow-on.dsl) and its two entity includes. The validation receipt pins the root, includes, collection inventory, and combined input digest `A2530385608FCA0A3F52F47EB9D8AF0597A0647EE7ED4AD02E927BCA79C3E261`. The [Phase 0 model](../workspace.dsl) remains available for its separate review.
 
 - [System context](FollowOnContext.svg)
 - [Containers](FollowOnContainers.svg)

@@ -55,5 +55,7 @@
 <text x='891' y='211' class='section'>Now playing</text>
 <text x='891' y='245' class='label'>Night Drive</text>
 <text x='891' y='269' class='small muted'>Aster and the Coast</text>
+<g data-video-details='true'>
 <text x='891' y='317' class='small key'>Checking video matches for this recording</text>
+</g>
 </svg>

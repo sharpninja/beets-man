@@ -146,7 +146,7 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
 - `frames/native-bulk-review.svg` {#native-bulk-review}
   - Branch: View affected paths -> native-bulk-paths-a
   - Branch: Target changed after review -> native-stale
-  - Branch: Review organize and removal options -> native-organize
+  - Branch: Organize the current 19-track selection -> native-organize-selection
   - Branch: Apply the reviewed changes -> native-bulk-applied
 - `frames/native-bulk-paths-a.svg` {#native-bulk-paths-a}
   - Branch: Scroll down -> native-bulk-paths-b
@@ -173,10 +173,24 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Loop: Return to the refreshed preview -> native-bulk-refreshed
 - `frames/native-bulk-refresh-cancelled.svg` {#native-bulk-refresh-cancelled}
 - `frames/native-bulk-applied.svg` {#native-bulk-applied}
+- `frames/native-organize-selection.svg` {#native-organize-selection}
+  - Branch: Review all 19 paths -> native-organize-paths-a
+  - Branch: Select only the Night Drive recording -> native-organize
+  - Loop: Return to the 19-track bulk review -> native-bulk-review
+- `frames/native-organize-paths-a.svg` {#native-organize-paths-a}
+  - Branch: Scroll down -> native-organize-paths-b
+  - Loop: Back to the 19-track review -> native-organize-selection
+- `frames/native-organize-paths-b.svg` {#native-organize-paths-b}
+  - Branch: Scroll down -> native-organize-paths-c
+  - Loop: Back to the 19-track review -> native-organize-selection
+- `frames/native-organize-paths-c.svg` {#native-organize-paths-c}
+  - Branch: Apply the reviewed move to 19 files -> native-organize-selection-result
+  - Loop: Back to the 19-track review -> native-organize-selection
+- `frames/native-organize-selection-result.svg` {#native-organize-selection-result}
 - `frames/native-organize.svg` {#native-organize}
   - Branch: Resolve the exact copy collision -> native-copy-collision
   - Branch: Choose another operation for this recording -> native-catalog-actions
-  - Loop: Return to bulk review -> native-bulk-review
+  - Loop: Return to the 19-track selection -> native-organize-selection
 - `frames/native-catalog-actions.svg` {#native-catalog-actions}
   - Branch: Review move -> native-move-review
   - Branch: Review repoint -> native-repoint-review
@@ -328,7 +342,24 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Loop: Return to media source choices -> media-jobs
 - `frames/media-release-choose.svg` {#media-release-choose}
   - Branch: Review Open Water · Original release -> media-release-reviewed
+  - Branch: Select Open Water (Reissue) -> media-release-reissue-selected
   - Loop: Choose another source -> media-jobs
+- `frames/media-release-reissue-selected.svg` {#media-release-reissue-selected}
+  - Branch: Review the selected Reissue -> media-release-reissue-reviewed
+  - Loop: Select the original release instead -> media-release-choose
+  - Loop: Choose another source -> media-jobs
+- `frames/media-release-reissue-reviewed.svg` {#media-release-reissue-reviewed}
+  - Branch: Accept the reviewed Reissue tags -> media-release-reissue-encoding
+  - Loop: Return to both candidate releases -> media-release-choose
+- `frames/media-release-reissue-encoding.svg` {#media-release-reissue-encoding}
+  - Branch: Run and verify the selected Reissue output -> media-release-reissue-output
+  - Loop: Review the selected Reissue again -> media-release-reissue-reviewed
+- `frames/media-release-reissue-output.svg` {#media-release-reissue-output}
+  - Branch: Review the verified Reissue files -> media-release-reissue-import
+- `frames/media-release-reissue-import.svg` {#media-release-reissue-import}
+  - Branch: Import the two reviewed Reissue files -> media-release-reissue-result
+  - Loop: Cancel and keep the verified files -> media-release-reissue-output
+- `frames/media-release-reissue-result.svg` {#media-release-reissue-result}
 - `frames/media-release-reviewed.svg` {#media-release-reviewed}
   - Branch: Accept the reviewed release and tags -> media-release-encoding
   - Loop: Choose a different release -> media-release-choose
@@ -421,6 +452,12 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
 
 ### Sequence: Review Track Details and apply playback overrides {#obs-track-details}
 
+- `frames/track-library-entry.svg` {#track-library-entry}
+  - Branch: Open Track Details for the selected recording -> track-tags
+  - Branch: Open Now Playing -> track-now-playing-entry
+- `frames/track-now-playing-entry.svg` {#track-now-playing-entry}
+  - Branch: Open Track Details for the active recording -> track-tags
+  - Loop: Return to the Library selection -> track-library-entry
 - `frames/track-tags.svg` {#track-tags}
   - Branch: Edit playback options -> track-overrides
   - Branch: Save tags and local settings -> track-saved
@@ -785,10 +822,28 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
 - `frames/video-no-match.svg` {#video-no-match}
 - `frames/video-choose.svg` {#video-choose}
   - Branch: Open the supported embed -> video-playing
+  - Branch: Select Studio performance -> video-choose-studio
+  - Branch: Close choices and keep local playback -> video-return-unsaved
   - Branch: Embedding is blocked -> video-fallback
   - Branch: Autoplay is blocked -> video-autoplay-blocked
   - Branch: Connectivity is lost -> video-offline
   - Branch: Switch to the next queue occurrence before video lookup completes -> video-next-occurrence
+- `frames/video-choose-studio.svg` {#video-choose-studio}
+  - Branch: Play the selected Studio performance -> video-studio-playing
+  - Loop: Select the Official music video -> video-choose
+  - Branch: Close choices and keep local playback -> video-return-unsaved
+- `frames/video-studio-playing.svg` {#video-studio-playing}
+  - Branch: Save the Studio performance for this exact recording -> video-studio-preferred
+  - Branch: Return without saving -> video-return-unsaved
+- `frames/video-studio-preferred.svg` {#video-studio-preferred}
+  - Next: video-studio-return
+- `frames/video-studio-return.svg` {#video-studio-return}
+  - Branch: Open the saved Studio performance -> video-studio-reopened
+  - Loop: Choose a different video -> video-choose
+  - Branch: Clear the saved video preference -> video-preference-cleared
+- `frames/video-studio-reopened.svg` {#video-studio-reopened}
+  - Loop: Back to local audio -> video-studio-return
+  - Loop: Choose a different video -> video-choose
 - `frames/video-playing.svg` {#video-playing}
   - Branch: Back to local audio -> video-return-unsaved
   - Branch: Save as preferred -> video-preferred
@@ -804,7 +859,16 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Loop: Back to local audio -> video-return
   - Loop: Choose a different video -> video-choose
 - `frames/video-preference-cleared.svg` {#video-preference-cleared}
-  - Next: video-preference-readback
+  - Branch: Open shared Track Details for the active recording -> video-track-details
+- `frames/track-tags.svg` {#video-track-details}
+  - Branch: Open playback options -> video-track-options
+  - Branch: Open Versions -> video-track-versions
+  - Loop: Close Track Details -> video-preference-cleared
+- `frames/track-overrides.svg` {#video-track-options}
+  - Branch: Review the cleared preferred video -> video-preference-readback
+  - Loop: Back to shared Tags -> video-track-details
+- `frames/version-links.svg` {#video-track-versions}
+  - Loop: Back to shared Tags -> video-track-details
 - `frames/track-video-preference-cleared.svg` {#video-preference-readback}
   - Loop: Return to the same local audio -> video-preference-cleared
 - `frames/video-fallback.svg` {#video-fallback}

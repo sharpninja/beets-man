@@ -95,6 +95,8 @@
 <text x='331' y='570' class='white label'>Apply reviewed change</text>
 <rect x='520' y='548' width='176' height='34' rx='6' class='field'/>
 <text x='535' y='570' class='label'>View affected paths</text>
-<rect x='708' y='548' width='92' height='34' rx='6' class='field'/>
-<text x='723' y='570' class='label'>Cancel</text>
+<rect x='708' y='548' width='169' height='34' rx='6' class='field'/>
+<text x='723' y='570' class='label'>Organize selection</text>
+<rect x='889' y='548' width='92' height='34' rx='6' class='field'/>
+<text x='904' y='570' class='label'>Cancel</text>
 </svg>

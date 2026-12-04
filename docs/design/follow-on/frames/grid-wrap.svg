@@ -57,39 +57,53 @@
 <text x='524' y='217' class='label'>Filter</text>
 <rect x='270' y='244' width='878' height='264' rx='6' class='surface'/>
 <rect x='270' y='244' width='878' height='38' rx='6' class='selected'/>
-<text x='281' y='269' class='label'>Title ↑</text>
-<text x='430' y='269' class='label'>Contributing artist</text>
-<path d='M419,244 v38' class='line'/>
-<text x='694' y='269' class='label'>Album</text>
-<path d='M683,244 v38' class='line'/>
-<text x='922' y='269' class='label'>Length</text>
-<path d='M911,244 v38' class='line'/>
-<text x='1027' y='269' class='label'>Rating</text>
-<path d='M1016,244 v38' class='line'/>
-<text x='281' y='305' class='small'>First Light</text>
-<text x='430' y='305' class='small'>Aster and the Coast</text>
-<text x='694' y='305' class='small'>Open Water</text>
-<text x='922' y='305' class='small'>4:10</text>
-<text x='1027' y='305' class='small'>★★★☆☆</text>
+<text x='281' y='269' class='label'>#</text>
+<text x='321' y='269' class='label'>Title ↑</text>
+<path d='M310,244 v38' class='line'/>
+<text x='501' y='269' class='label'>Length</text>
+<path d='M490,244 v38' class='line'/>
+<text x='571' y='269' class='label'>Rating</text>
+<path d='M560,244 v38' class='line'/>
+<text x='659' y='269' class='label'>Contributing artist</text>
+<path d='M648,244 v38' class='line'/>
+<text x='852' y='269' class='label'>Album</text>
+<path d='M841,244 v38' class='line'/>
+<text x='1001' y='269' class='label'>Genre</text>
+<path d='M990,244 v38' class='line'/>
+<text x='281' y='305' class='small'>1</text>
+<text x='321' y='305' class='small'>First Light</text>
+<text x='501' y='305' class='small'>4:10</text>
+<text x='571' y='305' class='small'>★★★☆☆</text>
+<text x='659' y='305' class='small'>Aster and the Coast</text>
+<text x='852' y='305' class='small'>Open Water</text>
+<text x='1001' y='305' class='small'>Alternative</text>
+<text x='1001' y='322' class='small'>Rock</text>
 <path d='M270,336 h878' class='line'/>
-<text x='281' y='360' class='small'>Grey Streets</text>
-<text x='430' y='360' class='small'>Juniper Line</text>
-<text x='694' y='360' class='small'>Winter Signals</text>
-<text x='922' y='360' class='small'>4:12</text>
-<text x='1027' y='360' class='small'>★★★☆☆</text>
+<text x='281' y='360' class='small'>2</text>
+<text x='321' y='360' class='small'>Grey Streets</text>
+<text x='501' y='360' class='small'>4:12</text>
+<text x='571' y='360' class='small'>★★★☆☆</text>
+<text x='659' y='360' class='small'>Juniper Line</text>
+<text x='852' y='360' class='small'>Winter Signals</text>
+<text x='1001' y='360' class='small'>New Wave</text>
 <path d='M270,391 h878' class='line'/>
-<text x='281' y='415' class='small'>Night Drive Through</text>
-<text x='281' y='432' class='small'>the Docks at First Light</text>
-<text x='430' y='415' class='small'>Aster and the Coast</text>
-<text x='694' y='415' class='small'>Open Water</text>
-<text x='922' y='415' class='small'>3:46</text>
-<text x='1027' y='415' class='small'>★★★★☆</text>
+<text x='281' y='415' class='small'>3</text>
+<text x='321' y='415' class='small'>Night Drive Through</text>
+<text x='321' y='432' class='small'>the Docks at First Light</text>
+<text x='501' y='415' class='small'>3:46</text>
+<text x='571' y='415' class='small'>★★★★☆</text>
+<text x='659' y='415' class='small'>Aster and the Coast</text>
+<text x='852' y='415' class='small'>Open Water</text>
+<text x='1001' y='415' class='small'>Alternative</text>
+<text x='1001' y='432' class='small'>Rock</text>
 <path d='M270,446 h878' class='line'/>
-<text x='281' y='470' class='small'>Orbit</text>
-<text x='430' y='470' class='small'>Juniper Line</text>
-<text x='694' y='470' class='small'>Winter Signals</text>
-<text x='922' y='470' class='small'>3:14</text>
-<text x='1027' y='470' class='small'>★★★★★</text>
+<text x='281' y='470' class='small'>4</text>
+<text x='321' y='470' class='small'>Orbit</text>
+<text x='501' y='470' class='small'>3:14</text>
+<text x='571' y='470' class='small'>★★★★★</text>
+<text x='659' y='470' class='small'>Juniper Line</text>
+<text x='852' y='470' class='small'>Winter Signals</text>
+<text x='1001' y='470' class='small'>New Wave</text>
 <path d='M270,501 h878' class='line'/>
 <rect x='1139' y='286' width='5' height='217' rx='6' class='selected'/>
 <rect x='1139' y='288' width='5' height='24' rx='6' class='accent'/>

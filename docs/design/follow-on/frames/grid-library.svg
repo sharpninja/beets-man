@@ -55,41 +55,55 @@
 <text x='389' y='217' class='label'>Add selected</text>
 <rect x='509' y='195' width='92' height='34' rx='6' class='field'/>
 <text x='524' y='217' class='label'>Filter</text>
-<rect x='270' y='244' width='878' height='192' rx='6' class='surface'/>
+<rect x='270' y='244' width='878' height='224' rx='6' class='surface'/>
 <rect x='270' y='244' width='878' height='38' rx='6' class='selected'/>
-<text x='281' y='269' class='label'>Title ↑</text>
-<text x='553' y='269' class='label'>Contributing artist</text>
-<path d='M542,244 v38' class='line'/>
-<text x='746' y='269' class='label'>Album</text>
-<path d='M735,244 v38' class='line'/>
-<text x='966' y='269' class='label'>Length</text>
-<path d='M955,244 v38' class='line'/>
-<text x='1045' y='269' class='label'>Rating</text>
-<path d='M1034,244 v38' class='line'/>
-<text x='281' y='305' class='small'>First Light</text>
-<text x='553' y='305' class='small'>Aster and the Coast</text>
-<text x='746' y='305' class='small'>Open Water</text>
-<text x='966' y='305' class='small'>4:10</text>
-<text x='1045' y='305' class='small'>★★★☆☆</text>
-<path d='M270,318 h878' class='line'/>
-<text x='281' y='342' class='small'>Grey Streets</text>
-<text x='553' y='342' class='small'>Juniper Line</text>
-<text x='746' y='342' class='small'>Winter Signals</text>
-<text x='966' y='342' class='small'>4:12</text>
-<text x='1045' y='342' class='small'>★★★☆☆</text>
-<path d='M270,355 h878' class='line'/>
-<text x='281' y='379' class='small'>Night Drive Through the Docks at First Light</text>
-<text x='553' y='379' class='small'>Aster and the Coast</text>
-<text x='746' y='379' class='small'>Open Water</text>
-<text x='966' y='379' class='small'>3:46</text>
-<text x='1045' y='379' class='small'>★★★★☆</text>
-<path d='M270,392 h878' class='line'/>
-<text x='281' y='416' class='small'>Orbit</text>
-<text x='553' y='416' class='small'>Juniper Line</text>
-<text x='746' y='416' class='small'>Winter Signals</text>
-<text x='966' y='416' class='small'>3:14</text>
-<text x='1045' y='416' class='small'>★★★★★</text>
-<path d='M270,429 h878' class='line'/>
-<rect x='1139' y='286' width='5' height='145' rx='6' class='selected'/>
+<text x='281' y='269' class='label'>#</text>
+<text x='321' y='269' class='label'>Title ↑</text>
+<path d='M310,244 v38' class='line'/>
+<text x='650' y='269' class='label'>Length</text>
+<path d='M639,244 v38' class='line'/>
+<text x='711' y='269' class='label'>Rating</text>
+<path d='M700,244 v38' class='line'/>
+<text x='795' y='269' class='label'>Contributing artist</text>
+<path d='M784,244 v38' class='line'/>
+<text x='944' y='269' class='label'>Album</text>
+<path d='M933,244 v38' class='line'/>
+<text x='1054' y='269' class='label'>Genre</text>
+<path d='M1043,244 v38' class='line'/>
+<text x='281' y='305' class='small'>1</text>
+<text x='321' y='305' class='small'>First Light</text>
+<text x='650' y='305' class='small'>4:10</text>
+<text x='711' y='305' class='small'>★★★☆☆</text>
+<text x='795' y='305' class='small'>Aster and the Coast</text>
+<text x='944' y='305' class='small'>Open Water</text>
+<text x='1054' y='305' class='small'>Alternative</text>
+<text x='1054' y='322' class='small'>Rock</text>
+<path d='M270,326 h878' class='line'/>
+<text x='281' y='350' class='small'>2</text>
+<text x='321' y='350' class='small'>Grey Streets</text>
+<text x='650' y='350' class='small'>4:12</text>
+<text x='711' y='350' class='small'>★★★☆☆</text>
+<text x='795' y='350' class='small'>Juniper Line</text>
+<text x='944' y='350' class='small'>Winter Signals</text>
+<text x='1054' y='350' class='small'>New Wave</text>
+<path d='M270,371 h878' class='line'/>
+<text x='281' y='395' class='small'>3</text>
+<text x='321' y='395' class='small'>Night Drive Through the Docks at First Light</text>
+<text x='650' y='395' class='small'>3:46</text>
+<text x='711' y='395' class='small'>★★★★☆</text>
+<text x='795' y='395' class='small'>Aster and the Coast</text>
+<text x='944' y='395' class='small'>Open Water</text>
+<text x='1054' y='395' class='small'>Alternative</text>
+<text x='1054' y='412' class='small'>Rock</text>
+<path d='M270,416 h878' class='line'/>
+<text x='281' y='440' class='small'>4</text>
+<text x='321' y='440' class='small'>Orbit</text>
+<text x='650' y='440' class='small'>3:14</text>
+<text x='711' y='440' class='small'>★★★★★</text>
+<text x='795' y='440' class='small'>Juniper Line</text>
+<text x='944' y='440' class='small'>Winter Signals</text>
+<text x='1054' y='440' class='small'>New Wave</text>
+<path d='M270,461 h878' class='line'/>
+<rect x='1139' y='286' width='5' height='177' rx='6' class='selected'/>
 <rect x='1139' y='287' width='5' height='24' rx='6' class='accent'/>
 </svg>

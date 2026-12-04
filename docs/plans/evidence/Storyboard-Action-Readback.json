@@ -55,11 +55,19 @@
   "libraryReadRecovery": "A failed Albums query keeps the destination and prior rows selected with scoped feedback and Retry. The successful retry clears the failure.",
   "hostApproval": "The selected registered host has approved the exact laptop, catalog and complete replica scope. Transfer begins on matching local approval.",
   "nativePaths": "Move shows the verified new path and vacated source, repoint preserves both files, and catalog removal preserves the audio at its original path.",
+  "filteredOrganization": "All 19 filtered tracks remain selected through exact old-to-new path review, the keep-both resolution and verified move. Reviewing one recording is a separate explicit action.",
   "discRelease": "Two MusicBrainz results share the same disc. The reviewed release carries its identity and the exact reviewed tags into encoding and verified output.",
+  "reissueRelease": "Either ambiguous release can be selected. The Reissue preserves its own Track 02 tag, exact file and compilation artist through encoding and native import.",
   "outputReadback": "Both Studio DAC states survive closing and reopening Output. The USB capability state occurs on explicit USB Headphones selection.",
   "limitedGain": "The exact Grey Streets recording needs +4 dB to reach −14 LUFS. Peak headroom limits gain to +1 dB and shows an effective −17 LUFS.",
   "karaokeTiming": "The accepted Live Performance classification is distinct from Concert mode. Karaoke discloses the missing linked file with current live playback intact before the original Studio file starts.",
   "fullScreenTransport": "Active album playback retains Night Drive, its position and Pause through Now Playing and the visualizer, including when the queue is shown.",
   "savedVideo": "The saved match opens directly for the exact studio recording, with local audio paused and the separate change-selection branch available.",
-  "privateDraftScope": "The library binding is persisted at private or shared draft creation. Legacy drafts reopen only under their uniquely resolved original binding."
+  "videoFields": "Every video state renders all declared field captions and values, including the saved recording and the paused local audio.",
+  "privateDraftScope": "The library binding is persisted at private or shared draft creation. Legacy drafts reopen only under their uniquely resolved original binding.",
+  "songDescriptors": "The rendered standard Library, Search and saved playlist grids retain all seven inherited song columns in order, including after sort and rating actions.",
+  "trackDetailsEntries": "The Library selection and the active Now Playing recording open the same rendered Tags dialog and retain access to Playback options and Versions.",
+  "secondVideoChoice": "Studio performance stays selected through the rendered embed, save, local return and same-recording reopen. Official remains a distinct selectable match.",
+  "videoLocalTransport": "The visible local transport keeps Night Drive, its artist, 0:58 of 3:46 and Pause while browsing, recovering and reading back cleared preferences.",
+  "opticalRestartScope": "The optical checkpoint recovers its saved choices by the discriminated AudioDisc digest. Native albums remain scoped by library and album."
 }

@@ -58,7 +58,14 @@
 <text x='891' y='211' class='section'>Now playing</text>
 <text x='891' y='245' class='label'>Night Drive</text>
 <text x='891' y='269' class='small muted'>Aster and the Coast</text>
-<text x='891' y='317' class='small key'>Saved match for the exact recording|Night Drive · Open Water · Studio FLAC</text>
+<g data-video-details='true'>
+<text x='891' y='317' class='small key'>Saved match for the exact recording</text>
+<text x='891' y='338' class='small'>Night Drive · Open Water · Studio FLAC</text>
+</g>
+<g data-video-details='true'>
+<text x='891' y='368' class='small key'>Audio source</text>
+<text x='891' y='389' class='small'>Video audio · Local paused</text>
+</g>
 <rect x='276' y='545' width='176' height='34' rx='6' class='accent'/>
 <text x='291' y='567' class='white label'>Back to local audio</text>
 <rect x='464' y='545' width='214' height='34' rx='6' class='field'/>

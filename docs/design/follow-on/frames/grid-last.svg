@@ -57,32 +57,42 @@
 <text x='524' y='217' class='label'>Filter</text>
 <rect x='270' y='244' width='878' height='155' rx='6' class='surface'/>
 <rect x='270' y='244' width='878' height='38' rx='6' class='selected'/>
-<text x='281' y='269' class='label'>Title ↑</text>
-<text x='553' y='269' class='label'>Contributing artist</text>
-<path d='M542,244 v38' class='line'/>
-<text x='746' y='269' class='label'>Album</text>
-<path d='M735,244 v38' class='line'/>
-<text x='966' y='269' class='label'>Length</text>
-<path d='M955,244 v38' class='line'/>
-<text x='1045' y='269' class='label'>Rating</text>
-<path d='M1034,244 v38' class='line'/>
-<text x='281' y='305' class='small'>Yellowbird</text>
-<text x='553' y='305' class='small'>Far Lantern</text>
-<text x='746' y='305' class='small'>Days End</text>
-<text x='966' y='305' class='small'>3:12</text>
-<text x='1045' y='305' class='small'>★★★★☆</text>
+<text x='281' y='269' class='label'>#</text>
+<text x='321' y='269' class='label'>Title ↑</text>
+<path d='M310,244 v38' class='line'/>
+<text x='650' y='269' class='label'>Length</text>
+<path d='M639,244 v38' class='line'/>
+<text x='711' y='269' class='label'>Rating</text>
+<path d='M700,244 v38' class='line'/>
+<text x='795' y='269' class='label'>Contributing artist</text>
+<path d='M784,244 v38' class='line'/>
+<text x='944' y='269' class='label'>Album</text>
+<path d='M933,244 v38' class='line'/>
+<text x='1054' y='269' class='label'>Genre</text>
+<path d='M1043,244 v38' class='line'/>
+<text x='281' y='305' class='small'>9246</text>
+<text x='321' y='305' class='small'>Yellowbird</text>
+<text x='650' y='305' class='small'>3:12</text>
+<text x='711' y='305' class='small'>★★★★☆</text>
+<text x='795' y='305' class='small'>Far Lantern</text>
+<text x='944' y='305' class='small'>Days End</text>
+<text x='1054' y='305' class='small'>Indie Rock</text>
 <path d='M270,318 h878' class='line'/>
-<text x='281' y='342' class='small'>You Were Here</text>
-<text x='553' y='342' class='small'>Mara Vale</text>
-<text x='746' y='342' class='small'>Second Hand</text>
-<text x='966' y='342' class='small'>4:21</text>
-<text x='1045' y='342' class='small'>★★★☆☆</text>
+<text x='281' y='342' class='small'>9247</text>
+<text x='321' y='342' class='small'>You Were Here</text>
+<text x='650' y='342' class='small'>4:21</text>
+<text x='711' y='342' class='small'>★★★☆☆</text>
+<text x='795' y='342' class='small'>Mara Vale</text>
+<text x='944' y='342' class='small'>Second Hand</text>
+<text x='1054' y='342' class='small'>Indie Rock</text>
 <path d='M270,355 h878' class='line'/>
-<text x='281' y='379' class='small'>Zenith</text>
-<text x='553' y='379' class='small'>Juniper Line</text>
-<text x='746' y='379' class='small'>Winter Signals</text>
-<text x='966' y='379' class='small'>4:08</text>
-<text x='1045' y='379' class='small'>★★★★★</text>
+<text x='281' y='379' class='small'>9248</text>
+<text x='321' y='379' class='small'>Zenith</text>
+<text x='650' y='379' class='small'>4:08</text>
+<text x='711' y='379' class='small'>★★★★★</text>
+<text x='795' y='379' class='small'>Juniper Line</text>
+<text x='944' y='379' class='small'>Winter Signals</text>
+<text x='1054' y='379' class='small'>New Wave</text>
 <path d='M270,392 h878' class='line'/>
 <rect x='1139' y='286' width='5' height='108' rx='6' class='selected'/>
 <rect x='1139' y='370' width='5' height='24' rx='6' class='accent'/>

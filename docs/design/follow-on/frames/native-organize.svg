@@ -47,7 +47,7 @@
 <path d='M353 713v20l16-10z' fill='#314965'/>
 <path d='M245 106h922' class='line'/>
 <text x='268' y='151' class='title'>Review organization</text>
-<text x='269' y='177' class='small muted'>Open Water · 11 tracks</text>
+<text x='269' y='177' class='small muted'>Open Water · Night Drive · 1 selected track</text>
 <rect x='270' y='238' width='878' height='155' rx='6' class='surface'/>
 <rect x='270' y='238' width='878' height='38' rx='6' class='selected'/>
 <text x='281' y='263' class='label'>Title</text>
@@ -75,7 +75,7 @@
 <rect x='16' y='58' width='1168' height='630' rx='12' fill='#15243a' opacity='.38'/>
 <rect x='286' y='123' width='731' height='489' rx='14' class='surface'/>
 <text x='316' y='171' class='section'>Review organization</text>
-<text x='316' y='197' class='small muted'>Open Water · 11 tracks</text>
+<text x='316' y='197' class='small muted'>Open Water · Night Drive · 1 selected track</text>
 <text x='316' y='245' class='label'>Operation</text>
 <rect x='537' y='221' width='445' height='35' rx='6' class='field'/>
 <text x='548' y='244' class='small'>Copy files to the configured name</text>

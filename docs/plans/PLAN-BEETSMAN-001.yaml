@@ -121,7 +121,7 @@ kind: BdpImplementationPlan
 metadata:
   planId: PLAN-BEETSMAN-001
   title: Beets Man v1 implementation, observation follow-on, and lab release
-  revision: hv-candidate-draft-009
+  revision: hv-candidate-draft-010
   workspaceId: /home/sharpninja/github/beets-man
   planFile: docs/plans/PLAN-BEETSMAN-001.yaml
   umbrellaTodoId: PLAN-BEETSMAN-001
@@ -300,7 +300,7 @@ authority:
         - "20034"
         - "20035"
   architectureBaseline:
-    revision: 3D5D2F20A8DD52946D3F367CA7CCDE91C3140F2787E33A2DC39892D821E4E591
+    revision: A2530385608FCA0A3F52F47EB9D8AF0597A0647EE7ED4AD02E927BCA79C3E261
     documentRefs:
       - https://github.com/sharpninja/beets-man/blob/b57bb022da88806f4f9b5a433540e0eabcb9a8ff/docs/architecture/README.md
       - docs/architecture/follow-on-design.md
@@ -314,7 +314,7 @@ authority:
       - https://github.com/sharpninja/beets-man/blob/b57bb022da88806f4f9b5a433540e0eabcb9a8ff/docs/architecture/ui-commands.md
       - docs/architecture/follow-on-design.md
   uiDesign:
-    revision: 5D27448999510C00353EBE44912E580AA9AA61E01A9F2704D8279315EE99A89F
+    revision: CD5EB202699A5F9C14DD3B005E98A55396607FEAF2615D8FF5A7EE35047C3164
     useCases:
       catalogRef: https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/use-cases/README.md#follow-on-use-cases
       ids:
@@ -383,6 +383,12 @@ authority:
         - docs/design/follow-on/frames/media-provider.svg
         - docs/design/follow-on/frames/media-release-choose.svg
         - docs/design/follow-on/frames/media-release-encoding.svg
+        - docs/design/follow-on/frames/media-release-reissue-encoding.svg
+        - docs/design/follow-on/frames/media-release-reissue-import.svg
+        - docs/design/follow-on/frames/media-release-reissue-output.svg
+        - docs/design/follow-on/frames/media-release-reissue-result.svg
+        - docs/design/follow-on/frames/media-release-reissue-reviewed.svg
+        - docs/design/follow-on/frames/media-release-reissue-selected.svg
         - docs/design/follow-on/frames/media-release-reviewed.svg
         - docs/design/follow-on/frames/media-saved.svg
         - docs/design/follow-on/frames/media-video-error.svg
@@ -422,6 +428,11 @@ authority:
         - docs/design/follow-on/frames/native-migrate.svg
         - docs/design/follow-on/frames/native-move-result.svg
         - docs/design/follow-on/frames/native-move-review.svg
+        - docs/design/follow-on/frames/native-organize-paths-a.svg
+        - docs/design/follow-on/frames/native-organize-paths-b.svg
+        - docs/design/follow-on/frames/native-organize-paths-c.svg
+        - docs/design/follow-on/frames/native-organize-selection-result.svg
+        - docs/design/follow-on/frames/native-organize-selection.svg
         - docs/design/follow-on/frames/native-organize.svg
         - docs/design/follow-on/frames/native-profile-dark-hover.svg
         - docs/design/follow-on/frames/native-profile-dark-pressed.svg
@@ -554,6 +565,8 @@ authority:
         - docs/design/follow-on/frames/track-leveling-saved.svg
         - docs/design/follow-on/frames/track-leveling-settings-compact.svg
         - docs/design/follow-on/frames/track-leveling-settings.svg
+        - docs/design/follow-on/frames/track-library-entry.svg
+        - docs/design/follow-on/frames/track-now-playing-entry.svg
         - docs/design/follow-on/frames/track-overrides.svg
         - docs/design/follow-on/frames/track-partial-reviewed.svg
         - docs/design/follow-on/frames/track-partial.svg
@@ -594,6 +607,7 @@ authority:
         - docs/design/follow-on/frames/version-studio-choice.svg
         - docs/design/follow-on/frames/version-studio.svg
         - docs/design/follow-on/frames/video-autoplay-blocked.svg
+        - docs/design/follow-on/frames/video-choose-studio.svg
         - docs/design/follow-on/frames/video-choose.svg
         - docs/design/follow-on/frames/video-fallback.svg
         - docs/design/follow-on/frames/video-next-occurrence.svg
@@ -608,6 +622,10 @@ authority:
         - docs/design/follow-on/frames/video-return.svg
         - docs/design/follow-on/frames/video-saved-playing.svg
         - docs/design/follow-on/frames/video-search.svg
+        - docs/design/follow-on/frames/video-studio-playing.svg
+        - docs/design/follow-on/frames/video-studio-preferred.svg
+        - docs/design/follow-on/frames/video-studio-reopened.svg
+        - docs/design/follow-on/frames/video-studio-return.svg
     storyboards:
       format: AssetReview _manifest.md
       manifestRef: docs/design/follow-on/_manifest.md
@@ -626,7 +644,7 @@ authority:
   c4Model:
     tool: Structurizr DSL
     workspaceDslRef: docs/architecture/follow-on.dsl
-    modelRevision: 3D5D2F20A8DD52946D3F367CA7CCDE91C3140F2787E33A2DC39892D821E4E591
+    modelRevision: A2530385608FCA0A3F52F47EB9D8AF0597A0647EE7ED4AD02E927BCA79C3E261
     toolVersion: structurizr/structurizr:2026.09.19-noble
     viewKeys:
       systemContext:
@@ -853,6 +871,9 @@ delivery:
             - planned:xunit-contract/MusicGridSharedBehaviors
           separateValidationRefs:
             - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L90-L101
+            - docs/design/follow-on/frames/grid-library.svg
+            - docs/design/follow-on/frames/grid-search.svg
+            - docs/design/follow-on/frames/grid-playlist.svg
         - requirementId: FR-MUSICGRID-001
           criterionId: ac-library-navigation-grouping
           testRequirementIds:
@@ -1491,6 +1512,11 @@ delivery:
             - docs/design/follow-on/frames/native-remove-review.svg
             - docs/design/follow-on/frames/native-remove-result.svg
             - docs/plans/PLAN-BEETSMAN-001.migration.md#visible-workflow-verification
+            - docs/design/follow-on/frames/native-organize-selection.svg
+            - docs/design/follow-on/frames/native-organize-paths-a.svg
+            - docs/design/follow-on/frames/native-organize-paths-b.svg
+            - docs/design/follow-on/frames/native-organize-paths-c.svg
+            - docs/design/follow-on/frames/native-organize-selection-result.svg
         - requirementId: FR-NATIVELIBRARY-001
           criterionId: ac-inspection
           testRequirementIds:
@@ -1577,6 +1603,12 @@ delivery:
             - docs/design/follow-on/frames/media-release-reviewed.svg
             - docs/design/follow-on/frames/media-release-encoding.svg
             - docs/plans/PLAN-BEETSMAN-001.migration.md#visible-workflow-verification
+            - docs/design/follow-on/frames/media-release-reissue-selected.svg
+            - docs/design/follow-on/frames/media-release-reissue-reviewed.svg
+            - docs/design/follow-on/frames/media-release-reissue-encoding.svg
+            - docs/design/follow-on/frames/media-release-reissue-output.svg
+            - docs/design/follow-on/frames/media-release-reissue-import.svg
+            - docs/design/follow-on/frames/media-release-reissue-result.svg
         - requirementId: FR-MEDIAWORKFLOW-001
           criterionId: ac-runtime-capabilities
           testRequirementIds:
@@ -1760,6 +1792,11 @@ delivery:
             - planned:xunit-contract/TrackDetailsPreservesScopeAndDraft
           separateValidationRefs:
             - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L136-L149
+            - docs/design/follow-on/frames/track-library-entry.svg
+            - docs/design/follow-on/frames/track-now-playing-entry.svg
+            - docs/design/follow-on/frames/track-tags.svg
+            - docs/design/follow-on/frames/track-overrides.svg
+            - docs/design/follow-on/frames/version-links.svg
         - requirementId: FR-PLAYBACKPROFILE-001
           criterionId: ac-loudness
           testRequirementIds:
@@ -2055,7 +2092,7 @@ delivery:
         kind: todo
         todoId: SLICE-BEETSMAN-006
     - ownerRef: Codex
-      behaviorBoundary: Preserve Album, Playlist and Queue modes, source ordering and checked occurrence behavior. Play physical CDs in Album mode. Let Now Playing and the visualizer show or hide one live full-screen queue. Offer opt-in embedded YouTube matching per recording with exactly one audio source, guarded asynchronous playback and local fallback, while preserving playlists and media. Reuse the validated plugin activation and worker IPC. Keep host ownership of the embed and one active playback source, with exact occurrence recovery on disable or exit. Own the playback session and durable album and disc check mappers. Qualify the new video contribution using real workers on both native hosts at integrated validation-exit. Round-trip the explicit or absent native album occurrence context in the playback session. Bind the saved native library and local catalog before resolving manual queue occurrences or checks after restart.
+      behaviorBoundary: Preserve Album, Playlist and Queue modes, source ordering and checked occurrence behavior. Play physical CDs in Album mode. Let Now Playing and the visualizer show or hide one live full-screen queue. Offer opt-in embedded YouTube matching per recording with exactly one audio source, guarded asynchronous playback and local fallback, while preserving playlists and media. Reuse the validated plugin activation and worker IPC. Keep host ownership of the embed and one active playback source, with exact occurrence recovery on disable or exit. Own the playback session and durable album and disc check mappers. Qualify the new video contribution using real workers on both native hosts at integrated validation-exit. Round-trip the explicit or absent native album occurrence context in the playback session. Bind the saved native library and local catalog before resolving manual queue occurrences or checks after restart. Recover optical-only checkpoints from the disc layout digest regardless of the active native library or optical drive.
       requirementRefs:
         functional:
           - FR-PLAYQUEUE-001
@@ -2165,6 +2202,11 @@ delivery:
             - docs/design/follow-on/frames/video-saved-playing.svg
             - docs/design/follow-on/frames/video-choose.svg
             - docs/plans/PLAN-BEETSMAN-001.migration.md#visible-workflow-verification
+            - docs/design/follow-on/frames/video-choose-studio.svg
+            - docs/design/follow-on/frames/video-studio-playing.svg
+            - docs/design/follow-on/frames/video-studio-preferred.svg
+            - docs/design/follow-on/frames/video-studio-return.svg
+            - docs/design/follow-on/frames/video-studio-reopened.svg
         - requirementId: FR-MUSICVIDEO-001
           criterionId: ac-single-source-fallback
           testRequirementIds:
@@ -2179,6 +2221,11 @@ delivery:
             - existing:integration/PluginWorkerIntegrationTests.WorkspaceSupervisesWorkerExitRestartAndRecovery
             - existing:integration/PluginWorkerIntegrationTests.InvalidHandshakeRejectsContributionsAndCleansUp
             - existing:integration/PluginWorkerIntegrationTests.WorkerVisualizationUsesFreshAudioWhilePlaybackRemainsResponsive
+            - docs/design/follow-on/frames/video-search.svg
+            - docs/design/follow-on/frames/video-choose.svg
+            - docs/design/follow-on/frames/video-autoplay-blocked.svg
+            - docs/design/follow-on/frames/video-preference-cleared.svg
+            - docs/design/follow-on/frames/track-video-preference-cleared.svg
         - requirementId: TR-PLAYQUEUE-ARCH-001
           criterionId: ac-contract
           testRequirementIds:
@@ -2373,13 +2420,13 @@ artifactDependencies:
       artifactId: ART-BEETSMAN-C4-001
       sourceRef: docs/architecture/follow-on.dsl
       sourceKind: baseline
-      baselineRevisionOrDigest: 3D5D2F20A8DD52946D3F367CA7CCDE91C3140F2787E33A2DC39892D821E4E591
+      baselineRevisionOrDigest: A2530385608FCA0A3F52F47EB9D8AF0597A0647EE7ED4AD02E927BCA79C3E261
       supersedesVersionId: phase0.c4
     - artifactVersionId: follow-on.contracts
       artifactId: ART-BEETSMAN-CONTRACTS-001
       sourceRef: docs/architecture/follow-on-design.md
       sourceKind: baseline
-      baselineRevisionOrDigest: 4AC6D700C0177726CE5211241B7C0650A19CBDA3604573CF5F419A715CB7BDEB
+      baselineRevisionOrDigest: B56A1F1170201BAA2AF406C06104271052F37DDEB0F5A9E447A63B6E26C1C62F
       supersedesVersionId:
     - artifactVersionId: follow-on.usecases
       artifactId: ART-BEETSMAN-USECASES-001
@@ -2397,7 +2444,7 @@ artifactDependencies:
       artifactId: ART-BEETSMAN-WIREFRAMES-001
       sourceRef: docs/design/follow-on/frames
       sourceKind: baseline
-      baselineRevisionOrDigest: 5D27448999510C00353EBE44912E580AA9AA61E01A9F2704D8279315EE99A89F
+      baselineRevisionOrDigest: CD5EB202699A5F9C14DD3B005E98A55396607FEAF2615D8FF5A7EE35047C3164
       supersedesVersionId: phase0.wireframes
     - artifactVersionId: phase0.storyboards
       artifactId: ART-BEETSMAN-STORYBOARD-001
@@ -2409,7 +2456,7 @@ artifactDependencies:
       artifactId: ART-BEETSMAN-STORYBOARD-001
       sourceRef: docs/design/follow-on/_manifest.md
       sourceKind: baseline
-      baselineRevisionOrDigest: 5D27448999510C00353EBE44912E580AA9AA61E01A9F2704D8279315EE99A89F
+      baselineRevisionOrDigest: CD5EB202699A5F9C14DD3B005E98A55396607FEAF2615D8FF5A7EE35047C3164
       supersedesVersionId: phase0.storyboards
     - artifactVersionId: follow-on.grid
       artifactId: ART-BEETSMAN-GRID-001
@@ -2475,7 +2522,7 @@ artifactDependencies:
       artifactId: ART-BEETSMAN-METADATA-CONTRACT-001
       sourceRef: docs/architecture/follow-on-design.md#media-jobs-metadata-and-distribution
       sourceKind: baseline
-      baselineRevisionOrDigest: 4AC6D700C0177726CE5211241B7C0650A19CBDA3604573CF5F419A715CB7BDEB
+      baselineRevisionOrDigest: B56A1F1170201BAA2AF406C06104271052F37DDEB0F5A9E447A63B6E26C1C62F
       supersedesVersionId:
     - artifactVersionId: follow-on.metadata-provider
       artifactId: ART-BEETSMAN-METADATA-PROVIDER-001

@@ -162,7 +162,7 @@ function Get-VideoSurface($State) {
     if ($State.Video -eq 'Active') {
         "<path d='M278 395 425 257l65 40 110-71 143 93 120-37v177H278z' fill='#355b7b'/>"
         "<circle cx='741' cy='255' r='37' fill='#bdd6ed'/>"
-        Get-TextElement 297 213 "$track · Official music video" 'white label'
+        Get-TextElement 297 213 "$track · $($State.VideoTitle)" 'white label'
         "<rect x='294' y='467' width='552' height='3' fill='#b3bfca'/><rect x='294' y='467' width='150' height='3' fill='#e1373e'/>"
         "<path d='M302 482v20h4v-20zm8 0v20h4v-20z' fill='white'/>"
         Get-TextElement 724 499 'YouTube' 'white label'
@@ -174,7 +174,18 @@ function Get-VideoSurface($State) {
     Get-TextElement 891 211 'Now playing' 'section'
     Get-TextElement 891 245 $track 'label'
     Get-TextElement 891 269 $artist 'small muted'
-    if ($State.Fields) { Get-TextElement 891 317 $State.Fields[0] 'small key' }
+    $y = 317
+    foreach ($field in $State.Fields) {
+        $label,$value = $field.Split('|',2)
+        "<g data-video-details='true'>"
+        Get-TextElement 891 $y $label 'small key'
+        if ($value) {
+            $y += 21
+            Get-TextElement 891 $y $value 'small'
+        }
+        '</g>'
+        $y += 30
+    }
 }
 
 function Get-StartupSurface($State) {

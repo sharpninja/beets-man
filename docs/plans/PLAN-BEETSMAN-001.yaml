@@ -121,7 +121,7 @@ kind: BdpImplementationPlan
 metadata:
   planId: PLAN-BEETSMAN-001
   title: Beets Man v1 implementation, observation follow-on, and lab release
-  revision: hv-candidate-draft-005
+  revision: hv-candidate-draft-006
   workspaceId: /home/sharpninja/github/beets-man
   planFile: docs/plans/PLAN-BEETSMAN-001.yaml
   umbrellaTodoId: PLAN-BEETSMAN-001
@@ -180,6 +180,7 @@ authority:
     - QBrain Global MEMORY-BESTPRACTICE-100
     - QBrain Global MEMORY-HV-100
     - QBrain Global MEMORY-PROCEDURE-105
+    - docs/plans/evidence/No-GitHub-Pipelines-Policy.json
   tailoringDecisionRefs:
     - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#baseline-and-acceptance
     - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#follow-on-acceptance-and-release
@@ -299,7 +300,7 @@ authority:
         - "20034"
         - "20035"
   architectureBaseline:
-    revision: F2DEF017821B3F89A0CEC4A776CBA1A827EC6952D2D20E1525109435B3577DFC
+    revision: 9B915551AA699247138AB046B5DEC9709AEBFDE14DF700699411520842161FB7
     documentRefs:
       - https://github.com/sharpninja/beets-man/blob/b57bb022da88806f4f9b5a433540e0eabcb9a8ff/docs/architecture/README.md
       - docs/architecture/follow-on-design.md
@@ -313,7 +314,7 @@ authority:
       - https://github.com/sharpninja/beets-man/blob/b57bb022da88806f4f9b5a433540e0eabcb9a8ff/docs/architecture/ui-commands.md
       - docs/architecture/follow-on-design.md
   uiDesign:
-    revision: 051234D1ECCED4EF544DE6A6E62A51F7C5871BF7A8A7A7ADE2C062E6FC2B310D
+    revision: D15CB94523562B06FDD98067C73CDD805A1B377AE425BBDFB23E36B476F91C6B
     useCases:
       catalogRef: https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/use-cases/README.md#follow-on-use-cases
       ids:
@@ -364,11 +365,14 @@ authority:
         - docs/design/follow-on/frames/media-match.svg
         - docs/design/follow-on/frames/media-native-result.svg
         - docs/design/follow-on/frames/media-native-review.svg
+        - docs/design/follow-on/frames/media-provider-applied-compact.svg
         - docs/design/follow-on/frames/media-provider-applied.svg
+        - docs/design/follow-on/frames/media-provider-compact.svg
         - docs/design/follow-on/frames/media-provider-selection.svg
         - docs/design/follow-on/frames/media-provider-unsupported.svg
         - docs/design/follow-on/frames/media-provider.svg
         - docs/design/follow-on/frames/media-saved.svg
+        - docs/design/follow-on/frames/media-video-error.svg
         - docs/design/follow-on/frames/media-video.svg
         - docs/design/follow-on/frames/native-after-delete.svg
         - docs/design/follow-on/frames/native-after-import.svg
@@ -391,6 +395,7 @@ authority:
         - docs/design/follow-on/frames/native-import-provider.svg
         - docs/design/follow-on/frames/native-import-result.svg
         - docs/design/follow-on/frames/native-import-review.svg
+        - docs/design/follow-on/frames/native-import-single.svg
         - docs/design/follow-on/frames/native-import.svg
         - docs/design/follow-on/frames/native-inspect.svg
         - docs/design/follow-on/frames/native-migrate-result.svg
@@ -409,6 +414,8 @@ authority:
         - docs/design/follow-on/frames/native-splash.svg
         - docs/design/follow-on/frames/native-stale.svg
         - docs/design/follow-on/frames/queue-album.svg
+        - docs/design/follow-on/frames/queue-disc-changed-full-shown.svg
+        - docs/design/follow-on/frames/queue-disc-changed-visualizer-shown.svg
         - docs/design/follow-on/frames/queue-disc-checked.svg
         - docs/design/follow-on/frames/queue-disc-full-shown.svg
         - docs/design/follow-on/frames/queue-disc-full.svg
@@ -424,6 +431,7 @@ authority:
         - docs/design/follow-on/frames/queue-manual-visualizer-shown.svg
         - docs/design/follow-on/frames/queue-manual-visualizer.svg
         - docs/design/follow-on/frames/queue-manual.svg
+        - docs/design/follow-on/frames/queue-playlist-checked.svg
         - docs/design/follow-on/frames/queue-playlist-full-shown.svg
         - docs/design/follow-on/frames/queue-playlist-full.svg
         - docs/design/follow-on/frames/queue-playlist-visualizer-shown.svg
@@ -454,12 +462,25 @@ authority:
         - docs/design/follow-on/frames/replica-snapshot.svg
         - docs/design/follow-on/frames/shortcuts-capture.svg
         - docs/design/follow-on/frames/shortcuts-denied.svg
+        - docs/design/follow-on/frames/shortcuts-list-compact.svg
         - docs/design/follow-on/frames/shortcuts-list.svg
         - docs/design/follow-on/frames/shortcuts-nav.svg
         - docs/design/follow-on/frames/shortcuts-saved.svg
+        - docs/design/follow-on/frames/track-crossfade-cleared.svg
+        - docs/design/follow-on/frames/track-crossfade-reopened.svg
+        - docs/design/follow-on/frames/track-device-active-compact.svg
         - docs/design/follow-on/frames/track-device-active.svg
+        - docs/design/follow-on/frames/track-device-compact.svg
         - docs/design/follow-on/frames/track-device.svg
+        - docs/design/follow-on/frames/track-eq-cleared.svg
+        - docs/design/follow-on/frames/track-eq-reopened.svg
         - docs/design/follow-on/frames/track-eq.svg
+        - docs/design/follow-on/frames/track-genre-clear-reopened.svg
+        - docs/design/follow-on/frames/track-genre-cleared.svg
+        - docs/design/follow-on/frames/track-genre-compact.svg
+        - docs/design/follow-on/frames/track-genre-reopened.svg
+        - docs/design/follow-on/frames/track-genre-reordered-compact.svg
+        - docs/design/follow-on/frames/track-genre-reordered.svg
         - docs/design/follow-on/frames/track-genre.svg
         - docs/design/follow-on/frames/track-overrides.svg
         - docs/design/follow-on/frames/track-partial-reviewed.svg
@@ -471,12 +492,16 @@ authority:
         - docs/design/follow-on/frames/track-provider-embedded.svg
         - docs/design/follow-on/frames/track-provider-match.svg
         - docs/design/follow-on/frames/track-provider.svg
+        - docs/design/follow-on/frames/track-saved-options-reopened.svg
         - docs/design/follow-on/frames/track-saved.svg
         - docs/design/follow-on/frames/track-tags-reopened.svg
         - docs/design/follow-on/frames/track-tags-saved.svg
         - docs/design/follow-on/frames/track-tags.svg
         - docs/design/follow-on/frames/track-video-preference-cleared.svg
         - docs/design/follow-on/frames/track-video-preference.svg
+        - docs/design/follow-on/frames/version-album-context.svg
+        - docs/design/follow-on/frames/version-album-playing.svg
+        - docs/design/follow-on/frames/version-concert-auto.svg
         - docs/design/follow-on/frames/version-explicit.svg
         - docs/design/follow-on/frames/version-fallback.svg
         - docs/design/follow-on/frames/version-karaoke-choice.svg
@@ -521,7 +546,7 @@ authority:
   c4Model:
     tool: Structurizr DSL
     workspaceDslRef: docs/architecture/follow-on.dsl
-    modelRevision: F2DEF017821B3F89A0CEC4A776CBA1A827EC6952D2D20E1525109435B3577DFC
+    modelRevision: 9B915551AA699247138AB046B5DEC9709AEBFDE14DF700699411520842161FB7
     toolVersion: structurizr/structurizr:2026.09.19-noble
     viewKeys:
       systemContext:
@@ -712,10 +737,12 @@ delivery:
           - TR-DESKTOPNAV-ARCH-001
           - TR-MUSICGRID-ARCH-001
           - TR-UNATTENDED-ARCH-001
+          - TR-SETTINGS-ARCH-001
         testing:
           - TEST-DESKTOPNAV-001
           - TEST-MUSICGRID-001
           - TEST-UNATTENDED-001
+          - TEST-SETTINGS-002
         useCases:
           - "20026"
           - "20027"
@@ -770,6 +797,8 @@ delivery:
             - planned:xunit-contract/MusicGridSharedBehaviors
           separateValidationRefs:
             - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L90-L101
+            - docs/plans/PLAN-BEETSMAN-001.migration.md#native-rating-and-reference-cutover
+            - artifact:follow-on.packages@validation-exit
         - requirementId: FR-MUSICGRID-001
           criterionId: ac-rating-batch
           testRequirementIds:
@@ -778,6 +807,8 @@ delivery:
             - planned:xunit-contract/TrackRatingBatch_MatchesContract
           separateValidationRefs:
             - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L90-L101
+            - docs/plans/PLAN-BEETSMAN-001.migration.md#native-rating-and-reference-cutover
+            - artifact:follow-on.packages@validation-exit
         - requirementId: FR-DESKTOPNAV-001
           criterionId: ac-discoverable-assignment
           testRequirementIds:
@@ -886,6 +917,70 @@ delivery:
             - artifact:follow-on.mock-harness-002@mocks-validated
             - artifact:follow-on.mock-harness-002@implementation-exit
             - docs/plans/PLAN-BEETSMAN-001.migration.md#mock-first-handoffs
+        - requirementId: TR-SETTINGS-ARCH-001
+          criterionId: ac-ui-whitespace-layout
+          testRequirementIds:
+            - TEST-SETTINGS-002
+          unitTestRefs:
+            - existing:xunit/WhitespaceMockTests.WhitespaceLayout_MatchesContract
+            - planned:xunit-contract/AdaptiveSettingsRetainsChangedCardValues
+          separateValidationRefs:
+            - docs/plans/PLAN-BEETSMAN-001.migration.md#adaptive-settings-verification
+            - existing:integration/WhitespaceLayoutTests.WhitespaceLayout_MatchesContract
+            - existing:integration/FluentSettingsLayoutScreenTests.FluentSettingsLayout_MatchesContractInStandaloneWorkspace
+            - existing:integration/NativeWhitespaceScreenTests.NativeStandaloneFluentSettingsInteractionsMatchContract
+            - existing:integration/NativeWhitespaceScreenTests.NativeConnectedFluentSettingsLayoutMatchesContract
+            - docs/design/follow-on/frames/shortcuts-list.svg
+            - docs/design/follow-on/frames/shortcuts-list-compact.svg
+            - artifact:follow-on.packages@validation-exit
+        - requirementId: TR-SETTINGS-ARCH-001
+          criterionId: ac-fluent-settings-components
+          testRequirementIds:
+            - TEST-SETTINGS-002
+          unitTestRefs:
+            - existing:xunit/FluentSettingsLayoutMockTests.FluentSettingsLayout_MatchesContract
+            - planned:xunit-contract/AdaptiveSettingsRetainsChangedCardValues
+          separateValidationRefs:
+            - docs/plans/PLAN-BEETSMAN-001.migration.md#adaptive-settings-verification
+            - existing:integration/WhitespaceLayoutTests.WhitespaceLayout_MatchesContract
+            - existing:integration/FluentSettingsLayoutScreenTests.FluentSettingsLayout_MatchesContractInStandaloneWorkspace
+            - existing:integration/NativeWhitespaceScreenTests.NativeStandaloneFluentSettingsInteractionsMatchContract
+            - existing:integration/NativeWhitespaceScreenTests.NativeConnectedFluentSettingsLayoutMatchesContract
+            - docs/design/follow-on/frames/shortcuts-list.svg
+            - docs/design/follow-on/frames/shortcuts-list-compact.svg
+            - artifact:follow-on.packages@validation-exit
+        - requirementId: TEST-SETTINGS-002
+          criterionId: ac-ui-whitespace-desktop
+          testRequirementIds:
+            - TEST-SETTINGS-002
+          unitTestRefs:
+            - existing:xunit/WhitespaceMockTests.WhitespaceLayout_MatchesContract
+            - planned:xunit-contract/AdaptiveSettingsRetainsChangedCardValues
+          separateValidationRefs:
+            - docs/plans/PLAN-BEETSMAN-001.migration.md#adaptive-settings-verification
+            - existing:integration/WhitespaceLayoutTests.WhitespaceLayout_MatchesContract
+            - existing:integration/FluentSettingsLayoutScreenTests.FluentSettingsLayout_MatchesContractInStandaloneWorkspace
+            - existing:integration/NativeWhitespaceScreenTests.NativeStandaloneFluentSettingsInteractionsMatchContract
+            - existing:integration/NativeWhitespaceScreenTests.NativeConnectedFluentSettingsLayoutMatchesContract
+            - docs/design/follow-on/frames/shortcuts-list.svg
+            - docs/design/follow-on/frames/shortcuts-list-compact.svg
+            - artifact:follow-on.packages@validation-exit
+        - requirementId: TEST-SETTINGS-002
+          criterionId: ac-fluent-settings-desktop
+          testRequirementIds:
+            - TEST-SETTINGS-002
+          unitTestRefs:
+            - existing:xunit/FluentSettingsLayoutMockTests.FluentSettingsLayout_MatchesContract
+            - planned:xunit-contract/AdaptiveSettingsRetainsChangedCardValues
+          separateValidationRefs:
+            - docs/plans/PLAN-BEETSMAN-001.migration.md#adaptive-settings-verification
+            - existing:integration/WhitespaceLayoutTests.WhitespaceLayout_MatchesContract
+            - existing:integration/FluentSettingsLayoutScreenTests.FluentSettingsLayout_MatchesContractInStandaloneWorkspace
+            - existing:integration/NativeWhitespaceScreenTests.NativeStandaloneFluentSettingsInteractionsMatchContract
+            - existing:integration/NativeWhitespaceScreenTests.NativeConnectedFluentSettingsLayoutMatchesContract
+            - docs/design/follow-on/frames/shortcuts-list.svg
+            - docs/design/follow-on/frames/shortcuts-list-compact.svg
+            - artifact:follow-on.packages@validation-exit
       gateIds:
         - slice-entry
         - mocks-validated
@@ -895,7 +990,7 @@ delivery:
         kind: todo
         todoId: SLICE-BEETSMAN-002
     - ownerRef: Codex
-      behaviorBoundary: Open and inspect existing native beets profiles without writes. Honor effective configuration and review legacy reference migration. Enroll complete writable local native metadata and all audio through registered-host or Direct Sync with mutual approval and renewed terms where needed. Materialize metadata ahead of verified audio, activate baseline with checkpoint, and support durable offline changes, idempotent replay, conflict review and revocation. Prove the approved Library API adapter on Windows and Linux before native apply or cutover. Retain offline browse and unavailable-media semantics from FR-LIBRARY-001 against the complete native replica. Host-only writes remain unavailable while disconnected; approved enrolled local writes apply locally and reconcile after reconnection. Bind the named native replica mapper projection at this implementation-exit. Bind the entire retained and planned inventory at integrated validation-exit.
+      behaviorBoundary: Open and inspect existing native beets profiles without writes. Honor effective configuration and review legacy reference migration. Enroll complete writable local native metadata and all audio through registered-host or Direct Sync with mutual approval and renewed terms where needed. Materialize metadata ahead of verified audio, activate baseline with checkpoint, and support durable offline changes, idempotent replay, conflict review and revocation. Prove the approved Library API adapter on Windows and Linux before native apply or cutover. Retain offline browse and unavailable-media semantics from FR-LIBRARY-001 against the complete native replica. Host-only writes remain unavailable while disconnected; approved enrolled local writes apply locally and reconcile after reconnection. Bind the named native replica mapper projection at this implementation-exit. Bind the entire retained and planned inventory at integrated validation-exit. Review each verified app-reference mapping before migration. Migrate accepted ratings for the mapped native item into the owning app repository and leave ambiguous, stale or conflicting references unresolved with the original state preserved. Preserve optional album context through playlist draft, storage, and desktop and host publication.
       requirementRefs:
         functional:
           - FR-NATIVELIBRARY-001
@@ -938,6 +1033,8 @@ delivery:
         - FollowOnDesktopReplicaEntities
         - FollowOnHostRecordEntities
         - FollowOnHostMediaEntities
+        - desktopRating
+        - hostRating
       uiTraceRefs:
         - docs/design/follow-on/traceability.md
       acceptanceTrace:
@@ -965,6 +1062,8 @@ delivery:
             - planned:xunit-contract/LegacyProfileRequiresNativeSelection
           separateValidationRefs:
             - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L102-L115
+            - docs/architecture/follow-on-design.md#catalog-access-and-state-ownership
+            - docs/plans/PLAN-BEETSMAN-001.migration.md#native-rating-and-reference-cutover
         - requirementId: FR-NATIVELIBRARY-001
           criterionId: ac-startup-experience
           testRequirementIds:
@@ -1249,8 +1348,10 @@ delivery:
           - FR-MEDIAWORKFLOW-001
         technical:
           - TR-MEDIAWORKFLOW-ARCH-001
+          - TR-SETTINGS-ARCH-001
         testing:
           - TEST-MEDIAWORKFLOW-001
+          - TEST-SETTINGS-002
         useCases:
           - "20031"
       architectureRefs:
@@ -1336,6 +1437,78 @@ delivery:
             - artifact:follow-on.mock-harness-005@mocks-validated
             - artifact:follow-on.mock-harness-005@implementation-exit
             - docs/plans/PLAN-BEETSMAN-001.migration.md#mock-first-handoffs
+        - requirementId: TR-SETTINGS-ARCH-001
+          criterionId: ac-ui-whitespace-layout
+          testRequirementIds:
+            - TEST-SETTINGS-002
+          unitTestRefs:
+            - existing:xunit/WhitespaceMockTests.WhitespaceLayout_MatchesContract
+            - planned:xunit-contract/AdaptiveSettingsRetainsChangedCardValues
+          separateValidationRefs:
+            - docs/plans/PLAN-BEETSMAN-001.migration.md#adaptive-settings-verification
+            - existing:integration/WhitespaceLayoutTests.WhitespaceLayout_MatchesContract
+            - existing:integration/FluentSettingsLayoutScreenTests.FluentSettingsLayout_MatchesContractInStandaloneWorkspace
+            - existing:integration/NativeWhitespaceScreenTests.NativeStandaloneFluentSettingsInteractionsMatchContract
+            - existing:integration/NativeWhitespaceScreenTests.NativeConnectedFluentSettingsLayoutMatchesContract
+            - docs/design/follow-on/frames/media-provider.svg
+            - docs/design/follow-on/frames/media-provider-compact.svg
+            - docs/design/follow-on/frames/media-provider-applied.svg
+            - docs/design/follow-on/frames/media-provider-applied-compact.svg
+            - artifact:follow-on.packages@validation-exit
+        - requirementId: TR-SETTINGS-ARCH-001
+          criterionId: ac-fluent-settings-components
+          testRequirementIds:
+            - TEST-SETTINGS-002
+          unitTestRefs:
+            - existing:xunit/FluentSettingsLayoutMockTests.FluentSettingsLayout_MatchesContract
+            - planned:xunit-contract/AdaptiveSettingsRetainsChangedCardValues
+          separateValidationRefs:
+            - docs/plans/PLAN-BEETSMAN-001.migration.md#adaptive-settings-verification
+            - existing:integration/WhitespaceLayoutTests.WhitespaceLayout_MatchesContract
+            - existing:integration/FluentSettingsLayoutScreenTests.FluentSettingsLayout_MatchesContractInStandaloneWorkspace
+            - existing:integration/NativeWhitespaceScreenTests.NativeStandaloneFluentSettingsInteractionsMatchContract
+            - existing:integration/NativeWhitespaceScreenTests.NativeConnectedFluentSettingsLayoutMatchesContract
+            - docs/design/follow-on/frames/media-provider.svg
+            - docs/design/follow-on/frames/media-provider-compact.svg
+            - docs/design/follow-on/frames/media-provider-applied.svg
+            - docs/design/follow-on/frames/media-provider-applied-compact.svg
+            - artifact:follow-on.packages@validation-exit
+        - requirementId: TEST-SETTINGS-002
+          criterionId: ac-ui-whitespace-desktop
+          testRequirementIds:
+            - TEST-SETTINGS-002
+          unitTestRefs:
+            - existing:xunit/WhitespaceMockTests.WhitespaceLayout_MatchesContract
+            - planned:xunit-contract/AdaptiveSettingsRetainsChangedCardValues
+          separateValidationRefs:
+            - docs/plans/PLAN-BEETSMAN-001.migration.md#adaptive-settings-verification
+            - existing:integration/WhitespaceLayoutTests.WhitespaceLayout_MatchesContract
+            - existing:integration/FluentSettingsLayoutScreenTests.FluentSettingsLayout_MatchesContractInStandaloneWorkspace
+            - existing:integration/NativeWhitespaceScreenTests.NativeStandaloneFluentSettingsInteractionsMatchContract
+            - existing:integration/NativeWhitespaceScreenTests.NativeConnectedFluentSettingsLayoutMatchesContract
+            - docs/design/follow-on/frames/media-provider.svg
+            - docs/design/follow-on/frames/media-provider-compact.svg
+            - docs/design/follow-on/frames/media-provider-applied.svg
+            - docs/design/follow-on/frames/media-provider-applied-compact.svg
+            - artifact:follow-on.packages@validation-exit
+        - requirementId: TEST-SETTINGS-002
+          criterionId: ac-fluent-settings-desktop
+          testRequirementIds:
+            - TEST-SETTINGS-002
+          unitTestRefs:
+            - existing:xunit/FluentSettingsLayoutMockTests.FluentSettingsLayout_MatchesContract
+            - planned:xunit-contract/AdaptiveSettingsRetainsChangedCardValues
+          separateValidationRefs:
+            - docs/plans/PLAN-BEETSMAN-001.migration.md#adaptive-settings-verification
+            - existing:integration/WhitespaceLayoutTests.WhitespaceLayout_MatchesContract
+            - existing:integration/FluentSettingsLayoutScreenTests.FluentSettingsLayout_MatchesContractInStandaloneWorkspace
+            - existing:integration/NativeWhitespaceScreenTests.NativeStandaloneFluentSettingsInteractionsMatchContract
+            - existing:integration/NativeWhitespaceScreenTests.NativeConnectedFluentSettingsLayoutMatchesContract
+            - docs/design/follow-on/frames/media-provider.svg
+            - docs/design/follow-on/frames/media-provider-compact.svg
+            - docs/design/follow-on/frames/media-provider-applied.svg
+            - docs/design/follow-on/frames/media-provider-applied-compact.svg
+            - artifact:follow-on.packages@validation-exit
       gateIds:
         - slice-entry
         - mocks-validated
@@ -1345,7 +1518,7 @@ delivery:
         kind: todo
         todoId: SLICE-BEETSMAN-005
     - ownerRef: Codex
-      behaviorBoundary: Use one Track Details dialog with exact recording identity, native and embedded tags and separate app state. Preserve failed drafts and stale-write protections. Apply opt-in loudness gain with headroom, per-track crossfade timing and one EQ profile per precedence, including versioned genre curves. Verify endpoint-specific processing bypass. Keep distinct native versions and resolve explicit choice, album context, global preference and verified Concert, Studio or Karaoke classifications with visible fallback. Compare all nine preset curves at all ten band centers against the pinned Observation 12 table. Own the playback profile, track options, album EQ options, and recording version mappers, including the track scalar dB offset and global target revision.
+      behaviorBoundary: Use one Track Details dialog with exact recording identity, native and embedded tags and separate app state. Preserve failed drafts and stale-write protections. Apply opt-in loudness gain with headroom, per-track crossfade timing and one EQ profile per precedence, including versioned genre curves. Verify endpoint-specific processing bypass. Keep distinct native versions and resolve explicit choice, album context, global preference and verified Concert, Studio or Karaoke classifications with visible fallback. Compare all nine preset curves at all ten band centers against the pinned Observation 12 table. Own the playback profile, track options, album EQ options, and recording version mappers, including the track scalar dB offset and global target revision. Persist target revisions and ordered normalized genre mappings in the local playback policy. Resolve eligible album context and explicit file choice using the same occurrence.
       requirementRefs:
         functional:
           - FR-PLAYBACKPROFILE-001
@@ -1353,9 +1526,11 @@ delivery:
         technical:
           - TR-PLAYBACKPROFILE-ARCH-001
           - TR-TRACKVERSION-ARCH-001
+          - TR-SETTINGS-ARCH-001
         testing:
           - TEST-PLAYBACKPROFILE-001
           - TEST-TRACKVERSION-001
+          - TEST-SETTINGS-002
         useCases:
           - "20032"
           - "20033"
@@ -1371,6 +1546,7 @@ delivery:
         - trackDetails
         - metadataLookup
         - SharedMetadataSelection
+        - desktopPlaybackPolicy
       uiTraceRefs:
         - docs/design/follow-on/traceability.md
       acceptanceTrace:
@@ -1440,6 +1616,10 @@ delivery:
             - planned:xunit-contract/VersionResolutionPreservesAlbumAndOccurrence
           separateValidationRefs:
             - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L136-L149
+            - docs/architecture/follow-on-design.md#playback-policy-and-the-shared-queue
+            - docs/plans/PLAN-BEETSMAN-001.migration.md#entity-and-audio-boundaries
+            - docs/design/follow-on/frames/version-album-context.svg
+            - docs/design/follow-on/frames/version-album-playing.svg
         - requirementId: FR-TRACKVERSION-001
           criterionId: ac-verified-modes
           testRequirementIds:
@@ -1498,6 +1678,94 @@ delivery:
             - artifact:follow-on.mock-harness-006@mocks-validated
             - artifact:follow-on.mock-harness-006@implementation-exit
             - docs/plans/PLAN-BEETSMAN-001.migration.md#mock-first-handoffs
+        - requirementId: TR-SETTINGS-ARCH-001
+          criterionId: ac-ui-whitespace-layout
+          testRequirementIds:
+            - TEST-SETTINGS-002
+          unitTestRefs:
+            - existing:xunit/WhitespaceMockTests.WhitespaceLayout_MatchesContract
+            - planned:xunit-contract/AdaptiveSettingsRetainsChangedCardValues
+          separateValidationRefs:
+            - docs/plans/PLAN-BEETSMAN-001.migration.md#adaptive-settings-verification
+            - existing:integration/WhitespaceLayoutTests.WhitespaceLayout_MatchesContract
+            - existing:integration/FluentSettingsLayoutScreenTests.FluentSettingsLayout_MatchesContractInStandaloneWorkspace
+            - existing:integration/NativeWhitespaceScreenTests.NativeStandaloneFluentSettingsInteractionsMatchContract
+            - existing:integration/NativeWhitespaceScreenTests.NativeConnectedFluentSettingsLayoutMatchesContract
+            - docs/design/follow-on/frames/track-device.svg
+            - docs/design/follow-on/frames/track-device-compact.svg
+            - docs/design/follow-on/frames/track-device-active.svg
+            - docs/design/follow-on/frames/track-device-active-compact.svg
+            - docs/design/follow-on/frames/track-genre.svg
+            - docs/design/follow-on/frames/track-genre-compact.svg
+            - docs/design/follow-on/frames/track-genre-reordered.svg
+            - docs/design/follow-on/frames/track-genre-reordered-compact.svg
+            - artifact:follow-on.packages@validation-exit
+        - requirementId: TR-SETTINGS-ARCH-001
+          criterionId: ac-fluent-settings-components
+          testRequirementIds:
+            - TEST-SETTINGS-002
+          unitTestRefs:
+            - existing:xunit/FluentSettingsLayoutMockTests.FluentSettingsLayout_MatchesContract
+            - planned:xunit-contract/AdaptiveSettingsRetainsChangedCardValues
+          separateValidationRefs:
+            - docs/plans/PLAN-BEETSMAN-001.migration.md#adaptive-settings-verification
+            - existing:integration/WhitespaceLayoutTests.WhitespaceLayout_MatchesContract
+            - existing:integration/FluentSettingsLayoutScreenTests.FluentSettingsLayout_MatchesContractInStandaloneWorkspace
+            - existing:integration/NativeWhitespaceScreenTests.NativeStandaloneFluentSettingsInteractionsMatchContract
+            - existing:integration/NativeWhitespaceScreenTests.NativeConnectedFluentSettingsLayoutMatchesContract
+            - docs/design/follow-on/frames/track-device.svg
+            - docs/design/follow-on/frames/track-device-compact.svg
+            - docs/design/follow-on/frames/track-device-active.svg
+            - docs/design/follow-on/frames/track-device-active-compact.svg
+            - docs/design/follow-on/frames/track-genre.svg
+            - docs/design/follow-on/frames/track-genre-compact.svg
+            - docs/design/follow-on/frames/track-genre-reordered.svg
+            - docs/design/follow-on/frames/track-genre-reordered-compact.svg
+            - artifact:follow-on.packages@validation-exit
+        - requirementId: TEST-SETTINGS-002
+          criterionId: ac-ui-whitespace-desktop
+          testRequirementIds:
+            - TEST-SETTINGS-002
+          unitTestRefs:
+            - existing:xunit/WhitespaceMockTests.WhitespaceLayout_MatchesContract
+            - planned:xunit-contract/AdaptiveSettingsRetainsChangedCardValues
+          separateValidationRefs:
+            - docs/plans/PLAN-BEETSMAN-001.migration.md#adaptive-settings-verification
+            - existing:integration/WhitespaceLayoutTests.WhitespaceLayout_MatchesContract
+            - existing:integration/FluentSettingsLayoutScreenTests.FluentSettingsLayout_MatchesContractInStandaloneWorkspace
+            - existing:integration/NativeWhitespaceScreenTests.NativeStandaloneFluentSettingsInteractionsMatchContract
+            - existing:integration/NativeWhitespaceScreenTests.NativeConnectedFluentSettingsLayoutMatchesContract
+            - docs/design/follow-on/frames/track-device.svg
+            - docs/design/follow-on/frames/track-device-compact.svg
+            - docs/design/follow-on/frames/track-device-active.svg
+            - docs/design/follow-on/frames/track-device-active-compact.svg
+            - docs/design/follow-on/frames/track-genre.svg
+            - docs/design/follow-on/frames/track-genre-compact.svg
+            - docs/design/follow-on/frames/track-genre-reordered.svg
+            - docs/design/follow-on/frames/track-genre-reordered-compact.svg
+            - artifact:follow-on.packages@validation-exit
+        - requirementId: TEST-SETTINGS-002
+          criterionId: ac-fluent-settings-desktop
+          testRequirementIds:
+            - TEST-SETTINGS-002
+          unitTestRefs:
+            - existing:xunit/FluentSettingsLayoutMockTests.FluentSettingsLayout_MatchesContract
+            - planned:xunit-contract/AdaptiveSettingsRetainsChangedCardValues
+          separateValidationRefs:
+            - docs/plans/PLAN-BEETSMAN-001.migration.md#adaptive-settings-verification
+            - existing:integration/WhitespaceLayoutTests.WhitespaceLayout_MatchesContract
+            - existing:integration/FluentSettingsLayoutScreenTests.FluentSettingsLayout_MatchesContractInStandaloneWorkspace
+            - existing:integration/NativeWhitespaceScreenTests.NativeStandaloneFluentSettingsInteractionsMatchContract
+            - existing:integration/NativeWhitespaceScreenTests.NativeConnectedFluentSettingsLayoutMatchesContract
+            - docs/design/follow-on/frames/track-device.svg
+            - docs/design/follow-on/frames/track-device-compact.svg
+            - docs/design/follow-on/frames/track-device-active.svg
+            - docs/design/follow-on/frames/track-device-active-compact.svg
+            - docs/design/follow-on/frames/track-genre.svg
+            - docs/design/follow-on/frames/track-genre-compact.svg
+            - docs/design/follow-on/frames/track-genre-reordered.svg
+            - docs/design/follow-on/frames/track-genre-reordered-compact.svg
+            - artifact:follow-on.packages@validation-exit
       gateIds:
         - slice-entry
         - mocks-validated
@@ -1507,7 +1775,7 @@ delivery:
         kind: todo
         todoId: SLICE-BEETSMAN-006
     - ownerRef: Codex
-      behaviorBoundary: Preserve Album, Playlist and Queue modes, source ordering and checked occurrence behavior. Play physical CDs in Album mode. Let Now Playing and the visualizer show or hide one live full-screen queue. Offer opt-in embedded YouTube matching per recording with exactly one audio source, guarded asynchronous playback and local fallback, while preserving playlists and media. Reuse the validated plugin activation and worker IPC. Keep host ownership of the embed and one active playback source, with exact occurrence recovery on disable or exit. Own the playback session and durable album and disc check mappers. Qualify the new video contribution using real workers on both native hosts at integrated validation-exit.
+      behaviorBoundary: Preserve Album, Playlist and Queue modes, source ordering and checked occurrence behavior. Play physical CDs in Album mode. Let Now Playing and the visualizer show or hide one live full-screen queue. Offer opt-in embedded YouTube matching per recording with exactly one audio source, guarded asynchronous playback and local fallback, while preserving playlists and media. Reuse the validated plugin activation and worker IPC. Keep host ownership of the embed and one active playback source, with exact occurrence recovery on disable or exit. Own the playback session and durable album and disc check mappers. Qualify the new video contribution using real workers on both native hosts at integrated validation-exit. Round-trip the explicit or absent native album occurrence context in the playback session.
       requirementRefs:
         functional:
           - FR-PLAYQUEUE-001
@@ -1540,6 +1808,7 @@ delivery:
         - pluginProcess
         - videoWorker
         - VideoExtensionRecovery
+        - desktopPlayback
       uiTraceRefs:
         - docs/design/follow-on/traceability.md
       acceptanceTrace:
@@ -1805,13 +2074,13 @@ artifactDependencies:
       artifactId: ART-BEETSMAN-C4-001
       sourceRef: docs/architecture/follow-on.dsl
       sourceKind: baseline
-      baselineRevisionOrDigest: F2DEF017821B3F89A0CEC4A776CBA1A827EC6952D2D20E1525109435B3577DFC
+      baselineRevisionOrDigest: 9B915551AA699247138AB046B5DEC9709AEBFDE14DF700699411520842161FB7
       supersedesVersionId: phase0.c4
     - artifactVersionId: follow-on.contracts
       artifactId: ART-BEETSMAN-CONTRACTS-001
       sourceRef: docs/architecture/follow-on-design.md
       sourceKind: baseline
-      baselineRevisionOrDigest: E613F8CEB33CF53A83680FCED1338B2A1F06E611664AD7A0E35EAE1DEE8D13DC
+      baselineRevisionOrDigest: FF58C477C3C32F839B8DB7250623657C98F51ED1AAFA39CB1BADDA8AF6673021
       supersedesVersionId:
     - artifactVersionId: follow-on.usecases
       artifactId: ART-BEETSMAN-USECASES-001
@@ -1829,7 +2098,7 @@ artifactDependencies:
       artifactId: ART-BEETSMAN-WIREFRAMES-001
       sourceRef: docs/design/follow-on/frames
       sourceKind: baseline
-      baselineRevisionOrDigest: 051234D1ECCED4EF544DE6A6E62A51F7C5871BF7A8A7A7ADE2C062E6FC2B310D
+      baselineRevisionOrDigest: D15CB94523562B06FDD98067C73CDD805A1B377AE425BBDFB23E36B476F91C6B
       supersedesVersionId: phase0.wireframes
     - artifactVersionId: phase0.storyboards
       artifactId: ART-BEETSMAN-STORYBOARD-001
@@ -1841,7 +2110,7 @@ artifactDependencies:
       artifactId: ART-BEETSMAN-STORYBOARD-001
       sourceRef: docs/design/follow-on/_manifest.md
       sourceKind: baseline
-      baselineRevisionOrDigest: 051234D1ECCED4EF544DE6A6E62A51F7C5871BF7A8A7A7ADE2C062E6FC2B310D
+      baselineRevisionOrDigest: D15CB94523562B06FDD98067C73CDD805A1B377AE425BBDFB23E36B476F91C6B
       supersedesVersionId: phase0.storyboards
     - artifactVersionId: follow-on.grid
       artifactId: ART-BEETSMAN-GRID-001
@@ -1907,7 +2176,7 @@ artifactDependencies:
       artifactId: ART-BEETSMAN-METADATA-CONTRACT-001
       sourceRef: docs/architecture/follow-on-design.md#media-jobs-metadata-and-distribution
       sourceKind: baseline
-      baselineRevisionOrDigest: E613F8CEB33CF53A83680FCED1338B2A1F06E611664AD7A0E35EAE1DEE8D13DC
+      baselineRevisionOrDigest: FF58C477C3C32F839B8DB7250623657C98F51ED1AAFA39CB1BADDA8AF6673021
       supersedesVersionId:
     - artifactVersionId: follow-on.metadata-provider
       artifactId: ART-BEETSMAN-METADATA-PROVIDER-001
@@ -2771,6 +3040,7 @@ gates:
         when: intent.uiImpact == changes-ui
     checkRefs:
       - docs/plans/PLAN-BEETSMAN-001.migration.md
+      - docs/plans/evidence/No-GitHub-Pipelines-Policy.json
     evidenceRef:
     pass:
       - Confirm the human problem, scope, ownership, risks, and viability/value.
@@ -2871,6 +3141,9 @@ gates:
       - existing:integration/PluginWorkerIntegrationTests.WorkspaceSupervisesWorkerExitRestartAndRecovery
       - existing:integration/PluginWorkerIntegrationTests.InvalidHandshakeRejectsContributionsAndCleansUp
       - existing:integration/PluginWorkerIntegrationTests.WorkerVisualizationUsesFreshAudioWhilePlaybackRemainsResponsive
+      - docs/plans/PLAN-BEETSMAN-001.migration.md#native-rating-and-reference-cutover
+      - docs/plans/PLAN-BEETSMAN-001.migration.md#adaptive-settings-verification
+      - docs/architecture/follow-on-design.md#playback-policy-and-the-shared-queue
     evidenceRef:
     pass:
       - All applicable slice gates have passed; run planned integration and human checks separately from unit coverage.
@@ -2879,6 +3152,10 @@ gates:
       - Retain the applicable Windows and Linux native playback qualification in TEST-PLAYER-002. Use the scope and evidence disposition in Inherited regression scope.
       - After the six slice outputs are combined, bind TEST-RECORDS-002 against the full desktop and host mapper inventories and each target C4 relationship. Capture a distinct receipt from Task 2 native mapper projection parity.
       - 'Extend TEST-PLUGINS-002 to the new video contribution on both native hosts: real worker IPC with valid and invalid descriptors, termination during an active embed, one current local audio resume, diagnostics, and recovery startup.'
+      - Verify approved legacy reference migration and accepted app rating readback joined to the native identity in the combined desktop and registered-host routes. Exercise reload, stale and conflicting mappings, standalone locality, batch revert and post-approval peer publication, and unchanged media.
+      - Retain inherited TEST-SETTINGS-002 for the affected shortcuts, provider, audio output and genre cards. Execute equivalent adaptive, whitespace, keyboard, theme and accepted-state checks on both native systems using the same package.
+      - Qualify optional occurrence album context through desktop and registered-host playlist publication and playback checkpoint restore, including missing legacy context and two eligible same-mode recording alternatives.
+      - Reopen ordered genre mappings and the accepted loudness target in the combined candidate. Verify priority changes, clears, disabled bypass, persisted target revision and recomputed per-track gain.
   - id: release-exit
     level: release
     kind: stage-exit

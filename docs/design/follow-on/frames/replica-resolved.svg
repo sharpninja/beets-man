@@ -55,17 +55,17 @@
 <rect x='270' y='244' width='878' height='118' rx='6' class='surface'/>
 <rect x='270' y='244' width='878' height='38' rx='6' class='selected'/>
 <text x='281' y='269' class='label'>Track</text>
-<text x='694' y='269' class='label'>Genre</text>
-<path d='M683,244 v38' class='line'/>
-<text x='966' y='269' class='label'>Sync result</text>
-<path d='M955,244 v38' class='line'/>
+<text x='571' y='269' class='label'>Genre</text>
+<path d='M560,244 v38' class='line'/>
+<text x='808' y='269' class='label'>Sync result</text>
+<path d='M797,244 v38' class='line'/>
 <text x='281' y='305' class='small'>Night Drive</text>
-<text x='694' y='305' class='small'>Alternative Rock</text>
-<text x='966' y='305' class='small'>Resolution applied on both desktops</text>
+<text x='571' y='305' class='small'>Alternative Rock</text>
+<text x='808' y='305' class='small'>Resolution applied on both desktops</text>
 <path d='M270,318 h878' class='line'/>
 <text x='281' y='342' class='small'>First Light</text>
-<text x='694' y='342' class='small'>Rock</text>
-<text x='966' y='342' class='small'>No changes</text>
+<text x='571' y='342' class='small'>Rock</text>
+<text x='808' y='342' class='small'>No changes</text>
 <path d='M270,355 h878' class='line'/>
 <rect x='269' y='634' width='879' height='38' rx='6' class='success'/>
 <text x='282' y='658' class='small'>Conflict resolved. No pending changes.</text>

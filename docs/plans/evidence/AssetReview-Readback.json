@@ -1,11 +1,11 @@
 {
   "endpoint": "http://127.0.0.1:38563/api/assets",
-  "aggregateSha256": "051234D1ECCED4EF544DE6A6E62A51F7C5871BF7A8A7A7ADE2C062E6FC2B310D",
-  "svgCount": 174,
+  "aggregateSha256": "D15CB94523562B06FDD98067C73CDD805A1B377AE425BBDFB23E36B476F91C6B",
+  "svgCount": 198,
   "sequenceCount": 10,
-  "entryAndNodeCount": 183.0,
-  "transitionCount": 292.0,
-  "verifiedCellTexts": 1258,
+  "entryAndNodeCount": 211.0,
+  "transitionCount": 334.0,
+  "verifiedCellTexts": 1401,
   "sequences": [
     {
       "id": "obs-music-grid",
@@ -240,6 +240,10 @@
             "path": "frames/shortcuts-list.svg"
           },
           {
+            "id": "shortcuts-list-compact",
+            "path": "frames/shortcuts-list-compact.svg"
+          },
+          {
             "id": "shortcuts-capture",
             "path": "frames/shortcuts-capture.svg"
           },
@@ -259,9 +263,21 @@
         "transitions": [
           {
             "fromFrameId": "shortcuts-list",
+            "toFrameId": "shortcuts-list-compact",
+            "kind": "branch",
+            "label": "Resize to the compact Settings layout"
+          },
+          {
+            "fromFrameId": "shortcuts-list",
             "toFrameId": "shortcuts-capture",
             "kind": "branch",
             "label": "Select Assign on the Open Library row"
+          },
+          {
+            "fromFrameId": "shortcuts-list-compact",
+            "toFrameId": "shortcuts-list",
+            "kind": "loop",
+            "label": "Resize back to wide Settings"
           },
           {
             "fromFrameId": "shortcuts-capture",
@@ -406,6 +422,10 @@
           {
             "id": "native-import",
             "path": "frames/native-import.svg"
+          },
+          {
+            "id": "native-import-single",
+            "path": "frames/native-import-single.svg"
           },
           {
             "id": "native-import-review",
@@ -599,7 +619,7 @@
             "fromFrameId": "native-migrate",
             "toFrameId": "native-migrate-review",
             "kind": "branch",
-            "label": "Review the two ambiguous matches"
+            "label": "Review verified and ambiguous references"
           },
           {
             "fromFrameId": "native-migrate",
@@ -611,7 +631,7 @@
             "fromFrameId": "native-migrate-review",
             "toFrameId": "native-migrate-result",
             "kind": "branch",
-            "label": "Keep the two unresolved references"
+            "label": "Apply the 4 verified mappings and retain both unresolved"
           },
           {
             "fromFrameId": "native-migrate-review",
@@ -641,7 +661,13 @@
             "fromFrameId": "native-browse",
             "toFrameId": "native-import",
             "kind": "branch",
-            "label": "Prepare an import"
+            "label": "Import two folders, track and archive"
+          },
+          {
+            "fromFrameId": "native-browse",
+            "toFrameId": "native-import-single",
+            "kind": "branch",
+            "label": "Select one album folder instead"
           },
           {
             "fromFrameId": "native-browse",
@@ -758,13 +784,13 @@
             "label": "Review the exact inputs and decisions"
           },
           {
-            "fromFrameId": "native-import",
+            "fromFrameId": "native-import-single",
             "toFrameId": "native-import-configured",
             "kind": "branch",
             "label": "Query the default configured provider"
           },
           {
-            "fromFrameId": "native-import",
+            "fromFrameId": "native-import-single",
             "toFrameId": "native-import-provider",
             "kind": "branch",
             "label": "Selected source cannot match the album"
@@ -789,9 +815,9 @@
           },
           {
             "fromFrameId": "native-import-configured",
-            "toFrameId": "native-import",
+            "toFrameId": "native-import-single",
             "kind": "loop",
-            "label": "Return to the guided import choices"
+            "label": "Return to the selected album folder"
           },
           {
             "fromFrameId": "native-import-configured-review",
@@ -837,9 +863,9 @@
           },
           {
             "fromFrameId": "native-import-embedded",
-            "toFrameId": "native-import",
+            "toFrameId": "native-import-single",
             "kind": "loop",
-            "label": "Return to the import workflow"
+            "label": "Return to the selected album folder"
           },
           {
             "fromFrameId": "native-import-result",
@@ -1160,12 +1186,24 @@
             "path": "frames/media-provider.svg"
           },
           {
+            "id": "media-provider-compact",
+            "path": "frames/media-provider-compact.svg"
+          },
+          {
             "id": "media-provider-selection",
             "path": "frames/media-provider-selection.svg"
           },
           {
             "id": "media-provider-applied",
             "path": "frames/media-provider-applied.svg"
+          },
+          {
+            "id": "media-provider-applied-compact",
+            "path": "frames/media-provider-applied-compact.svg"
+          },
+          {
+            "id": "media-provider-guided-select",
+            "path": "frames/native-import-single.svg"
           },
           {
             "id": "media-provider-guided",
@@ -1222,6 +1260,10 @@
           {
             "id": "media-error",
             "path": "frames/media-error.svg"
+          },
+          {
+            "id": "media-video-error",
+            "path": "frames/media-video-error.svg"
           }
         ],
         "transitions": [
@@ -1305,7 +1347,7 @@
           },
           {
             "fromFrameId": "media-video",
-            "toFrameId": "media-error",
+            "toFrameId": "media-video-error",
             "kind": "branch",
             "label": "Audio stream is unavailable"
           },
@@ -1335,6 +1377,12 @@
           },
           {
             "fromFrameId": "media-provider",
+            "toFrameId": "media-provider-compact",
+            "kind": "branch",
+            "label": "Resize to the compact Settings layout"
+          },
+          {
+            "fromFrameId": "media-provider",
             "toFrameId": "media-provider-selection",
             "kind": "branch",
             "label": "Choose configured provider"
@@ -1344,6 +1392,12 @@
             "toFrameId": "media-jobs",
             "kind": "loop",
             "label": "Return to media source selection"
+          },
+          {
+            "fromFrameId": "media-provider-compact",
+            "toFrameId": "media-provider",
+            "kind": "loop",
+            "label": "Resize back to wide Settings"
           },
           {
             "fromFrameId": "media-provider-selection",
@@ -1359,21 +1413,39 @@
           },
           {
             "fromFrameId": "media-provider-applied",
+            "toFrameId": "media-provider-applied-compact",
+            "kind": "branch",
+            "label": "Resize to the compact Settings layout"
+          },
+          {
+            "fromFrameId": "media-provider-applied",
             "toFrameId": "media-provider-unsupported",
             "kind": "branch",
             "label": "Identify the audio CD"
           },
           {
             "fromFrameId": "media-provider-applied",
-            "toFrameId": "media-provider-guided",
+            "toFrameId": "media-provider-guided-select",
             "kind": "branch",
-            "label": "Check a guided import match"
+            "label": "Open guided import and choose one folder"
           },
           {
             "fromFrameId": "media-provider-applied",
             "toFrameId": "media-provider-track",
             "kind": "branch",
             "label": "Look up the current track"
+          },
+          {
+            "fromFrameId": "media-provider-applied-compact",
+            "toFrameId": "media-provider-applied",
+            "kind": "loop",
+            "label": "Resize back to wide Settings"
+          },
+          {
+            "fromFrameId": "media-provider-guided-select",
+            "toFrameId": "media-provider-guided",
+            "kind": "next",
+            "label": null
           },
           {
             "fromFrameId": "media-provider-guided",
@@ -1454,7 +1526,7 @@
             "label": "Review the selected disc output"
           },
           {
-            "fromFrameId": "media-error",
+            "fromFrameId": "media-video-error",
             "toFrameId": "media-video",
             "kind": "loop",
             "label": "Review the selected video stream"
@@ -1574,8 +1646,24 @@
             "path": "frames/track-overrides.svg"
           },
           {
+            "id": "track-crossfade-cleared",
+            "path": "frames/track-crossfade-cleared.svg"
+          },
+          {
+            "id": "track-crossfade-reopened",
+            "path": "frames/track-crossfade-reopened.svg"
+          },
+          {
             "id": "track-eq",
             "path": "frames/track-eq.svg"
+          },
+          {
+            "id": "track-eq-cleared",
+            "path": "frames/track-eq-cleared.svg"
+          },
+          {
+            "id": "track-eq-reopened",
+            "path": "frames/track-eq-reopened.svg"
           },
           {
             "id": "track-video-preference",
@@ -1590,12 +1678,44 @@
             "path": "frames/track-genre.svg"
           },
           {
+            "id": "track-genre-compact",
+            "path": "frames/track-genre-compact.svg"
+          },
+          {
+            "id": "track-genre-reordered",
+            "path": "frames/track-genre-reordered.svg"
+          },
+          {
+            "id": "track-genre-reordered-compact",
+            "path": "frames/track-genre-reordered-compact.svg"
+          },
+          {
+            "id": "track-genre-reopened",
+            "path": "frames/track-genre-reopened.svg"
+          },
+          {
+            "id": "track-genre-cleared",
+            "path": "frames/track-genre-cleared.svg"
+          },
+          {
+            "id": "track-genre-clear-reopened",
+            "path": "frames/track-genre-clear-reopened.svg"
+          },
+          {
             "id": "track-device",
             "path": "frames/track-device.svg"
           },
           {
+            "id": "track-device-compact",
+            "path": "frames/track-device-compact.svg"
+          },
+          {
             "id": "track-device-active",
             "path": "frames/track-device-active.svg"
+          },
+          {
+            "id": "track-device-active-compact",
+            "path": "frames/track-device-active-compact.svg"
           },
           {
             "id": "track-saved",
@@ -1610,8 +1730,16 @@
             "path": "frames/track-tags-reopened.svg"
           },
           {
+            "id": "track-saved-options-reopened",
+            "path": "frames/track-saved-options-reopened.svg"
+          },
+          {
             "id": "track-playback-saved",
             "path": "frames/track-playback-saved.svg"
+          },
+          {
+            "id": "track-playback-options-reopened",
+            "path": "frames/track-saved-options-reopened.svg"
           },
           {
             "id": "track-partial",
@@ -1745,6 +1873,12 @@
           },
           {
             "fromFrameId": "track-overrides",
+            "toFrameId": "track-crossfade-cleared",
+            "kind": "branch",
+            "label": "Clear the crossfade and restore the default"
+          },
+          {
+            "fromFrameId": "track-overrides",
             "toFrameId": "track-device",
             "kind": "branch",
             "label": "Change audio output processing"
@@ -1754,6 +1888,18 @@
             "toFrameId": "track-video-preference",
             "kind": "branch",
             "label": "Inspect the enabled video preference"
+          },
+          {
+            "fromFrameId": "track-crossfade-cleared",
+            "toFrameId": "track-crossfade-reopened",
+            "kind": "next",
+            "label": null
+          },
+          {
+            "fromFrameId": "track-eq",
+            "toFrameId": "track-eq-cleared",
+            "kind": "branch",
+            "label": "Clear the track EQ override"
           },
           {
             "fromFrameId": "track-eq",
@@ -1766,6 +1912,12 @@
             "toFrameId": "track-overrides",
             "kind": "loop",
             "label": "Return to playback options"
+          },
+          {
+            "fromFrameId": "track-eq-cleared",
+            "toFrameId": "track-eq-reopened",
+            "kind": "next",
+            "label": null
           },
           {
             "fromFrameId": "track-video-preference",
@@ -1781,9 +1933,63 @@
           },
           {
             "fromFrameId": "track-genre",
+            "toFrameId": "track-genre-compact",
+            "kind": "branch",
+            "label": "Resize to the compact Settings layout"
+          },
+          {
+            "fromFrameId": "track-genre",
+            "toFrameId": "track-genre-reordered",
+            "kind": "branch",
+            "label": "Save Dance at highest priority"
+          },
+          {
+            "fromFrameId": "track-genre",
             "toFrameId": "track-eq",
             "kind": "loop",
             "label": "Return to active track profile"
+          },
+          {
+            "fromFrameId": "track-genre-compact",
+            "toFrameId": "track-genre",
+            "kind": "loop",
+            "label": "Resize back to wide Settings"
+          },
+          {
+            "fromFrameId": "track-genre-reordered",
+            "toFrameId": "track-genre-reordered-compact",
+            "kind": "branch",
+            "label": "Resize to the compact Settings layout"
+          },
+          {
+            "fromFrameId": "track-genre-reordered",
+            "toFrameId": "track-genre-reopened",
+            "kind": "branch",
+            "label": "Reopen the saved priority"
+          },
+          {
+            "fromFrameId": "track-genre-reordered",
+            "toFrameId": "track-genre-cleared",
+            "kind": "branch",
+            "label": "Clear the Dance mapping"
+          },
+          {
+            "fromFrameId": "track-genre-reordered-compact",
+            "toFrameId": "track-genre-reordered",
+            "kind": "loop",
+            "label": "Resize back to wide Settings"
+          },
+          {
+            "fromFrameId": "track-genre-cleared",
+            "toFrameId": "track-genre-clear-reopened",
+            "kind": "next",
+            "label": null
+          },
+          {
+            "fromFrameId": "track-device",
+            "toFrameId": "track-device-compact",
+            "kind": "branch",
+            "label": "Resize to the compact Settings layout"
           },
           {
             "fromFrameId": "track-device",
@@ -1798,10 +2004,28 @@
             "label": "Return to playback options"
           },
           {
+            "fromFrameId": "track-device-compact",
+            "toFrameId": "track-device",
+            "kind": "loop",
+            "label": "Resize back to wide Settings"
+          },
+          {
+            "fromFrameId": "track-device-active",
+            "toFrameId": "track-device-active-compact",
+            "kind": "branch",
+            "label": "Resize to the compact Settings layout"
+          },
+          {
             "fromFrameId": "track-device-active",
             "toFrameId": "track-overrides",
             "kind": "loop",
             "label": "Return to playback options"
+          },
+          {
+            "fromFrameId": "track-device-active-compact",
+            "toFrameId": "track-device-active",
+            "kind": "loop",
+            "label": "Resize back to wide Settings"
           },
           {
             "fromFrameId": "track-saved",
@@ -1812,6 +2036,24 @@
           {
             "fromFrameId": "track-tags-saved",
             "toFrameId": "track-tags-reopened",
+            "kind": "next",
+            "label": null
+          },
+          {
+            "fromFrameId": "track-tags-reopened",
+            "toFrameId": "track-saved-options-reopened",
+            "kind": "branch",
+            "label": "Reopen playback options"
+          },
+          {
+            "fromFrameId": "track-saved-options-reopened",
+            "toFrameId": "track-tags-reopened",
+            "kind": "loop",
+            "label": "Return to the saved tags"
+          },
+          {
+            "fromFrameId": "track-playback-saved",
+            "toFrameId": "track-playback-options-reopened",
             "kind": "next",
             "label": null
           },
@@ -1834,6 +2076,14 @@
           {
             "id": "version-links",
             "path": "frames/version-links.svg"
+          },
+          {
+            "id": "version-album-context",
+            "path": "frames/version-album-context.svg"
+          },
+          {
+            "id": "version-album-playing",
+            "path": "frames/version-album-playing.svg"
           },
           {
             "id": "version-link-review",
@@ -1892,6 +2142,10 @@
             "path": "frames/version-playing.svg"
           },
           {
+            "id": "version-concert-auto",
+            "path": "frames/version-concert-auto.svg"
+          },
+          {
             "id": "version-fallback",
             "path": "frames/version-fallback.svg"
           }
@@ -1899,21 +2153,9 @@
         "transitions": [
           {
             "fromFrameId": "version-links",
-            "toFrameId": "version-mode",
+            "toFrameId": "version-album-context",
             "kind": "branch",
-            "label": "Open Concert playback options"
-          },
-          {
-            "fromFrameId": "version-links",
-            "toFrameId": "version-studio-choice",
-            "kind": "branch",
-            "label": "Play the linked live track in Studio mode"
-          },
-          {
-            "fromFrameId": "version-links",
-            "toFrameId": "version-karaoke-choice",
-            "kind": "branch",
-            "label": "Select Karaoke mode for the original track"
+            "label": "Show playlist playback with album context"
           },
           {
             "fromFrameId": "version-links",
@@ -1926,6 +2168,12 @@
             "toFrameId": "version-preferred",
             "kind": "branch",
             "label": "Set the selected live recording as preferred"
+          },
+          {
+            "fromFrameId": "version-album-context",
+            "toFrameId": "version-album-playing",
+            "kind": "next",
+            "label": null
           },
           {
             "fromFrameId": "version-link-review",
@@ -1970,6 +2218,18 @@
             "label": "Play this version · Open Water"
           },
           {
+            "fromFrameId": "version-preference-playing",
+            "toFrameId": "version-studio-choice",
+            "kind": "branch",
+            "label": "Choose Studio for the current live playback"
+          },
+          {
+            "fromFrameId": "version-preference-playing",
+            "toFrameId": "version-karaoke-choice",
+            "kind": "branch",
+            "label": "Choose Karaoke for this occurrence"
+          },
+          {
             "fromFrameId": "version-preference-fallback",
             "toFrameId": "version-preference-resolution",
             "kind": "loop",
@@ -1985,7 +2245,7 @@
             "fromFrameId": "version-mode",
             "toFrameId": "version-playing",
             "kind": "branch",
-            "label": "Play in the current album context"
+            "label": "Play the available verified live recording"
           },
           {
             "fromFrameId": "version-mode",
@@ -2001,9 +2261,9 @@
           },
           {
             "fromFrameId": "version-studio",
-            "toFrameId": "version-studio-choice",
+            "toFrameId": "version-preference-playing",
             "kind": "loop",
-            "label": "Change mode"
+            "label": "Disable Studio and restore Automatic"
           },
           {
             "fromFrameId": "version-karaoke-choice",
@@ -2019,27 +2279,27 @@
           },
           {
             "fromFrameId": "version-karaoke-playing",
-            "toFrameId": "version-karaoke-choice",
+            "toFrameId": "version-preference-playing",
             "kind": "loop",
-            "label": "Change mode"
+            "label": "Disable Karaoke and restore Automatic"
           },
           {
             "fromFrameId": "version-karaoke",
-            "toFrameId": "version-karaoke-choice",
+            "toFrameId": "version-preference-playing",
             "kind": "loop",
-            "label": "Change mode"
+            "label": "Disable Karaoke and restore Automatic"
           },
           {
             "fromFrameId": "version-playing",
-            "toFrameId": "version-mode",
-            "kind": "loop",
-            "label": "Restore or change the playback mode"
+            "toFrameId": "version-concert-auto",
+            "kind": "branch",
+            "label": "Disable Concert and restore Automatic"
           },
           {
             "fromFrameId": "version-fallback",
-            "toFrameId": "version-mode",
-            "kind": "loop",
-            "label": "Review recording modes"
+            "toFrameId": "version-concert-auto",
+            "kind": "branch",
+            "label": "Disable Concert and restore Automatic"
           }
         ],
         "diagnostics": []
@@ -2062,6 +2322,10 @@
           {
             "id": "queue-playlist",
             "path": "frames/queue-playlist.svg"
+          },
+          {
+            "id": "queue-playlist-checked",
+            "path": "frames/queue-playlist-checked.svg"
           },
           {
             "id": "queue-playlist-full",
@@ -2128,6 +2392,22 @@
             "path": "frames/queue-disc-reopened.svg"
           },
           {
+            "id": "queue-disc-changed-full",
+            "path": "frames/queue-disc-full.svg"
+          },
+          {
+            "id": "queue-disc-changed-full-shown",
+            "path": "frames/queue-disc-changed-full-shown.svg"
+          },
+          {
+            "id": "queue-disc-changed-visualizer",
+            "path": "frames/queue-disc-visualizer.svg"
+          },
+          {
+            "id": "queue-disc-changed-visualizer-shown",
+            "path": "frames/queue-disc-changed-visualizer-shown.svg"
+          },
+          {
             "id": "queue-empty",
             "path": "frames/queue-empty.svg"
           },
@@ -2187,9 +2467,21 @@
           },
           {
             "fromFrameId": "queue-playlist",
+            "toFrameId": "queue-playlist-checked",
+            "kind": "branch",
+            "label": "Uncheck Night Drive at position 3"
+          },
+          {
+            "fromFrameId": "queue-playlist",
             "toFrameId": "queue-source",
             "kind": "loop",
             "label": "Switch source"
+          },
+          {
+            "fromFrameId": "queue-playlist-checked",
+            "toFrameId": "queue-playlist",
+            "kind": "loop",
+            "label": "Reload Evening mix with all occurrences checked"
           },
           {
             "fromFrameId": "queue-playlist-full",
@@ -2414,6 +2706,78 @@
             "label": null
           },
           {
+            "fromFrameId": "queue-disc-checked",
+            "toFrameId": "queue-disc-changed-full",
+            "kind": "branch",
+            "label": "Open full screen with First Light unchecked"
+          },
+          {
+            "fromFrameId": "queue-disc-reopened",
+            "toFrameId": "queue-disc-changed-full",
+            "kind": "branch",
+            "label": "Open full screen with restored disc choices"
+          },
+          {
+            "fromFrameId": "queue-disc-changed-full",
+            "toFrameId": "queue-disc-changed-full-shown",
+            "kind": "branch",
+            "label": "Show queue"
+          },
+          {
+            "fromFrameId": "queue-disc-changed-full",
+            "toFrameId": "queue-disc-changed-visualizer",
+            "kind": "branch",
+            "label": "Open visualizer"
+          },
+          {
+            "fromFrameId": "queue-disc-changed-full",
+            "toFrameId": "queue-disc-checked",
+            "kind": "loop",
+            "label": "Exit full screen"
+          },
+          {
+            "fromFrameId": "queue-disc-changed-full-shown",
+            "toFrameId": "queue-disc-changed-visualizer",
+            "kind": "branch",
+            "label": "Open full-screen visualizer"
+          },
+          {
+            "fromFrameId": "queue-disc-changed-full-shown",
+            "toFrameId": "queue-disc-changed-full",
+            "kind": "loop",
+            "label": "Hide queue"
+          },
+          {
+            "fromFrameId": "queue-disc-changed-full-shown",
+            "toFrameId": "queue-disc-checked",
+            "kind": "loop",
+            "label": "Exit full screen"
+          },
+          {
+            "fromFrameId": "queue-disc-changed-visualizer",
+            "toFrameId": "queue-disc-changed-visualizer-shown",
+            "kind": "branch",
+            "label": "Show queue in visualizer"
+          },
+          {
+            "fromFrameId": "queue-disc-changed-visualizer",
+            "toFrameId": "queue-disc-changed-full",
+            "kind": "loop",
+            "label": "Return to Now Playing"
+          },
+          {
+            "fromFrameId": "queue-disc-changed-visualizer-shown",
+            "toFrameId": "queue-disc-changed-visualizer",
+            "kind": "loop",
+            "label": "Hide queue"
+          },
+          {
+            "fromFrameId": "queue-disc-changed-visualizer-shown",
+            "toFrameId": "queue-disc-changed-full",
+            "kind": "loop",
+            "label": "Return to Now Playing"
+          },
+          {
             "fromFrameId": "queue-empty",
             "toFrameId": "queue-manual",
             "kind": "loop",
@@ -2615,7 +2979,7 @@
   "files": [
     {
       "path": "_manifest.md",
-      "sha256": "3CEEE12B6CCADCD327DDF6F8EF4B799F675778E2AE6C7B2BFC8C135572A995A3"
+      "sha256": "672AB83A7D3429A444645001F92C896576F21B2AD6B37C02E4A8280BC3EB92DA"
     },
     {
       "path": "frames/ffmpeg-bundle.svg",
@@ -2647,15 +3011,15 @@
     },
     {
       "path": "frames/grid-group-selected.svg",
-      "sha256": "2D63514EF228479C1A2F9557B0C5B418FA12F82036612ED2456510D2311FD20F"
+      "sha256": "39246BE4F837CDD04B9320F6C33AE9A06F7B04CDCB3F429087F5B5CBEA8C0BF8"
     },
     {
       "path": "frames/grid-grouped.svg",
-      "sha256": "83346116767C92B941465D1E9491EE26745B07BBA2DD8D468619D5C842A9BE14"
+      "sha256": "EAB0F4C1120DB44607053080FD93E82CB24C3C8818FFBD7F3935BD4243057505"
     },
     {
       "path": "frames/grid-last.svg",
-      "sha256": "B4CE5EB2B3F1D39D14FE255E14367DAE88606A643953627351CC5A93E42CF4B2"
+      "sha256": "E17884A6CBD40C218183AC4977921F4C8446AC9B1231CF19FBA8CBFD84EAB4BB"
     },
     {
       "path": "frames/grid-library.svg",
@@ -2711,7 +3075,7 @@
     },
     {
       "path": "frames/media-cd.svg",
-      "sha256": "5A43E06E8D5E463858B419F0EAEA843ED53219BC8A0E48AFAFE92FF9EB8663C0"
+      "sha256": "F37CCBF47FD7595AFF2C09C943940BCE1DE3B1ECF5852E83832F6535A08666A0"
     },
     {
       "path": "frames/media-converted.svg",
@@ -2719,11 +3083,11 @@
     },
     {
       "path": "frames/media-encoding.svg",
-      "sha256": "62C1CD5CC10A6C0E80D44FC8DA95AA00C02072B43FC443CE6165C0301EA9472D"
+      "sha256": "23F8AD758DBEF2C92B847E4B4D4824C65DFEBF4F90FA04908D01B9C64982DA75"
     },
     {
       "path": "frames/media-error.svg",
-      "sha256": "B5BF6A3957D066F1FA88913B19F54354B49D05DF258CA44D29CB6E00E598346C"
+      "sha256": "9FD5541A1E9DEA1033ACBF92A651BB330722DBD26E9587A93F49492DBD0F44DA"
     },
     {
       "path": "frames/media-extraction-ready.svg",
@@ -2758,12 +3122,20 @@
       "sha256": "BBE37689E8079A23106CA7FD8AA1F3E68211B6AA3C65028086427067C2503009"
     },
     {
+      "path": "frames/media-provider-applied-compact.svg",
+      "sha256": "9FF349ECFF84FFACEFC4E71310EC889B0E1DF2464A2E7EAB2646DF239FA2E737"
+    },
+    {
       "path": "frames/media-provider-applied.svg",
-      "sha256": "76F0FFDE5311B9CAA792DEF3A4E6C3934398311F09969F66733979386D61823C"
+      "sha256": "2A9BA4B26852BF6B477B81F0F434002E4416A2C2B722D63BEBA7D9047BBEB173"
+    },
+    {
+      "path": "frames/media-provider-compact.svg",
+      "sha256": "E12D5211F59B58692A9C6812F304DB262827A0FBA6891AD435EABA898F3C2760"
     },
     {
       "path": "frames/media-provider-selection.svg",
-      "sha256": "8790740BE3F94E1DFE68AA5555424509A672783F6E4EABB3EE602338AAEAD9AE"
+      "sha256": "3ACFE6E493F17292F9F4821A2EFB584528CB950BBDDE543EF456F6EF1194721C"
     },
     {
       "path": "frames/media-provider-unsupported.svg",
@@ -2771,11 +3143,15 @@
     },
     {
       "path": "frames/media-provider.svg",
-      "sha256": "0A1112747BDC79512943038DBE26D69860358968E2E7ABC985BDB6BCD49CB9FE"
+      "sha256": "FFF1461373F1E988CAC73FE033944F810A7A206DF507E0B1DF2AF5A49409BB1F"
     },
     {
       "path": "frames/media-saved.svg",
       "sha256": "B3BB1EE643FF1AE2C65F7A6C8E9E11AF106D8C3EE577A2EE08AABDBE93233799"
+    },
+    {
+      "path": "frames/media-video-error.svg",
+      "sha256": "0628982D2F6C26673D9FECD3291D83615F5E6D0BE4BB5144D9EBCAAA0ED34FD5"
     },
     {
       "path": "frames/media-video.svg",
@@ -2783,31 +3159,31 @@
     },
     {
       "path": "frames/native-after-delete.svg",
-      "sha256": "2B11A75D8B0AD84F7680944BC1A4EC8D2FB963C6B5289E62A695465D12E013F7"
+      "sha256": "FFA120AC3F5BEEFE0B9B3FF1403B6090A830AFD558943CD9752D25D4457BEB54"
     },
     {
       "path": "frames/native-after-import.svg",
-      "sha256": "AB0F18FFC470ACD1D8B2978BED52A4161A7F4DE3A929C97F4E468F107D8A89D8"
+      "sha256": "74559397EE20BD2948D0AD14703D0BE4D53F86054A806731CA6BDD0781352AFE"
     },
     {
       "path": "frames/native-browse.svg",
-      "sha256": "88A9E32AAC0244A0CB213C6378F0EF0BDA36EA9AFEE9EB098C6BEB36AAD7DA22"
+      "sha256": "5F6D593518B900B77387BF615DC061C072D3BB092C318C0CFA48D9427E667EC2"
     },
     {
       "path": "frames/native-bulk-paths-a.svg",
-      "sha256": "1225341031EF0C0AF5EF63C06A5A5150A358B21F0328E40A327FC900E4E6AAF5"
+      "sha256": "EB785B55848EBEE6146EC9AB288BAA19490D0485D6607EA09E61B2A606F90473"
     },
     {
       "path": "frames/native-bulk-paths-b.svg",
-      "sha256": "A2756EF2240DE20AA8EDB4CA005BD4D3A1D690D13B911B511EA767C30B843BCD"
+      "sha256": "B63BE853F02DD0377335A668ABE2CD760D08013FB82D0AEC6008503655DC0A2D"
     },
     {
       "path": "frames/native-bulk-paths-c.svg",
-      "sha256": "2D73EC1FBAE4C93552FB5F949C6300B7A46CC3584F62F92800D9BB35C2F98033"
+      "sha256": "B8B796A8AFF280C1D022666309FA0035F9144E2F82D2409A1D246DFEE29F824C"
     },
     {
       "path": "frames/native-bulk-review.svg",
-      "sha256": "B8645CE3768B804E1ECDA96AA30B19CFEABFD7160F0306BF8D77F684F7224176"
+      "sha256": "C81EB0345D3252CA7F244BD1681F7348AD96DC70D3A591115AEEBD22F86ADED7"
     },
     {
       "path": "frames/native-catalog-repair.svg",
@@ -2819,75 +3195,79 @@
     },
     {
       "path": "frames/native-delete-result.svg",
-      "sha256": "3F7070E26A96B0299ABF3E5C4CB46F5367B26C21FDB5BD71AB6D2EEE03C15481"
+      "sha256": "BBEF313658EE6366B7B07B19D8BD5CA4449984633A1CA7A7138D7E72E3B59301"
     },
     {
       "path": "frames/native-delete-review.svg",
-      "sha256": "6A1BF33C93970BA2AD7016B2CE0ED6E7E2D7766ECB219F2543737F93355EBE01"
+      "sha256": "F2BBBABC0E7BBF4B15BEC6E503DF626B62850F286B5A7932FFE6E54394BEC013"
     },
     {
       "path": "frames/native-import-configured-result.svg",
-      "sha256": "9DC2DAABE170035C417F735652DCF52353B02B9CDDCD1CC0F467DBB3CD27A0E4"
+      "sha256": "5418BE37F955A831CD0B23EDDB1E88BB229B9DE5700B403A6F2DF0F553BD3CD8"
     },
     {
       "path": "frames/native-import-configured-review.svg",
-      "sha256": "7765E41636A296750C792D720AD2D44828178C10546BDFCD0056E9F45D203BB6"
+      "sha256": "34095B758CD9BD99CC9522E87DEC67E0697AFC399918AF7270194B7C58D1C325"
     },
     {
       "path": "frames/native-import-configured.svg",
-      "sha256": "1DE552DDE9BEE4BD9F7C64AEC7D97F93D8072D7851E072B9E9BFCC2BE8BBF9D8"
+      "sha256": "ECB465572DBDC7CABF46BE89396197D529B7881B341AA88E7495249BCCCB8AF4"
     },
     {
       "path": "frames/native-import-embedded-result.svg",
-      "sha256": "7C0DFED63B65500E7EA14B1A8124EEDE9D4B89E99C21631796698A0178B05E24"
+      "sha256": "39AEE2E17C534745D7A18A5A4C031C465983A111F3FE9D0E906A8870303409E5"
     },
     {
       "path": "frames/native-import-embedded.svg",
-      "sha256": "6E1D61E8C84AE85F7A98E4751FC742C48F36C73259717E353EA72CD187BC89AF"
+      "sha256": "351558D69BB41A45DFAB1900110A5FC54956D9E9704E4B0B22FA81F6BBE9C662"
     },
     {
       "path": "frames/native-import-matched-result.svg",
-      "sha256": "831C516CD0AB7E34996659846B4DD2BDAFB4FD353E9500264A7841544B699183"
+      "sha256": "DDCE46AD544875E1CD3C307331345CB224046A2492747A31A5DD154A8B6BCA74"
     },
     {
       "path": "frames/native-import-provider-match.svg",
-      "sha256": "CC933918D89148A56E538CFD3A5EBAA666A69FEAF50A1758D01D43319663C944"
+      "sha256": "88F266C8A419D173629F78484C2FCBD5010F724AABDBD145A55B526540A11A27"
     },
     {
       "path": "frames/native-import-provider.svg",
-      "sha256": "D04BE93DC2F9A43BF64862B635D13E3BFB6508A21F7B786FAFC42912E3823034"
+      "sha256": "55C3A3B18B76579479A8B52D6214CE2BFB183EE3E647592BBEF8E8E20E7B8E7F"
     },
     {
       "path": "frames/native-import-result.svg",
-      "sha256": "F2E1F39743BE685EB94A059E9798866E2D0BFB338A86C2A8FB45B13CF2F7A8EA"
+      "sha256": "DD7168E57E8FFD5228CEC815ED232E49191BE9F5E5870DEFC58FD3D900DCB772"
     },
     {
       "path": "frames/native-import-review.svg",
-      "sha256": "E209D8E066957D12D8D2CE8BB89B4F65A92D02EC7A5190191CBA6912E3877A40"
+      "sha256": "209BF2B827D6D5DAD5ABE30F5080FC2913E256198349880536EB73E11926E8FF"
+    },
+    {
+      "path": "frames/native-import-single.svg",
+      "sha256": "4D51BDBF050BCCCE89EF3E222F7519D978A89B61B1E6730B535953E477C9A7A2"
     },
     {
       "path": "frames/native-import.svg",
-      "sha256": "1B7A5E0A00D067584B667E7E3CCD77A342918B718EEF7E3E346F5873CBF0A0A6"
+      "sha256": "2A9F8DC50F6C82F75CF3051E196BBA5E244AC2F3615B6A80D6567B155D48070B"
     },
     {
       "path": "frames/native-inspect.svg",
-      "sha256": "29F476E0EE1DE6EF58E485844D33AE752E1C0CA56C51B9DE8642030220387B20"
+      "sha256": "DB6DC05C1A9E7D14F7B198006656523418453B97F845D75EDDA12F7818CE1586"
     },
     {
       "path": "frames/native-migrate-result.svg",
-      "sha256": "2E5B5A3630D454F357896737C115803BC7C58B82506D72D26042E1269A805EED"
+      "sha256": "98605E2FEA1F7579A9BB89051C18B0C7BE3E2DA81C47D33D227CBCB3D9A79155"
     },
     {
       "path": "frames/native-migrate-review.svg",
-      "sha256": "28962E45806FFEBB7D369172226AFACD1D4FA5132A75DC7A64D75A78E987C0F3"
+      "sha256": "14ECB9A226330ED12AC79842120F48D037190CC369C383BD6AFF4417E1AF5D85"
     },
     {
       "path": "frames/native-migrate.svg",
-      "sha256": "94F1158399024CA18F96DE9DE8C69808E58EF1D586790053150AC793A4182DBC"
+      "sha256": "60072E06F262206EBAEAD3CD3AA47E6A064D6C56F50931B03B710A1EDEC847DC"
     },
     {
       "path": "frames/native-organize.svg",
-      "sha256": "123B49A9E05BC0642327B58D74811B00008D67A1EE3BE43589D83247FCD63086"
+      "sha256": "15D302307090398F517E2F316F14C110E85F54B8C5DD1DAF3476E18A6406EA23"
     },
     {
       "path": "frames/native-profile-dark-hover.svg",
@@ -2915,15 +3295,15 @@
     },
     {
       "path": "frames/native-query.svg",
-      "sha256": "27E6D46CB2B95D118937A8C77AA130E605989326115241D874AF5E683867D95F"
+      "sha256": "1C2DE02A6395FC3AD068E9D0336156E7296EB8E30EAEF7BFBBAE683CEC9824B9"
     },
     {
       "path": "frames/native-repair.svg",
-      "sha256": "7BADBC6301FF48A259F1DC00E569AC846676684E1D7FACFEC156144FC8CDC67B"
+      "sha256": "2267DD0303A4A86A901B926497EFC4C2B45290117D6DCAAE2CE95891238BCC53"
     },
     {
       "path": "frames/native-settings.svg",
-      "sha256": "48CC709D2224E1891D7F68D4742E28AB4B73A088D121E1FE64691AA65493CC65"
+      "sha256": "FED1B1E8E71EC3F4B11101D56979F95FE3118770B484245D6B30C8EAE37704C5"
     },
     {
       "path": "frames/native-splash.svg",
@@ -2931,15 +3311,23 @@
     },
     {
       "path": "frames/native-stale.svg",
-      "sha256": "AD8C2484D4503BD20E9D0ED14C9042E70A88CA80206EE711C2BFE45C7BC63565"
+      "sha256": "782E973BF62A71DBF5C7376048F97CF0F5AEE768D6CE920993F71A2B3E35CED7"
     },
     {
       "path": "frames/queue-album.svg",
       "sha256": "3FC466CEE285B1628E576438D111D0412A9525351F331C58B28CCFB1F27920FD"
     },
     {
+      "path": "frames/queue-disc-changed-full-shown.svg",
+      "sha256": "9B23813CBA0BE93E796C690FC11E46D75F74783A282CDE1615ECA1B8DCDB6619"
+    },
+    {
+      "path": "frames/queue-disc-changed-visualizer-shown.svg",
+      "sha256": "BD04A20C2694A0670AA48CE6BCDA7A5BAC033320BE7A6AD714866E877880038A"
+    },
+    {
       "path": "frames/queue-disc-checked.svg",
-      "sha256": "48470F329D05703E6AEE9C4DAB879DBAD201C87F31D515B635A02FCEC298152E"
+      "sha256": "47AE6FCA4B16E9D9E7EA9A159E7F5FB186D8B351789BA2DB21DC855A35448E1E"
     },
     {
       "path": "frames/queue-disc-full-shown.svg",
@@ -2951,7 +3339,7 @@
     },
     {
       "path": "frames/queue-disc-reopened.svg",
-      "sha256": "431BB25B0B7C84BF29018B8FCC7621895BA40EB34668766B4458CB5914CE7FA3"
+      "sha256": "BA09798D9C65DFBAB6FBB9CBF785F3BDF2921A4BDB4CAC4CD9CED9AB8C2838C9"
     },
     {
       "path": "frames/queue-disc-visualizer-shown.svg",
@@ -2996,6 +3384,10 @@
     {
       "path": "frames/queue-manual.svg",
       "sha256": "959BB06F72F784B6C0CF6D13A846D8A702E9B62A0357C8543D457986B7072C0A"
+    },
+    {
+      "path": "frames/queue-playlist-checked.svg",
+      "sha256": "521F3BDB5E32168B7BAF69432FBC92C25D754B7A5E6D8B163FEAA1A9DE3D0494"
     },
     {
       "path": "frames/queue-playlist-full-shown.svg",
@@ -3087,11 +3479,11 @@
     },
     {
       "path": "frames/replica-resolved-peer.svg",
-      "sha256": "A61426F1BC03E8C05D5C0479E485A473B9CE061770BB4421BE0FC5EF5343FC91"
+      "sha256": "BCF8881AF7329C4C87571D44DE9B6F1FFBEA9BFA4DCDDF52FD4835DA1B264686"
     },
     {
       "path": "frames/replica-resolved.svg",
-      "sha256": "CEA66DB82EB8173B27B9A4A71CA3A73560ED820C394DB27055535538730098C0"
+      "sha256": "4FF587700A033BD32C8640ECF95F062649AFE928FE0B31F278D7BFC897903A57"
     },
     {
       "path": "frames/replica-retry.svg",
@@ -3118,8 +3510,12 @@
       "sha256": "F3703D39870140C9B5E75F60FFBD6F02F6EDB274D9B59AFBE069E28E89606CF6"
     },
     {
+      "path": "frames/shortcuts-list-compact.svg",
+      "sha256": "EF5079E3FC939786FE741E4AC5D5A81DEE3DC8B39AB5A39AD58841CC7B8A9A49"
+    },
+    {
       "path": "frames/shortcuts-list.svg",
-      "sha256": "90F512D9EF528E014F0509F15E0EBACDB4D876E08B6D7A073855CF202EDA0AC6"
+      "sha256": "D942F941EBA207858B87BE567075F22202B647BD1BAD43D8E79978ACF8B6B47B"
     },
     {
       "path": "frames/shortcuts-nav.svg",
@@ -3127,27 +3523,75 @@
     },
     {
       "path": "frames/shortcuts-saved.svg",
-      "sha256": "6B261CB5B6D310F70672DCF6AB00107627B6FB368EA3F8605C7547A5D9CE8ADC"
+      "sha256": "CFE09BE244BFE8D5386561BFDAD46B931740A4B41654C311631E7DBA4080B6FE"
+    },
+    {
+      "path": "frames/track-crossfade-cleared.svg",
+      "sha256": "623CE03FBB66E0508D7C4577588772DFFEAE188B5EBD103DFCB78ADAB46AFDC1"
+    },
+    {
+      "path": "frames/track-crossfade-reopened.svg",
+      "sha256": "2D0D34779777C8B6BAF913880D2E0984F91D4DD21735C256724876457D7E9F38"
+    },
+    {
+      "path": "frames/track-device-active-compact.svg",
+      "sha256": "FB2FB744CF76F4FA8DECD155478EAD255BAF27F2414DA24A17B5AB6F5429AC7F"
     },
     {
       "path": "frames/track-device-active.svg",
-      "sha256": "46F26A6255F9FA89395FD5206BBE4640E043B8B0422778ECAB47980394216320"
+      "sha256": "F967DEAEBC090024354F13D65CB7A4D9ADF3CD4660572BE21AF41210446FCE64"
+    },
+    {
+      "path": "frames/track-device-compact.svg",
+      "sha256": "7B37AB1580E6902FA33AD694452FCE76A89CDC067BE52795A85E8079E6ECDE95"
     },
     {
       "path": "frames/track-device.svg",
-      "sha256": "B584A5FB1E8E5DAB1E592090C66DC93B3E1D1C8DECF5017DF38B3807B234B8D3"
+      "sha256": "68217F70406DA0C497B24380904FD220685902762CA98B49FE85CB6CA520789E"
+    },
+    {
+      "path": "frames/track-eq-cleared.svg",
+      "sha256": "09ED3AEE64620B619C61F010D1A066363D35B229410F34B0EC3727D5EEE39CA3"
+    },
+    {
+      "path": "frames/track-eq-reopened.svg",
+      "sha256": "6F409313C78E472ADA0BC1525DC8F84FC062FDEAD74F76D093F901D24B7BC0C6"
     },
     {
       "path": "frames/track-eq.svg",
-      "sha256": "E875EC9373FE40431462B26AA20B34D4DDA77087FB99B84F20E6D854705A826D"
+      "sha256": "7D87C38C309B3FC17F61BF7B8AA798553C16E04DC97DBD44347472FB297952B8"
+    },
+    {
+      "path": "frames/track-genre-clear-reopened.svg",
+      "sha256": "22802986BE58209DE1581BBC4C54D8EE896BB55A1FEC150A88C2FC84295D328B"
+    },
+    {
+      "path": "frames/track-genre-cleared.svg",
+      "sha256": "370018D792C67A1BD95BE506FF3ADD48895598C5DA4E069A8FCDB91E98B58798"
+    },
+    {
+      "path": "frames/track-genre-compact.svg",
+      "sha256": "5698D129D99BB44AB2E6EF9DC1563E2202B2C248CCE6A1931765E4ECBDB36F38"
+    },
+    {
+      "path": "frames/track-genre-reopened.svg",
+      "sha256": "BDEE3C230A5D863176940975634DCB9A60D8EF160A2F0F690A1F599C40D17A13"
+    },
+    {
+      "path": "frames/track-genre-reordered-compact.svg",
+      "sha256": "55EE8CEF76B4858A4698C44017AAED929F0E5EC51D2D0A25D798D585AF477AFF"
+    },
+    {
+      "path": "frames/track-genre-reordered.svg",
+      "sha256": "2BC2EE74D1AB4B2A816A1BCB4E68F1BD80E8386A09F9DF3F73DE4C94129BA53D"
     },
     {
       "path": "frames/track-genre.svg",
-      "sha256": "2DD334A7EA2CD7473025097F0F6331C8ABBCA18AAA0C07D880B6C2A5AFC5956A"
+      "sha256": "3DAF2C3E5E9F5C7CAD496EC8638E2E0DD3E5014EF6AEFD564C672951B72C4654"
     },
     {
       "path": "frames/track-overrides.svg",
-      "sha256": "3C3AAFE22ECC7F518D2BA9692D9555C5D75659FA6672794C9316CD17006360AD"
+      "sha256": "801EDCD6E6F714536C9E8C81ECC5B29891C716AF1C59EE6BB9298B174F723D4D"
     },
     {
       "path": "frames/track-partial-reviewed.svg",
@@ -3159,7 +3603,7 @@
     },
     {
       "path": "frames/track-playback-saved.svg",
-      "sha256": "C0505BACAB1789C104E142383383CDF23C057BE3CC826F5089C604EA30F50365"
+      "sha256": "D9DA06B5D51EE4FDD99D55B6755EB7EB2705CE4A901329BDCA622CC1581BEB80"
     },
     {
       "path": "frames/track-provider-configured-draft.svg",
@@ -3186,12 +3630,16 @@
       "sha256": "62AD0CE898ED7DE5AC1A761FFBD3A64F2CA2454E21868EA50B5BE28308A715B0"
     },
     {
+      "path": "frames/track-saved-options-reopened.svg",
+      "sha256": "98F0CC84F04F2AFF4EF093E8DF456BF1435C4EBC8082F6CB3A2A527AE2A93F6C"
+    },
+    {
       "path": "frames/track-saved.svg",
-      "sha256": "9C1F79AEDF40CEF78BFD36635A74E97A6642A152674BF4F1EAAC03B41B751236"
+      "sha256": "68949CE448A6ED2503050E292F463FF63A10957B07EAF63161E700ACAEA3C06F"
     },
     {
       "path": "frames/track-tags-reopened.svg",
-      "sha256": "C898BF8B2C128FBADD244743658EE893A16ED2EB4CA38470310B6FF71364C05E"
+      "sha256": "BD2A09CD87FDAE7BCA447BCAEE9C49C03FDCA2AA11692265C848060C7359902E"
     },
     {
       "path": "frames/track-tags-saved.svg",
@@ -3210,24 +3658,36 @@
       "sha256": "E5FC65E98557814BBB53D6792938D5C8AE80D8863C90FECA91FD5DC81F577408"
     },
     {
+      "path": "frames/version-album-context.svg",
+      "sha256": "AA30E40E5831CD6CB733D794813251EBDF9AE1D8E38A96675038D301584D34B4"
+    },
+    {
+      "path": "frames/version-album-playing.svg",
+      "sha256": "CA55683FCA5DD59BBF4CB4DC907E8FD754CF10A2E770FF8FCFCF3859E3544C5C"
+    },
+    {
+      "path": "frames/version-concert-auto.svg",
+      "sha256": "524FB70E7A07A7D8EC57ECBB311CE06F33E08BFD1620929B0F72A6E48397701B"
+    },
+    {
       "path": "frames/version-explicit.svg",
-      "sha256": "C12FE388E0A34BD574CE3E3B10F80DE11F5E4E74C83803946746EA8558BC2788"
+      "sha256": "6B86C03AFA0F24AEB8CC76C78864E86E2F9C4DCDD3411F06AA8D8BAA9B136AA3"
     },
     {
       "path": "frames/version-fallback.svg",
-      "sha256": "C03D86A4C0E32F18352E52F947E60463C880ED7B3DE4663781D62E75BD7ECA05"
+      "sha256": "7E226B9DEFCFFD3384CD2D711DF374EFA9055EF882F798935C449425A64EA2E9"
     },
     {
       "path": "frames/version-karaoke-choice.svg",
-      "sha256": "527D9B2E667AED077BEA3F8CFF4EF4B211025097F33605E02C986ACE2900604D"
+      "sha256": "0F6404F2C200590CF16524ABE1944D65592E45096401B1A332DA7FA48728DEC9"
     },
     {
       "path": "frames/version-karaoke-playing.svg",
-      "sha256": "6B9D52018E3387F3D8EE1F905B0998394B563C230BB3517584721C3D93D52CCD"
+      "sha256": "A388E10FE4BDF677DC8F9FD2F5CBB344525253BF7580737C8DAC93E18EFD3329"
     },
     {
       "path": "frames/version-karaoke.svg",
-      "sha256": "CD6BD5EF11BF3602B9C58552ED07F0880E539D6646ABCB18CE0D48354357D28B"
+      "sha256": "37F286ED4BD769C900AF1BF4C66733DE630D53AE5C09A049D0ACF99CB179C688"
     },
     {
       "path": "frames/version-link-review.svg",
@@ -3235,27 +3695,27 @@
     },
     {
       "path": "frames/version-linked.svg",
-      "sha256": "DE42F603D9A006E86E69CFD83217805531DF75340E1849C6ABC08AD8BC2C7F34"
+      "sha256": "CC44A98A9196673821329BC5AFCF20A07B8A4E90A11E7FA565D631ACE99FFA24"
     },
     {
       "path": "frames/version-links.svg",
-      "sha256": "08643E79C893775BA9EDAC29478D710AC75A858FD9767000C00920BCF336E8CB"
+      "sha256": "443D9C9361FEEF14A39592C7B187A635AD0A45624BC1BACF213204B0FA550182"
     },
     {
       "path": "frames/version-mode.svg",
-      "sha256": "DF026BEDC2EC81E87D4902F42204D0438BDE950B3A301CC54BFB4EE08B16D9AA"
+      "sha256": "5455AC36B7ADECC96D9AC605E4D4D268359397ECA42D19D00310B9C15101AB16"
     },
     {
       "path": "frames/version-playing.svg",
-      "sha256": "B140550C17ED37E146F20F08F966FE53D84778E1D54D2D0F6F97299FB632E0AE"
+      "sha256": "63F0B280C4F2C758464E745289945EEA51DA84DAA64C1D1F129C0AC37BD82072"
     },
     {
       "path": "frames/version-preference-fallback.svg",
-      "sha256": "5EAE9EBF0CBC3F0CED1846FD870357DD60031EB257D06CEF1FCE5EB221EF8C34"
+      "sha256": "2FF539EAF0889E963E5E95C709B3C7A8083BA16EA867476277410C20317596FF"
     },
     {
       "path": "frames/version-preference-playing.svg",
-      "sha256": "F727C0094B8AA88B61719C3CE7B1C4427FE3D34C7AACEBE1D5B4EB423911D433"
+      "sha256": "40418AFC3A5642446E4DF6F01FFD70B3F4250E9BCEB146113D1133908CBE6AE5"
     },
     {
       "path": "frames/version-preference-resolution.svg",
@@ -3267,11 +3727,11 @@
     },
     {
       "path": "frames/version-studio-choice.svg",
-      "sha256": "99229932F9F2A09E3DB0B1737EAC60B30694700C1F9B754AE7ED3537F57E9BB0"
+      "sha256": "3500C148ED1BD347A900942D05D399F2C832F4497320A68A70D476C6EDE4C0A2"
     },
     {
       "path": "frames/version-studio.svg",
-      "sha256": "42626832F7535731DFEF63EF86030824899A7F55F2086996E429F598C3EE3486"
+      "sha256": "A58F43008B2235824C80C2D4196CFBEF8B1BFBD8E9FF6A45FFE727BF3BD14B49"
     },
     {
       "path": "frames/video-choose.svg",
@@ -3287,7 +3747,7 @@
     },
     {
       "path": "frames/video-opt-in.svg",
-      "sha256": "B1DD83CE0B3FCAD53D84E5C736356BBC2CAED61D59EDBE8354E47682600B0E69"
+      "sha256": "FEECF53C7C2D17AF7A68E7412F114B17BA806F871901C00182577E1C76321D41"
     },
     {
       "path": "frames/video-playing.svg",
@@ -3315,7 +3775,7 @@
     },
     {
       "path": "traceability.md",
-      "sha256": "C8673D5674E0A85EDEA1C271ACCFEF07F27E788B0047F0E211BC5B9FA5CE6ECE"
+      "sha256": "F1B5FDFA47F534EB94A94B21D1C28734E70AF85D498E6F77B90F465965F1858C"
     }
   ]
 }

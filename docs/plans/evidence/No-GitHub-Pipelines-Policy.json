@@ -1,0 +1,11 @@
+{
+  "workspace": "/home/sharpninja/github/beets-man",
+  "authority": "QBrain Global memory",
+  "id": "MEMORY-PROCEDURE-105",
+  "version": 1,
+  "agent": "Codex",
+  "method": "workflow.memory.get",
+  "requestId": "req-20261204T132242Z-714d",
+  "text": "Operator instruction, 2026-11-24: \"Do NOT create GitHub pipelines.\" Do not create GitHub Actions workflows or other GitHub pipelines unless the operator revokes this instruction.",
+  "updatedAtUtc": "2026-11-25T01:51:04.2075882Z"
+}

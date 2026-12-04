@@ -83,7 +83,7 @@
 <text x='281' y='453' class='small'>Karaoke</text>
 <text x='597' y='453' class='small'>Practice Tracks</text>
 <text x='825' y='453' class='small'>FLAC</text>
-<text x='1010' y='453' class='small'>No</text>
+<text x='1010' y='453' class='small'>Yes</text>
 <path d='M270,466 h878' class='line'/>
 <rect x='269' y='634' width='879' height='38' rx='6' class='selected'/>
 <text x='282' y='658' class='small'>Confirmed Concert recording: Night Drive Encore.flac.</text>

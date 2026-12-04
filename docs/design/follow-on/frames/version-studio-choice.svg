@@ -51,12 +51,18 @@
 <text x='272' y='231' class='label'>Recording mode</text>
 <rect x='493' y='207' width='654' height='35' rx='6' class='field'/>
 <text x='504' y='230' class='small'>Studio</text>
-<text x='272' y='279' class='label'>Queued recording</text>
+<text x='272' y='279' class='label'>Currently playing</text>
 <rect x='493' y='255' width='654' height='35' rx='6' class='field'/>
 <text x='504' y='278' class='small'>Night Drive · At Cobalt Hall · Live FLAC</text>
-<text x='272' y='327' class='label'>Linked studio recording</text>
+<text x='272' y='327' class='label'>Original occurrence</text>
 <rect x='493' y='303' width='654' height='35' rx='6' class='field'/>
-<text x='504' y='326' class='small'>Night Drive · Open Water · FLAC</text>
+<text x='504' y='326' class='small'>Night Drive · Open Water · Studio FLAC</text>
+<text x='272' y='375' class='label'>Retained preference</text>
+<rect x='493' y='351' width='654' height='35' rx='6' class='field'/>
+<text x='504' y='374' class='small'>At Cobalt Hall · Live FLAC</text>
+<text x='272' y='423' class='label'>Linked studio recording</text>
+<rect x='493' y='399' width='654' height='35' rx='6' class='field'/>
+<text x='504' y='422' class='small'>Night Drive · Open Water · FLAC</text>
 <rect x='272' y='553' width='116' height='34' rx='6' class='accent'/>
 <text x='287' y='575' class='white label'>Play Studio</text>
 </svg>

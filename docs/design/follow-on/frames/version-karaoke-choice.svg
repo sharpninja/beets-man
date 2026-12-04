@@ -57,6 +57,9 @@
 <text x='272' y='327' class='label'>Linked karaoke recording</text>
 <rect x='493' y='303' width='654' height='35' rx='6' class='field'/>
 <text x='504' y='326' class='small'>Night Drive · Practice Tracks · FLAC</text>
+<text x='272' y='375' class='label'>Retained preference</text>
+<rect x='493' y='351' width='654' height='35' rx='6' class='field'/>
+<text x='504' y='374' class='small'>At Cobalt Hall · Live FLAC</text>
 <rect x='272' y='553' width='123' height='34' rx='6' class='accent'/>
 <text x='287' y='575' class='white label'>Play Karaoke</text>
 </svg>

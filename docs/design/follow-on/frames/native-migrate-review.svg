@@ -1,5 +1,5 @@
 <svg xmlns='http://www.w3.org/2000/svg' width='1200' height='760' viewBox='0 0 1200 760' role='img' aria-labelledby='title' data-frame-id='native-migrate-review'>
-<title id='title'>Review uncertain track references</title>
+<title id='title'>Review every track reference</title>
 <defs xmlns="http://www.w3.org/2000/svg"><linearGradient id="page" x2="0" y2="1"><stop stop-color="#f1f3fc" /><stop offset="1" stop-color="#e9eef6" /></linearGradient><style>
       text { font-family: "Segoe UI", sans-serif; fill: #20212a; font-size: 15px; }
       .title { font-size: 33px; font-weight: 600; }
@@ -38,35 +38,51 @@
 <text x='365' y='91' class='label'>Queue</text>
 <text x='447' y='91' class='label'>Playlist</text>
 <text x='543' y='91' class='label'>Sync</text>
-<text x='33' y='726' class='label'>First Light</text>
+<text x='33' y='726' class='label'>Night Drive</text>
 <text x='33' y='746' class='small muted'>Aster and the Coast</text>
-<rect x='392' y='721' width='68' height='4' rx='2' class='accent'/>
-<circle cx='460' cy='723' r='6' class='accent'/>
-<text x='383' y='747' class='small muted'>0:42</text>
-<text x='769' y='747' class='small muted'>4:10</text>
+<rect x='392' y='721' width='104' height='4' rx='2' class='accent'/>
+<circle cx='496' cy='723' r='6' class='accent'/>
+<text x='383' y='747' class='small muted'>0:58</text>
+<text x='769' y='747' class='small muted'>3:46</text>
 <path d='M353 713v20l16-10z' fill='#314965'/>
 <path d='M245 106h922' class='line'/>
-<text x='268' y='151' class='title'>Review uncertain track references</text>
+<text x='268' y='151' class='title'>Review every track reference</text>
 <text x='269' y='177' class='small muted'>Selected catalog: ~/.local/share/beets/library.db</text>
-<rect x='270' y='195' width='252' height='34' rx='6' class='accent'/>
-<text x='285' y='217' class='white label'>Keep both unresolved and open</text>
-<rect x='534' y='195' width='176' height='34' rx='6' class='field'/>
-<text x='549' y='217' class='label'>Return to migration</text>
-<rect x='270' y='244' width='878' height='118' rx='6' class='surface'/>
+<rect x='270' y='195' width='214' height='34' rx='6' class='accent'/>
+<text x='285' y='217' class='white label'>Apply 4 verified matches</text>
+<rect x='496' y='195' width='92' height='34' rx='6' class='field'/>
+<text x='511' y='217' class='label'>Back</text>
+<rect x='270' y='244' width='878' height='266' rx='6' class='surface'/>
 <rect x='270' y='244' width='878' height='38' rx='6' class='selected'/>
 <text x='281' y='269' class='label'>App reference</text>
-<text x='597' y='269' class='label'>Candidate native matches</text>
-<path d='M586,244 v38' class='line'/>
+<text x='580' y='269' class='label'>Native recording</text>
+<path d='M569,244 v38' class='line'/>
 <text x='948' y='269' class='label'>Decision</text>
 <path d='M937,244 v38' class='line'/>
-<text x='281' y='305' class='small'>Evening mix · Night Drive</text>
-<text x='597' y='305' class='small'>Open Water FLAC or remastered FLAC</text>
-<text x='948' y='305' class='small'>Leave unresolved</text>
+<text x='281' y='305' class='small'>Evening mix · #2 Grey Streets</text>
+<text x='580' y='305' class='small'>Winter Signals / Grey Streets.flac</text>
+<text x='948' y='305' class='small'>Migrate</text>
 <path d='M270,318 h878' class='line'/>
-<text x='281' y='342' class='small'>Saved rating · First Light</text>
-<text x='597' y='342' class='small'>Open Water studio or live recording</text>
-<text x='948' y='342' class='small'>Leave unresolved</text>
+<text x='281' y='342' class='small'>Current queue · #4 Cold Pier</text>
+<text x='580' y='342' class='small'>Open Water / Cold Pier.flac</text>
+<text x='948' y='342' class='small'>Migrate</text>
 <path d='M270,355 h878' class='line'/>
+<text x='281' y='379' class='small'>Saved rating · Orbit · 5 stars</text>
+<text x='580' y='379' class='small'>Winter Signals / Orbit.flac</text>
+<text x='948' y='379' class='small'>Migrate</text>
+<path d='M270,392 h878' class='line'/>
+<text x='281' y='416' class='small'>Played 24 Nov · Northbound</text>
+<text x='580' y='416' class='small'>Singles / Northbound.flac</text>
+<text x='948' y='416' class='small'>Migrate</text>
+<path d='M270,429 h878' class='line'/>
+<text x='281' y='453' class='small'>Evening mix · #3 Night Drive</text>
+<text x='580' y='453' class='small'>Open Water FLAC or remastered FLAC</text>
+<text x='948' y='453' class='small'>Leave unresolved</text>
+<path d='M270,466 h878' class='line'/>
+<text x='281' y='490' class='small'>Saved rating · First Light</text>
+<text x='580' y='490' class='small'>Open Water studio or live recording</text>
+<text x='948' y='490' class='small'>Leave unresolved</text>
+<path d='M270,503 h878' class='line'/>
 <rect x='269' y='634' width='879' height='38' rx='6' class='selected'/>
-<text x='282' y='658' class='small'>42 uniquely matched references can migrate. Both uncertain references remain in the previous profile.</text>
+<text x='282' y='658' class='small'>Both uncertain references remain available in the previous profile.</text>
 </svg>

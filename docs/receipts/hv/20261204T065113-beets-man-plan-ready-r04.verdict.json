@@ -1,0 +1,265 @@
+{
+  "candidate_commit": "b16a6cd31ec71b4fd7312b825cb79fb423171e6a",
+  "review_model": "gpt-6.2-astra",
+  "review_effort": "xhigh",
+  "profile_loaded": false,
+  "OverallVerdict": "DISAGREE",
+  "accuracy": 95,
+  "completeness": 92,
+  "counts": {
+    "passing_evidence_groups": 11,
+    "round_3_rechecks_pass": 12,
+    "round_3_rechecks_fail": 0,
+    "round_3_rechecks_unknown": 0,
+    "substantive_fail_findings": 12,
+    "substantive_unknowns": 1,
+    "stages_agree": 0,
+    "stages_disagree": 3,
+    "tasks_agree": 1,
+    "tasks_disagree": 6
+  },
+  "stages": {
+    "c4-model-exit": {
+      "verdict": "DISAGREE",
+      "accuracy": 96,
+      "completeness": 94,
+      "findings": [
+        "R4-01",
+        "R4-02",
+        "R4-03"
+      ]
+    },
+    "ui-artifacts-exit": {
+      "verdict": "DISAGREE",
+      "accuracy": 95,
+      "completeness": 92,
+      "findings": [
+        "R4-02",
+        "R4-04",
+        "R4-05",
+        "R4-06",
+        "R4-07",
+        "R4-08",
+        "R4-09",
+        "R4-10",
+        "R4-11",
+        "R4-12"
+      ]
+    },
+    "plan-ready": {
+      "verdict": "DISAGREE",
+      "accuracy": 95,
+      "completeness": 92,
+      "findings": [
+        "R4-01",
+        "R4-02",
+        "R4-03",
+        "R4-04",
+        "R4-05",
+        "R4-06",
+        "R4-07",
+        "R4-08",
+        "R4-09",
+        "R4-10",
+        "R4-11",
+        "R4-12",
+        "U4-01"
+      ]
+    }
+  },
+  "tasks": {
+    "SLICE-BEETSMAN-001": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "scope": "Frozen Phase 0 verification charter only",
+      "findings": []
+    },
+    "SLICE-BEETSMAN-002": {
+      "verdict": "DISAGREE",
+      "accuracy": 96,
+      "completeness": 94,
+      "findings": [
+        "R4-01",
+        "R4-04",
+        "R4-05"
+      ]
+    },
+    "SLICE-BEETSMAN-003": {
+      "verdict": "DISAGREE",
+      "accuracy": 96,
+      "completeness": 94,
+      "findings": [
+        "R4-01",
+        "R4-06"
+      ]
+    },
+    "SLICE-BEETSMAN-004": {
+      "verdict": "DISAGREE",
+      "accuracy": 97,
+      "completeness": 95,
+      "findings": [
+        "R4-07",
+        "R4-08"
+      ]
+    },
+    "SLICE-BEETSMAN-005": {
+      "verdict": "DISAGREE",
+      "accuracy": 96,
+      "completeness": 94,
+      "findings": [
+        "R4-04",
+        "R4-08",
+        "R4-09"
+      ]
+    },
+    "SLICE-BEETSMAN-006": {
+      "verdict": "DISAGREE",
+      "accuracy": 95,
+      "completeness": 92,
+      "findings": [
+        "R4-02",
+        "R4-03",
+        "R4-04",
+        "R4-10",
+        "R4-11"
+      ]
+    },
+    "SLICE-BEETSMAN-007": {
+      "verdict": "DISAGREE",
+      "accuracy": 96,
+      "completeness": 94,
+      "findings": [
+        "R4-02",
+        "R4-12"
+      ]
+    }
+  },
+  "findings": [
+    {
+      "id": "R4-01",
+      "status": "FAIL",
+      "source": "docs/architecture/track-ratings.md:13; docs/architecture/follow-on-design.md:33; follow-on-litedb-entities.dsl:9",
+      "claim": "Accepted nullable rating and revision lack an authoritative cutover mapping.",
+      "remediation": "Bind the successor owner, migration, restart readback, clear and replay for standalone and registered use."
+    },
+    {
+      "id": "R4-02",
+      "status": "FAIL",
+      "source": "observations.md:156; follow-on-litedb-entities.dsl:1,5,16; follow-on-design.md:70",
+      "claim": "Optional per-occurrence album context is not recoverably specified, and the UI example confounds it with mode eligibility.",
+      "remediation": "Carry optional context through save and restore and demonstrate precedence between two same-mode eligible files."
+    },
+    {
+      "id": "R4-03",
+      "status": "FAIL",
+      "source": "observations.md:71,87; follow-on-litedb-entities.dsl:6,60-62",
+      "claim": "Ordered genre mappings and the revisioned global loudness target lack specified durable bindings.",
+      "remediation": "Bind the settings and verify priority, clear, disable and target revision after reopen."
+    },
+    {
+      "id": "R4-04",
+      "status": "FAIL",
+      "source": "docs/plans/evidence/observations.json; docs/stage-0/README.md:99; six slice trace sets",
+      "claim": "Four applicable inherited Settings TR and TEST criteria lack follow-on bindings for changed controls.",
+      "remediation": "Bind the existing criteria and suites and show the affected narrow and wide card layouts."
+    },
+    {
+      "id": "R4-05",
+      "status": "FAIL",
+      "source": "ReviewStates.psd1:6,9-12; grid-last.svg; grid-group-selected.svg",
+      "claim": "Scrolling loses the visible sort cue and group selection changes displayed membership.",
+      "remediation": "Preserve sort and membership cues with consistent virtual-row continuation."
+    },
+    {
+      "id": "R4-06",
+      "status": "FAIL",
+      "source": "docs/stage-0/README.md:107; ReviewStates.psd1:47-49",
+      "claim": "Forty-two proposed migration matches are committed without an inspectable review.",
+      "remediation": "Expose and confirm the exact accepted mapping set before opening the migrated profile."
+    },
+    {
+      "id": "R4-07",
+      "status": "FAIL",
+      "source": "docs/design/follow-on/_manifest.md:138-162; ReviewStates.psd1:62-73",
+      "claim": "Alternate provider branches reduce a four-input import to one album without disposing of the other three inputs.",
+      "remediation": "Preserve the batch through review or provide an explicit single-album entry."
+    },
+    {
+      "id": "R4-08",
+      "status": "FAIL",
+      "source": "media-provider-applied.svg; native-import-configured.svg; _manifest.md:255-264",
+      "claim": "Opening guided import switches visible playback from Night Drive to First Light.",
+      "remediation": "Keep the originating transport throughout the provider-to-import branch."
+    },
+    {
+      "id": "R4-09",
+      "status": "FAIL",
+      "source": "ReviewStates.psd1:111,126,132; _manifest.md:284-286",
+      "claim": "Shared recovery loses the selected media job and specific stream or encoder failure.",
+      "remediation": "Report the specific capability failure and return to the originating reviewed job."
+    },
+    {
+      "id": "R4-10",
+      "status": "FAIL",
+      "source": "observations.md:77-90,135-139; ReviewStates.psd1:156-160",
+      "claim": "Clear, assignment and genre-priority actions lack corresponding accepted results and reopen states.",
+      "remediation": "Show the changed value, inherited default and persisted result on the exact scope."
+    },
+    {
+      "id": "R4-11",
+      "status": "FAIL",
+      "source": "ReviewStates.psd1:174-185; version-links.svg; version-linked.svg; _manifest.md:398",
+      "claim": "Initial live selection is invisible, linking changes unrelated availability, and mode disablement has no automatic-result path.",
+      "remediation": "Show selection, retain availability and restore Automatic for the same occurrence."
+    },
+    {
+      "id": "R4-12",
+      "status": "FAIL",
+      "source": "observations.md:158-169; docs/design/follow-on/_manifest.md:402 onward",
+      "claim": "Changed disc checks cannot traverse both full-screen surfaces and playlist reload lacks a changed starting state.",
+      "remediation": "Carry a nondefault disc check through both overlays and demonstrate playlist reload resetting a changed occurrence."
+    },
+    {
+      "id": "U4-01",
+      "status": "UNKNOWN",
+      "source": "PLAN-BEETSMAN-001.yaml:182; workflow.memory.get req-20261204T131530Z-7de4",
+      "claim": "The authoritative contents of cited Global MEMORY-PROCEDURE-105 could not be verified.",
+      "remediation": "Supply a trusted record and revision or correct the stale reference."
+    }
+  ],
+  "approval": {
+    "ui_scope": "inherited through in-scope Round 4 corrections",
+    "ui_sha256": "051234D1ECCED4EF544DE6A6E62A51F7C5871BF7A8A7A7ADE2C062E6FC2B310D",
+    "ui_request": "req-20261204T120534Z-plan-hv-r03-ui-approval",
+    "implementation_authorized": false,
+    "formal_approval_record": null,
+    "phase_zero_exit_granted": false
+  },
+  "infrastructure": {
+    "host": "PAYTON-LEGION2",
+    "runtime_verified_from": "native rollout turn_context",
+    "thread_id": "01a2411c-06fd-7171-8e80-87beab985588",
+    "turn_id": "01a2411c-0aa0-7680-8e0f-782c8fde825c",
+    "agent_plugin": "mcpserver-codex-plugin 1.122.0",
+    "local_profile_files_read": 1,
+    "global_memory_full_texts_read": 12,
+    "global_memory_total": 12,
+    "workspace_memory_count": null,
+    "workspace_memory_status": "unavailable",
+    "exact_candidate_marker": false,
+    "router_status": "available",
+    "has_session": true,
+    "has_current_turn": false,
+    "trusted_beets_man_route": false,
+    "workspace_error": "Cannot find path '/home/sharpninja/github/beets-man' because it does not exist.",
+    "dedicated_reviewer_turn_written": false,
+    "dedicated_reviewer_turn_verified": false,
+    "logging_handoff": "Requestor's trusted Linux workspace",
+    "final_worktree_clean": true,
+    "product_execution_performed": false
+  },
+  "reviewerThreadId": "01a2411c-06fd-7171-8e80-87beab985588",
+  "responseSha256": "5FE79894FAD1BC2520369CD3D390C38E5364D61CBB8550830CDC0740FE0CAAF0",
+  "verdictSha256": "FC4DF1B43C580577844C2AE74D80C5C2354B3A16F68F4DAD78DE00456275DBBF"
+}

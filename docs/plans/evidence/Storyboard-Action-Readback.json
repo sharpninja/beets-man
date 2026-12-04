@@ -8,11 +8,20 @@
   "versions": "Confirmed linking and preferred-file outcomes are visible. Concert fallback retains Evening mix occurrence two.",
   "playback": "Playlist and manual order and check states survive both full-screen surfaces. Saved, unsaved and stale-video results are distinct.",
   "rating": "Title ascending matches the four visible rows. Back preserves both committed five-star occurrences. Revert preserves four stars.",
-  "migration": "The selected catalog carries through migration, review, active Library and Settings. Two named ambiguous references remain in the previous profile.",
+  "migration": "The selected catalog carries through migration, review, active Library and Settings. Four individually reviewed mappings and two named ambiguous references reconcile with the outcome.",
   "importContinuity": "All four selected inputs have distinct reviewed decisions and matching results. The album is visible and the catalog count increases by eleven.",
   "provider": "The configured default is accepted, used for guided import and Track Details, and offers an explicit one-time CD fallback before any request.",
   "tagContinuity": "The committed catalog and embedded genres reopen as Alternative Rock. A partial failure preserves accepted Rock, the pending draft and the separately saved app options.",
   "preference": "The accepted live preference plays without album context, is retained after unavailability, and survives a one-occurrence explicit Studio file choice. The selected Studio, Concert and Karaoke paths remain distinct.",
   "disc": "The physical CD retains its Album source and checks across both full-screen show/hide loops. Reload restores a changed check for the same disc.",
-  "videoClear": "Clearing a saved video keeps local Night Drive playing and reads back None for the same recording in Track Details."
+  "videoClear": "Clearing a saved video keeps local Night Drive playing and reads back None for the same recording in Track Details.",
+  "appOptionContinuity": "Both the combined save and options-only save reopen the exact recording with saved gain, timing and track assignment.",
+  "gridSelection": "The active sort reaches the last rows. Selecting all 28 artist tracks preserves the realized rows, order, virtual-group continuation, and scroll position.",
+  "importScope": "The four-input batch and the explicitly selected single album have distinct entries and matching outcomes.",
+  "importTransport": "Night Drive and its exact elapsed time, duration and artist are unchanged from the accepted provider setting through the selected-folder import result.",
+  "mediaRecovery": "The failed CD encoder and video stream preserve their selected inputs and return to the originating job separately.",
+  "overrideClear": "Exact-track crossfade and EQ clears read back their inherited values. The genre reorder and clear read back effective profile selection without changing the active override.",
+  "albumContext": "The selected live recording appears before Set preferred. Linking preserves existing file availability. With two eligible Studio files, the saved album context selects Open Water. Turning Concert, Studio or Karaoke off restores Automatic for the same occurrence.",
+  "queueCheckChanges": "The changed physical-disc checks pass through the same Now Playing and Spectrum workspaces. Reloading Evening mix restores all three checks and preserves distinct repeats.",
+  "settingsLayouts": "Compact and wide Settings show the same changed shortcut, provider, output-processing and genre values and actions, including row-level Assign."
 }

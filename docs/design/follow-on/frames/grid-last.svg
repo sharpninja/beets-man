@@ -57,7 +57,7 @@
 <text x='524' y='217' class='label'>Filter</text>
 <rect x='270' y='244' width='878' height='155' rx='6' class='surface'/>
 <rect x='270' y='244' width='878' height='38' rx='6' class='selected'/>
-<text x='281' y='269' class='label'>Title</text>
+<text x='281' y='269' class='label'>Title ↑</text>
 <text x='553' y='269' class='label'>Contributing artist</text>
 <path d='M542,244 v38' class='line'/>
 <text x='746' y='269' class='label'>Album</text>

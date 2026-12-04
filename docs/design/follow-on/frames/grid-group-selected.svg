@@ -55,7 +55,7 @@
 <text x='428' y='217' class='label'>Add selected</text>
 <rect x='548' y='195' width='146' height='34' rx='6' class='field'/>
 <text x='563' y='217' class='label'>Clear selection</text>
-<rect x='270' y='244' width='878' height='229' rx='6' class='surface'/>
+<rect x='270' y='244' width='878' height='303' rx='6' class='surface'/>
 <rect x='270' y='244' width='878' height='38' rx='6' class='selected'/>
 <text x='281' y='269' class='label'>Title</text>
 <text x='553' y='269' class='label'>Contributing artist</text>
@@ -90,8 +90,16 @@
 <text x='1045' y='416' class='small'>★★★★★</text>
 <path d='M270,429 h878' class='line'/>
 <rect x='271' y='430' width='876' height='37' rx='0' class='selected'/>
-<text x='282' y='453' class='label key'>▾  Juniper Line   42 tracks</text>
-<rect x='1139' y='286' width='5' height='182' rx='6' class='selected'/>
+<text x='282' y='453' class='label key'>▾  25 more tracks in this artist group</text>
+<rect x='271' y='467' width='876' height='37' rx='0' class='selected'/>
+<text x='282' y='490' class='label key'>▾  Juniper Line   42 tracks</text>
+<text x='281' y='527' class='small'>Grey Streets</text>
+<text x='553' y='527' class='small'>Juniper Line</text>
+<text x='746' y='527' class='small'>Winter Signals</text>
+<text x='966' y='527' class='small'>4:12</text>
+<text x='1045' y='527' class='small'>★★★☆☆</text>
+<path d='M270,540 h878' class='line'/>
+<rect x='1139' y='286' width='5' height='256' rx='6' class='selected'/>
 <rect x='1139' y='288' width='5' height='24' rx='6' class='accent'/>
 <rect x='269' y='634' width='879' height='38' rx='6' class='selected'/>
 <text x='282' y='658' class='small'>Selection includes all 28 tracks in display order</text>

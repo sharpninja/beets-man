@@ -38,12 +38,12 @@
 <text x='365' y='91' class='label'>Queue</text>
 <text x='447' y='91' class='label'>Playlist</text>
 <text x='543' y='91' class='label'>Sync</text>
-<text x='33' y='726' class='label'>First Light</text>
+<text x='33' y='726' class='label'>Night Drive</text>
 <text x='33' y='746' class='small muted'>Aster and the Coast</text>
-<rect x='392' y='721' width='68' height='4' rx='2' class='accent'/>
-<circle cx='460' cy='723' r='6' class='accent'/>
-<text x='383' y='747' class='small muted'>0:42</text>
-<text x='769' y='747' class='small muted'>4:10</text>
+<rect x='392' y='721' width='104' height='4' rx='2' class='accent'/>
+<circle cx='496' cy='723' r='6' class='accent'/>
+<text x='383' y='747' class='small muted'>0:58</text>
+<text x='769' y='747' class='small muted'>3:46</text>
 <path d='M353 713v20l16-10z' fill='#314965'/>
 <path d='M245 106h922' class='line'/>
 <text x='268' y='151' class='title'>Review app reference migration</text>
@@ -81,17 +81,17 @@
 <text x='548' y='244' class='small'>~/.local/share/beets/library.db</text>
 <text x='316' y='293' class='label'>Resolved app references</text>
 <rect x='537' y='269' width='445' height='35' rx='6' class='field'/>
-<text x='548' y='292' class='small'>42 playlists, ratings, and history items</text>
+<text x='548' y='292' class='small'>4 verified matches</text>
 <text x='316' y='341' class='label'>Needs review</text>
 <rect x='537' y='317' width='445' height='35' rx='6' class='field'/>
 <text x='548' y='340' class='small'>2 ambiguous matches</text>
 <text x='316' y='389' class='label'>Previous app state</text>
 <rect x='537' y='365' width='445' height='35' rx='6' class='field'/>
 <text x='548' y='388' class='small'>Retain original profile</text>
-<rect x='316' y='548' width='154' height='34' rx='6' class='accent'/>
-<text x='331' y='570' class='white label'>Review 2 matches</text>
-<rect x='482' y='548' width='92' height='34' rx='6' class='field'/>
-<text x='497' y='570' class='label'>Cancel</text>
+<rect x='316' y='548' width='207' height='34' rx='6' class='accent'/>
+<text x='331' y='570' class='white label'>Review all 6 references</text>
+<rect x='535' y='548' width='92' height='34' rx='6' class='field'/>
+<text x='550' y='570' class='label'>Cancel</text>
 <rect x='316' y='497' width='666' height='38' rx='6' class='selected'/>
 <text x='329' y='521' class='small'>Unmatched references remain available for later resolution.</text>
 </svg>

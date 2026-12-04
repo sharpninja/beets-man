@@ -57,21 +57,21 @@
 <rect x='270' y='244' width='878' height='118' rx='6' class='surface'/>
 <rect x='270' y='244' width='878' height='38' rx='6' class='selected'/>
 <text x='281' y='269' class='label'>Track</text>
-<text x='597' y='269' class='label'>Title</text>
-<path d='M586,244 v38' class='line'/>
-<text x='825' y='269' class='label'>Track artist</text>
-<path d='M814,244 v38' class='line'/>
-<text x='1010' y='269' class='label'>Duration</text>
-<path d='M999,244 v38' class='line'/>
+<text x='395' y='269' class='label'>Title</text>
+<path d='M384,244 v38' class='line'/>
+<text x='720' y='269' class='label'>Track artist</text>
+<path d='M709,244 v38' class='line'/>
+<text x='1045' y='269' class='label'>Duration</text>
+<path d='M1034,244 v38' class='line'/>
 <text x='281' y='305' class='small'>01</text>
-<text x='597' y='305' class='small'>Night Drive</text>
-<text x='825' y='305' class='small'>Aster and the Coast</text>
-<text x='1010' y='305' class='small'>3:46</text>
+<text x='395' y='305' class='small'>Night Drive</text>
+<text x='720' y='305' class='small'>Aster and the Coast</text>
+<text x='1045' y='305' class='small'>3:46</text>
 <path d='M270,318 h878' class='line'/>
 <text x='281' y='342' class='small'>02</text>
-<text x='597' y='342' class='small'>Full Tide</text>
-<text x='825' y='342' class='small'>Aster and the Coast feat. Mae Fox</text>
-<text x='1010' y='342' class='small'>3:54</text>
+<text x='395' y='342' class='small'>Full Tide</text>
+<text x='720' y='342' class='small'>Aster and the Coast feat. Mae Fox</text>
+<text x='1045' y='342' class='small'>3:54</text>
 <path d='M270,355 h878' class='line'/>
 <rect x='269' y='634' width='879' height='38' rx='6' class='selected'/>
 <text x='282' y='658' class='small'>Album artist and different track artists will be written to the output tags.</text>

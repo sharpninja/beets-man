@@ -1,5 +1,5 @@
         custom "FollowOnDesktopListenerEntities" "Follow On Desktop Listener Entities" {
-            include desktopPlaylist desktopListening desktopSharedPreference desktopDraft desktopPlayback desktopOverride desktopShortcuts desktopPluginRegistry desktopOperation desktopBatchMode desktopBatchEntry desktopBatchReceipt desktopBatchImportCopy desktopCheckpoint desktopSchema desktopNativeBinding desktopNativeKey desktopProfile desktopTrackOptions desktopAlbumOptions desktopAlbumSourceCheck desktopRecordingRelation
+            include desktopPlaylist desktopListening desktopSharedPreference desktopDraft desktopPlayback desktopOverride desktopShortcuts desktopPluginRegistry desktopOperation desktopBatchMode desktopBatchEntry desktopBatchReceipt desktopBatchImportCopy desktopCheckpoint desktopSchema desktopNativeBinding desktopNativeKey desktopRating desktopProfile desktopPlaybackPolicy desktopTrackOptions desktopAlbumOptions desktopAlbumSourceCheck desktopRecordingRelation
             autoLayout lr
         }
         custom "FollowOnDesktopReplicaEntities" "Follow On Desktop Replica Entities" {
@@ -7,7 +7,7 @@
             autoLayout lr
         }
         custom "FollowOnHostRecordEntities" "Follow On Host Record Entities" {
-            include hostPlaylist hostListening hostPreference hostInstance hostDesktopRegistryHead hostBeetsSetup hostJob hostMaintenancePlan hostBatchPublication hostBatchEntry hostBatchImportPart hostImportUpload hostReceipt hostRevision hostChange hostDelivery hostPcMirrorState hostSchema hostNativeKey hostNativeAgreement hostNativeApply hostNativeConflict
+            include hostPlaylist hostListening hostPreference hostInstance hostDesktopRegistryHead hostBeetsSetup hostJob hostMaintenancePlan hostBatchPublication hostBatchEntry hostBatchImportPart hostImportUpload hostReceipt hostRevision hostChange hostDelivery hostPcMirrorState hostSchema hostNativeKey hostNativeAgreement hostNativeApply hostNativeConflict hostRating
             autoLayout lr
         }
         custom "FollowOnHostMediaEntities" "Follow On Host Media Entities" {

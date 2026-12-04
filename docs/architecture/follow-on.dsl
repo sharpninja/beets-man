@@ -10,10 +10,10 @@ workspace "Beets Man follow-on" "Target architecture for the observations requir
                 musicGrid = component "Shared music grid" "Renders a virtual continuous music result and owns grid interactions."
                 viewModels = component "Desktop ViewModels" "Bind CommunityToolkit.Mvvm commands, the current result identity, and scoped UI state."
                 dispatch = component "Application dispatcher" "Routes typed CQRS requests and projects scoped outcomes."
-                library = component "Native library workflows" "Resolve profiles, browse native results, and review edits and imports."
+                library = component "Native library workflows" "Resolve profiles, browse native results, review reference migration, and dispatch approved edits and imports."
                 replica = component "Replica coordinator" "Enrolls and activates a complete catalog, reconciles operations and verifies audio."
                 replicaRepositories = component "Replica state repositories" "Own native bindings and mappings, agreements, outbox and apply journals, receipts, checkpoints, and conflicts." "LiteDB adapter"
-                listenerRepositories = component "Listener state repositories" "Own batch drafts, playlist and queue occurrences, playback profiles, and recording links and preferences." "LiteDB adapter"
+                listenerRepositories = component "Listener state repositories" "Own accepted app ratings, batch drafts, playlist occurrence context, playback policy and recordings." "LiteDB adapter"
                 jobs = component "Media workflows" "Prepare a disc or local conversion job, review metadata and publish verified results."
                 trackDetails = component "Track Details workflows" "Uses native tag actions, app-owned playback options, and the shared metadata selection."
                 metadataLookup = component "Shared metadata lookup" "Reads the effective capability and source preference. Serves CD identification, guided import and Track Details."
@@ -39,7 +39,7 @@ workspace "Beets Man follow-on" "Target architecture for the observations requir
                 hostApi = component "Replica enrollment and sync API" "Authenticates library scope and routes approved native and listener operations."
                 hostApply = component "Host apply and publication coordinator" "Journals approved operations, verifies owning-store results, and advances the published revision."
                 hostNative = component "Host native beets adapter" "Uses the scoped native commands and approved Library API adapter for replicated native changes."
-                hostRecords = component "Host record repository" "Persists and verifies app-owned playlist, favorite and history operations and retains sync receipts."
+                hostRecords = component "Host record repository" "Persists and verifies app-owned ratings, playlist occurrence context, favorites and history operations and retains sync receipts."
             }
             hostCatalog = container "Host native beets catalog" "Registered host native catalog, distinct from the enrolled desktop catalog." "beets database" {
                 tags "Database"

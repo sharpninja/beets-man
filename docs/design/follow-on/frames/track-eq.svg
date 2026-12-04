@@ -92,10 +92,10 @@
 <rect x='537' y='421' width='39' height='20' rx='10' class='accent'/>
 <circle cx='566' cy='431' r='6' fill='#fff' stroke='#abb7ca'/>
 <text x='588' y='436' class='small'>On</text>
-<rect x='316' y='548' width='123' height='34' rx='6' class='accent'/>
-<text x='331' y='570' class='white label'>Save profile</text>
-<rect x='451' y='548' width='184' height='34' rx='6' class='field'/>
-<text x='466' y='570' class='label'>Clear track override</text>
-<rect x='647' y='548' width='192' height='34' rx='6' class='field'/>
-<text x='662' y='570' class='label'>Edit genre priorities</text>
+<rect x='316' y='548' width='184' height='34' rx='6' class='accent'/>
+<text x='331' y='570' class='white label'>Clear track override</text>
+<rect x='512' y='548' width='192' height='34' rx='6' class='field'/>
+<text x='527' y='570' class='label'>Edit genre priorities</text>
+<rect x='716' y='548' width='92' height='34' rx='6' class='field'/>
+<text x='731' y='570' class='label'>Back</text>
 </svg>

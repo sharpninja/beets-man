@@ -38,12 +38,12 @@
 <text x='365' y='91' class='label'>Queue</text>
 <text x='447' y='91' class='label'>Playlist</text>
 <text x='543' y='91' class='label'>Sync</text>
-<text x='33' y='726' class='label'>First Light</text>
+<text x='33' y='726' class='label'>Night Drive</text>
 <text x='33' y='746' class='small muted'>Aster and the Coast</text>
-<rect x='392' y='721' width='68' height='4' rx='2' class='accent'/>
-<circle cx='460' cy='723' r='6' class='accent'/>
-<text x='383' y='747' class='small muted'>0:42</text>
-<text x='769' y='747' class='small muted'>4:10</text>
+<rect x='392' y='721' width='104' height='4' rx='2' class='accent'/>
+<circle cx='496' cy='723' r='6' class='accent'/>
+<text x='383' y='747' class='small muted'>0:58</text>
+<text x='769' y='747' class='small muted'>3:46</text>
 <path d='M353 713v20l16-10z' fill='#314965'/>
 <rect x='40' y='137' width='3' height='23' rx='6' class='accent'/>
 <path d='M245 106h922' class='line'/>
@@ -53,8 +53,10 @@
 <text x='285' y='217' class='white label'>Edit search</text>
 <rect x='398' y='195' width='169' height='34' rx='6' class='field'/>
 <text x='413' y='217' class='label'>View configuration</text>
-<rect x='579' y='195' width='92' height='34' rx='6' class='field'/>
-<text x='594' y='217' class='label'>Import</text>
+<rect x='579' y='195' width='138' height='34' rx='6' class='field'/>
+<text x='594' y='217' class='label'>Import sources</text>
+<rect x='729' y='195' width='161' height='34' rx='6' class='field'/>
+<text x='744' y='217' class='label'>Import one folder</text>
 <rect x='270' y='244' width='878' height='229' rx='6' class='surface'/>
 <rect x='270' y='244' width='878' height='38' rx='6' class='selected'/>
 <text x='281' y='269' class='label'>Title</text>

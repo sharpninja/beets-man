@@ -50,6 +50,8 @@
 <text x='269' y='177' class='small muted'>Audio CD · Drive 1 · Open Water</text>
 <rect x='270' y='195' width='123' height='34' rx='6' class='accent'/>
 <text x='285' y='217' class='white label'>Play checked</text>
+<rect x='405' y='195' width='154' height='34' rx='6' class='field'/>
+<text x='420' y='217' class='label'>Show full screen</text>
 <rect x='270' y='244' width='878' height='155' rx='6' class='surface'/>
 <rect x='270' y='244' width='878' height='38' rx='6' class='selected'/>
 <text x='281' y='269' class='label'>Track</text>

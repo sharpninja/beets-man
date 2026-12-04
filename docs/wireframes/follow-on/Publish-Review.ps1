@@ -86,31 +86,70 @@ function Get-MusicGrid($State,[int]$X,[int]$Y,[int]$Width) {
     }
 }
 
-function Get-FormControl($State,[int]$X,[int]$Y,[int]$Width) {
+function Get-FormControl($State,[int]$X,[int]$Y,[int]$Width,[switch]$Cards,[switch]$Compact) {
     foreach ($item in $State.Fields) {
         $label,$value = $item.Split('|',2)
-        Get-TextElement $X ($Y + 24) $label 'label'
+        $rowAction = if ($State.RowActions) { $State.RowActions[$label] }
+        $valueX = $X + 221
+        $valueY = $Y
+        $labelY = $Y + 24
+        $cardHeight = 44
+        $rowHeight = 48
+        if ($Compact) {
+            $valueX = $X
+            $valueY = $Y + 23
+            $labelY = $Y + 16
+            $cardHeight = 61
+            $rowHeight = 65
+        }
+        if ($Cards) { Get-SvgRect ($X - 8) ($Y - 3) ($Width + 12) $cardHeight 'surface' }
+        Get-TextElement $X $labelY $label 'label'
         if ($value -in @('On','Off')) {
-            $switchX = $X + 221
             $isOn = $value -eq 'On'
             $switchStyle = if ($isOn) { 'accent' } else { 'field' }
-            $switchThumb = if ($isOn) { $switchX + 29 } else { $switchX + 10 }
-            Get-SvgRect $switchX ($Y + 8) 39 20 $switchStyle 10
-            "<circle cx='$switchThumb' cy='$($Y + 18)' r='6' fill='#fff' stroke='#abb7ca'/>"
-            Get-TextElement ($X + 272) ($Y + 23) $value 'small'
+            $switchThumb = if ($isOn) { $valueX + 29 } else { $valueX + 10 }
+            Get-SvgRect $valueX ($valueY + 8) 39 20 $switchStyle 10
+            "<circle cx='$switchThumb' cy='$($valueY + 18)' r='6' fill='#fff' stroke='#abb7ca'/>"
+            Get-TextElement ($valueX + 51) ($valueY + 23) $value 'small'
         } else {
-            $rowAction = if ($State.RowActions) { $State.RowActions[$label] }
-            $fieldWidth = if ($rowAction) { $Width - 338 } else { $Width - 221 }
-            Get-SvgRect ($X + 221) $Y $fieldWidth 35 'field'
-            Get-TextElement ($X + 232) ($Y + 23) $value 'small'
+            $fieldWidth = $Width - ($valueX - $X)
+            if ($rowAction) { $fieldWidth -= 117 }
+            Get-SvgRect $valueX $valueY $fieldWidth 35 'field'
+            Get-TextElement ($valueX + 11) ($valueY + 23) $value 'small'
             if ($rowAction) {
                 $buttonX = $X + $Width - 105
-                Get-SvgRect $buttonX $Y 105 35 'field'
-                Get-TextElement ($buttonX + 13) ($Y + 23) $rowAction 'label'
+                Get-SvgRect $buttonX $valueY 105 35 'field'
+                Get-TextElement ($buttonX + 13) ($valueY + 23) $rowAction 'label'
             }
         }
-        $Y += 48
+        $Y += $rowHeight
     }
+}
+
+function Get-CompactSettingsSurface($State,$Transport) {
+    "<rect width='700' height='680' fill='url(#page)'/>"
+    Get-TextElement 25 31 'Beets Man' 'section'
+    Get-SvgRect 17 46 666 570 'surface' 12
+    Get-TextElement 33 72 "‹ Settings / $($State.Category)" 'small key'
+    Get-TextElement 32 111 $State.Title 'title'
+    Get-FormControl $State 36 133 627 -Cards -Compact
+    $actionsY = 143 + $State.Fields.Count * 65
+    Get-ActionBar $State.Actions 36 $actionsY
+    Get-StatusElement $State 35 ($actionsY + 43) 630
+    "<path d='M22 630h656' class='line'/><path d='M180 643v18l15-9z' fill='#314965'/>"
+    Get-TextElement 24 650 ($State.Track ?? $Transport.Track ?? 'Night Drive') 'label'
+    Get-TextElement 24 670 ($State.Artist ?? $Transport.Artist ?? 'Aster and the Coast') 'small muted'
+    $elapsed = $State.Elapsed ?? $Transport.Elapsed ?? '0:58'
+    $duration = $State.Duration ?? $Transport.Duration ?? '3:46'
+    $elapsedSeconds = [TimeSpan]::ParseExact($elapsed, 'm\:ss', [Globalization.CultureInfo]::InvariantCulture).TotalSeconds
+    $durationSeconds = [TimeSpan]::ParseExact($duration, 'm\:ss', [Globalization.CultureInfo]::InvariantCulture).TotalSeconds
+    $progressWidth = [int](350 * $elapsedSeconds / $durationSeconds)
+    Get-SvgRect 212 650 350 4 'field' 2
+    Get-SvgRect 212 650 $progressWidth 4 'accent' 2
+    Get-TextElement 212 672 $elapsed 'small muted'
+    Get-TextElement 527 672 $duration 'small muted'
+    Get-SvgRect 595 650 66 4 'field' 2
+    "<circle cx='637' cy='652' r='6' class='accent'/>"
 }
 
 function Get-VideoSurface($State) {
@@ -162,12 +201,28 @@ function Get-StartupSurface($State) {
 
 function Get-ReviewFrame($State,$Transport) {
     $frameId = ConvertTo-SvgText $State.Id
+    $compact = $State.Kind -ceq 'CompactSettings'
+    if ($compact) {
+        $sourceId = $State.LayoutFrom
+        $State = $inputData.Storyboards.Frames | Where-Object { $_.Id -ceq $sourceId -and $_.Category -and $_.Kind -ceq 'Form' }
+        if (!$State) { throw "No Settings form for compact frame $frameId." }
+        $width = 700
+        $height = 680
+    } else {
+        $width = 1200
+        $height = 760
+    }
     $title = ConvertTo-SvgText $State.Title
     $parts = @(
-        "<svg xmlns='http://www.w3.org/2000/svg' width='1200' height='760' viewBox='0 0 1200 760' role='img' aria-labelledby='title' data-frame-id='$frameId'>"
+        "<svg xmlns='http://www.w3.org/2000/svg' width='$width' height='$height' viewBox='0 0 $width $height' role='img' aria-labelledby='title' data-frame-id='$frameId'>"
         "<title id='title'>$title</title>"
         $shared.DocumentElement.defs.OuterXml
     )
+    if ($compact) {
+        $parts += @(Get-CompactSettingsSurface $State $Transport)
+        $parts += '</svg>'
+        return $parts -join "`n"
+    }
     if ($State.Kind -in @('Splash','Setup')) {
         $parts += @(Get-StartupSurface $State)
         $parts += '</svg>'
@@ -228,7 +283,7 @@ function Get-ReviewFrame($State,$Transport) {
             $parts += @(Get-MusicGrid $State 270 244 878)
         }
         'Form' {
-            $parts += @(Get-FormControl $State 272 207 875)
+            $parts += @(Get-FormControl $State 272 207 875 -Cards:([bool]$settings))
             $parts += @(Get-ActionBar $State.Actions 272 553)
         }
         'Dialog' {

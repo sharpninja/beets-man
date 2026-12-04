@@ -48,27 +48,27 @@
 <path d='M245 106h922' class='line'/>
 <text x='268' y='151' class='title'>Now playing · Evening mix</text>
 <text x='269' y='177' class='small muted'>Studio mode · Night Drive · Occurrence 2</text>
-<rect x='270' y='195' width='116' height='34' rx='6' class='accent'/>
-<text x='285' y='217' class='white label'>Change mode</text>
+<rect x='270' y='195' width='184' height='34' rx='6' class='accent'/>
+<text x='285' y='217' class='white label'>Turn off Studio mode</text>
 <rect x='270' y='244' width='878' height='155' rx='6' class='surface'/>
 <rect x='270' y='244' width='878' height='38' rx='6' class='selected'/>
 <text x='281' y='269' class='label'>Occurrence</text>
-<text x='694' y='269' class='label'>Track</text>
-<path d='M683,244 v38' class='line'/>
-<text x='966' y='269' class='label'>Resolved version</text>
-<path d='M955,244 v38' class='line'/>
+<text x='483' y='269' class='label'>Track</text>
+<path d='M472,244 v38' class='line'/>
+<text x='808' y='269' class='label'>Resolved version</text>
+<path d='M797,244 v38' class='line'/>
 <rect x='271' y='282' width='876' height='37' rx='0' class='selected'/>
 <text x='281' y='305' class='small'>2</text>
-<text x='694' y='305' class='small'>Night Drive</text>
-<text x='966' y='305' class='small'>Open Water · Studio · FLAC</text>
+<text x='483' y='305' class='small'>Night Drive</text>
+<text x='808' y='305' class='small'>Open Water · Studio · FLAC</text>
 <path d='M270,318 h878' class='line'/>
 <text x='281' y='342' class='small'>3</text>
-<text x='694' y='342' class='small'>Grey Streets</text>
-<text x='966' y='342' class='small'>Winter Signals · Studio · FLAC</text>
+<text x='483' y='342' class='small'>Grey Streets</text>
+<text x='808' y='342' class='small'>Winter Signals · Studio · FLAC</text>
 <path d='M270,355 h878' class='line'/>
 <text x='281' y='379' class='small'>4</text>
-<text x='694' y='379' class='small'>Night Drive</text>
-<text x='966' y='379' class='small'>Open Water · Studio · FLAC</text>
+<text x='483' y='379' class='small'>Night Drive</text>
+<text x='808' y='379' class='small'>Open Water · Studio · FLAC</text>
 <path d='M270,392 h878' class='line'/>
 <rect x='269' y='634' width='879' height='38' rx='6' class='selected'/>
 <text x='282' y='658' class='small'>Playing the verified studio recording.</text>

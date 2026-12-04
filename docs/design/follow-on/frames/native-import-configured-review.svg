@@ -38,12 +38,12 @@
 <text x='365' y='91' class='label'>Queue</text>
 <text x='447' y='91' class='label'>Playlist</text>
 <text x='543' y='91' class='label'>Sync</text>
-<text x='33' y='726' class='label'>First Light</text>
+<text x='33' y='726' class='label'>Night Drive</text>
 <text x='33' y='746' class='small muted'>Aster and the Coast</text>
-<rect x='392' y='721' width='68' height='4' rx='2' class='accent'/>
-<circle cx='460' cy='723' r='6' class='accent'/>
-<text x='383' y='747' class='small muted'>0:42</text>
-<text x='769' y='747' class='small muted'>4:10</text>
+<rect x='392' y='721' width='104' height='4' rx='2' class='accent'/>
+<circle cx='496' cy='723' r='6' class='accent'/>
+<text x='383' y='747' class='small muted'>0:58</text>
+<text x='769' y='747' class='small muted'>3:46</text>
 <path d='M353 713v20l16-10z' fill='#314965'/>
 <path d='M245 106h922' class='line'/>
 <text x='268' y='151' class='title'>Review guided import</text>

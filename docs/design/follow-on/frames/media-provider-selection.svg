@@ -45,15 +45,19 @@
 <path d='M245 106h922' class='line'/>
 <text x='268' y='151' class='title'>Metadata sources</text>
 <text x='269' y='177' class='small muted'>Default source change</text>
+<rect x='264' y='204' width='887' height='44' rx='6' class='surface'/>
 <text x='272' y='231' class='label'>Current default</text>
 <rect x='493' y='207' width='654' height='35' rx='6' class='field'/>
 <text x='504' y='230' class='small'>MusicBrainz</text>
+<rect x='264' y='252' width='887' height='44' rx='6' class='surface'/>
 <text x='272' y='279' class='label'>Selected default</text>
 <rect x='493' y='255' width='654' height='35' rx='6' class='field'/>
 <text x='504' y='278' class='small'>Configured provider</text>
+<rect x='264' y='300' width='887' height='44' rx='6' class='surface'/>
 <text x='272' y='327' class='label'>Supported lookups</text>
 <rect x='493' y='303' width='654' height='35' rx='6' class='field'/>
 <text x='504' y='326' class='small'>Album and track</text>
+<rect x='264' y='348' width='887' height='44' rx='6' class='surface'/>
 <text x='272' y='375' class='label'>Disc identification</text>
 <rect x='493' y='351' width='654' height='35' rx='6' class='field'/>
 <text x='504' y='374' class='small'>Unavailable</text>

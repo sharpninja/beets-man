@@ -1,6 +1,6 @@
 {
   "endpoint": "http://127.0.0.1:38563/api/assets",
-  "aggregateSha256": "BEA1E6A4913F5D35408F7AD103D03F6F756FD6A49D0859CE6C3D3E5A0C1DE183",
+  "aggregateSha256": "62A41E55D49CFEA6149EF8DC1A28572BA5A05C73D2F775FF739EDCB1765EB3C6",
   "svgCount": 349,
   "sequenceCount": 10,
   "entryAndNodeCount": 368.0,
@@ -4975,9 +4975,9 @@
           },
           {
             "fromFrameId": "video-return-paused",
-            "toFrameId": "video-choose-paused",
+            "toFrameId": "video-search-paused",
             "kind": "loop",
-            "label": "Open the video choices again"
+            "label": "Open music video and retry lookup"
           },
           {
             "fromFrameId": "video-return-paused",
@@ -5317,9 +5317,9 @@
           },
           {
             "fromFrameId": "video-return-unsaved",
-            "toFrameId": "video-choose",
+            "toFrameId": "video-search",
             "kind": "loop",
-            "label": "Choose a different video"
+            "label": "Open music video and check current matches"
           },
           {
             "fromFrameId": "video-return",
@@ -5461,7 +5461,7 @@
   "files": [
     {
       "path": "_manifest.md",
-      "sha256": "6A5D7C66F4099EAB70DB59F9B9FC0A63E52EFF0004A0D757D1A557E028AAB225"
+      "sha256": "85A733AF352620743E6668A25388C26CC13F4BB797ACA5CF0C6D284B7E55F140"
     },
     {
       "path": "frames/ffmpeg-bundle.svg",

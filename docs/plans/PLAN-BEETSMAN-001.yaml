@@ -121,7 +121,7 @@ kind: BdpImplementationPlan
 metadata:
   planId: PLAN-BEETSMAN-001
   title: Beets Man v1 implementation, observation follow-on, and lab release
-  revision: hv-candidate-draft-014
+  revision: hv-candidate-draft-015
   workspaceId: /home/sharpninja/github/beets-man
   planFile: docs/plans/PLAN-BEETSMAN-001.yaml
   umbrellaTodoId: PLAN-BEETSMAN-001
@@ -314,7 +314,7 @@ authority:
       - https://github.com/sharpninja/beets-man/blob/b57bb022da88806f4f9b5a433540e0eabcb9a8ff/docs/architecture/ui-commands.md
       - docs/architecture/follow-on-design.md
   uiDesign:
-    revision: BEA1E6A4913F5D35408F7AD103D03F6F756FD6A49D0859CE6C3D3E5A0C1DE183
+    revision: 62A41E55D49CFEA6149EF8DC1A28572BA5A05C73D2F775FF739EDCB1765EB3C6
     useCases:
       catalogRef: https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/use-cases/README.md#follow-on-use-cases
       ids:
@@ -2377,6 +2377,8 @@ delivery:
             - docs/design/follow-on/frames/video-embed-blocked-studio-paused.svg
             - docs/design/follow-on/frames/video-autoplay-blocked-official-paused.svg
             - docs/design/follow-on/frames/video-autoplay-blocked-studio-paused.svg
+            - docs/design/follow-on/_manifest.md#obs-video
+            - docs/plans/PLAN-BEETSMAN-001.migration.md#visible-workflow-verification
         - requirementId: TR-PLAYQUEUE-ARCH-001
           criterionId: ac-contract
           testRequirementIds:
@@ -2595,7 +2597,7 @@ artifactDependencies:
       artifactId: ART-BEETSMAN-WIREFRAMES-001
       sourceRef: docs/design/follow-on/frames
       sourceKind: baseline
-      baselineRevisionOrDigest: BEA1E6A4913F5D35408F7AD103D03F6F756FD6A49D0859CE6C3D3E5A0C1DE183
+      baselineRevisionOrDigest: 62A41E55D49CFEA6149EF8DC1A28572BA5A05C73D2F775FF739EDCB1765EB3C6
       supersedesVersionId: phase0.wireframes
     - artifactVersionId: phase0.storyboards
       artifactId: ART-BEETSMAN-STORYBOARD-001
@@ -2607,7 +2609,7 @@ artifactDependencies:
       artifactId: ART-BEETSMAN-STORYBOARD-001
       sourceRef: docs/design/follow-on/_manifest.md
       sourceKind: baseline
-      baselineRevisionOrDigest: BEA1E6A4913F5D35408F7AD103D03F6F756FD6A49D0859CE6C3D3E5A0C1DE183
+      baselineRevisionOrDigest: 62A41E55D49CFEA6149EF8DC1A28572BA5A05C73D2F775FF739EDCB1765EB3C6
       supersedesVersionId: phase0.storyboards
     - artifactVersionId: follow-on.grid
       artifactId: ART-BEETSMAN-GRID-001

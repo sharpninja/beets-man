@@ -922,7 +922,7 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
 - `frames/video-preference-cleared-paused.svg` {#video-preference-cleared-paused}
   - Branch: Open Track Details for the paused recording -> video-track-details-paused
 - `frames/video-return-paused.svg` {#video-return-paused}
-  - Loop: Open the video choices again -> video-choose-paused
+  - Loop: Open music video and retry lookup -> video-search-paused
   - Branch: Open Track Details for the paused recording -> video-track-details-paused
 - `frames/video-track-details-paused.svg` {#video-track-details-paused}
   - Branch: Open Playback options -> video-track-options-paused
@@ -1006,7 +1006,7 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Branch: Back to local audio -> video-return
   - Branch: Current video ends and restores local playback -> video-return
 - `frames/video-return-unsaved.svg` {#video-return-unsaved}
-  - Loop: Choose a different video -> video-choose
+  - Loop: Open music video and check current matches -> video-search
 - `frames/video-return.svg` {#video-return}
   - Branch: Open the saved Official music video -> video-saved-playing
   - Branch: Clear the saved video preference -> video-preference-cleared

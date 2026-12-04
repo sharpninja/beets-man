@@ -1,0 +1,207 @@
+{
+  "candidate_commit": "3825d039e3cc26ef1c8d69f314bdc26325039804",
+  "review_model": "gpt-6.2-astra",
+  "review_effort": "xhigh",
+  "profile_loaded": false,
+  "OverallVerdict": "DISAGREE",
+  "accuracy": 98,
+  "completeness": 97,
+  "counts": {
+    "other_substantive_evidence_groups": {
+      "PASS": 12,
+      "FAIL": 0,
+      "UNKNOWN": 0
+    },
+    "round_12_rechecks": {
+      "PASS": 3,
+      "FAIL": 0,
+      "UNKNOWN": 0
+    },
+    "new_substantive_findings": {
+      "PASS": 0,
+      "FAIL": 1,
+      "UNKNOWN": 0
+    },
+    "combined_substantive_groups": {
+      "PASS": 15,
+      "FAIL": 1,
+      "UNKNOWN": 0
+    },
+    "stages": {
+      "AGREE": 1,
+      "DISAGREE": 2
+    },
+    "tasks": {
+      "AGREE": 6,
+      "DISAGREE": 1
+    },
+    "previously_accepted_slice_charters_checked": 6,
+    "regressions_invalidating_previously_accepted_charters": 0
+  },
+  "stages": {
+    "c4-model-exit": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "regression": "none",
+      "findings": []
+    },
+    "ui-artifacts-exit": {
+      "verdict": "DISAGREE",
+      "accuracy": 98,
+      "completeness": 97,
+      "findings": [
+        "R13-01"
+      ]
+    },
+    "plan-ready": {
+      "verdict": "DISAGREE",
+      "accuracy": 98,
+      "completeness": 97,
+      "required_open_gate": "ui-artifacts-exit",
+      "findings": [
+        "R13-01"
+      ]
+    }
+  },
+  "tasks": {
+    "SLICE-BEETSMAN-001": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "review": "regression",
+      "regression": "none"
+    },
+    "SLICE-BEETSMAN-002": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "review": "regression",
+      "regression": "none"
+    },
+    "SLICE-BEETSMAN-003": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "review": "regression",
+      "regression": "none"
+    },
+    "SLICE-BEETSMAN-004": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "review": "regression",
+      "regression": "none"
+    },
+    "SLICE-BEETSMAN-005": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "review": "regression",
+      "regression": "none"
+    },
+    "SLICE-BEETSMAN-006": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "review": "regression",
+      "regression": "none"
+    },
+    "SLICE-BEETSMAN-007": {
+      "verdict": "DISAGREE",
+      "accuracy": 98,
+      "completeness": 97,
+      "review": "full",
+      "prior_findings_closed": [
+        "R12-01",
+        "R12-02",
+        "R12-03"
+      ],
+      "findings": [
+        "R13-01"
+      ]
+    }
+  },
+  "round_12_rechecks": {
+    "R12-01": "PASS",
+    "R12-02": "PASS on the immediate failure, retry, chooser-return and local-return paths",
+    "R12-03": "PASS as a future mock, production-binding and two-host native qualification obligation"
+  },
+  "findings": [
+    {
+      "id": "R13-01",
+      "status": "FAIL",
+      "scope": [
+        "SLICE-BEETSMAN-007",
+        "ui-artifacts-exit",
+        "plan-ready"
+      ],
+      "use_case": 20035,
+      "criteria": [
+        "FR-MUSICVIDEO-001#ac-single-source-fallback",
+        "FR-MUSICVIDEO-001#ac-video-choice"
+      ],
+      "observed": "After the first paused lookup returns offline or no match, Done returns to video-return-paused. Its Open music video edge goes directly to video-choose-paused, which offers two playable matches. No lookup outcome guards this edge when the provider remains offline or empty.",
+      "source": [
+        "observations.md:129",
+        "docs/wireframes/follow-on/ReviewStates.psd1:381",
+        "docs/design/follow-on/_manifest.md:847",
+        "docs/design/follow-on/_manifest.md:850",
+        "docs/design/follow-on/_manifest.md:925",
+        "docs/design/follow-on/frames/video-return-paused.svg:63",
+        "docs/design/follow-on/frames/video-choose-paused.svg:65"
+      ],
+      "remediation": "Route Open music video from video-return-paused through the existing video-search-paused frame. Preserve direct return to the selected chooser for known-match embed failures. Extend the existing named mock and production-bound case to hold the failed lookup condition through Done and reopen, then verify the failure, retained paused position, and zero transport commands."
+    }
+  ],
+  "infrastructure": {
+    "host": "PAYTON-LEGION2",
+    "runtime_verified": true,
+    "thread_id": "01a2421a-5e92-7d80-85fc-9d6a54e7e321",
+    "native_turn_id": "01a2421a-6311-7043-8bd9-3f063226230b",
+    "plugin": "mcpserver-codex-plugin 1.122.0",
+    "profile_skill_executed": true,
+    "global_profile_files_read": 1,
+    "global_memories_read": 12,
+    "global_memories_total": 12,
+    "global_memory_request": "req-20261204T173113Z-5116",
+    "resolved_marker": "C:/Users/kingd/AGENTS-README-FIRST.yaml",
+    "resolved_marker_signature_valid": true,
+    "resolved_marker_workspace": "kingd",
+    "exact_beets_man_marker_available": false,
+    "beets_man_workspace_memory_count": null,
+    "plugin_initial_status": "no-session",
+    "plugin_final_status": "available",
+    "plugin_final_has_session": true,
+    "plugin_final_has_current_turn": false,
+    "pending_count": 0,
+    "failsafe_count": 0,
+    "dedicated_reviewer_session_written": false,
+    "reviewer_session_id": null,
+    "reviewer_request_id": null,
+    "trusted_linux_full_response_persistence": "pending requestor",
+    "response_stream_progress_percent_verified": [
+      0,
+      12,
+      48,
+      78,
+      94
+    ],
+    "initial_runner_error": "timed out after 15000ms connecting runner pipe-in",
+    "c4_model_sha256": "A2530385608FCA0A3F52F47EB9D8AF0597A0647EE7ED4AD02E927BCA79C3E261",
+    "ui_sha256": "BEA1E6A4913F5D35408F7AD103D03F6F756FD6A49D0859CE6C3D3E5A0C1DE183",
+    "ui_approval_disposition": "Operator directs the existing approval to carry through in-scope review fixes.",
+    "implementation_authorization": "pending",
+    "implementation_approval_record_ref": null,
+    "fresh_phase_zero_exit": false,
+    "fresh_product_test_run": false,
+    "build_or_restore_performed": false,
+    "deployment_performed": false,
+    "implementation_started": false,
+    "source_edits": 0,
+    "final_git_status": "clean"
+  },
+  "reviewerThreadId": "01a2421a-5e92-7d80-85fc-9d6a54e7e321",
+  "responseSha256": "0F0BDDF258D01F732CBF6A82F6B01044D17999805D52F4AB0CFFED078F4CC8E6",
+  "verdictSha256": "B837246309318C44B044594CD43177453CE67D0F600E1CF8039F6295682851A5"
+}

@@ -1,0 +1,10 @@
+2026-12-04T21:22:57.422253Z ERROR codex_core::tools::router: error=exec_command failed: CreateProcess { message: "Rejected(\"Failed to create unified exec process: timed out after 15000ms connecting runner pipe-in\")" }
+2026-12-04T21:23:00.810596Z ERROR codex_core::tools::router: error=exec_command failed: CreateProcess { message: "Rejected(\"Failed to create unified exec process: timed out after 15000ms connecting runner pipe-in\")" }
+2026-12-04T21:23:00.867186Z ERROR codex_core::tools::router: error=exec_command failed: CreateProcess { message: "Rejected(\"Failed to create unified exec process: timed out after 15000ms connecting runner pipe-in\")" }
+2026-12-04T21:23:26.618286Z ERROR codex_core::tools::router: error=exec_command failed: CreateProcess { message: "Rejected(\"Failed to create unified exec process: timed out after 15000ms connecting runner pipe-in\")" }
+2026-12-04T21:23:49.067688Z ERROR codex_core::tools::router: error=exec_command failed: CreateProcess { message: "Rejected(\"Failed to create unified exec process: timed out after 15000ms connecting runner pipe-in\")" }
+2026-12-04T21:24:14.012916Z ERROR codex_core::tools::router: error=exec_command failed: CreateProcess { message: "Rejected(\"Failed to create unified exec process: timed out after 15000ms connecting runner pipe-in\")" }
+2026-12-04T21:24:18.137488Z ERROR codex_core::tools::router: error=collab spawn failed: no thread with id: 01a242ef-d99a-7271-8d43-5710943c0976
+2026-12-04T21:24:40.783680Z ERROR codex_core::tools::router: error=exec_command failed: CreateProcess { message: "Rejected(\"Failed to create unified exec process: timed out after 15000ms connecting runner pipe-in\")" }
+2026-12-04T21:24:42.949660Z ERROR codex_core::tools::router: error=failed to parse function arguments: missing field `cell_id` at line 1 column 41
+2026-12-04T21:25:10.468458Z ERROR codex_core::tools::router: error=exec_command failed: CreateProcess { message: "Rejected(\"Failed to create unified exec process: timed out after 15000ms connecting runner pipe-in\")" }

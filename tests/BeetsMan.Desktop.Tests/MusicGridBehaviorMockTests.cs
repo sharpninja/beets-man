@@ -145,18 +145,25 @@ public sealed class MusicGridBehaviorMockTests
     /// <summary>Proves a stale proposal cannot become accepted without an explicit revision-checked retry.</summary>
     /// <remarks>2026-12-04: Verify stale and retry negative controls for TEST-MUSICGRID-001.</remarks>
     [Theory]
-    [InlineData("RestoreRejectedProposal")]
-    [InlineData("ImplicitRetry")]
-    [InlineData("WrongRevision")]
-    [InlineData("LoseAcceptedOnRestart")]
-    public void RatingRecoveryRejectsWrongFixture(string defect) =>
-        Assert.ThrowsAny<XunitException>(() => VerifyRatingRecovery(new RatingFixture(defect)));
+    [InlineData("RestoreRejectedProposal", "Update both occurrences of the rated recording")]
+    [InlineData("ImplicitRetry", "Reload must retain the exact ledger without submitting another request")]
+    [InlineData("WrongRevision", "stale rating command must still address the intended track")]
+    [InlineData("LoseAcceptedOnRestart", "Update both occurrences of the rated recording")]
+    [InlineData("ImplicitReopenWrite", "Reopen must retain the exact ledger without submitting another request")]
+    [InlineData("ClearAnotherTrack", "Clear must target the selected occurrence and send a null rating")]
+    public void RatingRecoveryRejectsWrongFixture(string defect, string expected)
+    {
+        var failure = Assert.ThrowsAny<XunitException>(() => VerifyRatingRecovery(new RatingFixture(defect)));
+        Assert.Contains(expected, failure.Message, StringComparison.Ordinal);
+    }
 
     /// <summary>Rejects an isolated rating update that writes through another owner or misses a repeated row.</summary>
     /// <remarks>2026-12-04: Verify negative controls for rating identity, persistence, favorites, and untouched audio under TEST-MUSICGRID-001.</remarks>
     [Theory]
     [InlineData("LeaveDuplicateStale", "Update both occurrences of the rated recording")]
     [InlineData("UpdateUnrelatedTrack", "underlying unrelated track")]
+    [InlineData("RateEveryVisibleTrack", "unrelated visible row")]
+    [InlineData("StaleCommandTargetsAnotherTrack", "stale rating command must still address the intended track")]
     [InlineData("LinkFavoriteToRating", "preserve independent favorites")]
     [InlineData("WriteAudioDuringRating", "preserve the original audio bytes")]
     public void RatingIsolationRejectsWrongFixture(string defect, string expected)
@@ -375,32 +382,45 @@ public sealed class MusicGridBehaviorMockTests
         var audio = source.ReadAudioBytes();
         var favorites = source.ReadFavorites();
         Assert.Equal(new[] { new FavoriteState(8, false), new FavoriteState(9, true) }, favorites);
+        RatingWrite[] ledger = [new("Pointer", 13, 8, 4, 12), new("Keyboard", 11, 8, 2, 13),
+            new("Keyboard", 11, 8, 2, 14), new("Clear", 13, 8, null, 15)];
+
+        Assert.Empty(source.Writes);
+        CheckState(null, 12);
         source.Write("Pointer", 13, 4, 12);
-        Assert.Equal(new RatingWrite("Pointer", 8, 4, 12), Assert.Single(source.Writes));
-        Assert.True(source.Read() == new RatingState(4, 4, 13, null), "Update both occurrences of the rated recording.");
-        VerifyIsolation();
+        Assert.Equal(ledger.Take(1), source.Writes);
+        CheckState(4, 13);
 
         source.StageCompetingRating(5);
         source.Write("Keyboard", 11, 2, 13);
-        Assert.Equal(new RatingState(4, 4, 13, "stale-track-rating"), source.Read());
-        VerifyIsolation();
+        Assert.True(source.Writes.SequenceEqual(ledger.Take(2)),
+            "A stale rating command must still address the intended track and revision.");
+        CheckState(4, 13, "stale-track-rating");
         source.Reload();
-        Assert.Equal(2, source.Writes.Count);
-        Assert.Equal(new RatingState(5, 5, 14, null), source.Read());
-        VerifyIsolation();
+        Assert.True(source.Writes.SequenceEqual(ledger.Take(2)), "Reload must retain the exact ledger without submitting another request.");
+        CheckState(5, 14);
 
         source.Write("Keyboard", 11, 2, 14);
-        Assert.Equal(new RatingWrite("Keyboard", 8, 2, 14), source.Writes[^1]);
+        Assert.Equal(ledger.Take(3), source.Writes);
+        CheckState(2, 15);
         source.Reopen();
-        Assert.Equal(new RatingState(2, 2, 15, null), source.Read());
-        VerifyIsolation();
+        Assert.True(source.Writes.SequenceEqual(ledger.Take(3)), "Reopen must retain the exact ledger without submitting another request.");
+        CheckState(2, 15);
         source.Write("Clear", 13, null, 15);
+        Assert.True(source.Writes.SequenceEqual(ledger), "Clear must target the selected occurrence and send a null rating at the latest revision.");
+        CheckState(null, 16);
         source.Reopen();
-        Assert.Equal(new RatingState(null, null, 16, null), source.Read());
-        VerifyIsolation();
+        Assert.True(source.Writes.SequenceEqual(ledger), "Reopen must retain the exact ledger without submitting another request.");
+        CheckState(null, 16);
 
-        void VerifyIsolation()
+        void CheckState(int? rating, long revision, string? feedback = null)
         {
+            var projection = source.Read();
+            var unaffected = new VisibleRating(12, 9, unrelated.Value, unrelated.Revision);
+            Assert.Equal(feedback, projection.Feedback);
+            Assert.True(projection.Rows.Contains(unaffected), "The unrelated visible row must retain its displayed rating and identity.");
+            Assert.True(projection.Rows.SequenceEqual([new VisibleRating(11, 8, rating, revision), unaffected, new VisibleRating(13, 8, rating, revision)]),
+                "Update both occurrences of the rated recording and keep all three projected identities.");
             Assert.True(source.ReadUnrelatedTrack() == unrelated, "The underlying unrelated track must retain its own value and revision.");
             Assert.True(source.ReadFavorites().SequenceEqual(favorites) && source.FavoriteWrites.Count == 0,
                 "Rating edits must preserve independent favorites without attempting a favorite write.");
@@ -483,8 +503,9 @@ public sealed class MusicGridBehaviorMockTests
         CatalogGrouping LibraryGrouping, Guid Result);
     internal sealed record QueueGroups(string[] Headings, int[] DisplayOrder, int[] GroupSizes, CatalogGrouping Grouping);
     internal sealed record QueueCheck(int Occurrence, int CatalogTrack, bool IsChecked);
-    internal sealed record RatingState(int? First, int? Repeated, long Revision, string? Error);
-    internal sealed record RatingWrite(string Gesture, int Track, int? Value, long Revision);
+    internal sealed record RatingState(VisibleRating[] Rows, string? Feedback);
+    internal sealed record VisibleRating(int Occurrence, int Track, int? Value, long Revision);
+    internal sealed record RatingWrite(string Gesture, int Occurrence, int Track, int? Value, long Revision);
     internal sealed record OtherTrackRating(int Track, int? Value, long Revision);
     internal sealed record FavoriteState(int Track, bool Favorite);
 
@@ -834,15 +855,15 @@ public sealed class MusicGridBehaviorMockTests
         private static readonly Dictionary<int, int> TrackByOccurrence = new() { [11] = 8, [12] = 9, [13] = 8 };
         private readonly List<RatingWrite> writes = [];
         private readonly Dictionary<int, OtherTrackRating> catalog = new() { [8] = new(8, null, 12), [9] = new(9, 3, 6) };
-        private readonly Dictionary<int, int?> visible = new() { [11] = null, [12] = 3, [13] = null };
+        private readonly Dictionary<int, VisibleRating> visible = new()
+            { [11] = new(11, 8, null, 12), [12] = new(12, 9, 3, 6), [13] = new(13, 8, null, 12) };
         private readonly FavoriteFixture favorites = new();
         private readonly AudioFixture audio = new();
-        private long visibleRevision = 12;
         private int? rejectedProposal;
         private string? error;
 
         public IReadOnlyList<RatingWrite> Writes => writes;
-        public RatingState Read() => new(visible[11], visible[13], visibleRevision, error);
+        public RatingState Read() => new(visible.Values.OrderBy(row => row.Occurrence).ToArray(), error);
         public OtherTrackRating ReadUnrelatedTrack() => catalog[9];
         public FavoriteState[] ReadFavorites() => favorites.Read();
         public byte[] ReadAudioBytes() => audio.Read();
@@ -857,8 +878,9 @@ public sealed class MusicGridBehaviorMockTests
 
         public void Write(string gesture, int occurrence, int? value, long revision)
         {
-            var track = TrackByOccurrence[occurrence];
-            writes.Add(new(gesture, track, value, defect is "WrongRevision" && writes.Count == 2 ? revision - 1 : revision));
+            var track = defect is "StaleCommandTargetsAnotherTrack" && writes.Count == 1 || defect is "ClearAnotherTrack" && gesture is "Clear"
+                ? 9 : TrackByOccurrence[occurrence];
+            writes.Add(new(gesture, occurrence, track, value, defect is "WrongRevision" && writes.Count == 1 ? revision - 1 : revision));
             var accepted = catalog[track];
             if (revision != accepted.Revision)
             {
@@ -886,14 +908,16 @@ public sealed class MusicGridBehaviorMockTests
         public void Reload()
         {
             if (defect is "ImplicitRetry" && error is not null)
-                writes.Add(new("Keyboard", 8, rejectedProposal, catalog[8].Revision));
+                writes.Add(new("Keyboard", 11, 8, rejectedProposal, catalog[8].Revision));
             foreach (var (row, track) in TrackByOccurrence)
             {
                 if (defect is "LeaveDuplicateStale" && row == 11)
                     continue;
-                visible[row] = defect is "RestoreRejectedProposal" && error is not null && track == 8 ? rejectedProposal : catalog[track].Value;
+                var sourceTrack = defect is "RateEveryVisibleTrack" ? 8 : track;
+                var stored = catalog[sourceTrack];
+                var proposed = defect is "RestoreRejectedProposal" && error is not null && track == 8 ? rejectedProposal : stored.Value;
+                visible[row] = new(row, track, proposed, stored.Revision);
             }
-            visibleRevision = catalog[8].Revision;
             error = null;
         }
 
@@ -901,6 +925,8 @@ public sealed class MusicGridBehaviorMockTests
         {
             if (defect is "LoseAcceptedOnRestart")
                 catalog[8] = catalog[8] with { Value = null };
+            if (defect is "ImplicitReopenWrite")
+                writes.Add(writes[^1]);
             Reload();
         }
     }

@@ -418,10 +418,10 @@ public sealed class MusicGridBehaviorMockTests
             var projection = source.Read();
             var unaffected = new VisibleRating(12, 9, unrelated.Value, unrelated.Revision);
             Assert.Equal(feedback, projection.Feedback);
+            Assert.True(source.ReadUnrelatedTrack() == unrelated, "The underlying unrelated track must retain its own value and revision.");
             Assert.True(projection.Rows.Contains(unaffected), "The unrelated visible row must retain its displayed rating and identity.");
             Assert.True(projection.Rows.SequenceEqual([new VisibleRating(11, 8, rating, revision), unaffected, new VisibleRating(13, 8, rating, revision)]),
                 "Update both occurrences of the rated recording and keep all three projected identities.");
-            Assert.True(source.ReadUnrelatedTrack() == unrelated, "The underlying unrelated track must retain its own value and revision.");
             Assert.True(source.ReadFavorites().SequenceEqual(favorites) && source.FavoriteWrites.Count == 0,
                 "Rating edits must preserve independent favorites without attempting a favorite write.");
             Assert.True(source.ReadAudioBytes().SequenceEqual(audio) && source.AudioWriteLengths.Count == 0,

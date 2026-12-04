@@ -96,6 +96,8 @@
 <text x='331' y='570' class='white label'>Clear track override</text>
 <rect x='512' y='548' width='192' height='34' rx='6' class='field'/>
 <text x='527' y='570' class='label'>Edit genre priorities</text>
-<rect x='716' y='548' width='92' height='34' rx='6' class='field'/>
-<text x='731' y='570' class='label'>Back</text>
+<rect x='716' y='548' width='93' height='34' rx='6' class='field'/>
+<text x='731' y='570' class='label'>Profiles</text>
+<rect x='821' y='548' width='92' height='34' rx='6' class='field'/>
+<text x='836' y='570' class='label'>Back</text>
 </svg>

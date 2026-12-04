@@ -60,8 +60,8 @@
 <text x='272' y='375' class='label'>Tag directions</text>
 <rect x='493' y='351' width='654' height='35' rx='6' class='field'/>
 <text x='504' y='374' class='small'>Read file tags into catalog · Write catalog tags to files</text>
-<rect x='272' y='553' width='146' height='34' rx='6' class='accent'/>
-<text x='287' y='575' class='white label'>Refresh library</text>
-<rect x='430' y='553' width='161' height='34' rx='6' class='field'/>
-<text x='445' y='575' class='label'>Return to Library</text>
+<rect x='272' y='553' width='214' height='34' rx='6' class='accent'/>
+<text x='287' y='575' class='white label'>Choose file tags to read</text>
+<rect x='498' y='553' width='161' height='34' rx='6' class='field'/>
+<text x='513' y='575' class='label'>Return to Library</text>
 </svg>

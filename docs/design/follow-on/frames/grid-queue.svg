@@ -48,42 +48,54 @@
 <rect x='40' y='137' width='3' height='23' rx='6' class='accent'/>
 <path d='M245 106h922' class='line'/>
 <text x='268' y='151' class='title'>Queue</text>
-<text x='269' y='177' class='small muted'>Grouping: Album · 3 occurrences</text>
-<rect x='270' y='195' width='131' height='34' rx='6' class='accent'/>
-<text x='285' y='217' class='white label'>Play selected</text>
-<rect x='413' y='195' width='138' height='34' rx='6' class='field'/>
-<text x='428' y='217' class='label'>Group by album</text>
+<text x='269' y='177' class='small muted'>Manual Queue · Current queue · Grouped by Album</text>
+<rect x='270' y='195' width='138' height='34' rx='6' class='accent'/>
+<text x='285' y='217' class='white label'>Group by genre</text>
+<rect x='420' y='195' width='161' height='34' rx='6' class='field'/>
+<text x='435' y='217' class='label'>Return to Library</text>
 <rect x='270' y='244' width='878' height='229' rx='6' class='surface'/>
 <rect x='270' y='244' width='878' height='38' rx='6' class='selected'/>
-<text x='281' y='269' class='label'>Title</text>
-<text x='553' y='269' class='label'>Contributing artist</text>
-<path d='M542,244 v38' class='line'/>
-<text x='746' y='269' class='label'>Album</text>
-<path d='M735,244 v38' class='line'/>
-<text x='966' y='269' class='label'>Length</text>
-<path d='M955,244 v38' class='line'/>
+<text x='281' y='269' class='label'>Pos.</text>
+<text x='342' y='269' class='label'>Title</text>
+<path d='M331,244 v38' class='line'/>
+<text x='492' y='269' class='label'>Contributing artist</text>
+<path d='M481,244 v38' class='line'/>
+<text x='659' y='269' class='label'>Album</text>
+<path d='M648,244 v38' class='line'/>
+<text x='808' y='269' class='label'>Length</text>
+<path d='M797,244 v38' class='line'/>
+<text x='904' y='269' class='label'>Play</text>
+<path d='M893,244 v38' class='line'/>
 <text x='1045' y='269' class='label'>Rating</text>
 <path d='M1034,244 v38' class='line'/>
 <rect x='271' y='282' width='876' height='37' rx='0' class='selected'/>
 <text x='282' y='305' class='label key'>▾  Open Water   2 occurrences</text>
-<text x='281' y='342' class='small'>Night Drive</text>
-<text x='553' y='342' class='small'>Aster and the Coast</text>
-<text x='746' y='342' class='small'>Open Water</text>
-<text x='966' y='342' class='small'>3:46</text>
+<text x='281' y='342' class='small'>01</text>
+<text x='342' y='342' class='small'>Night Drive</text>
+<text x='492' y='342' class='small'>Aster and the Coast</text>
+<text x='659' y='342' class='small'>Open Water</text>
+<text x='808' y='342' class='small'>3:46</text>
+<text x='904' y='342' class='small'>☑ Play</text>
 <text x='1045' y='342' class='small'>★★★★☆</text>
 <path d='M270,355 h878' class='line'/>
-<text x='281' y='379' class='small'>First Light</text>
-<text x='553' y='379' class='small'>Aster and the Coast</text>
-<text x='746' y='379' class='small'>Open Water</text>
-<text x='966' y='379' class='small'>4:10</text>
-<text x='1045' y='379' class='small'>★★★☆☆</text>
+<text x='281' y='379' class='small'>03</text>
+<text x='342' y='379' class='small'>Night Drive</text>
+<text x='492' y='379' class='small'>Aster and the Coast</text>
+<text x='659' y='379' class='small'>Open Water</text>
+<text x='808' y='379' class='small'>3:46</text>
+<text x='904' y='379' class='small'>☐ Skip</text>
+<text x='1045' y='379' class='small'>★★★★☆</text>
 <path d='M270,392 h878' class='line'/>
 <rect x='271' y='393' width='876' height='37' rx='0' class='selected'/>
 <text x='282' y='416' class='label key'>▾  Winter Signals   1 occurrence</text>
-<text x='281' y='453' class='small'>Grey Streets</text>
-<text x='553' y='453' class='small'>Juniper Line</text>
-<text x='746' y='453' class='small'>Winter Signals</text>
-<text x='966' y='453' class='small'>4:12</text>
+<text x='281' y='453' class='small'>02</text>
+<text x='342' y='453' class='small'>Grey Streets</text>
+<text x='492' y='453' class='small'>Juniper Line</text>
+<text x='659' y='453' class='small'>Winter Signals</text>
+<text x='808' y='453' class='small'>4:12</text>
+<text x='904' y='453' class='small'>☐ Skip</text>
 <text x='1045' y='453' class='small'>★★★☆☆</text>
 <path d='M270,466 h878' class='line'/>
+<rect x='269' y='634' width='879' height='38' rx='6' class='selected'/>
+<text x='282' y='658' class='small'>Playback order remains 01, 02, 03.</text>
 </svg>

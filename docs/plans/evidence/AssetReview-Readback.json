@@ -1,11 +1,11 @@
 {
   "endpoint": "http://127.0.0.1:38563/api/assets",
-  "aggregateSha256": "D15CB94523562B06FDD98067C73CDD805A1B377AE425BBDFB23E36B476F91C6B",
-  "svgCount": 198,
+  "aggregateSha256": "F0C1060AAB05C550EDBD96B6EC234013A7B9DA8697139A4422BE7E9E198E18CF",
+  "svgCount": 227,
   "sequenceCount": 10,
-  "entryAndNodeCount": 211.0,
-  "transitionCount": 334.0,
-  "verifiedCellTexts": 1401,
+  "entryAndNodeCount": 245.0,
+  "transitionCount": 394.0,
+  "verifiedCellTexts": 1586,
   "sequences": [
     {
       "id": "obs-music-grid",
@@ -72,6 +72,10 @@
           {
             "id": "grid-queue",
             "path": "frames/grid-queue.svg"
+          },
+          {
+            "id": "grid-queue-genre",
+            "path": "frames/grid-queue-genre.svg"
           }
         ],
         "transitions": [
@@ -221,6 +225,24 @@
           },
           {
             "fromFrameId": "grid-queue",
+            "toFrameId": "grid-queue-genre",
+            "kind": "branch",
+            "label": "Group the same manual Queue by genre"
+          },
+          {
+            "fromFrameId": "grid-queue",
+            "toFrameId": "grid-library",
+            "kind": "loop",
+            "label": "Return to Library"
+          },
+          {
+            "fromFrameId": "grid-queue-genre",
+            "toFrameId": "grid-queue",
+            "kind": "loop",
+            "label": "Group the same manual Queue by album"
+          },
+          {
+            "fromFrameId": "grid-queue-genre",
             "toFrameId": "grid-library",
             "kind": "loop",
             "label": "Return to Library"
@@ -404,6 +426,30 @@
             "path": "frames/native-stale.svg"
           },
           {
+            "id": "native-bulk-refreshed",
+            "path": "frames/native-bulk-refreshed.svg"
+          },
+          {
+            "id": "native-bulk-refreshed-paths-a",
+            "path": "frames/native-bulk-paths-a.svg"
+          },
+          {
+            "id": "native-bulk-refreshed-paths-b",
+            "path": "frames/native-bulk-paths-b.svg"
+          },
+          {
+            "id": "native-bulk-refreshed-paths-c",
+            "path": "frames/native-bulk-paths-c.svg"
+          },
+          {
+            "id": "native-bulk-refresh-cancelled",
+            "path": "frames/native-bulk-refresh-cancelled.svg"
+          },
+          {
+            "id": "native-bulk-applied",
+            "path": "frames/native-bulk-applied.svg"
+          },
+          {
             "id": "native-organize",
             "path": "frames/native-organize.svg"
           },
@@ -474,6 +520,14 @@
           {
             "id": "native-inspect",
             "path": "frames/native-inspect.svg"
+          },
+          {
+            "id": "native-read-tags-review",
+            "path": "frames/native-read-tags-review.svg"
+          },
+          {
+            "id": "native-read-tags-result",
+            "path": "frames/native-read-tags-result.svg"
           }
         ],
         "transitions": [
@@ -707,9 +761,9 @@
           },
           {
             "fromFrameId": "native-bulk-review",
-            "toFrameId": "native-query",
-            "kind": "loop",
-            "label": "Apply and return to query"
+            "toFrameId": "native-bulk-applied",
+            "kind": "branch",
+            "label": "Apply the reviewed changes"
           },
           {
             "fromFrameId": "native-bulk-paths-a",
@@ -743,9 +797,63 @@
           },
           {
             "fromFrameId": "native-stale",
-            "toFrameId": "native-query",
+            "toFrameId": "native-bulk-refreshed",
+            "kind": "branch",
+            "label": "Refresh the same selected paths"
+          },
+          {
+            "fromFrameId": "native-stale",
+            "toFrameId": "native-bulk-refresh-cancelled",
+            "kind": "branch",
+            "label": "Cancel without writing"
+          },
+          {
+            "fromFrameId": "native-bulk-refreshed",
+            "toFrameId": "native-bulk-applied",
+            "kind": "branch",
+            "label": "Approve the refreshed review"
+          },
+          {
+            "fromFrameId": "native-bulk-refreshed",
+            "toFrameId": "native-bulk-refreshed-paths-a",
+            "kind": "branch",
+            "label": "View refreshed affected paths"
+          },
+          {
+            "fromFrameId": "native-bulk-refreshed",
+            "toFrameId": "native-bulk-refresh-cancelled",
+            "kind": "branch",
+            "label": "Cancel the refreshed edit"
+          },
+          {
+            "fromFrameId": "native-bulk-refreshed-paths-a",
+            "toFrameId": "native-bulk-refreshed-paths-b",
+            "kind": "branch",
+            "label": "Continue scrolling"
+          },
+          {
+            "fromFrameId": "native-bulk-refreshed-paths-a",
+            "toFrameId": "native-bulk-refreshed",
             "kind": "loop",
-            "label": "Refresh query and selection"
+            "label": "Return to the refreshed preview"
+          },
+          {
+            "fromFrameId": "native-bulk-refreshed-paths-b",
+            "toFrameId": "native-bulk-refreshed-paths-c",
+            "kind": "branch",
+            "label": "Continue scrolling"
+          },
+          {
+            "fromFrameId": "native-bulk-refreshed-paths-b",
+            "toFrameId": "native-bulk-refreshed",
+            "kind": "loop",
+            "label": "Return to the refreshed preview"
+          },
+          {
+            "fromFrameId": "native-bulk-refreshed-paths-c",
+            "toFrameId": "native-bulk-refreshed",
+            "kind": "loop",
+            "label": "Return to the refreshed preview"
           },
           {
             "fromFrameId": "native-organize",
@@ -881,9 +989,27 @@
           },
           {
             "fromFrameId": "native-inspect",
+            "toFrameId": "native-read-tags-review",
+            "kind": "branch",
+            "label": "Select the First Light file and review its tags"
+          },
+          {
+            "fromFrameId": "native-inspect",
             "toFrameId": "native-browse",
             "kind": "loop",
             "label": "Return to Library"
+          },
+          {
+            "fromFrameId": "native-read-tags-review",
+            "toFrameId": "native-read-tags-result",
+            "kind": "branch",
+            "label": "Apply the reviewed file-to-catalog change"
+          },
+          {
+            "fromFrameId": "native-read-tags-review",
+            "toFrameId": "native-inspect",
+            "kind": "loop",
+            "label": "Cancel and return to Library information"
           }
         ],
         "diagnostics": []
@@ -1646,6 +1772,42 @@
             "path": "frames/track-overrides.svg"
           },
           {
+            "id": "track-leveling-settings",
+            "path": "frames/track-leveling-settings.svg"
+          },
+          {
+            "id": "track-leveling-settings-compact",
+            "path": "frames/track-leveling-settings-compact.svg"
+          },
+          {
+            "id": "track-leveling-draft",
+            "path": "frames/track-leveling-draft.svg"
+          },
+          {
+            "id": "track-leveling-draft-compact",
+            "path": "frames/track-leveling-draft-compact.svg"
+          },
+          {
+            "id": "track-leveling-saved",
+            "path": "frames/track-leveling-saved.svg"
+          },
+          {
+            "id": "track-leveling-saved-compact",
+            "path": "frames/track-leveling-saved-compact.svg"
+          },
+          {
+            "id": "track-leveling-off",
+            "path": "frames/track-leveling-off.svg"
+          },
+          {
+            "id": "track-leveling-off-compact",
+            "path": "frames/track-leveling-off-compact.svg"
+          },
+          {
+            "id": "track-leveling-readback",
+            "path": "frames/track-leveling-readback.svg"
+          },
+          {
             "id": "track-crossfade-cleared",
             "path": "frames/track-crossfade-cleared.svg"
           },
@@ -1656,6 +1818,34 @@
           {
             "id": "track-eq",
             "path": "frames/track-eq.svg"
+          },
+          {
+            "id": "track-eq-profiles",
+            "path": "frames/track-eq-profiles.svg"
+          },
+          {
+            "id": "track-eq-profile-draft",
+            "path": "frames/track-eq-profile-draft.svg"
+          },
+          {
+            "id": "track-eq-profile-saved",
+            "path": "frames/track-eq-profile-saved.svg"
+          },
+          {
+            "id": "track-eq-profile-track",
+            "path": "frames/track-eq-profile-track.svg"
+          },
+          {
+            "id": "track-eq-profile-track-reopened",
+            "path": "frames/track-eq-profile-track-reopened.svg"
+          },
+          {
+            "id": "track-eq-profile-album",
+            "path": "frames/track-eq-profile-album.svg"
+          },
+          {
+            "id": "track-eq-profile-album-reopened",
+            "path": "frames/track-eq-profile-album-reopened.svg"
           },
           {
             "id": "track-eq-cleared",
@@ -1684,6 +1874,22 @@
           {
             "id": "track-genre-reordered",
             "path": "frames/track-genre-reordered.svg"
+          },
+          {
+            "id": "track-genre-off",
+            "path": "frames/track-genre-off.svg"
+          },
+          {
+            "id": "track-genre-off-compact",
+            "path": "frames/track-genre-off-compact.svg"
+          },
+          {
+            "id": "track-genre-off-reopened",
+            "path": "frames/track-genre-off-reopened.svg"
+          },
+          {
+            "id": "track-genre-off-reopened-compact",
+            "path": "frames/track-genre-off-reopened-compact.svg"
           },
           {
             "id": "track-genre-reordered-compact",
@@ -1863,7 +2069,7 @@
             "fromFrameId": "track-overrides",
             "toFrameId": "track-eq",
             "kind": "branch",
-            "label": "Choose a named EQ profile"
+            "label": "Open the track equalizer"
           },
           {
             "fromFrameId": "track-overrides",
@@ -1890,10 +2096,112 @@
             "label": "Inspect the enabled video preference"
           },
           {
+            "fromFrameId": "track-overrides",
+            "toFrameId": "track-leveling-settings",
+            "kind": "branch",
+            "label": "Open global loudness settings"
+          },
+          {
+            "fromFrameId": "track-leveling-settings",
+            "toFrameId": "track-leveling-settings-compact",
+            "kind": "branch",
+            "label": "Resize to the compact Settings layout"
+          },
+          {
+            "fromFrameId": "track-leveling-settings",
+            "toFrameId": "track-leveling-draft",
+            "kind": "branch",
+            "label": "Edit the target to −14 LUFS"
+          },
+          {
+            "fromFrameId": "track-leveling-settings",
+            "toFrameId": "track-overrides",
+            "kind": "loop",
+            "label": "Return to track playback options"
+          },
+          {
+            "fromFrameId": "track-leveling-settings-compact",
+            "toFrameId": "track-leveling-settings",
+            "kind": "loop",
+            "label": "Resize back to wide Settings"
+          },
+          {
+            "fromFrameId": "track-leveling-draft",
+            "toFrameId": "track-leveling-draft-compact",
+            "kind": "branch",
+            "label": "Resize to the compact Settings layout"
+          },
+          {
+            "fromFrameId": "track-leveling-draft",
+            "toFrameId": "track-leveling-saved",
+            "kind": "branch",
+            "label": "Apply the reviewed target"
+          },
+          {
+            "fromFrameId": "track-leveling-draft",
+            "toFrameId": "track-leveling-settings",
+            "kind": "loop",
+            "label": "Discard the edited target"
+          },
+          {
+            "fromFrameId": "track-leveling-draft-compact",
+            "toFrameId": "track-leveling-draft",
+            "kind": "loop",
+            "label": "Resize back to wide Settings"
+          },
+          {
+            "fromFrameId": "track-leveling-saved",
+            "toFrameId": "track-leveling-saved-compact",
+            "kind": "branch",
+            "label": "Resize to the compact Settings layout"
+          },
+          {
+            "fromFrameId": "track-leveling-saved",
+            "toFrameId": "track-leveling-readback",
+            "kind": "branch",
+            "label": "Reopen the same track playback options"
+          },
+          {
+            "fromFrameId": "track-leveling-saved",
+            "toFrameId": "track-leveling-off",
+            "kind": "branch",
+            "label": "Turn leveling off"
+          },
+          {
+            "fromFrameId": "track-leveling-saved-compact",
+            "toFrameId": "track-leveling-saved",
+            "kind": "loop",
+            "label": "Resize back to wide Settings"
+          },
+          {
+            "fromFrameId": "track-leveling-off",
+            "toFrameId": "track-leveling-off-compact",
+            "kind": "branch",
+            "label": "Resize to the compact Settings layout"
+          },
+          {
+            "fromFrameId": "track-leveling-off",
+            "toFrameId": "track-leveling-saved",
+            "kind": "loop",
+            "label": "Turn leveling back on"
+          },
+          {
+            "fromFrameId": "track-leveling-off-compact",
+            "toFrameId": "track-leveling-off",
+            "kind": "loop",
+            "label": "Resize back to wide Settings"
+          },
+          {
             "fromFrameId": "track-crossfade-cleared",
             "toFrameId": "track-crossfade-reopened",
             "kind": "next",
             "label": null
+          },
+          {
+            "fromFrameId": "track-eq",
+            "toFrameId": "track-eq-profiles",
+            "kind": "branch",
+            "label": "Manage saved equalizer profiles"
           },
           {
             "fromFrameId": "track-eq",
@@ -1912,6 +2220,54 @@
             "toFrameId": "track-overrides",
             "kind": "loop",
             "label": "Return to playback options"
+          },
+          {
+            "fromFrameId": "track-eq-profiles",
+            "toFrameId": "track-eq-profile-draft",
+            "kind": "branch",
+            "label": "Create a named profile and edit a band"
+          },
+          {
+            "fromFrameId": "track-eq-profiles",
+            "toFrameId": "track-eq",
+            "kind": "loop",
+            "label": "Return to the current EQ assignment"
+          },
+          {
+            "fromFrameId": "track-eq-profile-draft",
+            "toFrameId": "track-eq-profile-saved",
+            "kind": "branch",
+            "label": "Save Late listening"
+          },
+          {
+            "fromFrameId": "track-eq-profile-draft",
+            "toFrameId": "track-eq-profiles",
+            "kind": "loop",
+            "label": "Leave the saved profiles unchanged"
+          },
+          {
+            "fromFrameId": "track-eq-profile-saved",
+            "toFrameId": "track-eq-profile-track",
+            "kind": "branch",
+            "label": "Assign to the exact track"
+          },
+          {
+            "fromFrameId": "track-eq-profile-saved",
+            "toFrameId": "track-eq-profile-album",
+            "kind": "branch",
+            "label": "Assign to the Open Water album"
+          },
+          {
+            "fromFrameId": "track-eq-profile-track",
+            "toFrameId": "track-eq-profile-track-reopened",
+            "kind": "next",
+            "label": null
+          },
+          {
+            "fromFrameId": "track-eq-profile-album",
+            "toFrameId": "track-eq-profile-album-reopened",
+            "kind": "next",
+            "label": null
           },
           {
             "fromFrameId": "track-eq-cleared",
@@ -1972,6 +2328,54 @@
             "toFrameId": "track-genre-cleared",
             "kind": "branch",
             "label": "Clear the Dance mapping"
+          },
+          {
+            "fromFrameId": "track-genre-reordered",
+            "toFrameId": "track-genre-off",
+            "kind": "branch",
+            "label": "Turn automatic genre EQ off"
+          },
+          {
+            "fromFrameId": "track-genre-off",
+            "toFrameId": "track-genre-off-compact",
+            "kind": "branch",
+            "label": "Resize to the compact Settings layout"
+          },
+          {
+            "fromFrameId": "track-genre-off",
+            "toFrameId": "track-genre-off-reopened",
+            "kind": "branch",
+            "label": "Reopen the saved Off state"
+          },
+          {
+            "fromFrameId": "track-genre-off",
+            "toFrameId": "track-genre-reordered",
+            "kind": "loop",
+            "label": "Turn automatic genre EQ on"
+          },
+          {
+            "fromFrameId": "track-genre-off-compact",
+            "toFrameId": "track-genre-off",
+            "kind": "loop",
+            "label": "Resize back to wide Settings"
+          },
+          {
+            "fromFrameId": "track-genre-off-reopened",
+            "toFrameId": "track-genre-off-reopened-compact",
+            "kind": "branch",
+            "label": "Resize to the compact Settings layout"
+          },
+          {
+            "fromFrameId": "track-genre-off-reopened",
+            "toFrameId": "track-genre-reordered",
+            "kind": "loop",
+            "label": "Restore automatic EQ with its saved order"
+          },
+          {
+            "fromFrameId": "track-genre-off-reopened-compact",
+            "toFrameId": "track-genre-off-reopened",
+            "kind": "loop",
+            "label": "Resize back to wide Settings"
           },
           {
             "fromFrameId": "track-genre-reordered-compact",
@@ -2328,6 +2732,22 @@
             "path": "frames/queue-playlist-checked.svg"
           },
           {
+            "id": "queue-playlist-changed-full",
+            "path": "frames/queue-playlist-full.svg"
+          },
+          {
+            "id": "queue-playlist-changed-full-shown",
+            "path": "frames/queue-playlist-changed-full-shown.svg"
+          },
+          {
+            "id": "queue-playlist-changed-visualizer",
+            "path": "frames/queue-playlist-visualizer.svg"
+          },
+          {
+            "id": "queue-playlist-changed-visualizer-shown",
+            "path": "frames/queue-playlist-changed-visualizer-shown.svg"
+          },
+          {
             "id": "queue-playlist-full",
             "path": "frames/queue-playlist-full.svg"
           },
@@ -2346,6 +2766,10 @@
           {
             "id": "queue-manual",
             "path": "frames/queue-manual.svg"
+          },
+          {
+            "id": "queue-manual-reopened",
+            "path": "frames/queue-manual-reopened.svg"
           },
           {
             "id": "queue-manual-full",
@@ -2479,9 +2903,75 @@
           },
           {
             "fromFrameId": "queue-playlist-checked",
+            "toFrameId": "queue-playlist-changed-full",
+            "kind": "branch",
+            "label": "Open full screen with position 3 unchecked"
+          },
+          {
+            "fromFrameId": "queue-playlist-checked",
             "toFrameId": "queue-playlist",
             "kind": "loop",
             "label": "Reload Evening mix with all occurrences checked"
+          },
+          {
+            "fromFrameId": "queue-playlist-changed-full",
+            "toFrameId": "queue-playlist-changed-full-shown",
+            "kind": "branch",
+            "label": "Show queue"
+          },
+          {
+            "fromFrameId": "queue-playlist-changed-full",
+            "toFrameId": "queue-playlist-changed-visualizer",
+            "kind": "branch",
+            "label": "Open visualizer"
+          },
+          {
+            "fromFrameId": "queue-playlist-changed-full",
+            "toFrameId": "queue-playlist-checked",
+            "kind": "loop",
+            "label": "Exit full screen"
+          },
+          {
+            "fromFrameId": "queue-playlist-changed-full-shown",
+            "toFrameId": "queue-playlist-changed-visualizer",
+            "kind": "branch",
+            "label": "Open visualizer"
+          },
+          {
+            "fromFrameId": "queue-playlist-changed-full-shown",
+            "toFrameId": "queue-playlist-changed-full",
+            "kind": "loop",
+            "label": "Hide queue"
+          },
+          {
+            "fromFrameId": "queue-playlist-changed-full-shown",
+            "toFrameId": "queue-playlist-checked",
+            "kind": "loop",
+            "label": "Exit full screen"
+          },
+          {
+            "fromFrameId": "queue-playlist-changed-visualizer",
+            "toFrameId": "queue-playlist-changed-visualizer-shown",
+            "kind": "branch",
+            "label": "Show queue in visualizer"
+          },
+          {
+            "fromFrameId": "queue-playlist-changed-visualizer",
+            "toFrameId": "queue-playlist-changed-full",
+            "kind": "loop",
+            "label": "Return to Now Playing"
+          },
+          {
+            "fromFrameId": "queue-playlist-changed-visualizer-shown",
+            "toFrameId": "queue-playlist-changed-visualizer",
+            "kind": "loop",
+            "label": "Hide queue"
+          },
+          {
+            "fromFrameId": "queue-playlist-changed-visualizer-shown",
+            "toFrameId": "queue-playlist-changed-full",
+            "kind": "loop",
+            "label": "Return to Now Playing"
           },
           {
             "fromFrameId": "queue-playlist-full",
@@ -2554,6 +3044,12 @@
             "toFrameId": "queue-empty",
             "kind": "branch",
             "label": "Uncheck the remaining occurrence"
+          },
+          {
+            "fromFrameId": "queue-manual",
+            "toFrameId": "queue-manual-reopened",
+            "kind": "branch",
+            "label": "Restart and reopen the current queue"
           },
           {
             "fromFrameId": "queue-manual",
@@ -2979,7 +3475,7 @@
   "files": [
     {
       "path": "_manifest.md",
-      "sha256": "672AB83A7D3429A444645001F92C896576F21B2AD6B37C02E4A8280BC3EB92DA"
+      "sha256": "AF3812DBCA8B4AA9C6258274A44E099FEF6C419B3A1D85BD5726A3FFFB3EDBCE"
     },
     {
       "path": "frames/ffmpeg-bundle.svg",
@@ -3007,15 +3503,15 @@
     },
     {
       "path": "frames/grid-group-dropped.svg",
-      "sha256": "91D30430880C6E03CC0FE1F44261FF236F8E20902ACDD0707976C5190AD416DF"
+      "sha256": "ABF787BC72D04E480E6C01769E2BF91DA32FDBF5CC80C9500FB4DE55C870558F"
     },
     {
       "path": "frames/grid-group-selected.svg",
-      "sha256": "39246BE4F837CDD04B9320F6C33AE9A06F7B04CDCB3F429087F5B5CBEA8C0BF8"
+      "sha256": "6FB9D31CA22802C131F913FDEDFAED3F60967FAA04E90849EC3812D545D2B843"
     },
     {
       "path": "frames/grid-grouped.svg",
-      "sha256": "EAB0F4C1120DB44607053080FD93E82CB24C3C8818FFBD7F3935BD4243057505"
+      "sha256": "71B27687C0456144EB5EC44EA75CC37959559EE99D50BEC2EFD17C946F891D1A"
     },
     {
       "path": "frames/grid-last.svg",
@@ -3034,8 +3530,12 @@
       "sha256": "AE7E784CA673AB8299DDB14C2BBBB10522EE20C5A7D7859DEBBF9DE17A1A25EA"
     },
     {
+      "path": "frames/grid-queue-genre.svg",
+      "sha256": "439FCE11E74BCDDBAB99815023CED3CEE5660B483D3071ED8CD3BAF8AC25ED61"
+    },
+    {
       "path": "frames/grid-queue.svg",
-      "sha256": "7189B2A03C4D4E7BCA0CCD85630476B49CCA711138319F3745AEF45C50D87853"
+      "sha256": "CC15F0C14F80422E562B154310F593006DB44561377D3B9227A2C6B8128C737A"
     },
     {
       "path": "frames/grid-rating-review.svg",
@@ -3083,11 +3583,11 @@
     },
     {
       "path": "frames/media-encoding.svg",
-      "sha256": "23F8AD758DBEF2C92B847E4B4D4824C65DFEBF4F90FA04908D01B9C64982DA75"
+      "sha256": "0865FD7FD9E8C313A667D12260FE3ED0D40E3AC7EA37FAFD8A495E708222A4FD"
     },
     {
       "path": "frames/media-error.svg",
-      "sha256": "9FD5541A1E9DEA1033ACBF92A651BB330722DBD26E9587A93F49492DBD0F44DA"
+      "sha256": "5FA1F4A450245484CF72FAF1263445DDF6439127D46253A081EE574B82A85DC1"
     },
     {
       "path": "frames/media-extraction-ready.svg",
@@ -3170,6 +3670,10 @@
       "sha256": "5F6D593518B900B77387BF615DC061C072D3BB092C318C0CFA48D9427E667EC2"
     },
     {
+      "path": "frames/native-bulk-applied.svg",
+      "sha256": "8E862811C5548C54AB4EB7797752950FB87CCB065175FC1707AA51DFF37B3890"
+    },
+    {
       "path": "frames/native-bulk-paths-a.svg",
       "sha256": "EB785B55848EBEE6146EC9AB288BAA19490D0485D6607EA09E61B2A606F90473"
     },
@@ -3180,6 +3684,14 @@
     {
       "path": "frames/native-bulk-paths-c.svg",
       "sha256": "B8B796A8AFF280C1D022666309FA0035F9144E2F82D2409A1D246DFEE29F824C"
+    },
+    {
+      "path": "frames/native-bulk-refresh-cancelled.svg",
+      "sha256": "9E244BE7EC04CD6F5A647B64940BA064929D991D75EDB5057825129DD6A661AB"
+    },
+    {
+      "path": "frames/native-bulk-refreshed.svg",
+      "sha256": "E87A612BF72BD8F6207EFECCAB9693A0B1A4DFFEBF15315FCCC9BA8A27FA3A0E"
     },
     {
       "path": "frames/native-bulk-review.svg",
@@ -3251,7 +3763,7 @@
     },
     {
       "path": "frames/native-inspect.svg",
-      "sha256": "DB6DC05C1A9E7D14F7B198006656523418453B97F845D75EDDA12F7818CE1586"
+      "sha256": "943F02176410BC6F077E1871F0013CD1DF4F20C382092521BB6E6D5235C31FD5"
     },
     {
       "path": "frames/native-migrate-result.svg",
@@ -3296,6 +3808,14 @@
     {
       "path": "frames/native-query.svg",
       "sha256": "1C2DE02A6395FC3AD068E9D0336156E7296EB8E30EAEF7BFBBAE683CEC9824B9"
+    },
+    {
+      "path": "frames/native-read-tags-result.svg",
+      "sha256": "F4C2F6DC8BDB284A2872AD14B4984D1C89AC7AA903B743669CD6766AD9BFD1D4"
+    },
+    {
+      "path": "frames/native-read-tags-review.svg",
+      "sha256": "151D8E0B75619B5EFCD86169CCB547F4F42435D588985E274B6B27F4C49286B2"
     },
     {
       "path": "frames/native-repair.svg",
@@ -3374,6 +3894,10 @@
       "sha256": "CB87DAB72E2F4F4BC779165C919D77A61D9BDE91582115BF368B57BF9D719F56"
     },
     {
+      "path": "frames/queue-manual-reopened.svg",
+      "sha256": "341F8522B503ACB23F9850EA2D9F01CDB02AE54F140E9245B893BD672D49DFF1"
+    },
+    {
       "path": "frames/queue-manual-visualizer-shown.svg",
       "sha256": "BCCE4195322E2C8163E331657E75F41136D47A5DD37CE29A22F401F98105EB1B"
     },
@@ -3386,8 +3910,16 @@
       "sha256": "959BB06F72F784B6C0CF6D13A846D8A702E9B62A0357C8543D457986B7072C0A"
     },
     {
+      "path": "frames/queue-playlist-changed-full-shown.svg",
+      "sha256": "001988C4BAE6ACCEE88A6CC8CE07710BCC88BF2B82F3650F54876A3443E571F4"
+    },
+    {
+      "path": "frames/queue-playlist-changed-visualizer-shown.svg",
+      "sha256": "9F377E299BCBFC9DE49918FE108B51E6FD8E77DC64F91DC39BE7A789DBB2CD7B"
+    },
+    {
       "path": "frames/queue-playlist-checked.svg",
-      "sha256": "521F3BDB5E32168B7BAF69432FBC92C25D754B7A5E6D8B163FEAA1A9DE3D0494"
+      "sha256": "CA69C1EF8B8089810C357376EB611B543505F5B01DC0EF212717893CC6FBC295"
     },
     {
       "path": "frames/queue-playlist-full-shown.svg",
@@ -3554,12 +4086,40 @@
       "sha256": "09ED3AEE64620B619C61F010D1A066363D35B229410F34B0EC3727D5EEE39CA3"
     },
     {
+      "path": "frames/track-eq-profile-album-reopened.svg",
+      "sha256": "32BFCBBD8239003350181D3FA5AAE4F028EE1AB64CED36503A946BFAACFF4381"
+    },
+    {
+      "path": "frames/track-eq-profile-album.svg",
+      "sha256": "9AE3B124A9FB6DC8025D09F800CED16114BDFB00981E5088FCF602AA3839CB17"
+    },
+    {
+      "path": "frames/track-eq-profile-draft.svg",
+      "sha256": "BD3C4CC1D3F82AE9D500E739676B45AD4D78F90E055B1E187AEF8A88D892B683"
+    },
+    {
+      "path": "frames/track-eq-profile-saved.svg",
+      "sha256": "C8951B8C0E08CE3477F369FD404A8342E2682E563EE176032265CA476E21C7B3"
+    },
+    {
+      "path": "frames/track-eq-profile-track-reopened.svg",
+      "sha256": "801A3FDC8596A55D1C1DD43FC1F5A814BD0CE199BB8639C2A15FF082690FB16F"
+    },
+    {
+      "path": "frames/track-eq-profile-track.svg",
+      "sha256": "8756E9BF066E1937F0A0F285D2C2359C6B9D79E52DCB4278B97FBC1A9362622D"
+    },
+    {
+      "path": "frames/track-eq-profiles.svg",
+      "sha256": "A0280F683A4278B59A18F03E6DFB61B59F9C8243BFBF312EC267B4430A5E7467"
+    },
+    {
       "path": "frames/track-eq-reopened.svg",
       "sha256": "6F409313C78E472ADA0BC1525DC8F84FC062FDEAD74F76D093F901D24B7BC0C6"
     },
     {
       "path": "frames/track-eq.svg",
-      "sha256": "7D87C38C309B3FC17F61BF7B8AA798553C16E04DC97DBD44347472FB297952B8"
+      "sha256": "493A95ABBBAAA3F916CC499700140EC9F5C7EF2EB3E64C553050841C4CA22F6A"
     },
     {
       "path": "frames/track-genre-clear-reopened.svg",
@@ -3574,24 +4134,76 @@
       "sha256": "5698D129D99BB44AB2E6EF9DC1563E2202B2C248CCE6A1931765E4ECBDB36F38"
     },
     {
+      "path": "frames/track-genre-off-compact.svg",
+      "sha256": "A5244C894DE58A47C742B676ABB93B68DF6DF8A571E3135C70B1D2913DC01218"
+    },
+    {
+      "path": "frames/track-genre-off-reopened-compact.svg",
+      "sha256": "160AB7E9BC835D9208E67FA739EC655D7A671E9439DAB94DBEB9E4E5A9E555C4"
+    },
+    {
+      "path": "frames/track-genre-off-reopened.svg",
+      "sha256": "E737E41889B09EEFFD44E736C1C03CD68288AC6C573BF704FB9A91693EB7EDD9"
+    },
+    {
+      "path": "frames/track-genre-off.svg",
+      "sha256": "23E5752E56A8EAA9B9CA6F296432E3930A1ADD44CC2F21512303D03BE570B3BE"
+    },
+    {
       "path": "frames/track-genre-reopened.svg",
       "sha256": "BDEE3C230A5D863176940975634DCB9A60D8EF160A2F0F690A1F599C40D17A13"
     },
     {
       "path": "frames/track-genre-reordered-compact.svg",
-      "sha256": "55EE8CEF76B4858A4698C44017AAED929F0E5EC51D2D0A25D798D585AF477AFF"
+      "sha256": "00AC8D4C75DD5F47A036C1248ED2A7BA52F2B322309F6ACBEAF02B168A081399"
     },
     {
       "path": "frames/track-genre-reordered.svg",
-      "sha256": "2BC2EE74D1AB4B2A816A1BCB4E68F1BD80E8386A09F9DF3F73DE4C94129BA53D"
+      "sha256": "A32F8021882390B549AEDBB802B3D3B2CE32D767F793CAA70A01FA98AF85A876"
     },
     {
       "path": "frames/track-genre.svg",
       "sha256": "3DAF2C3E5E9F5C7CAD496EC8638E2E0DD3E5014EF6AEFD564C672951B72C4654"
     },
     {
+      "path": "frames/track-leveling-draft-compact.svg",
+      "sha256": "B4BB741FBA42EA5EF8E2FEED96A367755C0F7D6DDC4D0917B0175390D7A407B7"
+    },
+    {
+      "path": "frames/track-leveling-draft.svg",
+      "sha256": "8814E02AB1B4538B897A5D084C937A3F021E99855E7595B24B2C371F68E98B13"
+    },
+    {
+      "path": "frames/track-leveling-off-compact.svg",
+      "sha256": "A0A4847C0849CDA7966F82C90D41E4CCD54F268B3031B8465A6D4BC22D204878"
+    },
+    {
+      "path": "frames/track-leveling-off.svg",
+      "sha256": "4E500A9C844B75977A6E76257842E80FA39A6E5DF3BC6A8F32001AC498DAC09C"
+    },
+    {
+      "path": "frames/track-leveling-readback.svg",
+      "sha256": "D1D98E3EAB7D604D3414A4D4BFF98E0E0F3331452EA4BB1B3E446F7D08DB9295"
+    },
+    {
+      "path": "frames/track-leveling-saved-compact.svg",
+      "sha256": "746636CDA3B2936693A9031052B7E67720D0B12F84E7CE1278593F364D16BF21"
+    },
+    {
+      "path": "frames/track-leveling-saved.svg",
+      "sha256": "FE6E47ED38E40678936A573D53AE3813252D5013EE72F780CA14323D7C0D8063"
+    },
+    {
+      "path": "frames/track-leveling-settings-compact.svg",
+      "sha256": "11C299F6FA1249D1CA16EEAE6FF6A0FCF192FEB79461A8761D4631A889AD3118"
+    },
+    {
+      "path": "frames/track-leveling-settings.svg",
+      "sha256": "A822D9A5F8DC0A756B471E4518D3DCE28EBD339AF31DC4E40D52636A3E851EB1"
+    },
+    {
       "path": "frames/track-overrides.svg",
-      "sha256": "801EDCD6E6F714536C9E8C81ECC5B29891C716AF1C59EE6BB9298B174F723D4D"
+      "sha256": "78D3ADDD765865A4631045F358B53CAF1AD8AED63F08062637D614CD28A626E2"
     },
     {
       "path": "frames/track-partial-reviewed.svg",
@@ -3679,7 +4291,7 @@
     },
     {
       "path": "frames/version-karaoke-choice.svg",
-      "sha256": "0F6404F2C200590CF16524ABE1944D65592E45096401B1A332DA7FA48728DEC9"
+      "sha256": "6D97DF9EDC7F3429A514FB6CB070EE2E83ACB685CC3551A2D886829144A20DBD"
     },
     {
       "path": "frames/version-karaoke-playing.svg",
@@ -3707,7 +4319,7 @@
     },
     {
       "path": "frames/version-playing.svg",
-      "sha256": "63F0B280C4F2C758464E745289945EEA51DA84DAA64C1D1F129C0AC37BD82072"
+      "sha256": "344C311EDE21EA444B91E04CC966DF0978B225856B389C7D9A5ECE79AACECF66"
     },
     {
       "path": "frames/version-preference-fallback.svg",
@@ -3715,7 +4327,7 @@
     },
     {
       "path": "frames/version-preference-playing.svg",
-      "sha256": "40418AFC3A5642446E4DF6F01FFD70B3F4250E9BCEB146113D1133908CBE6AE5"
+      "sha256": "D724226ED886DBE6C4AA9A95EF47C3141C13A14CA033667E5F994B9615B6E1D5"
     },
     {
       "path": "frames/version-preference-resolution.svg",
@@ -3727,7 +4339,7 @@
     },
     {
       "path": "frames/version-studio-choice.svg",
-      "sha256": "3500C148ED1BD347A900942D05D399F2C832F4497320A68A70D476C6EDE4C0A2"
+      "sha256": "2165DB0D1D75F665016C1CC141342225491E614E4B6BD1221B554AFB6F521C4C"
     },
     {
       "path": "frames/version-studio.svg",
@@ -3775,7 +4387,7 @@
     },
     {
       "path": "traceability.md",
-      "sha256": "F1B5FDFA47F534EB94A94B21D1C28734E70AF85D498E6F77B90F465965F1858C"
+      "sha256": "CA7E70258B8642AD94448EB6874CF4E575609989C53D9FCEA3D653D7C856B632"
     }
   ]
 }

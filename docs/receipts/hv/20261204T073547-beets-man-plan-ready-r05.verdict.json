@@ -1,0 +1,286 @@
+{
+  "candidate_commit": "b8292d7a183844fc21a156d40970124d3b9fd035",
+  "review_model": "gpt-6.2-astra",
+  "review_effort": "xhigh",
+  "profile_loaded": false,
+  "OverallVerdict": "DISAGREE",
+  "accuracy": 96,
+  "completeness": 94,
+  "counts": {
+    "additional_passing_evidence_groups": 8,
+    "round_4_rechecks": {
+      "PASS": 13,
+      "FAIL": 0,
+      "UNKNOWN": 0
+    },
+    "open_substantive_findings": {
+      "FAIL": 13,
+      "UNKNOWN": 0
+    },
+    "stages": {
+      "AGREE": 0,
+      "DISAGREE": 3
+    },
+    "tasks": {
+      "AGREE": 1,
+      "DISAGREE": 6
+    }
+  },
+  "stages": {
+    "c4-model-exit": {
+      "verdict": "DISAGREE",
+      "accuracy": 98,
+      "completeness": 96,
+      "findings": [
+        "R5-01",
+        "R5-02"
+      ]
+    },
+    "ui-artifacts-exit": {
+      "verdict": "DISAGREE",
+      "accuracy": 96,
+      "completeness": 93,
+      "findings": [
+        "R5-04",
+        "R5-05",
+        "R5-06",
+        "R5-07",
+        "R5-08",
+        "R5-09",
+        "R5-10",
+        "R5-11",
+        "R5-12",
+        "R5-13"
+      ]
+    },
+    "plan-ready": {
+      "verdict": "DISAGREE",
+      "accuracy": 96,
+      "completeness": 94,
+      "findings": [
+        "R5-01",
+        "R5-02",
+        "R5-03",
+        "R5-04",
+        "R5-05",
+        "R5-06",
+        "R5-07",
+        "R5-08",
+        "R5-09",
+        "R5-10",
+        "R5-11",
+        "R5-12",
+        "R5-13"
+      ]
+    }
+  },
+  "tasks": {
+    "SLICE-BEETSMAN-001": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "scope": "Frozen Phase 0 verification charter only",
+      "findings": []
+    },
+    "SLICE-BEETSMAN-002": {
+      "verdict": "DISAGREE",
+      "accuracy": 96,
+      "completeness": 95,
+      "findings": [
+        "R5-04",
+        "R5-05"
+      ]
+    },
+    "SLICE-BEETSMAN-003": {
+      "verdict": "DISAGREE",
+      "accuracy": 98,
+      "completeness": 97,
+      "findings": [
+        "R5-02"
+      ]
+    },
+    "SLICE-BEETSMAN-004": {
+      "verdict": "DISAGREE",
+      "accuracy": 96,
+      "completeness": 94,
+      "findings": [
+        "R5-07",
+        "R5-08"
+      ]
+    },
+    "SLICE-BEETSMAN-005": {
+      "verdict": "DISAGREE",
+      "accuracy": 98,
+      "completeness": 97,
+      "findings": [
+        "R5-09"
+      ]
+    },
+    "SLICE-BEETSMAN-006": {
+      "verdict": "DISAGREE",
+      "accuracy": 96,
+      "completeness": 93,
+      "findings": [
+        "R5-10",
+        "R5-11",
+        "R5-12",
+        "R5-13"
+      ]
+    },
+    "SLICE-BEETSMAN-007": {
+      "verdict": "DISAGREE",
+      "accuracy": 96,
+      "completeness": 93,
+      "findings": [
+        "R5-01",
+        "R5-02",
+        "R5-03",
+        "R5-05",
+        "R5-06"
+      ]
+    }
+  },
+  "findings": [
+    {
+      "id": "R5-01",
+      "status": "FAIL",
+      "source": "docs/architecture/follow-on-litedb-entities.dsl:5",
+      "claim": "Manual queue checks lack an occurrence-level persisted field or mapping.",
+      "remediation": "Define check storage and legacy default, then bind opposite checks on repeated entries through reopen."
+    },
+    {
+      "id": "R5-02",
+      "status": "FAIL",
+      "source": "docs/architecture/follow-on-litedb-entities.dsl:73,76,77,91",
+      "claim": "The exact relationship inventory describes track lookups but omits the optional occurrence album lookup.",
+      "remediation": "Represent the scoped album relationship in the affected shapes, mapper witnesses and rendered inventory."
+    },
+    {
+      "id": "R5-03",
+      "status": "FAIL",
+      "source": "docs/plans/PLAN-BEETSMAN-001.yaml:1933,1948; tests/BeetsMan.Desktop.IntegrationTests/PluginRegistryIntegrationTests.cs:84,93",
+      "claim": "Two native worker integration methods are classified as unit evidence.",
+      "remediation": "Move the methods to separate validation and retain isolated positive, negative and same-case binding evidence."
+    },
+    {
+      "id": "R5-04",
+      "status": "FAIL",
+      "source": "docs/wireframes/follow-on/ReviewStates.psd1:6,10; docs/plans/PLAN-BEETSMAN-001.migration.md:100",
+      "claim": "Artist navigation resets the visible Title sort and member order.",
+      "remediation": "Carry Title ascending through grouping, selection and drag."
+    },
+    {
+      "id": "R5-05",
+      "status": "FAIL",
+      "source": "docs/design/follow-on/frames/grid-queue.svg; observations.md:158,161",
+      "claim": "The grouped Queue lacks occurrence checks and an active mode/source.",
+      "remediation": "Show the source and per-occurrence checks through regrouping."
+    },
+    {
+      "id": "R5-06",
+      "status": "FAIL",
+      "source": "docs/design/follow-on/_manifest.md:466; observations.md:168",
+      "claim": "The changed playlist load cannot reach either full-screen queue before reload resets it.",
+      "remediation": "Carry the unchecked repeat through both overlays and retain a separate reload reset."
+    },
+    {
+      "id": "R5-07",
+      "status": "FAIL",
+      "source": "docs/wireframes/follow-on/ReviewStates.psd1:52,53,57",
+      "claim": "Refreshing Headland's Indie Rock external edit returns to a Rock baseline.",
+      "remediation": "Show a refreshed exact-target preview with Indie Rock and the pending Alternative draft before Apply."
+    },
+    {
+      "id": "R5-08",
+      "status": "FAIL",
+      "source": "docs/design/follow-on/traceability.md:44,48,66",
+      "claim": "File-to-catalog update is named but lacks a review and outcome.",
+      "remediation": "Trace one exact embedded-to-catalog update through preview and accepted readback."
+    },
+    {
+      "id": "R5-09",
+      "status": "FAIL",
+      "source": "docs/wireframes/follow-on/ReviewStates.psd1:110,130; observations.md:45",
+      "claim": "The physical-CD FLAC job omits the applicable encoder setting before Start.",
+      "remediation": "Expose the supported CD encoder parameter and preserve its selected value on recovery."
+    },
+    {
+      "id": "R5-10",
+      "status": "FAIL",
+      "source": "docs/design/follow-on/frames/track-overrides.svg; observations.md:71",
+      "claim": "The single displayed global loudness target has no visible change and result.",
+      "remediation": "Show a changed target and the resulting effective gain for the same recording."
+    },
+    {
+      "id": "R5-11",
+      "status": "FAIL",
+      "source": "docs/design/follow-on/_manifest.md:353; observations.md:83",
+      "claim": "EQ inspection and clearing are shown, but saving and assigning a reusable named profile have no visible accepted path.",
+      "remediation": "Trace a named profile through save, assignment and reopen at the chosen scope."
+    },
+    {
+      "id": "R5-12",
+      "status": "FAIL",
+      "source": "docs/design/follow-on/_manifest.md:364; observations.md:89",
+      "claim": "Every genre-policy state is On, leaving disabled mapping and preserved explicit assignments unshown.",
+      "remediation": "Show Off bypassing the mapping and On restoring the saved priorities."
+    },
+    {
+      "id": "R5-13",
+      "status": "FAIL",
+      "source": "docs/wireframes/follow-on/ReviewStates.psd1:13,200,209; docs/wireframes/follow-on/Publish-Review.ps1:258",
+      "claim": "The selected At Cobalt Hall live recording uses the 3:46 studio transport duration despite its 4:12 catalog duration.",
+      "remediation": "Bind the transport to the resolved recording on preferred, Concert, fallback and explicit-choice paths."
+    }
+  ],
+  "round_4_rechecks": {
+    "R4-01": "PASS",
+    "R4-02": "PASS",
+    "R4-03": "PASS",
+    "R4-04": "PASS",
+    "R4-05": "PASS",
+    "R4-06": "PASS",
+    "R4-07": "PASS",
+    "R4-08": "PASS",
+    "R4-09": "PASS",
+    "R4-10": "PASS",
+    "R4-11": "PASS",
+    "R4-12": "PASS",
+    "U4-01": "PASS"
+  },
+  "approval": {
+    "disposition": "Operator directs the existing approval to carry through in-scope review fixes.",
+    "ui_sha256": "D15CB94523562B06FDD98067C73CDD805A1B377AE425BBDFB23E36B476F91C6B",
+    "session_id": "Codex-20261204T080142Z-plugin-session",
+    "request_id": "req-20261204T120534Z-plan-hv-r03-ui-approval",
+    "implementation_authorized": false,
+    "formal_approval_record": null,
+    "phase_zero_exit_granted": false
+  },
+  "infrastructure": {
+    "host": "PAYTON-LEGION2",
+    "runtime_receipt": "Native Codex rollout turn_context and OS hostname",
+    "thread_id": "01a24144-d78a-70b0-a531-d3f9f9faa3c5",
+    "turn_id": "01a24144-eda0-76c3-b805-9eab4628cf40",
+    "agent_plugin": "mcpserver-codex-plugin 1.122.0",
+    "local_profile_files_read": 1,
+    "global_memory_full_texts_read": 12,
+    "global_memory_total": 12,
+    "global_memory_request": "req-20261204T133830Z-22c3",
+    "workspace_memory_total": null,
+    "workspace_memory_status": "Unavailable for exact trusted Beets Man workspace",
+    "exact_candidate_marker": false,
+    "plugin_status": "no-session",
+    "has_current_turn": false,
+    "trusted_beets_man_route": false,
+    "workspace_error": "Cannot find path '/home/sharpninja/github/beets-man' because it does not exist.",
+    "dedicated_reviewer_turn_written": false,
+    "dedicated_reviewer_turn_verified": false,
+    "logging_handoff": "Requestor's trusted Linux Beets Man workspace",
+    "final_worktree_clean": true,
+    "product_execution_performed": false
+  },
+  "reviewerThreadId": "01a24144-d78a-70b0-a531-d3f9f9faa3c5",
+  "responseSha256": "B564CB1BC89AB7767A28983831DEF394882D966801A2C412F8A5AB3FDF622137",
+  "verdictSha256": "9495BC722B92343F0A244A484468C67A3C17683746896E144D292341602454E1"
+}

@@ -121,7 +121,7 @@ kind: BdpImplementationPlan
 metadata:
   planId: PLAN-BEETSMAN-001
   title: Beets Man v1 implementation, observation follow-on, and lab release
-  revision: hv-candidate-draft-006
+  revision: hv-candidate-draft-007
   workspaceId: /home/sharpninja/github/beets-man
   planFile: docs/plans/PLAN-BEETSMAN-001.yaml
   umbrellaTodoId: PLAN-BEETSMAN-001
@@ -300,7 +300,7 @@ authority:
         - "20034"
         - "20035"
   architectureBaseline:
-    revision: 9B915551AA699247138AB046B5DEC9709AEBFDE14DF700699411520842161FB7
+    revision: D9BCBBB588BF6AF9C04D52F813727F7586517ACD2690FD8BD23BC75A413461E3
     documentRefs:
       - https://github.com/sharpninja/beets-man/blob/b57bb022da88806f4f9b5a433540e0eabcb9a8ff/docs/architecture/README.md
       - docs/architecture/follow-on-design.md
@@ -314,7 +314,7 @@ authority:
       - https://github.com/sharpninja/beets-man/blob/b57bb022da88806f4f9b5a433540e0eabcb9a8ff/docs/architecture/ui-commands.md
       - docs/architecture/follow-on-design.md
   uiDesign:
-    revision: D15CB94523562B06FDD98067C73CDD805A1B377AE425BBDFB23E36B476F91C6B
+    revision: F0C1060AAB05C550EDBD96B6EC234013A7B9DA8697139A4422BE7E9E198E18CF
     useCases:
       catalogRef: https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/use-cases/README.md#follow-on-use-cases
       ids:
@@ -343,6 +343,7 @@ authority:
         - docs/design/follow-on/frames/grid-library.svg
         - docs/design/follow-on/frames/grid-playlist-rated.svg
         - docs/design/follow-on/frames/grid-playlist.svg
+        - docs/design/follow-on/frames/grid-queue-genre.svg
         - docs/design/follow-on/frames/grid-queue.svg
         - docs/design/follow-on/frames/grid-rating-review.svg
         - docs/design/follow-on/frames/grid-rating-stale.svg
@@ -377,9 +378,12 @@ authority:
         - docs/design/follow-on/frames/native-after-delete.svg
         - docs/design/follow-on/frames/native-after-import.svg
         - docs/design/follow-on/frames/native-browse.svg
+        - docs/design/follow-on/frames/native-bulk-applied.svg
         - docs/design/follow-on/frames/native-bulk-paths-a.svg
         - docs/design/follow-on/frames/native-bulk-paths-b.svg
         - docs/design/follow-on/frames/native-bulk-paths-c.svg
+        - docs/design/follow-on/frames/native-bulk-refresh-cancelled.svg
+        - docs/design/follow-on/frames/native-bulk-refreshed.svg
         - docs/design/follow-on/frames/native-bulk-review.svg
         - docs/design/follow-on/frames/native-catalog-repair.svg
         - docs/design/follow-on/frames/native-catalog-selected.svg
@@ -409,6 +413,8 @@ authority:
         - docs/design/follow-on/frames/native-profile-pressed.svg
         - docs/design/follow-on/frames/native-profile.svg
         - docs/design/follow-on/frames/native-query.svg
+        - docs/design/follow-on/frames/native-read-tags-result.svg
+        - docs/design/follow-on/frames/native-read-tags-review.svg
         - docs/design/follow-on/frames/native-repair.svg
         - docs/design/follow-on/frames/native-settings.svg
         - docs/design/follow-on/frames/native-splash.svg
@@ -428,9 +434,12 @@ authority:
         - docs/design/follow-on/frames/queue-full-shown.svg
         - docs/design/follow-on/frames/queue-manual-full-shown.svg
         - docs/design/follow-on/frames/queue-manual-full.svg
+        - docs/design/follow-on/frames/queue-manual-reopened.svg
         - docs/design/follow-on/frames/queue-manual-visualizer-shown.svg
         - docs/design/follow-on/frames/queue-manual-visualizer.svg
         - docs/design/follow-on/frames/queue-manual.svg
+        - docs/design/follow-on/frames/queue-playlist-changed-full-shown.svg
+        - docs/design/follow-on/frames/queue-playlist-changed-visualizer-shown.svg
         - docs/design/follow-on/frames/queue-playlist-checked.svg
         - docs/design/follow-on/frames/queue-playlist-full-shown.svg
         - docs/design/follow-on/frames/queue-playlist-full.svg
@@ -473,15 +482,35 @@ authority:
         - docs/design/follow-on/frames/track-device-compact.svg
         - docs/design/follow-on/frames/track-device.svg
         - docs/design/follow-on/frames/track-eq-cleared.svg
+        - docs/design/follow-on/frames/track-eq-profile-album-reopened.svg
+        - docs/design/follow-on/frames/track-eq-profile-album.svg
+        - docs/design/follow-on/frames/track-eq-profile-draft.svg
+        - docs/design/follow-on/frames/track-eq-profile-saved.svg
+        - docs/design/follow-on/frames/track-eq-profile-track-reopened.svg
+        - docs/design/follow-on/frames/track-eq-profile-track.svg
+        - docs/design/follow-on/frames/track-eq-profiles.svg
         - docs/design/follow-on/frames/track-eq-reopened.svg
         - docs/design/follow-on/frames/track-eq.svg
         - docs/design/follow-on/frames/track-genre-clear-reopened.svg
         - docs/design/follow-on/frames/track-genre-cleared.svg
         - docs/design/follow-on/frames/track-genre-compact.svg
+        - docs/design/follow-on/frames/track-genre-off-compact.svg
+        - docs/design/follow-on/frames/track-genre-off-reopened-compact.svg
+        - docs/design/follow-on/frames/track-genre-off-reopened.svg
+        - docs/design/follow-on/frames/track-genre-off.svg
         - docs/design/follow-on/frames/track-genre-reopened.svg
         - docs/design/follow-on/frames/track-genre-reordered-compact.svg
         - docs/design/follow-on/frames/track-genre-reordered.svg
         - docs/design/follow-on/frames/track-genre.svg
+        - docs/design/follow-on/frames/track-leveling-draft-compact.svg
+        - docs/design/follow-on/frames/track-leveling-draft.svg
+        - docs/design/follow-on/frames/track-leveling-off-compact.svg
+        - docs/design/follow-on/frames/track-leveling-off.svg
+        - docs/design/follow-on/frames/track-leveling-readback.svg
+        - docs/design/follow-on/frames/track-leveling-saved-compact.svg
+        - docs/design/follow-on/frames/track-leveling-saved.svg
+        - docs/design/follow-on/frames/track-leveling-settings-compact.svg
+        - docs/design/follow-on/frames/track-leveling-settings.svg
         - docs/design/follow-on/frames/track-overrides.svg
         - docs/design/follow-on/frames/track-partial-reviewed.svg
         - docs/design/follow-on/frames/track-partial.svg
@@ -546,7 +575,7 @@ authority:
   c4Model:
     tool: Structurizr DSL
     workspaceDslRef: docs/architecture/follow-on.dsl
-    modelRevision: 9B915551AA699247138AB046B5DEC9709AEBFDE14DF700699411520842161FB7
+    modelRevision: D9BCBBB588BF6AF9C04D52F813727F7586517ACD2690FD8BD23BC75A413461E3
     toolVersion: structurizr/structurizr:2026.09.19-noble
     viewKeys:
       systemContext:
@@ -781,6 +810,11 @@ delivery:
             - planned:xunit-contract/MusicGridSharedBehaviors
           separateValidationRefs:
             - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L90-L101
+            - docs/design/follow-on/frames/grid-grouped.svg
+            - docs/design/follow-on/frames/grid-group-selected.svg
+            - docs/design/follow-on/frames/grid-group-dropped.svg
+            - docs/design/follow-on/frames/grid-queue.svg
+            - docs/design/follow-on/frames/grid-queue-genre.svg
         - requirementId: FR-MUSICGRID-001
           criterionId: ac-select-drag-group
           testRequirementIds:
@@ -1271,6 +1305,9 @@ delivery:
             - planned:xunit-contract/BulkReviewPinsExactTargets
           separateValidationRefs:
             - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L116-L123
+            - docs/design/follow-on/frames/native-bulk-refreshed.svg
+            - docs/design/follow-on/frames/native-bulk-applied.svg
+            - docs/design/follow-on/frames/native-bulk-refresh-cancelled.svg
         - requirementId: FR-NATIVELIBRARY-001
           criterionId: ac-import-retag
           testRequirementIds:
@@ -1287,6 +1324,8 @@ delivery:
             - planned:xunit-contract/NativeUpdateAndWriteRemainSeparate
           separateValidationRefs:
             - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L116-L123
+            - docs/design/follow-on/frames/native-read-tags-review.svg
+            - docs/design/follow-on/frames/native-read-tags-result.svg
         - requirementId: FR-NATIVELIBRARY-001
           criterionId: ac-organize-remove
           testRequirementIds:
@@ -1385,6 +1424,8 @@ delivery:
             - planned:xunit-contract/MediaCapabilitiesRejectInvalidSettings
           separateValidationRefs:
             - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L124-L135
+            - docs/design/follow-on/frames/media-encoding.svg
+            - docs/design/follow-on/frames/media-error.svg
         - requirementId: FR-MEDIAWORKFLOW-001
           criterionId: ac-convert-extract
           testRequirementIds:
@@ -1566,6 +1607,11 @@ delivery:
             - planned:xunit-contract/PlaybackProfilesPersistAndAvoidClipping
           separateValidationRefs:
             - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L136-L149
+            - docs/design/follow-on/frames/track-leveling-settings.svg
+            - docs/design/follow-on/frames/track-leveling-draft.svg
+            - docs/design/follow-on/frames/track-leveling-saved.svg
+            - docs/design/follow-on/frames/track-leveling-off.svg
+            - docs/design/follow-on/frames/track-leveling-readback.svg
         - requirementId: FR-PLAYBACKPROFILE-001
           criterionId: ac-crossfade-offset
           testRequirementIds:
@@ -1582,6 +1628,11 @@ delivery:
             - planned:xunit-contract/PlaybackProfilesPersistAndAvoidClipping
           separateValidationRefs:
             - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L136-L149
+            - docs/design/follow-on/frames/track-eq-profile-draft.svg
+            - docs/design/follow-on/frames/track-eq-profile-saved.svg
+            - docs/design/follow-on/frames/track-eq-profile-track-reopened.svg
+            - docs/design/follow-on/frames/track-eq-profile-album-reopened.svg
+            - docs/design/follow-on/frames/track-eq-reopened.svg
         - requirementId: FR-PLAYBACKPROFILE-001
           criterionId: ac-genre-eq
           testRequirementIds:
@@ -1591,6 +1642,9 @@ delivery:
           separateValidationRefs:
             - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L136-L149
             - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/observations.md#12-historical-genre-eq-presets-and-genre-mapping
+            - docs/design/follow-on/frames/track-genre-reordered.svg
+            - docs/design/follow-on/frames/track-genre-off.svg
+            - docs/design/follow-on/frames/track-genre-off-reopened.svg
         - requirementId: FR-PLAYBACKPROFILE-001
           criterionId: ac-system-processing
           testRequirementIds:
@@ -1628,6 +1682,10 @@ delivery:
             - planned:xunit-contract/VersionResolutionPreservesAlbumAndOccurrence
           separateValidationRefs:
             - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L136-L149
+            - docs/design/follow-on/frames/version-preference-playing.svg
+            - docs/design/follow-on/frames/version-playing.svg
+            - docs/design/follow-on/frames/version-fallback.svg
+            - docs/design/follow-on/frames/version-explicit.svg
         - requirementId: TR-PLAYBACKPROFILE-ARCH-001
           criterionId: ac-contract
           testRequirementIds:
@@ -1700,6 +1758,18 @@ delivery:
             - docs/design/follow-on/frames/track-genre-reordered.svg
             - docs/design/follow-on/frames/track-genre-reordered-compact.svg
             - artifact:follow-on.packages@validation-exit
+            - docs/design/follow-on/frames/track-leveling-settings.svg
+            - docs/design/follow-on/frames/track-leveling-settings-compact.svg
+            - docs/design/follow-on/frames/track-leveling-draft.svg
+            - docs/design/follow-on/frames/track-leveling-draft-compact.svg
+            - docs/design/follow-on/frames/track-leveling-saved.svg
+            - docs/design/follow-on/frames/track-leveling-saved-compact.svg
+            - docs/design/follow-on/frames/track-leveling-off.svg
+            - docs/design/follow-on/frames/track-leveling-off-compact.svg
+            - docs/design/follow-on/frames/track-genre-off.svg
+            - docs/design/follow-on/frames/track-genre-off-compact.svg
+            - docs/design/follow-on/frames/track-genre-off-reopened.svg
+            - docs/design/follow-on/frames/track-genre-off-reopened-compact.svg
         - requirementId: TR-SETTINGS-ARCH-001
           criterionId: ac-fluent-settings-components
           testRequirementIds:
@@ -1722,6 +1792,18 @@ delivery:
             - docs/design/follow-on/frames/track-genre-reordered.svg
             - docs/design/follow-on/frames/track-genre-reordered-compact.svg
             - artifact:follow-on.packages@validation-exit
+            - docs/design/follow-on/frames/track-leveling-settings.svg
+            - docs/design/follow-on/frames/track-leveling-settings-compact.svg
+            - docs/design/follow-on/frames/track-leveling-draft.svg
+            - docs/design/follow-on/frames/track-leveling-draft-compact.svg
+            - docs/design/follow-on/frames/track-leveling-saved.svg
+            - docs/design/follow-on/frames/track-leveling-saved-compact.svg
+            - docs/design/follow-on/frames/track-leveling-off.svg
+            - docs/design/follow-on/frames/track-leveling-off-compact.svg
+            - docs/design/follow-on/frames/track-genre-off.svg
+            - docs/design/follow-on/frames/track-genre-off-compact.svg
+            - docs/design/follow-on/frames/track-genre-off-reopened.svg
+            - docs/design/follow-on/frames/track-genre-off-reopened-compact.svg
         - requirementId: TEST-SETTINGS-002
           criterionId: ac-ui-whitespace-desktop
           testRequirementIds:
@@ -1744,6 +1826,18 @@ delivery:
             - docs/design/follow-on/frames/track-genre-reordered.svg
             - docs/design/follow-on/frames/track-genre-reordered-compact.svg
             - artifact:follow-on.packages@validation-exit
+            - docs/design/follow-on/frames/track-leveling-settings.svg
+            - docs/design/follow-on/frames/track-leveling-settings-compact.svg
+            - docs/design/follow-on/frames/track-leveling-draft.svg
+            - docs/design/follow-on/frames/track-leveling-draft-compact.svg
+            - docs/design/follow-on/frames/track-leveling-saved.svg
+            - docs/design/follow-on/frames/track-leveling-saved-compact.svg
+            - docs/design/follow-on/frames/track-leveling-off.svg
+            - docs/design/follow-on/frames/track-leveling-off-compact.svg
+            - docs/design/follow-on/frames/track-genre-off.svg
+            - docs/design/follow-on/frames/track-genre-off-compact.svg
+            - docs/design/follow-on/frames/track-genre-off-reopened.svg
+            - docs/design/follow-on/frames/track-genre-off-reopened-compact.svg
         - requirementId: TEST-SETTINGS-002
           criterionId: ac-fluent-settings-desktop
           testRequirementIds:
@@ -1766,6 +1860,18 @@ delivery:
             - docs/design/follow-on/frames/track-genre-reordered.svg
             - docs/design/follow-on/frames/track-genre-reordered-compact.svg
             - artifact:follow-on.packages@validation-exit
+            - docs/design/follow-on/frames/track-leveling-settings.svg
+            - docs/design/follow-on/frames/track-leveling-settings-compact.svg
+            - docs/design/follow-on/frames/track-leveling-draft.svg
+            - docs/design/follow-on/frames/track-leveling-draft-compact.svg
+            - docs/design/follow-on/frames/track-leveling-saved.svg
+            - docs/design/follow-on/frames/track-leveling-saved-compact.svg
+            - docs/design/follow-on/frames/track-leveling-off.svg
+            - docs/design/follow-on/frames/track-leveling-off-compact.svg
+            - docs/design/follow-on/frames/track-genre-off.svg
+            - docs/design/follow-on/frames/track-genre-off-compact.svg
+            - docs/design/follow-on/frames/track-genre-off-reopened.svg
+            - docs/design/follow-on/frames/track-genre-off-reopened-compact.svg
       gateIds:
         - slice-entry
         - mocks-validated
@@ -1828,6 +1934,9 @@ delivery:
             - planned:xunit-contract/QueueModesPreserveOccurrenceAndChecks
           separateValidationRefs:
             - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L150-L159
+            - docs/design/follow-on/frames/grid-queue.svg
+            - docs/design/follow-on/frames/grid-queue-genre.svg
+            - docs/design/follow-on/frames/queue-manual-reopened.svg
         - requirementId: FR-PLAYQUEUE-001
           criterionId: ac-check-persistence
           testRequirementIds:
@@ -1836,6 +1945,9 @@ delivery:
             - planned:xunit-contract/QueueModesPreserveOccurrenceAndChecks
           separateValidationRefs:
             - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L150-L159
+            - docs/design/follow-on/frames/queue-manual-reopened.svg
+            - docs/design/follow-on/frames/queue-playlist-checked.svg
+            - docs/design/follow-on/frames/queue-playlist.svg
         - requirementId: FR-PLAYQUEUE-001
           criterionId: ac-cd-album-mode
           testRequirementIds:
@@ -1852,6 +1964,8 @@ delivery:
             - planned:xunit-contract/FullScreenQueueTogglePreservesPlayback
           separateValidationRefs:
             - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L150-L159
+            - docs/design/follow-on/frames/queue-playlist-changed-full-shown.svg
+            - docs/design/follow-on/frames/queue-playlist-changed-visualizer-shown.svg
         - requirementId: FR-MUSICVIDEO-001
           criterionId: ac-video-choice
           testRequirementIds:
@@ -1930,9 +2044,9 @@ delivery:
             - TEST-PLUGINS-001
             - TEST-PLUGINS-002
           unitTestRefs:
-            - existing:xunit/PLUGINSAcceptanceTests.Visualize_MatchesContract
             - planned:xunit-contract/YouTubeVisualizationUsesOneAudioSource
           separateValidationRefs:
+            - existing:integration/PLUGINSAcceptanceTests.Visualize_MatchesContract
             - docs/architecture/follow-on-views/VideoExtensionRecovery.svg
             - docs/plans/PLAN-BEETSMAN-001.migration.md#entity-and-audio-boundaries
             - artifact:follow-on.packages@validation-exit
@@ -1945,9 +2059,9 @@ delivery:
             - TEST-PLUGINS-001
             - TEST-PLUGINS-002
           unitTestRefs:
-            - existing:xunit/PLUGINSAcceptanceTests.Recovery_MatchesContract
             - planned:xunit-contract/YouTubeVisualizationUsesOneAudioSource
           separateValidationRefs:
+            - existing:integration/PLUGINSAcceptanceTests.Recovery_MatchesContract
             - docs/architecture/follow-on-views/VideoExtensionRecovery.svg
             - docs/plans/PLAN-BEETSMAN-001.migration.md#entity-and-audio-boundaries
             - artifact:follow-on.packages@validation-exit
@@ -2074,13 +2188,13 @@ artifactDependencies:
       artifactId: ART-BEETSMAN-C4-001
       sourceRef: docs/architecture/follow-on.dsl
       sourceKind: baseline
-      baselineRevisionOrDigest: 9B915551AA699247138AB046B5DEC9709AEBFDE14DF700699411520842161FB7
+      baselineRevisionOrDigest: D9BCBBB588BF6AF9C04D52F813727F7586517ACD2690FD8BD23BC75A413461E3
       supersedesVersionId: phase0.c4
     - artifactVersionId: follow-on.contracts
       artifactId: ART-BEETSMAN-CONTRACTS-001
       sourceRef: docs/architecture/follow-on-design.md
       sourceKind: baseline
-      baselineRevisionOrDigest: FF58C477C3C32F839B8DB7250623657C98F51ED1AAFA39CB1BADDA8AF6673021
+      baselineRevisionOrDigest: 9588185AE907C4C4607F574F7925EF07F3D30B3E659A57EE837D5C79400A9B56
       supersedesVersionId:
     - artifactVersionId: follow-on.usecases
       artifactId: ART-BEETSMAN-USECASES-001
@@ -2098,7 +2212,7 @@ artifactDependencies:
       artifactId: ART-BEETSMAN-WIREFRAMES-001
       sourceRef: docs/design/follow-on/frames
       sourceKind: baseline
-      baselineRevisionOrDigest: D15CB94523562B06FDD98067C73CDD805A1B377AE425BBDFB23E36B476F91C6B
+      baselineRevisionOrDigest: F0C1060AAB05C550EDBD96B6EC234013A7B9DA8697139A4422BE7E9E198E18CF
       supersedesVersionId: phase0.wireframes
     - artifactVersionId: phase0.storyboards
       artifactId: ART-BEETSMAN-STORYBOARD-001
@@ -2110,7 +2224,7 @@ artifactDependencies:
       artifactId: ART-BEETSMAN-STORYBOARD-001
       sourceRef: docs/design/follow-on/_manifest.md
       sourceKind: baseline
-      baselineRevisionOrDigest: D15CB94523562B06FDD98067C73CDD805A1B377AE425BBDFB23E36B476F91C6B
+      baselineRevisionOrDigest: F0C1060AAB05C550EDBD96B6EC234013A7B9DA8697139A4422BE7E9E198E18CF
       supersedesVersionId: phase0.storyboards
     - artifactVersionId: follow-on.grid
       artifactId: ART-BEETSMAN-GRID-001
@@ -2176,7 +2290,7 @@ artifactDependencies:
       artifactId: ART-BEETSMAN-METADATA-CONTRACT-001
       sourceRef: docs/architecture/follow-on-design.md#media-jobs-metadata-and-distribution
       sourceKind: baseline
-      baselineRevisionOrDigest: FF58C477C3C32F839B8DB7250623657C98F51ED1AAFA39CB1BADDA8AF6673021
+      baselineRevisionOrDigest: 9588185AE907C4C4607F574F7925EF07F3D30B3E659A57EE837D5C79400A9B56
       supersedesVersionId:
     - artifactVersionId: follow-on.metadata-provider
       artifactId: ART-BEETSMAN-METADATA-PROVIDER-001

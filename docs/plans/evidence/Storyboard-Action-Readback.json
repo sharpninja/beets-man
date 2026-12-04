@@ -23,5 +23,16 @@
   "overrideClear": "Exact-track crossfade and EQ clears read back their inherited values. The genre reorder and clear read back effective profile selection without changing the active override.",
   "albumContext": "The selected live recording appears before Set preferred. Linking preserves existing file availability. With two eligible Studio files, the saved album context selects Open Water. Turning Concert, Studio or Karaoke off restores Automatic for the same occurrence.",
   "queueCheckChanges": "The changed physical-disc checks pass through the same Now Playing and Spectrum workspaces. Reloading Evening mix restores all three checks and preserves distinct repeats.",
-  "settingsLayouts": "Compact and wide Settings show the same changed shortcut, provider, output-processing and genre values and actions, including row-level Assign."
+  "settingsLayouts": "Compact and wide Settings show the same changed shortcut, provider, output-processing and genre values and actions, including row-level Assign.",
+  "groupedSort": "The Title ascending cue stays visible in Artists before and after selecting the group. The exact three realized titles stay in the same ascending order in the draft, and the group selection includes all 28.",
+  "staleBulk": "The stale edit preserves the 19 exact paths and new Headland genre on refresh. Fresh approval applies the reviewed results. Cancel preserves the newer value and writes no files.",
+  "groupedQueue": "Album and Genre grouping preserve the manual source, repeated occurrences and opposite checks. Restart restores the unchanged check state per occurrence.",
+  "playlistFullScreen": "The unchecked repeat survives both full-screen queue show/hide paths. Reload alone resets all checks.",
+  "reverseTags": "The exact First Light file supplies Indie Folk. The result reads back Indie Folk in the native catalog and preserves the embedded value.",
+  "cdCompression": "The selected FFmpeg reports FLAC compression level 5 before Start. The encoder-failure review retains the same level.",
+  "globalLoudness": "Change the target from −16 to −14 LUFS and read back +5.3 dB on the same exact recording. Bypass retains the approved target and track options.",
+  "namedEq": "Save a named curve before assignment. The exact track and album paths reopen their respective accepted scopes, with an existing track override preserved when assigning an album.",
+  "genreToggle": "Off preserves the saved order and explicit Night Drive override. Reopening Off bypasses the genre mapping, and turning it back on restores the same order.",
+  "versionTransport": "Preferred live and Concert playback show the verified 4:12 file. The original studio file selected by fallback, exact-file choice or Studio mode shows 3:46.",
+  "occurrenceModel": "The model stores manual checks per EntryId with a legacy checked default and exposes scoped Item and optional Album lookups for all four owner shapes."
 }

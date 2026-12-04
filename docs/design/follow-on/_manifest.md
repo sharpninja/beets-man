@@ -43,6 +43,10 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Loop: Revert the staged value -> grid-playlist
   - Next: grid-rating
 - `frames/grid-queue.svg` {#grid-queue}
+  - Branch: Group the same manual Queue by genre -> grid-queue-genre
+  - Loop: Return to Library -> grid-library
+- `frames/grid-queue-genre.svg` {#grid-queue-genre}
+  - Loop: Group the same manual Queue by album -> grid-queue
   - Loop: Return to Library -> grid-library
 
 ### Sequence: Assign a shortcut and switch Library views {#obs-shortcuts}
@@ -119,7 +123,7 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Branch: View affected paths -> native-bulk-paths-a
   - Branch: Target changed after review -> native-stale
   - Branch: Review organize and removal options -> native-organize
-  - Loop: Apply and return to query -> native-query
+  - Branch: Apply the reviewed changes -> native-bulk-applied
 - `frames/native-bulk-paths-a.svg` {#native-bulk-paths-a}
   - Branch: Scroll down -> native-bulk-paths-b
   - Loop: Back to review -> native-bulk-review
@@ -129,7 +133,22 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
 - `frames/native-bulk-paths-c.svg` {#native-bulk-paths-c}
   - Loop: Back to review -> native-bulk-review
 - `frames/native-stale.svg` {#native-stale}
-  - Loop: Refresh query and selection -> native-query
+  - Branch: Refresh the same selected paths -> native-bulk-refreshed
+  - Branch: Cancel without writing -> native-bulk-refresh-cancelled
+- `frames/native-bulk-refreshed.svg` {#native-bulk-refreshed}
+  - Branch: Approve the refreshed review -> native-bulk-applied
+  - Branch: View refreshed affected paths -> native-bulk-refreshed-paths-a
+  - Branch: Cancel the refreshed edit -> native-bulk-refresh-cancelled
+- `frames/native-bulk-paths-a.svg` {#native-bulk-refreshed-paths-a}
+  - Branch: Continue scrolling -> native-bulk-refreshed-paths-b
+  - Loop: Return to the refreshed preview -> native-bulk-refreshed
+- `frames/native-bulk-paths-b.svg` {#native-bulk-refreshed-paths-b}
+  - Branch: Continue scrolling -> native-bulk-refreshed-paths-c
+  - Loop: Return to the refreshed preview -> native-bulk-refreshed
+- `frames/native-bulk-paths-c.svg` {#native-bulk-refreshed-paths-c}
+  - Loop: Return to the refreshed preview -> native-bulk-refreshed
+- `frames/native-bulk-refresh-cancelled.svg` {#native-bulk-refresh-cancelled}
+- `frames/native-bulk-applied.svg` {#native-bulk-applied}
 - `frames/native-organize.svg` {#native-organize}
   - Branch: Review audio deletion separately -> native-delete-review
   - Loop: Return to bulk review -> native-bulk-review
@@ -170,7 +189,12 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
 - `frames/native-after-import.svg` {#native-after-import}
   - Loop: View the completed import details -> native-import-result
 - `frames/native-inspect.svg` {#native-inspect}
+  - Branch: Select the First Light file and review its tags -> native-read-tags-review
   - Loop: Return to Library -> native-browse
+- `frames/native-read-tags-review.svg` {#native-read-tags-review}
+  - Branch: Apply the reviewed file-to-catalog change -> native-read-tags-result
+  - Loop: Cancel and return to Library information -> native-inspect
+- `frames/native-read-tags-result.svg` {#native-read-tags-result}
 
 ### Sequence: Enroll and reconcile complete writable libraries {#obs-replicas}
 
@@ -342,18 +366,59 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
 - `frames/track-provider-embedded.svg` {#track-provider-embedded}
   - Loop: Return to Track Details -> track-tags
 - `frames/track-overrides.svg` {#track-overrides}
-  - Branch: Choose a named EQ profile -> track-eq
+  - Branch: Open the track equalizer -> track-eq
   - Branch: Save playback options -> track-playback-saved
   - Branch: Clear the crossfade and restore the default -> track-crossfade-cleared
   - Branch: Change audio output processing -> track-device
   - Branch: Inspect the enabled video preference -> track-video-preference
+  - Branch: Open global loudness settings -> track-leveling-settings
+- `frames/track-leveling-settings.svg` {#track-leveling-settings}
+  - Branch: Resize to the compact Settings layout -> track-leveling-settings-compact
+  - Branch: Edit the target to −14 LUFS -> track-leveling-draft
+  - Loop: Return to track playback options -> track-overrides
+- `frames/track-leveling-settings-compact.svg` {#track-leveling-settings-compact}
+  - Loop: Resize back to wide Settings -> track-leveling-settings
+- `frames/track-leveling-draft.svg` {#track-leveling-draft}
+  - Branch: Resize to the compact Settings layout -> track-leveling-draft-compact
+  - Branch: Apply the reviewed target -> track-leveling-saved
+  - Loop: Discard the edited target -> track-leveling-settings
+- `frames/track-leveling-draft-compact.svg` {#track-leveling-draft-compact}
+  - Loop: Resize back to wide Settings -> track-leveling-draft
+- `frames/track-leveling-saved.svg` {#track-leveling-saved}
+  - Branch: Resize to the compact Settings layout -> track-leveling-saved-compact
+  - Branch: Reopen the same track playback options -> track-leveling-readback
+  - Branch: Turn leveling off -> track-leveling-off
+- `frames/track-leveling-saved-compact.svg` {#track-leveling-saved-compact}
+  - Loop: Resize back to wide Settings -> track-leveling-saved
+- `frames/track-leveling-off.svg` {#track-leveling-off}
+  - Branch: Resize to the compact Settings layout -> track-leveling-off-compact
+  - Loop: Turn leveling back on -> track-leveling-saved
+- `frames/track-leveling-off-compact.svg` {#track-leveling-off-compact}
+  - Loop: Resize back to wide Settings -> track-leveling-off
+- `frames/track-leveling-readback.svg` {#track-leveling-readback}
 - `frames/track-crossfade-cleared.svg` {#track-crossfade-cleared}
   - Next: track-crossfade-reopened
 - `frames/track-crossfade-reopened.svg` {#track-crossfade-reopened}
 - `frames/track-eq.svg` {#track-eq}
+  - Branch: Manage saved equalizer profiles -> track-eq-profiles
   - Branch: Clear the track EQ override -> track-eq-cleared
   - Branch: Edit genre priorities -> track-genre
   - Loop: Return to playback options -> track-overrides
+- `frames/track-eq-profiles.svg` {#track-eq-profiles}
+  - Branch: Create a named profile and edit a band -> track-eq-profile-draft
+  - Loop: Return to the current EQ assignment -> track-eq
+- `frames/track-eq-profile-draft.svg` {#track-eq-profile-draft}
+  - Branch: Save Late listening -> track-eq-profile-saved
+  - Loop: Leave the saved profiles unchanged -> track-eq-profiles
+- `frames/track-eq-profile-saved.svg` {#track-eq-profile-saved}
+  - Branch: Assign to the exact track -> track-eq-profile-track
+  - Branch: Assign to the Open Water album -> track-eq-profile-album
+- `frames/track-eq-profile-track.svg` {#track-eq-profile-track}
+  - Next: track-eq-profile-track-reopened
+- `frames/track-eq-profile-track-reopened.svg` {#track-eq-profile-track-reopened}
+- `frames/track-eq-profile-album.svg` {#track-eq-profile-album}
+  - Next: track-eq-profile-album-reopened
+- `frames/track-eq-profile-album-reopened.svg` {#track-eq-profile-album-reopened}
 - `frames/track-eq-cleared.svg` {#track-eq-cleared}
   - Next: track-eq-reopened
 - `frames/track-eq-reopened.svg` {#track-eq-reopened}
@@ -371,6 +436,18 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Branch: Resize to the compact Settings layout -> track-genre-reordered-compact
   - Branch: Reopen the saved priority -> track-genre-reopened
   - Branch: Clear the Dance mapping -> track-genre-cleared
+  - Branch: Turn automatic genre EQ off -> track-genre-off
+- `frames/track-genre-off.svg` {#track-genre-off}
+  - Branch: Resize to the compact Settings layout -> track-genre-off-compact
+  - Branch: Reopen the saved Off state -> track-genre-off-reopened
+  - Loop: Turn automatic genre EQ on -> track-genre-reordered
+- `frames/track-genre-off-compact.svg` {#track-genre-off-compact}
+  - Loop: Resize back to wide Settings -> track-genre-off
+- `frames/track-genre-off-reopened.svg` {#track-genre-off-reopened}
+  - Branch: Resize to the compact Settings layout -> track-genre-off-reopened-compact
+  - Loop: Restore automatic EQ with its saved order -> track-genre-reordered
+- `frames/track-genre-off-reopened-compact.svg` {#track-genre-off-reopened-compact}
+  - Loop: Resize back to wide Settings -> track-genre-off-reopened
 - `frames/track-genre-reordered-compact.svg` {#track-genre-reordered-compact}
   - Loop: Resize back to wide Settings -> track-genre-reordered
 - `frames/track-genre-reopened.svg` {#track-genre-reopened}
@@ -464,7 +541,22 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Branch: Uncheck Night Drive at position 3 -> queue-playlist-checked
   - Loop: Switch source -> queue-source
 - `frames/queue-playlist-checked.svg` {#queue-playlist-checked}
+  - Branch: Open full screen with position 3 unchecked -> queue-playlist-changed-full
   - Loop: Reload Evening mix with all occurrences checked -> queue-playlist
+- `frames/queue-playlist-full.svg` {#queue-playlist-changed-full}
+  - Branch: Show queue -> queue-playlist-changed-full-shown
+  - Branch: Open visualizer -> queue-playlist-changed-visualizer
+  - Loop: Exit full screen -> queue-playlist-checked
+- `frames/queue-playlist-changed-full-shown.svg` {#queue-playlist-changed-full-shown}
+  - Branch: Open visualizer -> queue-playlist-changed-visualizer
+  - Loop: Hide queue -> queue-playlist-changed-full
+  - Loop: Exit full screen -> queue-playlist-checked
+- `frames/queue-playlist-visualizer.svg` {#queue-playlist-changed-visualizer}
+  - Branch: Show queue in visualizer -> queue-playlist-changed-visualizer-shown
+  - Loop: Return to Now Playing -> queue-playlist-changed-full
+- `frames/queue-playlist-changed-visualizer-shown.svg` {#queue-playlist-changed-visualizer-shown}
+  - Loop: Hide queue -> queue-playlist-changed-visualizer
+  - Loop: Return to Now Playing -> queue-playlist-changed-full
 - `frames/queue-playlist-full.svg` {#queue-playlist-full}
   - Branch: Show queue -> queue-playlist-full-shown
   - Branch: Open visualizer -> queue-playlist-visualizer
@@ -482,7 +574,9 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
 - `frames/queue-manual.svg` {#queue-manual}
   - Branch: Show full-screen Now Playing -> queue-manual-full
   - Branch: Uncheck the remaining occurrence -> queue-empty
+  - Branch: Restart and reopen the current queue -> queue-manual-reopened
   - Loop: Switch source -> queue-source
+- `frames/queue-manual-reopened.svg` {#queue-manual-reopened}
 - `frames/queue-manual-full.svg` {#queue-manual-full}
   - Branch: Show queue -> queue-manual-full-shown
   - Branch: Open visualizer -> queue-manual-visualizer

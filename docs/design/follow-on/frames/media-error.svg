@@ -85,12 +85,15 @@
 <text x='316' y='341' class='label'>Selected encoder</text>
 <rect x='537' y='317' width='445' height='35' rx='6' class='field'/>
 <text x='548' y='340' class='small'>flac · Unavailable</text>
-<text x='316' y='389' class='label'>Output directory</text>
+<text x='316' y='389' class='label'>Reviewed compression level</text>
 <rect x='537' y='365' width='445' height='35' rx='6' class='field'/>
-<text x='548' y='388' class='small'>~/Music/Intake</text>
-<text x='316' y='437' class='label'>Reviewed metadata</text>
+<text x='548' y='388' class='small'>5</text>
+<text x='316' y='437' class='label'>Output directory</text>
 <rect x='537' y='413' width='445' height='35' rx='6' class='field'/>
-<text x='548' y='436' class='small'>Retained</text>
+<text x='548' y='436' class='small'>~/Music/Intake</text>
+<text x='316' y='485' class='label'>Reviewed metadata</text>
+<rect x='537' y='461' width='445' height='35' rx='6' class='field'/>
+<text x='548' y='484' class='small'>Retained</text>
 <rect x='316' y='548' width='169' height='34' rx='6' class='accent'/>
 <text x='331' y='570' class='white label'>Review disc output</text>
 <rect x='497' y='548' width='92' height='34' rx='6' class='field'/>

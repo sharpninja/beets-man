@@ -53,7 +53,7 @@
 <text x='285' y='217' class='white label'>Save playlist</text>
 <rect x='413' y='195' width='116' height='34' rx='6' class='field'/>
 <text x='428' y='217' class='label'>Clear draft</text>
-<rect x='270' y='244' width='878' height='155' rx='6' class='surface'/>
+<rect x='270' y='244' width='878' height='179' rx='6' class='surface'/>
 <rect x='270' y='244' width='878' height='38' rx='6' class='selected'/>
 <text x='281' y='269' class='label'>Title</text>
 <text x='553' y='269' class='label'>Contributing artist</text>
@@ -64,25 +64,26 @@
 <path d='M955,244 v38' class='line'/>
 <text x='1045' y='269' class='label'>Rating</text>
 <path d='M1034,244 v38' class='line'/>
-<text x='281' y='305' class='small'>Night Drive</text>
+<text x='281' y='305' class='small'>American Sea</text>
 <text x='553' y='305' class='small'>Aster and the Coast</text>
-<text x='746' y='305' class='small'>Open Water</text>
-<text x='966' y='305' class='small'>3:46</text>
-<text x='1045' y='305' class='small'>★★★★☆</text>
-<path d='M270,318 h878' class='line'/>
-<text x='281' y='342' class='small'>First Light</text>
-<text x='553' y='342' class='small'>Aster and the Coast</text>
-<text x='746' y='342' class='small'>Open Water</text>
-<text x='966' y='342' class='small'>4:10</text>
-<text x='1045' y='342' class='small'>★★★☆☆</text>
-<path d='M270,355 h878' class='line'/>
-<text x='281' y='379' class='small'>American Sea</text>
-<text x='553' y='379' class='small'>Aster and the Coast</text>
-<text x='746' y='379' class='small'>Headland</text>
-<text x='966' y='379' class='small'>2:51</text>
-<text x='1045' y='379' class='small'>★★★★★</text>
-<path d='M270,392 h878' class='line'/>
-<rect x='1139' y='286' width='5' height='108' rx='6' class='selected'/>
+<text x='746' y='305' class='small'>Headland</text>
+<text x='966' y='305' class='small'>2:51</text>
+<text x='1045' y='305' class='small'>★★★★★</text>
+<path d='M270,326 h878' class='line'/>
+<text x='281' y='350' class='small'>First Light</text>
+<text x='553' y='350' class='small'>Aster and the Coast</text>
+<text x='746' y='350' class='small'>Open Water</text>
+<text x='966' y='350' class='small'>4:10</text>
+<text x='1045' y='350' class='small'>★★★☆☆</text>
+<path d='M270,371 h878' class='line'/>
+<text x='281' y='395' class='small'>Night Drive Through the Docks</text>
+<text x='281' y='412' class='small'>at First Light</text>
+<text x='553' y='395' class='small'>Aster and the Coast</text>
+<text x='746' y='395' class='small'>Open Water</text>
+<text x='966' y='395' class='small'>3:46</text>
+<text x='1045' y='395' class='small'>★★★★☆</text>
+<path d='M270,416 h878' class='line'/>
+<rect x='1139' y='286' width='5' height='132' rx='6' class='selected'/>
 <rect x='1139' y='287' width='5' height='24' rx='6' class='accent'/>
 <rect x='269' y='634' width='879' height='38' rx='6' class='success'/>
 <text x='282' y='658' class='small'>28 tracks added to the playlist draft</text>

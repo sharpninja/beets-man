@@ -80,7 +80,7 @@ From the Windows Nuke workspace root, execute the bundled `BeetsMan.Build.dll` w
 
 Start Tasks 1 and 2 after plan approval. Task 2 is P0 and has an external adapter prerequisite. Tasks 4 and 5 can proceed against independent fixtures while the native adapter is pending. Task 6 can proceed after Tasks 1 and 5 for its UI and extension work. Workspace cutover and the integrated release require the applicable earlier tasks. Use the [follow-on requirement inventory](follow-on-requirements.json) for exact FR, TR, TEST, and acceptance criterion IDs. Test names below are planned until their receipts are recorded.
 
-Select the QBrain `observations` layer for follow-on requirements. The conflicting Phase 0 FR, TR, and TEST families end at `layer-1`, which remains the workspace default for the pending Phase 0 review.
+Select the QBrain `observations` layer for follow-on requirements. The conflicting Phase 0 FR, TR, and TEST families end at `layer-1`, which remains the workspace default for the pending Phase 0 review. `FR-LIBRARY-001` continues to require browsing and offline playback behavior. The native catalog and shared grid replace the LiteDB read-projection and cache implementation checks in the follow-on layer. [Inherited regression scope](../plans/PLAN-BEETSMAN-001.migration.md#inherited-regression-scope)
 
 | Phase 0 requirement | Follow-on requirement | Product change |
 | --- | --- | --- |
@@ -124,7 +124,7 @@ Expose native item and album queries with keywords, field filters, ranges, exclu
 
 ### 4. Deliver CD intake, local conversion, and Windows setup
 
-**Observations 6, 8, and 18.** `FR-MEDIAWORKFLOW-001`. Build against independent ports while Task 2 is pending. Native import acceptance depends on Tasks 2 and 3. Direct CD playback uses the queue behavior in Task 6.
+**Observations 6, 8, and 18.** `FR-MEDIAWORKFLOW-001`. Build against independent ports while Task 2 is pending. This task owns the metadata selection implementation for CD identification, guided import in Task 3, and Track Details in Task 5. Native import acceptance and the real three-consumer provider check run during integrated validation. Direct CD playback uses the queue behavior in Task 6.
 
 Support physical audio CDs on Windows and Linux. Read the disc layout and track audio, look up metadata, and tag outputs before the import handoff. Populate track number, title, track artist, album title, and album artist. Preserve compilation artists and present ambiguous, partial, and unmatched results for correction. Use a common metadata-source preference for supported ripping, guided import, and Track Details lookups. Default to MusicBrainz. Expose configured providers and their disc, album, and track capabilities, and make embedded-tags-only operation network-free. Show the provider and let the user choose or correct the match before writing tags.
 
@@ -132,7 +132,7 @@ Discover usable encoders, containers, and quality settings from the selected FFm
 
 Publish a WiX-built Windows MSI through Nuke. Prefer a usable installed FFmpeg. Provide a vetted bundled payload for offline setup and a verified download setup path. Pin the supplied payload and checksum, detect encoder capability after installation, and retain existing usable FFmpeg installations and user settings through upgrade and uninstall. Keep Linux packaging self-contained ReadyToRun for the app with runtime capability discovery for FFmpeg.
 
-**Acceptance.** `RipDiscWithReviewedCompilationTags`, `MediaCapabilitiesRejectInvalidSettings`, `TranscodeAndExtractPreservingSourceAndTags`, `MetadataProviderIsExplicit`, and `WixReusesOrProvisionsFfmpeg`. Use real CDs on both platforms and a tagged multi-audio video. Verify decoded output, native beets tags, source byte equality, both extraction import choices, unsupported provider behavior, and installer repair, offline and downloaded acquisition, and post-install detection.
+**Acceptance.** `RipDiscWithReviewedCompilationTags`, `MediaCapabilitiesRejectInvalidSettings`, `TranscodeAndExtractPreservingSourceAndTags`, `MetadataProviderIsExplicit`, and `WixReusesOrProvisionsFfmpeg`. Use real CDs on both platforms and a tagged multi-audio video. Verify decoded output, native beets tags, source byte equality, both extraction import choices, unsupported provider behavior, and installer repair, offline and downloaded acquisition, and post-install detection. Qualify the combined packages from all six approved implementation outputs, then deploy those same package hashes. [Package and provider qualification](../plans/PLAN-BEETSMAN-001.migration.md#integrated-provider-and-package-qualification)
 
 ### 5. Deliver track details, playback profiles, and recording versions
 

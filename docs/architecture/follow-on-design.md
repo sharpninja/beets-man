@@ -73,7 +73,7 @@ An opted-in video extension keys matches and preferences to the exact native rec
 
 ### V1 genre EQ curves
 
-The gains below are in dB. Observation 12 derives these initial curves from VLC 3.0.21 by interpolating the published bands on a logarithmic frequency axis, holding the lowest endpoint below 60 Hz, halving the gain, and rounding to 0.5 dB. Use a neutral preamp and verify peak headroom with leveling and crossfade active. [VLC 3.0.21 equalizer presets](https://github.com/videolan/vlc/blob/3.0.21/modules/audio_filter/equalizer_presets.h)
+The gains below are in dB. Observation 12 derives these initial curves from VLC 3.0.21 by interpolating the published bands on a logarithmic frequency axis, holding the lowest endpoint below 60 Hz, halving the gain, and rounding to 0.5 dB. The independent fixture for `GenreEqPrecedenceUsesOneProfile` compares all ten band centers and gains for all nine presets against the pinned observation. Use a neutral preamp and verify peak headroom with leveling and crossfade active. [Observation 12 at source revision](https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/observations.md#12-historical-genre-eq-presets-and-genre-mapping) · [VLC 3.0.21 equalizer presets](https://github.com/videolan/vlc/blob/3.0.21/modules/audio_filter/equalizer_presets.h)
 
 | Preset | 31.25 Hz | 62.5 Hz | 125 Hz | 250 Hz | 500 Hz | 1 kHz | 2 kHz | 4 kHz | 8 kHz | 16 kHz |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

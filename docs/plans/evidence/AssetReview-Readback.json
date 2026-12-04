@@ -1,0 +1,2055 @@
+{
+  "endpoint": "http://127.0.0.1:38563/api/assets",
+  "aggregateSha256": "765ED925C859BB6B0E069E11BD01A33E087AC61A49A32FB258AEA533CB5FA347",
+  "svgCount": 109,
+  "sequenceCount": 10,
+  "entryAndNodeCount": 110.0,
+  "transitionCount": 173.0,
+  "verifiedCellTexts": 752,
+  "sequences": [
+    {
+      "id": "obs-music-grid",
+      "case": 20026,
+      "graph": {
+        "entryFrameId": "grid-library",
+        "nodes": [
+          {
+            "id": "grid-library",
+            "path": "frames/grid-library.svg"
+          },
+          {
+            "id": "grid-fit",
+            "path": "frames/grid-fit.svg"
+          },
+          {
+            "id": "grid-wrap",
+            "path": "frames/grid-wrap.svg"
+          },
+          {
+            "id": "grid-last",
+            "path": "frames/grid-last.svg"
+          },
+          {
+            "id": "grid-grouped",
+            "path": "frames/grid-grouped.svg"
+          },
+          {
+            "id": "grid-group-selected",
+            "path": "frames/grid-group-selected.svg"
+          },
+          {
+            "id": "grid-group-dropped",
+            "path": "frames/grid-group-dropped.svg"
+          },
+          {
+            "id": "grid-search",
+            "path": "frames/grid-search.svg"
+          },
+          {
+            "id": "grid-search-after-stale",
+            "path": "frames/grid-search-after-stale.svg"
+          },
+          {
+            "id": "grid-playlist",
+            "path": "frames/grid-playlist.svg"
+          },
+          {
+            "id": "grid-rating",
+            "path": "frames/grid-rating.svg"
+          },
+          {
+            "id": "grid-rating-stale",
+            "path": "frames/grid-rating-stale.svg"
+          },
+          {
+            "id": "grid-rating-review",
+            "path": "frames/grid-rating-review.svg"
+          },
+          {
+            "id": "grid-queue",
+            "path": "frames/grid-queue.svg"
+          }
+        ],
+        "transitions": [
+          {
+            "fromFrameId": "grid-library",
+            "toFrameId": "grid-last",
+            "kind": "branch",
+            "label": "Scroll to the end"
+          },
+          {
+            "fromFrameId": "grid-library",
+            "toFrameId": "grid-fit",
+            "kind": "branch",
+            "label": "Double-click the Title divider"
+          },
+          {
+            "fromFrameId": "grid-library",
+            "toFrameId": "grid-grouped",
+            "kind": "branch",
+            "label": "Select Artists"
+          },
+          {
+            "fromFrameId": "grid-library",
+            "toFrameId": "grid-search",
+            "kind": "branch",
+            "label": "Search the library"
+          },
+          {
+            "fromFrameId": "grid-library",
+            "toFrameId": "grid-playlist",
+            "kind": "branch",
+            "label": "Open the saved playlist"
+          },
+          {
+            "fromFrameId": "grid-library",
+            "toFrameId": "grid-queue",
+            "kind": "branch",
+            "label": "Open Queue"
+          },
+          {
+            "fromFrameId": "grid-fit",
+            "toFrameId": "grid-wrap",
+            "kind": "next",
+            "label": null
+          },
+          {
+            "fromFrameId": "grid-wrap",
+            "toFrameId": "grid-fit",
+            "kind": "loop",
+            "label": "Double-click to restore content fit"
+          },
+          {
+            "fromFrameId": "grid-wrap",
+            "toFrameId": "grid-library",
+            "kind": "loop",
+            "label": "Return to the full Tracks view"
+          },
+          {
+            "fromFrameId": "grid-last",
+            "toFrameId": "grid-library",
+            "kind": "loop",
+            "label": "Return to the start"
+          },
+          {
+            "fromFrameId": "grid-grouped",
+            "toFrameId": "grid-group-selected",
+            "kind": "branch",
+            "label": "Select the artist group header"
+          },
+          {
+            "fromFrameId": "grid-grouped",
+            "toFrameId": "grid-search",
+            "kind": "branch",
+            "label": "Open Search while Artists is loading"
+          },
+          {
+            "fromFrameId": "grid-group-selected",
+            "toFrameId": "grid-group-dropped",
+            "kind": "next",
+            "label": null
+          },
+          {
+            "fromFrameId": "grid-group-dropped",
+            "toFrameId": "grid-grouped",
+            "kind": "loop",
+            "label": "Return to Artists"
+          },
+          {
+            "fromFrameId": "grid-search",
+            "toFrameId": "grid-search-after-stale",
+            "kind": "branch",
+            "label": "An earlier Artists result arrives"
+          },
+          {
+            "fromFrameId": "grid-search",
+            "toFrameId": "grid-library",
+            "kind": "loop",
+            "label": "Clear search"
+          },
+          {
+            "fromFrameId": "grid-search-after-stale",
+            "toFrameId": "grid-library",
+            "kind": "loop",
+            "label": "Clear search"
+          },
+          {
+            "fromFrameId": "grid-playlist",
+            "toFrameId": "grid-rating",
+            "kind": "branch",
+            "label": "Set a new star rating"
+          },
+          {
+            "fromFrameId": "grid-playlist",
+            "toFrameId": "grid-rating-review",
+            "kind": "branch",
+            "label": "Review a staged rating"
+          },
+          {
+            "fromFrameId": "grid-rating",
+            "toFrameId": "grid-rating-stale",
+            "kind": "branch",
+            "label": "Change arrives against a stale revision"
+          },
+          {
+            "fromFrameId": "grid-rating",
+            "toFrameId": "grid-playlist",
+            "kind": "loop",
+            "label": "Back to playlist"
+          },
+          {
+            "fromFrameId": "grid-rating-stale",
+            "toFrameId": "grid-rating",
+            "kind": "loop",
+            "label": "Refresh accepted rating"
+          },
+          {
+            "fromFrameId": "grid-rating-review",
+            "toFrameId": "grid-playlist",
+            "kind": "loop",
+            "label": "Revert the staged value"
+          },
+          {
+            "fromFrameId": "grid-rating-review",
+            "toFrameId": "grid-rating",
+            "kind": "next",
+            "label": null
+          },
+          {
+            "fromFrameId": "grid-queue",
+            "toFrameId": "grid-library",
+            "kind": "loop",
+            "label": "Return to Library"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "obs-shortcuts",
+      "case": 20027,
+      "graph": {
+        "entryFrameId": "shortcuts-list",
+        "nodes": [
+          {
+            "id": "shortcuts-list",
+            "path": "frames/shortcuts-list.svg"
+          },
+          {
+            "id": "shortcuts-capture",
+            "path": "frames/shortcuts-capture.svg"
+          },
+          {
+            "id": "shortcuts-denied",
+            "path": "frames/shortcuts-denied.svg"
+          },
+          {
+            "id": "shortcuts-saved",
+            "path": "frames/shortcuts-saved.svg"
+          },
+          {
+            "id": "shortcuts-nav",
+            "path": "frames/shortcuts-nav.svg"
+          }
+        ],
+        "transitions": [
+          {
+            "fromFrameId": "shortcuts-list",
+            "toFrameId": "shortcuts-capture",
+            "kind": "next",
+            "label": null
+          },
+          {
+            "fromFrameId": "shortcuts-capture",
+            "toFrameId": "shortcuts-saved",
+            "kind": "branch",
+            "label": "Save an available binding"
+          },
+          {
+            "fromFrameId": "shortcuts-capture",
+            "toFrameId": "shortcuts-denied",
+            "kind": "branch",
+            "label": "Enter an assigned or denied gesture"
+          },
+          {
+            "fromFrameId": "shortcuts-capture",
+            "toFrameId": "shortcuts-list",
+            "kind": "loop",
+            "label": "Cancel capture"
+          },
+          {
+            "fromFrameId": "shortcuts-denied",
+            "toFrameId": "shortcuts-capture",
+            "kind": "loop",
+            "label": "Choose another shortcut"
+          },
+          {
+            "fromFrameId": "shortcuts-saved",
+            "toFrameId": "shortcuts-nav",
+            "kind": "next",
+            "label": null
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "obs-native-library",
+      "case": 20029,
+      "graph": {
+        "entryFrameId": "native-splash",
+        "nodes": [
+          {
+            "id": "native-splash",
+            "path": "frames/native-splash.svg"
+          },
+          {
+            "id": "native-profile",
+            "path": "frames/native-profile.svg"
+          },
+          {
+            "id": "native-profile-hover",
+            "path": "frames/native-profile-hover.svg"
+          },
+          {
+            "id": "native-profile-pressed",
+            "path": "frames/native-profile-pressed.svg"
+          },
+          {
+            "id": "native-profile-dark",
+            "path": "frames/native-profile-dark.svg"
+          },
+          {
+            "id": "native-profile-dark-hover",
+            "path": "frames/native-profile-dark-hover.svg"
+          },
+          {
+            "id": "native-profile-dark-pressed",
+            "path": "frames/native-profile-dark-pressed.svg"
+          },
+          {
+            "id": "native-repair",
+            "path": "frames/native-repair.svg"
+          },
+          {
+            "id": "native-migrate",
+            "path": "frames/native-migrate.svg"
+          },
+          {
+            "id": "native-browse",
+            "path": "frames/native-browse.svg"
+          },
+          {
+            "id": "native-settings",
+            "path": "frames/native-settings.svg"
+          },
+          {
+            "id": "native-query",
+            "path": "frames/native-query.svg"
+          },
+          {
+            "id": "native-bulk-review",
+            "path": "frames/native-bulk-review.svg"
+          },
+          {
+            "id": "native-stale",
+            "path": "frames/native-stale.svg"
+          },
+          {
+            "id": "native-organize",
+            "path": "frames/native-organize.svg"
+          },
+          {
+            "id": "native-delete-review",
+            "path": "frames/native-delete-review.svg"
+          },
+          {
+            "id": "native-delete-result",
+            "path": "frames/native-delete-result.svg"
+          },
+          {
+            "id": "native-import",
+            "path": "frames/native-import.svg"
+          },
+          {
+            "id": "native-import-provider",
+            "path": "frames/native-import-provider.svg"
+          },
+          {
+            "id": "native-import-embedded",
+            "path": "frames/native-import-embedded.svg"
+          },
+          {
+            "id": "native-import-result",
+            "path": "frames/native-import-result.svg"
+          },
+          {
+            "id": "native-inspect",
+            "path": "frames/native-inspect.svg"
+          }
+        ],
+        "transitions": [
+          {
+            "fromFrameId": "native-splash",
+            "toFrameId": "native-profile",
+            "kind": "next",
+            "label": null
+          },
+          {
+            "fromFrameId": "native-splash",
+            "toFrameId": "native-profile-dark",
+            "kind": "branch",
+            "label": "Open setup in dark mode"
+          },
+          {
+            "fromFrameId": "native-splash",
+            "toFrameId": "native-repair",
+            "kind": "branch",
+            "label": "The configured library is unavailable"
+          },
+          {
+            "fromFrameId": "native-splash",
+            "toFrameId": "native-browse",
+            "kind": "branch",
+            "label": "A valid library is already configured"
+          },
+          {
+            "fromFrameId": "native-profile",
+            "toFrameId": "native-browse",
+            "kind": "branch",
+            "label": "Open the selected native catalog"
+          },
+          {
+            "fromFrameId": "native-profile",
+            "toFrameId": "native-migrate",
+            "kind": "branch",
+            "label": "Migrate a folder-index profile"
+          },
+          {
+            "fromFrameId": "native-profile",
+            "toFrameId": "native-repair",
+            "kind": "branch",
+            "label": "Configuration needs repair"
+          },
+          {
+            "fromFrameId": "native-profile",
+            "toFrameId": "native-profile-hover",
+            "kind": "branch",
+            "label": "Hover over Open library"
+          },
+          {
+            "fromFrameId": "native-profile-hover",
+            "toFrameId": "native-profile-pressed",
+            "kind": "next",
+            "label": null
+          },
+          {
+            "fromFrameId": "native-profile-hover",
+            "toFrameId": "native-profile",
+            "kind": "loop",
+            "label": "Move away from the action"
+          },
+          {
+            "fromFrameId": "native-profile-pressed",
+            "toFrameId": "native-browse",
+            "kind": "next",
+            "label": null
+          },
+          {
+            "fromFrameId": "native-profile-pressed",
+            "toFrameId": "native-profile",
+            "kind": "loop",
+            "label": "Release outside the action"
+          },
+          {
+            "fromFrameId": "native-profile-dark",
+            "toFrameId": "native-browse",
+            "kind": "branch",
+            "label": "Open the selected native catalog"
+          },
+          {
+            "fromFrameId": "native-profile-dark",
+            "toFrameId": "native-profile-dark-hover",
+            "kind": "branch",
+            "label": "Hover over Open library"
+          },
+          {
+            "fromFrameId": "native-profile-dark-hover",
+            "toFrameId": "native-profile-dark-pressed",
+            "kind": "next",
+            "label": null
+          },
+          {
+            "fromFrameId": "native-profile-dark-hover",
+            "toFrameId": "native-profile-dark",
+            "kind": "loop",
+            "label": "Move away from the action"
+          },
+          {
+            "fromFrameId": "native-profile-dark-pressed",
+            "toFrameId": "native-browse",
+            "kind": "next",
+            "label": null
+          },
+          {
+            "fromFrameId": "native-profile-dark-pressed",
+            "toFrameId": "native-profile-dark",
+            "kind": "loop",
+            "label": "Release outside the action"
+          },
+          {
+            "fromFrameId": "native-repair",
+            "toFrameId": "native-splash",
+            "kind": "loop",
+            "label": "Restart setup"
+          },
+          {
+            "fromFrameId": "native-migrate",
+            "toFrameId": "native-browse",
+            "kind": "next",
+            "label": null
+          },
+          {
+            "fromFrameId": "native-browse",
+            "toFrameId": "native-settings",
+            "kind": "branch",
+            "label": "Inspect effective settings"
+          },
+          {
+            "fromFrameId": "native-browse",
+            "toFrameId": "native-query",
+            "kind": "branch",
+            "label": "Search native album fields"
+          },
+          {
+            "fromFrameId": "native-browse",
+            "toFrameId": "native-import",
+            "kind": "branch",
+            "label": "Prepare an import"
+          },
+          {
+            "fromFrameId": "native-browse",
+            "toFrameId": "native-inspect",
+            "kind": "branch",
+            "label": "Inspect native fields"
+          },
+          {
+            "fromFrameId": "native-settings",
+            "toFrameId": "native-browse",
+            "kind": "loop",
+            "label": "Return to Library"
+          },
+          {
+            "fromFrameId": "native-query",
+            "toFrameId": "native-bulk-review",
+            "kind": "next",
+            "label": null
+          },
+          {
+            "fromFrameId": "native-bulk-review",
+            "toFrameId": "native-stale",
+            "kind": "branch",
+            "label": "Target changed after review"
+          },
+          {
+            "fromFrameId": "native-bulk-review",
+            "toFrameId": "native-organize",
+            "kind": "branch",
+            "label": "Review organize and removal options"
+          },
+          {
+            "fromFrameId": "native-bulk-review",
+            "toFrameId": "native-query",
+            "kind": "loop",
+            "label": "Apply and return to query"
+          },
+          {
+            "fromFrameId": "native-stale",
+            "toFrameId": "native-query",
+            "kind": "loop",
+            "label": "Refresh query and selection"
+          },
+          {
+            "fromFrameId": "native-organize",
+            "toFrameId": "native-delete-review",
+            "kind": "branch",
+            "label": "Review audio deletion separately"
+          },
+          {
+            "fromFrameId": "native-organize",
+            "toFrameId": "native-bulk-review",
+            "kind": "loop",
+            "label": "Return to bulk review"
+          },
+          {
+            "fromFrameId": "native-delete-review",
+            "toFrameId": "native-delete-result",
+            "kind": "branch",
+            "label": "Confirm file and catalog deletion"
+          },
+          {
+            "fromFrameId": "native-delete-review",
+            "toFrameId": "native-organize",
+            "kind": "loop",
+            "label": "Cancel deletion"
+          },
+          {
+            "fromFrameId": "native-delete-result",
+            "toFrameId": "native-browse",
+            "kind": "loop",
+            "label": "Return to Library"
+          },
+          {
+            "fromFrameId": "native-import",
+            "toFrameId": "native-import-result",
+            "kind": "next",
+            "label": null
+          },
+          {
+            "fromFrameId": "native-import",
+            "toFrameId": "native-import-provider",
+            "kind": "branch",
+            "label": "Selected source cannot match the album"
+          },
+          {
+            "fromFrameId": "native-import-provider",
+            "toFrameId": "native-import",
+            "kind": "loop",
+            "label": "Use MusicBrainz"
+          },
+          {
+            "fromFrameId": "native-import-provider",
+            "toFrameId": "native-import-embedded",
+            "kind": "branch",
+            "label": "Continue with embedded tags only"
+          },
+          {
+            "fromFrameId": "native-import-embedded",
+            "toFrameId": "native-import-result",
+            "kind": "next",
+            "label": null
+          },
+          {
+            "fromFrameId": "native-import-embedded",
+            "toFrameId": "native-import",
+            "kind": "loop",
+            "label": "Return to the import workflow"
+          },
+          {
+            "fromFrameId": "native-import-result",
+            "toFrameId": "native-browse",
+            "kind": "loop",
+            "label": "Done"
+          },
+          {
+            "fromFrameId": "native-inspect",
+            "toFrameId": "native-browse",
+            "kind": "loop",
+            "label": "Return to Library"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "obs-replicas",
+      "case": 20030,
+      "graph": {
+        "entryFrameId": "replica-discovery",
+        "nodes": [
+          {
+            "id": "replica-discovery",
+            "path": "frames/replica-discovery.svg"
+          },
+          {
+            "id": "replica-agree",
+            "path": "frames/replica-agree.svg"
+          },
+          {
+            "id": "replica-host",
+            "path": "frames/replica-host.svg"
+          },
+          {
+            "id": "replica-denied",
+            "path": "frames/replica-denied.svg"
+          },
+          {
+            "id": "replica-pending",
+            "path": "frames/replica-pending.svg"
+          },
+          {
+            "id": "replica-retry",
+            "path": "frames/replica-retry.svg"
+          },
+          {
+            "id": "replica-local",
+            "path": "frames/replica-local.svg"
+          },
+          {
+            "id": "replica-batch",
+            "path": "frames/replica-batch.svg"
+          },
+          {
+            "id": "replica-conflict",
+            "path": "frames/replica-conflict.svg"
+          },
+          {
+            "id": "replica-resolved",
+            "path": "frames/replica-resolved.svg"
+          },
+          {
+            "id": "replica-resolved-peer",
+            "path": "frames/replica-resolved-peer.svg"
+          },
+          {
+            "id": "replica-conflict-deferred",
+            "path": "frames/replica-conflict-deferred.svg"
+          },
+          {
+            "id": "replica-revoke",
+            "path": "frames/replica-revoke.svg"
+          },
+          {
+            "id": "replica-revoked-local",
+            "path": "frames/replica-revoked-local.svg"
+          },
+          {
+            "id": "replica-snapshot",
+            "path": "frames/replica-snapshot.svg"
+          }
+        ],
+        "transitions": [
+          {
+            "fromFrameId": "replica-discovery",
+            "toFrameId": "replica-agree",
+            "kind": "branch",
+            "label": "Review pair agreement"
+          },
+          {
+            "fromFrameId": "replica-discovery",
+            "toFrameId": "replica-host",
+            "kind": "branch",
+            "label": "Review registered-host replica"
+          },
+          {
+            "fromFrameId": "replica-discovery",
+            "toFrameId": "replica-snapshot",
+            "kind": "branch",
+            "label": "Open a recovery snapshot"
+          },
+          {
+            "fromFrameId": "replica-agree",
+            "toFrameId": "replica-pending",
+            "kind": "branch",
+            "label": "Both parties approve"
+          },
+          {
+            "fromFrameId": "replica-agree",
+            "toFrameId": "replica-denied",
+            "kind": "branch",
+            "label": "Approval expires or is refused"
+          },
+          {
+            "fromFrameId": "replica-host",
+            "toFrameId": "replica-pending",
+            "kind": "next",
+            "label": null
+          },
+          {
+            "fromFrameId": "replica-denied",
+            "toFrameId": "replica-agree",
+            "kind": "loop",
+            "label": "Review again"
+          },
+          {
+            "fromFrameId": "replica-pending",
+            "toFrameId": "replica-local",
+            "kind": "branch",
+            "label": "All bytes verify"
+          },
+          {
+            "fromFrameId": "replica-pending",
+            "toFrameId": "replica-retry",
+            "kind": "branch",
+            "label": "Transfer is interrupted"
+          },
+          {
+            "fromFrameId": "replica-retry",
+            "toFrameId": "replica-pending",
+            "kind": "loop",
+            "label": "Resume"
+          },
+          {
+            "fromFrameId": "replica-local",
+            "toFrameId": "replica-batch",
+            "kind": "branch",
+            "label": "Review local batch"
+          },
+          {
+            "fromFrameId": "replica-local",
+            "toFrameId": "replica-conflict",
+            "kind": "branch",
+            "label": "Reconnect with competing edits"
+          },
+          {
+            "fromFrameId": "replica-local",
+            "toFrameId": "replica-revoke",
+            "kind": "branch",
+            "label": "Revoke this agreement"
+          },
+          {
+            "fromFrameId": "replica-batch",
+            "toFrameId": "replica-local",
+            "kind": "loop",
+            "label": "Revert batch or commit locally"
+          },
+          {
+            "fromFrameId": "replica-conflict",
+            "toFrameId": "replica-resolved",
+            "kind": "branch",
+            "label": "Keep local"
+          },
+          {
+            "fromFrameId": "replica-conflict",
+            "toFrameId": "replica-resolved-peer",
+            "kind": "branch",
+            "label": "Keep peer"
+          },
+          {
+            "fromFrameId": "replica-conflict",
+            "toFrameId": "replica-conflict-deferred",
+            "kind": "branch",
+            "label": "Decide later"
+          },
+          {
+            "fromFrameId": "replica-conflict-deferred",
+            "toFrameId": "replica-conflict",
+            "kind": "loop",
+            "label": "Review the conflict again"
+          },
+          {
+            "fromFrameId": "replica-revoke",
+            "toFrameId": "replica-revoked-local",
+            "kind": "next",
+            "label": null
+          },
+          {
+            "fromFrameId": "replica-snapshot",
+            "toFrameId": "replica-discovery",
+            "kind": "loop",
+            "label": "Close snapshot"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "obs-media",
+      "case": 20031,
+      "graph": {
+        "entryFrameId": "media-jobs",
+        "nodes": [
+          {
+            "id": "media-jobs",
+            "path": "frames/media-jobs.svg"
+          },
+          {
+            "id": "media-cd",
+            "path": "frames/media-cd.svg"
+          },
+          {
+            "id": "media-provider-unsupported",
+            "path": "frames/media-provider-unsupported.svg"
+          },
+          {
+            "id": "media-manual-tags",
+            "path": "frames/media-manual-tags.svg"
+          },
+          {
+            "id": "media-audio",
+            "path": "frames/media-audio.svg"
+          },
+          {
+            "id": "media-converted",
+            "path": "frames/media-converted.svg"
+          },
+          {
+            "id": "media-video",
+            "path": "frames/media-video.svg"
+          },
+          {
+            "id": "media-extraction-ready",
+            "path": "frames/media-extraction-ready.svg"
+          },
+          {
+            "id": "media-native-review",
+            "path": "frames/media-native-review.svg"
+          },
+          {
+            "id": "media-native-result",
+            "path": "frames/media-native-result.svg"
+          },
+          {
+            "id": "media-match",
+            "path": "frames/media-match.svg"
+          },
+          {
+            "id": "media-provider",
+            "path": "frames/media-provider.svg"
+          },
+          {
+            "id": "media-encoding",
+            "path": "frames/media-encoding.svg"
+          },
+          {
+            "id": "media-file-only",
+            "path": "frames/media-file-only.svg"
+          },
+          {
+            "id": "media-saved",
+            "path": "frames/media-saved.svg"
+          },
+          {
+            "id": "media-imported",
+            "path": "frames/media-imported.svg"
+          },
+          {
+            "id": "media-error",
+            "path": "frames/media-error.svg"
+          }
+        ],
+        "transitions": [
+          {
+            "fromFrameId": "media-jobs",
+            "toFrameId": "media-cd",
+            "kind": "branch",
+            "label": "Rip the audio CD"
+          },
+          {
+            "fromFrameId": "media-jobs",
+            "toFrameId": "media-audio",
+            "kind": "branch",
+            "label": "Convert local audio"
+          },
+          {
+            "fromFrameId": "media-jobs",
+            "toFrameId": "media-video",
+            "kind": "branch",
+            "label": "Extract a video audio stream"
+          },
+          {
+            "fromFrameId": "media-jobs",
+            "toFrameId": "media-provider",
+            "kind": "branch",
+            "label": "Configure metadata sources"
+          },
+          {
+            "fromFrameId": "media-cd",
+            "toFrameId": "media-encoding",
+            "kind": "branch",
+            "label": "Accept the disc tags"
+          },
+          {
+            "fromFrameId": "media-cd",
+            "toFrameId": "media-match",
+            "kind": "branch",
+            "label": "The match is partial"
+          },
+          {
+            "fromFrameId": "media-cd",
+            "toFrameId": "media-provider-unsupported",
+            "kind": "branch",
+            "label": "Selected provider cannot identify this disc"
+          },
+          {
+            "fromFrameId": "media-provider-unsupported",
+            "toFrameId": "media-cd",
+            "kind": "loop",
+            "label": "Look up the disc with MusicBrainz"
+          },
+          {
+            "fromFrameId": "media-provider-unsupported",
+            "toFrameId": "media-manual-tags",
+            "kind": "branch",
+            "label": "Enter disc tags manually"
+          },
+          {
+            "fromFrameId": "media-manual-tags",
+            "toFrameId": "media-encoding",
+            "kind": "next",
+            "label": null
+          },
+          {
+            "fromFrameId": "media-manual-tags",
+            "toFrameId": "media-provider-unsupported",
+            "kind": "loop",
+            "label": "Return to provider choices"
+          },
+          {
+            "fromFrameId": "media-audio",
+            "toFrameId": "media-converted",
+            "kind": "next",
+            "label": null
+          },
+          {
+            "fromFrameId": "media-video",
+            "toFrameId": "media-extraction-ready",
+            "kind": "branch",
+            "label": "Keep default import on"
+          },
+          {
+            "fromFrameId": "media-video",
+            "toFrameId": "media-file-only",
+            "kind": "branch",
+            "label": "Turn import off"
+          },
+          {
+            "fromFrameId": "media-video",
+            "toFrameId": "media-error",
+            "kind": "branch",
+            "label": "Audio stream is unavailable"
+          },
+          {
+            "fromFrameId": "media-extraction-ready",
+            "toFrameId": "media-native-review",
+            "kind": "branch",
+            "label": "Continue to regular beets import"
+          },
+          {
+            "fromFrameId": "media-native-review",
+            "toFrameId": "media-native-result",
+            "kind": "branch",
+            "label": "Apply the reviewed import"
+          },
+          {
+            "fromFrameId": "media-native-review",
+            "toFrameId": "media-extraction-ready",
+            "kind": "loop",
+            "label": "Cancel and retain verified output"
+          },
+          {
+            "fromFrameId": "media-match",
+            "toFrameId": "media-cd",
+            "kind": "loop",
+            "label": "Review corrected CD tags"
+          },
+          {
+            "fromFrameId": "media-provider",
+            "toFrameId": "media-jobs",
+            "kind": "loop",
+            "label": "Return to media source selection"
+          },
+          {
+            "fromFrameId": "media-encoding",
+            "toFrameId": "media-imported",
+            "kind": "branch",
+            "label": "Run and verify output"
+          },
+          {
+            "fromFrameId": "media-encoding",
+            "toFrameId": "media-error",
+            "kind": "branch",
+            "label": "Encoder becomes unavailable"
+          },
+          {
+            "fromFrameId": "media-file-only",
+            "toFrameId": "media-saved",
+            "kind": "next",
+            "label": null
+          },
+          {
+            "fromFrameId": "media-error",
+            "toFrameId": "media-encoding",
+            "kind": "loop",
+            "label": "Review the selected disc output"
+          },
+          {
+            "fromFrameId": "media-error",
+            "toFrameId": "media-video",
+            "kind": "loop",
+            "label": "Review the selected video stream"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "obs-windows-setup",
+      "case": 20031,
+      "graph": {
+        "entryFrameId": "ffmpeg-check",
+        "nodes": [
+          {
+            "id": "ffmpeg-check",
+            "path": "frames/ffmpeg-check.svg"
+          },
+          {
+            "id": "ffmpeg-reuse",
+            "path": "frames/ffmpeg-reuse.svg"
+          },
+          {
+            "id": "ffmpeg-bundle",
+            "path": "frames/ffmpeg-bundle.svg"
+          },
+          {
+            "id": "ffmpeg-download",
+            "path": "frames/ffmpeg-download.svg"
+          },
+          {
+            "id": "ffmpeg-ready",
+            "path": "frames/ffmpeg-ready.svg"
+          }
+        ],
+        "transitions": [
+          {
+            "fromFrameId": "ffmpeg-check",
+            "toFrameId": "ffmpeg-reuse",
+            "kind": "branch",
+            "label": "A usable copy is already installed"
+          },
+          {
+            "fromFrameId": "ffmpeg-check",
+            "toFrameId": "ffmpeg-bundle",
+            "kind": "branch",
+            "label": "Provision a vetted bundled build"
+          },
+          {
+            "fromFrameId": "ffmpeg-check",
+            "toFrameId": "ffmpeg-download",
+            "kind": "branch",
+            "label": "Provision a verified download"
+          },
+          {
+            "fromFrameId": "ffmpeg-reuse",
+            "toFrameId": "ffmpeg-ready",
+            "kind": "next",
+            "label": null
+          },
+          {
+            "fromFrameId": "ffmpeg-bundle",
+            "toFrameId": "ffmpeg-ready",
+            "kind": "next",
+            "label": null
+          },
+          {
+            "fromFrameId": "ffmpeg-download",
+            "toFrameId": "ffmpeg-ready",
+            "kind": "next",
+            "label": null
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "obs-track-details",
+      "case": 20032,
+      "graph": {
+        "entryFrameId": "track-tags",
+        "nodes": [
+          {
+            "id": "track-tags",
+            "path": "frames/track-tags.svg"
+          },
+          {
+            "id": "track-versions",
+            "path": "frames/version-links.svg"
+          },
+          {
+            "id": "track-provider",
+            "path": "frames/track-provider.svg"
+          },
+          {
+            "id": "track-provider-embedded",
+            "path": "frames/track-provider-embedded.svg"
+          },
+          {
+            "id": "track-overrides",
+            "path": "frames/track-overrides.svg"
+          },
+          {
+            "id": "track-eq",
+            "path": "frames/track-eq.svg"
+          },
+          {
+            "id": "track-genre",
+            "path": "frames/track-genre.svg"
+          },
+          {
+            "id": "track-device",
+            "path": "frames/track-device.svg"
+          },
+          {
+            "id": "track-device-active",
+            "path": "frames/track-device-active.svg"
+          },
+          {
+            "id": "track-saved",
+            "path": "frames/track-saved.svg"
+          },
+          {
+            "id": "track-partial",
+            "path": "frames/track-partial.svg"
+          }
+        ],
+        "transitions": [
+          {
+            "fromFrameId": "track-tags",
+            "toFrameId": "track-overrides",
+            "kind": "branch",
+            "label": "Edit playback options"
+          },
+          {
+            "fromFrameId": "track-tags",
+            "toFrameId": "track-saved",
+            "kind": "branch",
+            "label": "Save tags and local settings"
+          },
+          {
+            "fromFrameId": "track-tags",
+            "toFrameId": "track-partial",
+            "kind": "branch",
+            "label": "A native write fails"
+          },
+          {
+            "fromFrameId": "track-tags",
+            "toFrameId": "track-versions",
+            "kind": "branch",
+            "label": "Open Versions"
+          },
+          {
+            "fromFrameId": "track-tags",
+            "toFrameId": "track-provider",
+            "kind": "branch",
+            "label": "Selected provider cannot look up this recording"
+          },
+          {
+            "fromFrameId": "track-versions",
+            "toFrameId": "track-tags",
+            "kind": "loop",
+            "label": "Return to Track Details tags"
+          },
+          {
+            "fromFrameId": "track-provider",
+            "toFrameId": "track-tags",
+            "kind": "loop",
+            "label": "Choose MusicBrainz and review results"
+          },
+          {
+            "fromFrameId": "track-provider",
+            "toFrameId": "track-provider-embedded",
+            "kind": "branch",
+            "label": "Read embedded tags only"
+          },
+          {
+            "fromFrameId": "track-provider-embedded",
+            "toFrameId": "track-tags",
+            "kind": "loop",
+            "label": "Return to Track Details"
+          },
+          {
+            "fromFrameId": "track-overrides",
+            "toFrameId": "track-eq",
+            "kind": "branch",
+            "label": "Choose a named EQ profile"
+          },
+          {
+            "fromFrameId": "track-overrides",
+            "toFrameId": "track-saved",
+            "kind": "branch",
+            "label": "Save playback options"
+          },
+          {
+            "fromFrameId": "track-overrides",
+            "toFrameId": "track-device",
+            "kind": "branch",
+            "label": "Change audio output processing"
+          },
+          {
+            "fromFrameId": "track-eq",
+            "toFrameId": "track-genre",
+            "kind": "branch",
+            "label": "Edit genre priorities"
+          },
+          {
+            "fromFrameId": "track-eq",
+            "toFrameId": "track-overrides",
+            "kind": "loop",
+            "label": "Return to playback options"
+          },
+          {
+            "fromFrameId": "track-genre",
+            "toFrameId": "track-eq",
+            "kind": "loop",
+            "label": "Return to active track profile"
+          },
+          {
+            "fromFrameId": "track-device",
+            "toFrameId": "track-device-active",
+            "kind": "branch",
+            "label": "Verify bypass on a supported endpoint"
+          },
+          {
+            "fromFrameId": "track-device",
+            "toFrameId": "track-overrides",
+            "kind": "loop",
+            "label": "Return to playback options"
+          },
+          {
+            "fromFrameId": "track-device-active",
+            "toFrameId": "track-overrides",
+            "kind": "loop",
+            "label": "Return to playback options"
+          },
+          {
+            "fromFrameId": "track-saved",
+            "toFrameId": "track-tags",
+            "kind": "loop",
+            "label": "Edit details again"
+          },
+          {
+            "fromFrameId": "track-partial",
+            "toFrameId": "track-tags",
+            "kind": "loop",
+            "label": "Review the latest tags"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "obs-versions",
+      "case": 20033,
+      "graph": {
+        "entryFrameId": "version-links",
+        "nodes": [
+          {
+            "id": "version-links",
+            "path": "frames/version-links.svg"
+          },
+          {
+            "id": "version-mode",
+            "path": "frames/version-mode.svg"
+          },
+          {
+            "id": "version-playing",
+            "path": "frames/version-playing.svg"
+          },
+          {
+            "id": "version-fallback",
+            "path": "frames/version-fallback.svg"
+          }
+        ],
+        "transitions": [
+          {
+            "fromFrameId": "version-links",
+            "toFrameId": "version-mode",
+            "kind": "next",
+            "label": null
+          },
+          {
+            "fromFrameId": "version-mode",
+            "toFrameId": "version-playing",
+            "kind": "branch",
+            "label": "Play in the current album context"
+          },
+          {
+            "fromFrameId": "version-mode",
+            "toFrameId": "version-fallback",
+            "kind": "branch",
+            "label": "No verified playable match"
+          },
+          {
+            "fromFrameId": "version-playing",
+            "toFrameId": "version-mode",
+            "kind": "loop",
+            "label": "Restore or change the playback mode"
+          },
+          {
+            "fromFrameId": "version-fallback",
+            "toFrameId": "version-mode",
+            "kind": "loop",
+            "label": "Review recording modes"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "obs-queue",
+      "case": 20034,
+      "graph": {
+        "entryFrameId": "queue-source",
+        "nodes": [
+          {
+            "id": "queue-source",
+            "path": "frames/queue-source.svg"
+          },
+          {
+            "id": "queue-album",
+            "path": "frames/queue-album.svg"
+          },
+          {
+            "id": "queue-playlist",
+            "path": "frames/queue-playlist.svg"
+          },
+          {
+            "id": "queue-manual",
+            "path": "frames/queue-manual.svg"
+          },
+          {
+            "id": "queue-disc",
+            "path": "frames/queue-disc.svg"
+          },
+          {
+            "id": "queue-empty",
+            "path": "frames/queue-empty.svg"
+          },
+          {
+            "id": "queue-full-hidden",
+            "path": "frames/queue-full-hidden.svg"
+          },
+          {
+            "id": "queue-full-shown",
+            "path": "frames/queue-full-shown.svg"
+          },
+          {
+            "id": "queue-visualizer",
+            "path": "frames/queue-visualizer.svg"
+          },
+          {
+            "id": "queue-visualizer-shown",
+            "path": "frames/queue-visualizer-shown.svg"
+          }
+        ],
+        "transitions": [
+          {
+            "fromFrameId": "queue-source",
+            "toFrameId": "queue-album",
+            "kind": "branch",
+            "label": "Open Album mode"
+          },
+          {
+            "fromFrameId": "queue-source",
+            "toFrameId": "queue-playlist",
+            "kind": "branch",
+            "label": "Load the saved playlist"
+          },
+          {
+            "fromFrameId": "queue-source",
+            "toFrameId": "queue-manual",
+            "kind": "branch",
+            "label": "Open manual Queue mode"
+          },
+          {
+            "fromFrameId": "queue-source",
+            "toFrameId": "queue-disc",
+            "kind": "branch",
+            "label": "Play physical CD"
+          },
+          {
+            "fromFrameId": "queue-album",
+            "toFrameId": "queue-full-hidden",
+            "kind": "next",
+            "label": null
+          },
+          {
+            "fromFrameId": "queue-playlist",
+            "toFrameId": "queue-source",
+            "kind": "loop",
+            "label": "Switch source"
+          },
+          {
+            "fromFrameId": "queue-manual",
+            "toFrameId": "queue-empty",
+            "kind": "branch",
+            "label": "Uncheck the remaining occurrence"
+          },
+          {
+            "fromFrameId": "queue-manual",
+            "toFrameId": "queue-source",
+            "kind": "loop",
+            "label": "Switch source"
+          },
+          {
+            "fromFrameId": "queue-disc",
+            "toFrameId": "queue-source",
+            "kind": "loop",
+            "label": "Switch source"
+          },
+          {
+            "fromFrameId": "queue-empty",
+            "toFrameId": "queue-manual",
+            "kind": "loop",
+            "label": "Recheck an occurrence"
+          },
+          {
+            "fromFrameId": "queue-full-hidden",
+            "toFrameId": "queue-full-shown",
+            "kind": "branch",
+            "label": "Show queue in Now Playing"
+          },
+          {
+            "fromFrameId": "queue-full-hidden",
+            "toFrameId": "queue-visualizer",
+            "kind": "branch",
+            "label": "Open full-screen visualizer"
+          },
+          {
+            "fromFrameId": "queue-full-shown",
+            "toFrameId": "queue-full-hidden",
+            "kind": "loop",
+            "label": "Hide the queue"
+          },
+          {
+            "fromFrameId": "queue-visualizer",
+            "toFrameId": "queue-visualizer-shown",
+            "kind": "next",
+            "label": null
+          },
+          {
+            "fromFrameId": "queue-visualizer-shown",
+            "toFrameId": "queue-visualizer",
+            "kind": "loop",
+            "label": "Hide the queue"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "obs-video",
+      "case": 20035,
+      "graph": {
+        "entryFrameId": "video-opt-in",
+        "nodes": [
+          {
+            "id": "video-opt-in",
+            "path": "frames/video-opt-in.svg"
+          },
+          {
+            "id": "video-choose",
+            "path": "frames/video-choose.svg"
+          },
+          {
+            "id": "video-playing",
+            "path": "frames/video-playing.svg"
+          },
+          {
+            "id": "video-return",
+            "path": "frames/video-return.svg"
+          },
+          {
+            "id": "video-fallback",
+            "path": "frames/video-fallback.svg"
+          },
+          {
+            "id": "video-next-occurrence",
+            "path": "frames/video-next-occurrence.svg"
+          },
+          {
+            "id": "video-response-stale",
+            "path": "frames/video-response-stale.svg"
+          }
+        ],
+        "transitions": [
+          {
+            "fromFrameId": "video-opt-in",
+            "toFrameId": "video-choose",
+            "kind": "next",
+            "label": null
+          },
+          {
+            "fromFrameId": "video-choose",
+            "toFrameId": "video-playing",
+            "kind": "branch",
+            "label": "Open the supported embed"
+          },
+          {
+            "fromFrameId": "video-choose",
+            "toFrameId": "video-fallback",
+            "kind": "branch",
+            "label": "Embed is unavailable"
+          },
+          {
+            "fromFrameId": "video-choose",
+            "toFrameId": "video-next-occurrence",
+            "kind": "branch",
+            "label": "Switch to the next queue occurrence before video lookup completes"
+          },
+          {
+            "fromFrameId": "video-playing",
+            "toFrameId": "video-return",
+            "kind": "next",
+            "label": null
+          },
+          {
+            "fromFrameId": "video-return",
+            "toFrameId": "video-choose",
+            "kind": "loop",
+            "label": "Choose a different video"
+          },
+          {
+            "fromFrameId": "video-fallback",
+            "toFrameId": "video-choose",
+            "kind": "loop",
+            "label": "Choose another available match"
+          },
+          {
+            "fromFrameId": "video-next-occurrence",
+            "toFrameId": "video-response-stale",
+            "kind": "next",
+            "label": null
+          }
+        ],
+        "diagnostics": []
+      }
+    }
+  ],
+  "files": [
+    {
+      "path": "_manifest.md",
+      "sha256": "4F17A7269BFDD53E27F8A7F15B5BB94F847DF276EFBBEB1E72C153335FAE51E0"
+    },
+    {
+      "path": "frames/ffmpeg-bundle.svg",
+      "sha256": "125B2D2C7BCC232BFD0177F8635AE234198A532022ECF9CDEE408B72AF349DBE"
+    },
+    {
+      "path": "frames/ffmpeg-check.svg",
+      "sha256": "48E2B42329D652D4FFE7E37B86CE76A8087820874EE25F3BBEE9487A777AB20D"
+    },
+    {
+      "path": "frames/ffmpeg-download.svg",
+      "sha256": "D328313A66FAA7E609067396906C926845036552C3D364923F1100C32D49B7C8"
+    },
+    {
+      "path": "frames/ffmpeg-ready.svg",
+      "sha256": "D789D5D5CCB925AEAFC26E006333525E125AC86774B80B06AC15FA66D70B07A4"
+    },
+    {
+      "path": "frames/ffmpeg-reuse.svg",
+      "sha256": "20A8619F60BE2D8264A5115485897307A9FCF11A7A46146A19CF33E1B80F297E"
+    },
+    {
+      "path": "frames/grid-fit.svg",
+      "sha256": "412298C72ACEE655729F9A36D0511FA2D4DC8FB3C444091986D6577EA27A528E"
+    },
+    {
+      "path": "frames/grid-group-dropped.svg",
+      "sha256": "14F28BB2A337037BD465C978F11B7FEA46915F577992403F2C027BDD74487621"
+    },
+    {
+      "path": "frames/grid-group-selected.svg",
+      "sha256": "5A77E4337CC4097B9D27C21DD31CD74A632C5EBADB5331820D71C808AE12BF79"
+    },
+    {
+      "path": "frames/grid-grouped.svg",
+      "sha256": "FBFD69011B333F8781E45E78A3181925A3FA2305B009E21192433C23E6FF4AAC"
+    },
+    {
+      "path": "frames/grid-last.svg",
+      "sha256": "6FCEE13B9DB10A26911CD6061DFF49A879F0E5921407274ED86172C815C12326"
+    },
+    {
+      "path": "frames/grid-library.svg",
+      "sha256": "14CA99836AA05C85E37B6E81745D24C97C8FA1AC57785E7E0515C3072D59913C"
+    },
+    {
+      "path": "frames/grid-playlist.svg",
+      "sha256": "2D3122B17D07F4CEABD6B8F1736D49776C94BA7F3773E27ECBEE827E01DE9F8E"
+    },
+    {
+      "path": "frames/grid-queue.svg",
+      "sha256": "9ECA57793BCE3E78D66A07FDDF62A9C82EE7095E89C4FA7B1E435FD1964D3B95"
+    },
+    {
+      "path": "frames/grid-rating-review.svg",
+      "sha256": "C8F5CB3541A47F26A005C505DEA77C6A6D3627C7026107736491D47F1F0C8A7F"
+    },
+    {
+      "path": "frames/grid-rating-stale.svg",
+      "sha256": "53CD910E3A6998A04241578EA6B2684A79569A3756E84E8970836FCA647A574E"
+    },
+    {
+      "path": "frames/grid-rating.svg",
+      "sha256": "C59DD2638288E76EA3318A2E7A2280B3C56787E3F752DF167D10CAD0121B5049"
+    },
+    {
+      "path": "frames/grid-search-after-stale.svg",
+      "sha256": "04A72A65CBDD10B7ACD8CC915232B99202EFF724BF33AF551BAF1109345A5679"
+    },
+    {
+      "path": "frames/grid-search.svg",
+      "sha256": "A44D8C0B53F4EBCA3D0397C171B6CA47C6E182CBE3FCE30A94659B14BC5705E7"
+    },
+    {
+      "path": "frames/grid-wrap.svg",
+      "sha256": "96F366ECCBBED79F50A3911C10511290524FF4C1F9329EA468BF4C192BCFDE3F"
+    },
+    {
+      "path": "frames/media-audio.svg",
+      "sha256": "46EB03E05B74338F1466997918E8C2EEA0FF16ED940B92B003A611229C473961"
+    },
+    {
+      "path": "frames/media-cd.svg",
+      "sha256": "56F878E9CD1EFC0F517438E04170BDE09D3C593364CFFBC28C564FAD8D2EB27B"
+    },
+    {
+      "path": "frames/media-converted.svg",
+      "sha256": "D1AF492F89AE666E3B056E9FBBF542CAC4C1F5F109C33606CDE313483BF1DAE3"
+    },
+    {
+      "path": "frames/media-encoding.svg",
+      "sha256": "3836F97D579C16FBDE61CCFC2A10AFCFA0D916F5637DDA88C9C10A99603B0462"
+    },
+    {
+      "path": "frames/media-error.svg",
+      "sha256": "CD048421B5307C624CCAD070CC4BD62F7A0A130D477154A7DE7754734E3776A7"
+    },
+    {
+      "path": "frames/media-extraction-ready.svg",
+      "sha256": "DCDD394CB05B47A8DDD9C247653BADBCB6817FE0785923B775F5A0127D803E30"
+    },
+    {
+      "path": "frames/media-file-only.svg",
+      "sha256": "A95A2C5D1D763B619879DE4101325DCA102178E3DE499A128D821CE54D255A9D"
+    },
+    {
+      "path": "frames/media-imported.svg",
+      "sha256": "963D3C827942E6941EDE9AB7D90A46B866D0A1041821F1CD62389FE78C801B5B"
+    },
+    {
+      "path": "frames/media-jobs.svg",
+      "sha256": "607EB3FC48DCE3DBEA3BB835A0454F86EDC4B049DC73BEAFB1493C999255563F"
+    },
+    {
+      "path": "frames/media-manual-tags.svg",
+      "sha256": "5C1DDF85DB6B18DD77FBA206A55B703D3FD0CE127AF0CEA061297251D32820BF"
+    },
+    {
+      "path": "frames/media-match.svg",
+      "sha256": "15D64D0667256BA7A2FF3E18798A0945B716E76FC0D3FF894F5843FA30AF5D76"
+    },
+    {
+      "path": "frames/media-native-result.svg",
+      "sha256": "4E18C282D0E7AFF5A91C2A92EBEF436867E870E01CBAF3D74A668399DDEE677E"
+    },
+    {
+      "path": "frames/media-native-review.svg",
+      "sha256": "49E97116224524CD493B878C396D5DF7A4381F870A674347783795253964C44F"
+    },
+    {
+      "path": "frames/media-provider-unsupported.svg",
+      "sha256": "C888260604ABFE70BC9036FFF81038F6033AACEF400083FFBAB9D8F569D23F31"
+    },
+    {
+      "path": "frames/media-provider.svg",
+      "sha256": "BFE09BA649CF0CB9206725B567BE9EF748717056541CE28EF95DB7D67C88DBB6"
+    },
+    {
+      "path": "frames/media-saved.svg",
+      "sha256": "6027C2E40DA1F074230C0B64B111A48DD9C8BC17ACA41CD37448311D86335ED9"
+    },
+    {
+      "path": "frames/media-video.svg",
+      "sha256": "F396B647F743018D3D281937E57821A5AE6AD8DB1F520F72013A4DD08F9E0045"
+    },
+    {
+      "path": "frames/native-browse.svg",
+      "sha256": "176C82E2A3AF2F9A7E61DE8B263298A82C3DA0F618BFE7ECFCAE94495A5122A5"
+    },
+    {
+      "path": "frames/native-bulk-review.svg",
+      "sha256": "D82C361A0A073C6E8C20F53AC61B665092E6D82922BF459401BD02FF80463ED8"
+    },
+    {
+      "path": "frames/native-delete-result.svg",
+      "sha256": "B0575E0A6641854F32B6D626A6B1841BA7CBDE7089742A537C88BCA4F9CEDFC6"
+    },
+    {
+      "path": "frames/native-delete-review.svg",
+      "sha256": "EAAB6767689A4F4491CC398AC9EC32FE206258695157AF89B22D49FF94881628"
+    },
+    {
+      "path": "frames/native-import-embedded.svg",
+      "sha256": "AF9BF23434B7D579BEB50AB44C7EAA9C27AC27B5DCF3C52328662578A8638A1B"
+    },
+    {
+      "path": "frames/native-import-provider.svg",
+      "sha256": "E52264DA0B975B8AAF3E014DF4FDBAB4B95C90359909E6EDE57A7E9FDA0B8179"
+    },
+    {
+      "path": "frames/native-import-result.svg",
+      "sha256": "DF92DB45902F12EACCD902A49D881B6F2CFBDBC2080CD0D5C85C10A3B48AE921"
+    },
+    {
+      "path": "frames/native-import.svg",
+      "sha256": "7878EF2D07D1DF74EB39743ED390AA434CF64BDD930FFF2046A23BF0EBA34341"
+    },
+    {
+      "path": "frames/native-inspect.svg",
+      "sha256": "B7B98283F746EE951E5A92033C5D5AB78015428BFBFAF94DD6A76C3B0463FD2D"
+    },
+    {
+      "path": "frames/native-migrate.svg",
+      "sha256": "EA4CF74C781EFD18EA75A24989355C301AFF3F24F9DE3D3007ECA1005B6C86FA"
+    },
+    {
+      "path": "frames/native-organize.svg",
+      "sha256": "EA031B4094F4AA007F5406524BA4EE0C0A7A988DEB620179BC60A44D7D643B11"
+    },
+    {
+      "path": "frames/native-profile-dark-hover.svg",
+      "sha256": "254E036886BC4E77FA474E01B3C812257FC185490D93A86E8E97066BDC2F015E"
+    },
+    {
+      "path": "frames/native-profile-dark-pressed.svg",
+      "sha256": "2F6DD6BF6A2A4EDEB1AA85552F6E9309E468CED8F8D15DEDFC3BEEEF35A94992"
+    },
+    {
+      "path": "frames/native-profile-dark.svg",
+      "sha256": "6394214932FC14D31B8B0D3103F730FF357AA58EEAD157BDD23CD54C26879D2F"
+    },
+    {
+      "path": "frames/native-profile-hover.svg",
+      "sha256": "8C3D9D160B29F2EEB3D351EE1B0C41B85B05545666D581E9258F6796A2BF86E2"
+    },
+    {
+      "path": "frames/native-profile-pressed.svg",
+      "sha256": "49C8AF47FD99D4DD19F2E337A2C1D269401F448B4463CC5F6A88140670B97578"
+    },
+    {
+      "path": "frames/native-profile.svg",
+      "sha256": "63DD13EA7B6AF3439908709E85D849DFAA267E6F362395B3B8CA98CF9BA87662"
+    },
+    {
+      "path": "frames/native-query.svg",
+      "sha256": "6A54D6C5509AB1C118EAFCF3DBCA99AB3BE7BDD02FB330F9DA26ECD22D436569"
+    },
+    {
+      "path": "frames/native-repair.svg",
+      "sha256": "2F1F229A484E66B6AD8268C74CC537F488E08BE3E9DA8B6E01393716B9A024CE"
+    },
+    {
+      "path": "frames/native-settings.svg",
+      "sha256": "A05EF6B207CA3893DB782AF34C7F332ABFED0071BEC787DBE59EBF23C9764ED5"
+    },
+    {
+      "path": "frames/native-splash.svg",
+      "sha256": "69396263743EC4F26A31C53C066947FA6232F8A35A0CDD5090272C7766D37C2C"
+    },
+    {
+      "path": "frames/native-stale.svg",
+      "sha256": "078DB8DA45D62814D282B524E8F2120820D13130C9791782EE7DAB9BDB03FA67"
+    },
+    {
+      "path": "frames/queue-album.svg",
+      "sha256": "FC908E1A8850FC145D56CAD9925D798526D565BBC43DCBD12A4B891FE4C7F4E4"
+    },
+    {
+      "path": "frames/queue-disc.svg",
+      "sha256": "4A5C8A0C4A32729CF5124688413C98D850AF85E842FBA5606AAA71A73892BF33"
+    },
+    {
+      "path": "frames/queue-empty.svg",
+      "sha256": "2B3CFA90E40DE930EF2D12F7AE345CF7A426A7BCCB112773063DE90B89F37584"
+    },
+    {
+      "path": "frames/queue-full-hidden.svg",
+      "sha256": "C717E2219196BCB2C64747F03617B556415DA46E40573EDC2D0FBE1E54104B5E"
+    },
+    {
+      "path": "frames/queue-full-shown.svg",
+      "sha256": "6FA90FE75CB499EB08E5ED946AF654E54FD13A3D5D8649C3408E9747D9F26325"
+    },
+    {
+      "path": "frames/queue-manual.svg",
+      "sha256": "48DEF590CA0B78CDFC22729E67A51102D493CF588A3C95118DBE32BA82308A7B"
+    },
+    {
+      "path": "frames/queue-playlist.svg",
+      "sha256": "768840C7BB77071E5CEDD6D8428A6FBF960536EF46FD373FA711C3AA4CD66C53"
+    },
+    {
+      "path": "frames/queue-source.svg",
+      "sha256": "0FDCCD73CA4F700B701D1185EA8F9159B5DBC8B65379BC48F6C8BCDEEEE8835E"
+    },
+    {
+      "path": "frames/queue-visualizer-shown.svg",
+      "sha256": "46CDCB6EDB0C63B9FC2E01BF3B62DD80B0ACE50DB9A41389D4C6F4320A7EC81D"
+    },
+    {
+      "path": "frames/queue-visualizer.svg",
+      "sha256": "309C7F2725C1CE5E1A29C0C4CD87C0E42EE18395F2FFC6FC95694DB302D9D4F2"
+    },
+    {
+      "path": "frames/replica-agree.svg",
+      "sha256": "7CE3C09D6563AC21CF20D3F5DC2F369B094D1DDEA508E41CD17CCE14256A3523"
+    },
+    {
+      "path": "frames/replica-batch.svg",
+      "sha256": "6CFE0B8B20CEAB8210941F65BA0883899092DF7016C21866AD349CD8E617EBDB"
+    },
+    {
+      "path": "frames/replica-conflict-deferred.svg",
+      "sha256": "55E913FBBED7D19277B84EAA9489890ABA8DBB2287B516F3B089D90BD898C403"
+    },
+    {
+      "path": "frames/replica-conflict.svg",
+      "sha256": "D76BC20CA3B0090444B3AC71BC8FCB753A73E1360CB2824F85C99385A096F0AA"
+    },
+    {
+      "path": "frames/replica-denied.svg",
+      "sha256": "184FAADBC7658AA88744BCDFEA0C23BCE60F7F01EC835024F68F7E2665D7D9E2"
+    },
+    {
+      "path": "frames/replica-discovery.svg",
+      "sha256": "A28A0DC421A784E41CEBB7827D68EF738BD830D0467F38291D3FA843CE46EAE2"
+    },
+    {
+      "path": "frames/replica-host.svg",
+      "sha256": "AA2A2F7D8F3957FAFA304C26C8F586F118E2B62C1D0D91462F3A959E49633CAF"
+    },
+    {
+      "path": "frames/replica-local.svg",
+      "sha256": "574095A011C1B59512531206F934952E7885E8A37BDBFC53067750940B2E28CE"
+    },
+    {
+      "path": "frames/replica-pending.svg",
+      "sha256": "C63ECD6DF79EB361D52313F7B8C20C7B578899F86C2B942BD6FBB6EADB0E5701"
+    },
+    {
+      "path": "frames/replica-resolved-peer.svg",
+      "sha256": "B0CBC9389604AD5A8F75F53999BB782D685A588A2B4B8B815EDF7A0B7734AADE"
+    },
+    {
+      "path": "frames/replica-resolved.svg",
+      "sha256": "70AB53401CAEE50A6614B98DEAEA7BE7268A70881CAD38C62DD1CD5AFCD6F3F9"
+    },
+    {
+      "path": "frames/replica-retry.svg",
+      "sha256": "FC788FA4520843D6F931203821058ED455563B66DA552FFD03BBCF92F1837D59"
+    },
+    {
+      "path": "frames/replica-revoke.svg",
+      "sha256": "15D9DD823E5FF1461D4975BB7BFC5B257F722E9C4C14F09721079C9E1D519E58"
+    },
+    {
+      "path": "frames/replica-revoked-local.svg",
+      "sha256": "17FCF3021CAF2CA9563BD112B533B633C2EDCD36F4528328D89476C80C337B76"
+    },
+    {
+      "path": "frames/replica-snapshot.svg",
+      "sha256": "4B82B0F135AAFA85D9861CD4C66D1BBD598E3866C8101CD6616D3CD57286E2CD"
+    },
+    {
+      "path": "frames/shortcuts-capture.svg",
+      "sha256": "4A63CF1B3A17B7F7EEE3599DB784F54A98053AB3525A0A10BF6EB170C2CF9729"
+    },
+    {
+      "path": "frames/shortcuts-denied.svg",
+      "sha256": "9D036A5646FEC088FC252A88D234CE24F961993B2BA4772E165063FF65CE2FC5"
+    },
+    {
+      "path": "frames/shortcuts-list.svg",
+      "sha256": "C15527B0B7E40751FA6DA557F337930A26A8AE89A3AA722C2029674ED6649CBB"
+    },
+    {
+      "path": "frames/shortcuts-nav.svg",
+      "sha256": "7C8F68329848A01A229900BE2EB10ECFEE89BD6B9F2141299D7657A48C3A3F8A"
+    },
+    {
+      "path": "frames/shortcuts-saved.svg",
+      "sha256": "CA19B751FDB6B7A3106F74352139F202C7CAEEEB99B6AB30D6838BABC2B0B73B"
+    },
+    {
+      "path": "frames/track-device-active.svg",
+      "sha256": "F0E1B1071AA57ECEB80C0172E36D61F78D8A6FEA4C7985234EE32D392F226454"
+    },
+    {
+      "path": "frames/track-device.svg",
+      "sha256": "EB0777310111DB0DE78F6510CEA3EB8CA05A419421309EAFCFCC7A66DA6FFEF8"
+    },
+    {
+      "path": "frames/track-eq.svg",
+      "sha256": "23501C6A200AAF3D205210094899BF29D6AB34FCB527628A17C74309898CFF5B"
+    },
+    {
+      "path": "frames/track-genre.svg",
+      "sha256": "D3A11EBF58DB44A9585E38FF5BEE8D3200E207EE326B85B9B3573454B6CABBBC"
+    },
+    {
+      "path": "frames/track-overrides.svg",
+      "sha256": "16487FAB11E2A2F67802D601B8CFD24CD0ABC7FD5DDB67AFAD9CED5CD8E6C227"
+    },
+    {
+      "path": "frames/track-partial.svg",
+      "sha256": "50CFDE91691EA6F14B1EC9FE91A482552BFFF6571197F0A0F7E813AC34FF0E2D"
+    },
+    {
+      "path": "frames/track-provider-embedded.svg",
+      "sha256": "7D40551DAD64B9A34F96E518C6C91A451DFA3C956B7583292C7CAB24C0871731"
+    },
+    {
+      "path": "frames/track-provider.svg",
+      "sha256": "527B0459063C61A157E2C75B5A14FFDD49D725664B44A38F5CD80E3439E93686"
+    },
+    {
+      "path": "frames/track-saved.svg",
+      "sha256": "95FFA7602F9EBEF3BF2E9CC366CD741B1B5401159E3131234DAE168B56F1C47C"
+    },
+    {
+      "path": "frames/track-tags.svg",
+      "sha256": "18E80FCCC19A602DA580B7A42C500AEEC90925AF096D59477C9B68BD18B622A0"
+    },
+    {
+      "path": "frames/version-fallback.svg",
+      "sha256": "F83CBF93F8D42717018E3251E14B12C3122B41E816A89F7B2EDBAC4703134549"
+    },
+    {
+      "path": "frames/version-links.svg",
+      "sha256": "B503E9BAE8695A47913C806B8FF1ACA53FDD0A4F845B38F0204053BD1FDF72FD"
+    },
+    {
+      "path": "frames/version-mode.svg",
+      "sha256": "FC464B4A6ED8D4A568A5FA91B982FA86B0744D1852CC81C4BB14777DD2638B6E"
+    },
+    {
+      "path": "frames/version-playing.svg",
+      "sha256": "AAFB80D52EE6705EBA93AC1DED26C2681C527D1B265915CAFA397970D711792C"
+    },
+    {
+      "path": "frames/video-choose.svg",
+      "sha256": "03822ED9A597F7514574B13DADEBA64C629E1BD5BAB644A55F09D1D91E77C673"
+    },
+    {
+      "path": "frames/video-fallback.svg",
+      "sha256": "84E715A47C824144F1E8938FBE031EACA04A56BBF9DF08B12A6A05E05F9364F2"
+    },
+    {
+      "path": "frames/video-next-occurrence.svg",
+      "sha256": "43910AA7971D4C91447C5A2F6B924968D785EBC6C32F3A7CE93318FC70CB5B21"
+    },
+    {
+      "path": "frames/video-opt-in.svg",
+      "sha256": "8FA0B2B240041E89748F5BC73A87F4E7A914C96FDEFCE4DFE301169B969E7A53"
+    },
+    {
+      "path": "frames/video-playing.svg",
+      "sha256": "1BA01B1266A70A66506B069580585943E9BA3442DAA3C3F01F8D35125ECC82F3"
+    },
+    {
+      "path": "frames/video-response-stale.svg",
+      "sha256": "47A584F4C8D8D3B30D179F0DD8BE7578407FCE35EE3BF5545B74CA01E0873C0D"
+    },
+    {
+      "path": "frames/video-return.svg",
+      "sha256": "14838244BFA27451005B4B4D9B7D1849AB4BF6249F9B0A666E97119BF0A7A115"
+    },
+    {
+      "path": "traceability.md",
+      "sha256": "7BF7FA8CF638B440437DB964FD44EEEFB9835DE30EBA3C82572BA6903DDEB9CB"
+    }
+  ]
+}

@@ -23,11 +23,11 @@ function Get-SvgRect([int]$X,[int]$Y,[int]$Width,[int]$Height,[string]$Style,[in
     "<rect x='$X' y='$Y' width='$Width' height='$Height' rx='$Radius' class='$Style'/>"
 }
 
-function Get-ActionBar($Actions,[int]$X,[int]$Y) {
+function Get-ActionBar($Actions,[int]$X,[int]$Y,[string]$ButtonState='') {
     for ($index = 0; $index -lt $Actions.Count; $index++) {
         $name = $Actions[$index]
         $width = [Math]::Max(92,[int](7.6 * $name.Length + 32))
-        $background = if ($index -eq 0) { 'accent' } else { 'field' }
+        $background = if ($index -eq 0) { "accent $ButtonState".Trim() } else { 'field' }
         $label = if ($index -eq 0) { 'white label' } else { 'label' }
         Get-SvgRect $X $Y $width 34 $background
         Get-TextElement ($X + 15) ($Y + 22) $name $label
@@ -73,7 +73,7 @@ function Get-MusicGrid($State,[int]$X,[int]$Y,[int]$Width) {
         $cells = $row.Split('|')
         for ($cell = 0; $cell -lt $columns.Count; $cell++) {
             $cellX = $X + 11 + [int]($Width * $fractions[$cell])
-            $lines = if ($null -eq $cells[$cell]) { @('') } else { @($cells[$cell].Split('~')) }
+            $lines = @(if ($null -eq $cells[$cell]) { '' } else { $cells[$cell].Split('~') })
             for ($i = 0; $i -lt $lines.Count; $i++) {
                 Get-TextElement $cellX ($top + 23 + 17 * $i) $lines[$i] 'small'
             }
@@ -107,23 +107,50 @@ function Get-FormControl($State,[int]$X,[int]$Y,[int]$Width) {
 }
 
 function Get-VideoSurface($State) {
+    $track = $State.Track ?? 'Night Drive'
+    $artist = $State.Artist ?? 'Aster and the Coast'
     Get-SvgRect 278 183 585 338 'dark' 10
     if ($State.Video -eq 'Active') {
         "<path d='M278 395 425 257l65 40 110-71 143 93 120-37v177H278z' fill='#355b7b'/>"
         "<circle cx='741' cy='255' r='37' fill='#bdd6ed'/>"
-        Get-TextElement 297 213 'Night Drive · Official music video' 'white label'
+        Get-TextElement 297 213 "$track · Official music video" 'white label'
         "<rect x='294' y='467' width='552' height='3' fill='#b3bfca'/><rect x='294' y='467' width='150' height='3' fill='#e1373e'/>"
         "<path d='M302 482v20h4v-20zm8 0v20h4v-20z' fill='white'/>"
         Get-TextElement 724 499 'YouTube' 'white label'
     } else {
         Get-TextElement 306 235 $State.Video 'white section'
-        Get-TextElement 306 270 'Night Drive · Aster and the Coast' 'white'
+        Get-TextElement 306 270 "$track · $artist" 'white'
         "<path d='M320 365q35-68 70 0t70 0 70 0 70 0 70 0 70 0' fill='none' stroke='#91bafd' stroke-width='3'/>"
     }
     Get-TextElement 891 211 'Now playing' 'section'
-    Get-TextElement 891 245 'Night Drive' 'label'
-    Get-TextElement 891 269 'Aster and the Coast' 'small muted'
+    Get-TextElement 891 245 $track 'label'
+    Get-TextElement 891 269 $artist 'small muted'
     if ($State.Fields) { Get-TextElement 891 317 $State.Fields[0] 'small key' }
+}
+
+function Get-StartupSurface($State) {
+    $theme = if ($State.Theme -eq 'Dark') { 'startup-dark' } else { 'startup-light' }
+    "<g class='$theme'>"
+    Get-SvgRect 0 0 1200 760 'startup-background' 0
+    if ($State.Kind -eq 'Splash') {
+        $asset = Join-Path (Split-Path -Parent $docs) 'src/BeetsMan.Desktop/Assets/io.github.sharpninja.BeetsMan.png'
+        $icon = [Convert]::ToBase64String([IO.File]::ReadAllBytes($asset))
+        "<image x='548' y='202' width='104' height='104' href='data:image/png;base64,$icon'/>"
+        "<g text-anchor='middle'>"
+        Get-TextElement 600 375 $State.Title 'title'
+        Get-TextElement 600 415 $State.Subtitle 'muted'
+        "<a href='https://github.com/sharpninja/beets-man' target='_blank' aria-label='Open the Beets Man GitHub repository'>"
+        Get-TextElement 600 485 'github.com/sharpninja/beets-man' 'key startup-link'
+        '</a></g>'
+        Get-SvgRect 480 442 240 4 'accent'
+    } else {
+        Get-TextElement 48 66 'Beets Man' 'section'
+        Get-TextElement 48 137 $State.Title 'title'
+        Get-TextElement 48 171 $State.Subtitle 'muted'
+        Get-FormControl $State 49 207 795
+        Get-ActionBar $State.Actions 49 451 $State.ButtonState
+    }
+    '</g>'
 }
 
 function Get-ReviewFrame($State) {
@@ -134,6 +161,11 @@ function Get-ReviewFrame($State) {
         "<title id='title'>$title</title>"
         $shared.DocumentElement.defs.OuterXml
     )
+    if ($State.Kind -in @('Splash','Setup')) {
+        $parts += @(Get-StartupSurface $State)
+        $parts += '</svg>'
+        return $parts -join "`n"
+    }
     if ($State.Kind -eq 'Full') {
         $parts += @(Get-SvgRect 0 0 1200 760 'dark' 0)
         $parts += @(Get-TextElement 47 113 $State.Title 'title white')
@@ -148,6 +180,22 @@ function Get-ReviewFrame($State) {
         return $parts -join "`n"
     }
     $parts += @("<use href='#shell'/>","<use href='#transport'/>","<use href='#sidebar'/>")
+    $parts += @(Get-TextElement 33 726 ($State.Track ?? 'Night Drive') 'label')
+    $parts += @(Get-TextElement 33 746 ($State.Artist ?? 'Aster and the Coast') 'small muted')
+    $elapsed = $State.Elapsed ?? '0:58'
+    $duration = $State.Duration ?? '3:46'
+    $elapsedSeconds = [TimeSpan]::ParseExact($elapsed, 'm\:ss', [Globalization.CultureInfo]::InvariantCulture).TotalSeconds
+    $durationSeconds = [TimeSpan]::ParseExact($duration, 'm\:ss', [Globalization.CultureInfo]::InvariantCulture).TotalSeconds
+    $progressWidth = [int](405 * $elapsedSeconds / $durationSeconds)
+    $parts += @(Get-SvgRect 392 721 $progressWidth 4 'accent' 2)
+    $parts += "<circle cx='$($progressWidth + 392)' cy='723' r='6' class='accent'/>"
+    $parts += @(Get-TextElement 383 747 $elapsed 'small muted')
+    $parts += @(Get-TextElement 769 747 $duration 'small muted')
+    $parts += if ($State.Kind -eq 'Video') {
+        "<path d='M355 714h4v18h-4zM364 714h4v18h-4z' fill='#314965'/>"
+    } else {
+        "<path d='M353 713v20l16-10z' fill='#314965'/>"
+    }
     if ($State.Nav) {
         $navY = @{ Tracks=137;Artists=175;Albums=213;Genres=251;Years=289;Playlist=379;Settings=633 }[$State.Nav]
         if ($navY) {
@@ -210,10 +258,15 @@ foreach ($storyboard in $inputData.Storyboards) {
     $manifest.Add('')
     $localFrames = @($storyboard.Frames.Id)
     foreach ($frame in $storyboard.Frames) {
-        $file = "frames/$($frame.Id).svg"
-        $svg = Get-ReviewFrame $frame
-        $null = [xml]$svg
-        $written[$file] = $svg
+        if ($frame.Reuse -and @($frames | Where-Object { $_.Id -ceq $frame.Reuse -and !$_.Reuse }).Count -ne 1) {
+            throw "Unknown reusable frame: $($frame.Reuse)"
+        }
+        $file = "frames/$($frame.Reuse ?? $frame.Id).svg"
+        if (!$frame.Reuse) {
+            $svg = Get-ReviewFrame $frame
+            $null = [xml]$svg
+            $written[$file] = $svg
+        }
         $manifest.Add(('- `{0}` {{#{1}}}' -f $file,$frame.Id))
         foreach ($transition in ($frame.To ?? @())) {
             $target = ($transition -split ': | -> ')[-1]
@@ -232,11 +285,13 @@ foreach ($storyboard in $inputData.Storyboards) {
 }
 $trace.Add('')
 $trace.Add('Use case 20028 is an operator verification workflow. Its Windows unattended and opt-in LAN checks are covered by TEST-UNATTENDED-001.')
+$trace.Add('')
+$trace.Add('Track Details opens the same [Versions list](frames/version-links.svg) that starts the alternate-recording workflow. After verified media output, the [guided import review](frames/media-native-review.svg) hands its inspected file to the [native import workflow](frames/native-import.svg).')
 if (!$PSCmdlet.ShouldProcess($destination,"Publish $($frames.Count) wireframes, storyboards and trace links")) { return }
 New-Item -Path (Join-Path $destination 'frames') -ItemType Directory -Force | Out-Null
 foreach ($name in $written.Keys) {
     ($written[$name] + "`n") | Set-Content -LiteralPath (Join-Path $destination $name) -NoNewline -Encoding utf8NoBOM
 }
-$manifest | Set-Content -LiteralPath (Join-Path $destination '_manifest.md') -Encoding utf8NoBOM
+($manifest -join "`n").TrimEnd() | Set-Content -LiteralPath (Join-Path $destination '_manifest.md') -Encoding utf8NoBOM
 $trace | Set-Content -LiteralPath (Join-Path $destination 'traceability.md') -Encoding utf8NoBOM
-"Published $($inputData.Storyboards.Count) storyboards and $($frames.Count) SVG frames."
+"Published $($inputData.Storyboards.Count) storyboards, $($frames.Count) frame nodes and $($written.Count) SVG files."

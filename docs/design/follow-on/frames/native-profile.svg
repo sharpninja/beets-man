@@ -19,31 +19,38 @@
       .success { fill: #e5f5ed; stroke: #a8d1ba; }
       .dark { fill: #172334; }
       .light { fill: #e6efff; }
-    </style><g id="shell"><rect width="1200" height="760" fill="url(#page)" /><rect x="16" y="58" width="1168" height="630" rx="12" class="surface" /><text x="28" y="33" class="section">Beets Man</text><path d="M1097 26h12m18-5h10v10h-10zm29 0 10 10m0-10-10 10" fill="none" stroke="#444e60" stroke-width="1.4" /></g><g id="sidebar"><path d="M234 59v628" class="line" /><text x="43" y="97" class="label">Music library</text><text x="58" y="155">Tracks</text><text x="58" y="193">Artists</text><text x="58" y="231">Albums</text><text x="58" y="269">Genres</text><text x="58" y="307">Years</text><text x="43" y="358" class="label">Playlists</text><text x="58" y="397">Evening mix</text><text x="43" y="652" class="label">Settings</text></g><g id="transport"><path d="M27 699h1145" class="line" /><text x="33" y="726" class="label">Night Drive</text><text x="33" y="746" class="small muted">Aster and the Coast</text><rect x="392" y="721" width="405" height="4" rx="2" fill="#cad6eb" /><rect x="392" y="721" width="126" height="4" rx="2" class="accent" /><circle cx="517" cy="723" r="6" class="accent" /><path d="M328 713v20m3-10 14 9v-18zm23-10v20l16-10zM842 713v20m-4-10-14-9v18z" fill="#314965" stroke="#314965" /><text x="383" y="747" class="small muted">0:58</text><text x="769" y="747" class="small muted">3:46</text><path d="M1016 721h6l7-6v16l-7-6h-6z" fill="#314965" /><rect x="1044" y="723" width="102" height="3" rx="1" fill="#a6bfdc" /><circle cx="1101" cy="725" r="6" class="accent" /></g><g id="fullscreen-transport"><path d="M38 675h1124" stroke="#435973" /><text x="49" y="708" class="label white">Night Drive</text><text x="49" y="730" class="small light">Aster and the Coast</text><path d="M348 695v20m3-10 14 9v-18zm23-10v20l16-10zM846 695v20m-4-10-14-9v18z" class="light" stroke="#e6efff" /><rect x="420" y="703" width="385" height="4" rx="2" fill="#435973" /><rect x="420" y="703" width="113" height="4" rx="2" fill="#8ebaff" /><circle cx="533" cy="705" r="6" fill="#8ebaff" /><text x="415" y="728" class="small light">0:58</text><text x="777" y="728" class="small light">3:46</text><path d="M1016 703h6l7-6v16l-7-6h-6z" class="light" /><rect x="1045" y="705" width="102" height="3" rx="1" fill="#789cc8" /><circle cx="1101" cy="706" r="6" fill="#a7ccff" /></g></defs>
-<use href='#shell'/>
-<use href='#transport'/>
-<use href='#sidebar'/>
-<text x='265' y='91' class='label'>Library</text>
-<text x='365' y='91' class='label'>Queue</text>
-<text x='447' y='91' class='label'>Playlist</text>
-<text x='543' y='91' class='label'>Sync</text>
-<path d='M245 106h922' class='line'/>
-<text x='268' y='151' class='title'>Choose a beets library</text>
-<text x='269' y='177' class='small muted'>Set up the native catalog for this desktop</text>
-<text x='272' y='231' class='label'>Configuration</text>
-<rect x='493' y='207' width='654' height='35' rx='6' class='field'/>
-<text x='504' y='230' class='small'>~/.config/beets/config.yaml</text>
-<text x='272' y='279' class='label'>Native catalog</text>
-<rect x='493' y='255' width='654' height='35' rx='6' class='field'/>
-<text x='504' y='278' class='small'>~/.local/share/beets/library.db</text>
-<text x='272' y='327' class='label'>Music root</text>
-<rect x='493' y='303' width='654' height='35' rx='6' class='field'/>
-<text x='504' y='326' class='small'>~/Music</text>
-<text x='272' y='375' class='label'>Existing profile</text>
-<rect x='493' y='351' width='654' height='35' rx='6' class='field'/>
-<text x='504' y='374' class='small'>Use local beets library</text>
-<rect x='272' y='553' width='123' height='34' rx='6' class='accent'/>
-<text x='287' y='575' class='white label'>Open library</text>
-<rect x='407' y='553' width='154' height='34' rx='6' class='field'/>
-<text x='422' y='575' class='label'>Choose locations</text>
+      .startup-background { fill: #f6f7fb; }
+      .startup-link { text-decoration: underline; }
+      .startup-light .accent.hovered { fill: #124c9f; }
+      .startup-light .accent.pressed { fill: #103d7a; }
+      .startup-dark .startup-background { fill: #18202d; }
+      .startup-dark text { fill: #f4f7fe; }
+      .startup-dark .muted { fill: #c5cfdf; }
+      .startup-dark .field { fill: #292f3d; stroke: #828da2; }
+      .startup-dark .accent { fill: #205eb9; }
+      .startup-dark .accent.hovered { fill: #184b99; }
+      .startup-dark .accent.pressed { fill: #133d7e; }
+    </style><g id="shell"><rect width="1200" height="760" fill="url(#page)" /><rect x="16" y="58" width="1168" height="630" rx="12" class="surface" /><text x="28" y="33" class="section">Beets Man</text><path d="M1097 26h12m18-5h10v10h-10zm29 0 10 10m0-10-10 10" fill="none" stroke="#444e60" stroke-width="1.4" /></g><g id="sidebar"><path d="M234 59v628" class="line" /><text x="43" y="97" class="label">Music library</text><text x="58" y="155">Tracks</text><text x="58" y="193">Artists</text><text x="58" y="231">Albums</text><text x="58" y="269">Genres</text><text x="58" y="307">Years</text><text x="43" y="358" class="label">Playlists</text><text x="58" y="397">Evening mix</text><text x="43" y="652" class="label">Settings</text></g><g id="transport"><path d="M27 699h1145" class="line" /><rect x="392" y="721" width="405" height="4" rx="2" fill="#cad6eb" /><path d="M328 713v20m3-10 14 9v-18zM842 713v20m-4-10-14-9v18z" fill="#314965" stroke="#314965" /><path d="M1016 721h6l7-6v16l-7-6h-6z" fill="#314965" /><rect x="1044" y="723" width="102" height="3" rx="1" fill="#a6bfdc" /><circle cx="1101" cy="725" r="6" class="accent" /></g><g id="fullscreen-transport"><path d="M38 675h1124" stroke="#435973" /><text x="49" y="708" class="label white">Night Drive</text><text x="49" y="730" class="small light">Aster and the Coast</text><path d="M348 695v20m3-10 14 9v-18zm23-10v20l16-10zM846 695v20m-4-10-14-9v18z" class="light" stroke="#e6efff" /><rect x="420" y="703" width="385" height="4" rx="2" fill="#435973" /><rect x="420" y="703" width="113" height="4" rx="2" fill="#8ebaff" /><circle cx="533" cy="705" r="6" fill="#8ebaff" /><text x="415" y="728" class="small light">0:58</text><text x="777" y="728" class="small light">3:46</text><path d="M1016 703h6l7-6v16l-7-6h-6z" class="light" /><rect x="1045" y="705" width="102" height="3" rx="1" fill="#789cc8" /><circle cx="1101" cy="706" r="6" fill="#a7ccff" /></g></defs>
+<g class='startup-light'>
+<rect x='0' y='0' width='1200' height='760' rx='0' class='startup-background'/>
+<text x='48' y='66' class='section'>Beets Man</text>
+<text x='48' y='137' class='title'>Choose a beets library</text>
+<text x='48' y='171' class='muted'>Set up the native catalog for this desktop</text>
+<text x='49' y='231' class='label'>Configuration</text>
+<rect x='270' y='207' width='574' height='35' rx='6' class='field'/>
+<text x='281' y='230' class='small'>~/.config/beets/config.yaml</text>
+<text x='49' y='279' class='label'>Native catalog</text>
+<rect x='270' y='255' width='574' height='35' rx='6' class='field'/>
+<text x='281' y='278' class='small'>~/.local/share/beets/library.db</text>
+<text x='49' y='327' class='label'>Music root</text>
+<rect x='270' y='303' width='574' height='35' rx='6' class='field'/>
+<text x='281' y='326' class='small'>~/Music</text>
+<text x='49' y='375' class='label'>Existing profile</text>
+<rect x='270' y='351' width='574' height='35' rx='6' class='field'/>
+<text x='281' y='374' class='small'>Use local beets library</text>
+<rect x='49' y='451' width='123' height='34' rx='6' class='accent'/>
+<text x='64' y='473' class='white label'>Open library</text>
+<rect x='184' y='451' width='154' height='34' rx='6' class='field'/>
+<text x='199' y='473' class='label'>Choose locations</text>
+</g>
 </svg>

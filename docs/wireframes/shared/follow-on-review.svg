@@ -23,6 +23,17 @@
       .success { fill: #e5f5ed; stroke: #a8d1ba; }
       .dark { fill: #172334; }
       .light { fill: #e6efff; }
+      .startup-background { fill: #f6f7fb; }
+      .startup-link { text-decoration: underline; }
+      .startup-light .accent.hovered { fill: #124c9f; }
+      .startup-light .accent.pressed { fill: #103d7a; }
+      .startup-dark .startup-background { fill: #18202d; }
+      .startup-dark text { fill: #f4f7fe; }
+      .startup-dark .muted { fill: #c5cfdf; }
+      .startup-dark .field { fill: #292f3d; stroke: #828da2; }
+      .startup-dark .accent { fill: #205eb9; }
+      .startup-dark .accent.hovered { fill: #184b99; }
+      .startup-dark .accent.pressed { fill: #133d7e; }
     </style>
     <g id="shell">
       <rect width="1200" height="760" fill="url(#page)"/>
@@ -44,14 +55,8 @@
     </g>
     <g id="transport">
       <path d="M27 699h1145" class="line"/>
-      <text x="33" y="726" class="label">Night Drive</text>
-      <text x="33" y="746" class="small muted">Aster and the Coast</text>
       <rect x="392" y="721" width="405" height="4" rx="2" fill="#cad6eb"/>
-      <rect x="392" y="721" width="126" height="4" rx="2" class="accent"/>
-      <circle cx="517" cy="723" r="6" class="accent"/>
-      <path d="M328 713v20m3-10 14 9v-18zm23-10v20l16-10zM842 713v20m-4-10-14-9v18z" fill="#314965" stroke="#314965"/>
-      <text x="383" y="747" class="small muted">0:58</text>
-      <text x="769" y="747" class="small muted">3:46</text>
+      <path d="M328 713v20m3-10 14 9v-18zM842 713v20m-4-10-14-9v18z" fill="#314965" stroke="#314965"/>
       <path d="M1016 721h6l7-6v16l-7-6h-6z" fill="#314965"/>
       <rect x="1044" y="723" width="102" height="3" rx="1" fill="#a6bfdc"/>
       <circle cx="1101" cy="725" r="6" class="accent"/>

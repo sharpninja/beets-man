@@ -1,0 +1,12 @@
+[
+  {
+    "layer": "layer-1",
+    "path": "docs/plans/evidence/layer-1.json",
+    "sha256": "9753E7F4772EB69EDEA08B21D48479BEAFE432E56017DEE88F40E98B81B2A531"
+  },
+  {
+    "layer": "observations",
+    "path": "docs/plans/evidence/observations.json",
+    "sha256": "7DF5E22EC0F3E820F60E2CA4EB31E1580C2B33BD9464E3258B3D20C55D7E263F"
+  }
+]

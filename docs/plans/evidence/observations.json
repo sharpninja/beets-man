@@ -1,0 +1,1717 @@
+{
+  "mappings": [
+    {
+      "workspaceId": "/home/sharpninja/github/beets-man",
+      "testIds": [
+        "TEST-BEETS-001",
+        "TEST-BEETS-002"
+      ],
+      "trIds": [
+        "TR-BEETS-ARCH-001"
+      ],
+      "frId": "FR-BEETS-001"
+    },
+    {
+      "workspaceId": "/home/sharpninja/github/beets-man",
+      "testIds": [
+        "TEST-CLI-001",
+        "TEST-CLI-002"
+      ],
+      "trIds": [
+        "TR-CLI-ARCH-001"
+      ],
+      "frId": "FR-CLI-001"
+    },
+    {
+      "workspaceId": "/home/sharpninja/github/beets-man",
+      "testIds": [
+        "TEST-CONFIG-001",
+        "TEST-CONFIG-002"
+      ],
+      "trIds": [
+        "TR-CONFIG-ARCH-001"
+      ],
+      "frId": "FR-CONFIG-001"
+    },
+    {
+      "workspaceId": "/home/sharpninja/github/beets-man",
+      "testIds": [
+        "TEST-DESKTOPNAV-001"
+      ],
+      "trIds": [
+        "TR-DESKTOPNAV-ARCH-001"
+      ],
+      "frId": "FR-DESKTOPNAV-001"
+    },
+    {
+      "workspaceId": "/home/sharpninja/github/beets-man",
+      "testIds": [
+        "TEST-DISPATCH-001",
+        "TEST-DISPATCH-002"
+      ],
+      "trIds": [
+        "TR-DISPATCH-ARCH-001"
+      ],
+      "frId": "FR-DISPATCH-001"
+    },
+    {
+      "workspaceId": "/home/sharpninja/github/beets-man",
+      "testIds": [
+        "TEST-FILESYNC-001",
+        "TEST-FILESYNC-002"
+      ],
+      "trIds": [
+        "TR-FILESYNC-ARCH-001"
+      ],
+      "frId": "FR-FILESYNC-001"
+    },
+    {
+      "workspaceId": "/home/sharpninja/github/beets-man",
+      "testIds": [
+        "TEST-LIBRARY-001",
+        "TEST-MUSICGRID-001",
+        "TEST-NATIVELIBRARY-001"
+      ],
+      "trIds": [
+        "TR-MUSICGRID-ARCH-001",
+        "TR-NATIVELIBRARY-ARCH-001"
+      ],
+      "frId": "FR-LIBRARY-001"
+    },
+    {
+      "workspaceId": "/home/sharpninja/github/beets-man",
+      "testIds": [
+        "TEST-LIBRARY-003",
+        "TEST-LIBRARY-004"
+      ],
+      "trIds": [
+        "TR-LIBRARY-ARCH-002"
+      ],
+      "frId": "FR-LIBRARY-002"
+    },
+    {
+      "workspaceId": "/home/sharpninja/github/beets-man",
+      "testIds": [
+        "TEST-LIBRARYREPLICA-001"
+      ],
+      "trIds": [
+        "TR-LIBRARYREPLICA-ARCH-001"
+      ],
+      "frId": "FR-LIBRARYREPLICA-001"
+    },
+    {
+      "workspaceId": "/home/sharpninja/github/beets-man",
+      "testIds": [
+        "TEST-MEDIAWORKFLOW-001"
+      ],
+      "trIds": [
+        "TR-MEDIAWORKFLOW-ARCH-001"
+      ],
+      "frId": "FR-MEDIAWORKFLOW-001"
+    },
+    {
+      "workspaceId": "/home/sharpninja/github/beets-man",
+      "testIds": [
+        "TEST-MUSICGRID-001"
+      ],
+      "trIds": [
+        "TR-MUSICGRID-ARCH-001"
+      ],
+      "frId": "FR-MUSICGRID-001"
+    },
+    {
+      "workspaceId": "/home/sharpninja/github/beets-man",
+      "testIds": [
+        "TEST-MUSICVIDEO-001"
+      ],
+      "trIds": [
+        "TR-MUSICVIDEO-ARCH-001"
+      ],
+      "frId": "FR-MUSICVIDEO-001"
+    },
+    {
+      "workspaceId": "/home/sharpninja/github/beets-man",
+      "testIds": [
+        "TEST-NATIVELIBRARY-001"
+      ],
+      "trIds": [
+        "TR-NATIVELIBRARY-ARCH-001"
+      ],
+      "frId": "FR-NATIVELIBRARY-001"
+    },
+    {
+      "workspaceId": "/home/sharpninja/github/beets-man",
+      "testIds": [
+        "TEST-PLAYBACKPROFILE-001"
+      ],
+      "trIds": [
+        "TR-PLAYBACKPROFILE-ARCH-001"
+      ],
+      "frId": "FR-PLAYBACKPROFILE-001"
+    },
+    {
+      "workspaceId": "/home/sharpninja/github/beets-man",
+      "testIds": [
+        "TEST-PLAYER-001",
+        "TEST-PLAYER-002"
+      ],
+      "trIds": [
+        "TR-PLAYER-ARCH-001"
+      ],
+      "frId": "FR-PLAYER-001"
+    },
+    {
+      "workspaceId": "/home/sharpninja/github/beets-man",
+      "testIds": [
+        "TEST-PLAYQUEUE-001"
+      ],
+      "trIds": [
+        "TR-PLAYQUEUE-ARCH-001"
+      ],
+      "frId": "FR-PLAYQUEUE-001"
+    },
+    {
+      "workspaceId": "/home/sharpninja/github/beets-man",
+      "testIds": [
+        "TEST-PLUGINS-001",
+        "TEST-PLUGINS-002"
+      ],
+      "trIds": [
+        "TR-PLUGINS-ARCH-001"
+      ],
+      "frId": "FR-PLUGINS-001"
+    },
+    {
+      "workspaceId": "/home/sharpninja/github/beets-man",
+      "testIds": [
+        "TEST-RECORDS-001",
+        "TEST-RECORDS-002"
+      ],
+      "trIds": [
+        "TR-RECORDS-ARCH-001"
+      ],
+      "frId": "FR-RECORDS-001"
+    },
+    {
+      "workspaceId": "/home/sharpninja/github/beets-man",
+      "testIds": [
+        "TEST-SETTINGS-001",
+        "TEST-SETTINGS-002"
+      ],
+      "trIds": [
+        "TR-SETTINGS-ARCH-001"
+      ],
+      "frId": "FR-SETTINGS-001"
+    },
+    {
+      "workspaceId": "/home/sharpninja/github/beets-man",
+      "testIds": [
+        "TEST-TRACKVERSION-001"
+      ],
+      "trIds": [
+        "TR-TRACKVERSION-ARCH-001"
+      ],
+      "frId": "FR-TRACKVERSION-001"
+    },
+    {
+      "workspaceId": "/home/sharpninja/github/beets-man",
+      "testIds": [
+        "TEST-UNATTENDED-001"
+      ],
+      "trIds": [
+        "TR-UNATTENDED-ARCH-001"
+      ],
+      "frId": "FR-UNATTENDED-001"
+    }
+  ],
+  "currentLayer": {
+    "name": "Observations follow-on",
+    "updatedAtUtc": {
+      "nanosecond": 900,
+      "second": 9,
+      "minute": 37,
+      "day": 4,
+      "utcDateTime": "2026-12-04T08:37:09.1835409Z",
+      "ticks": 639319702291835409,
+      "hour": 8,
+      "localDateTime": "2026-12-04T02:37:09.1835409-06:00",
+      "date": "2026-12-04T00:00:00.0000000",
+      "totalOffsetMinutes": 0,
+      "dayOfWeek": "Friday",
+      "timeOfDay": "08:37:09.1835409",
+      "dateTime": "2026-12-04T08:37:09.1835409",
+      "utcTicks": 639319702291835409,
+      "month": 12,
+      "millisecond": 183,
+      "year": 2026,
+      "microsecond": 540,
+      "dayOfYear": 338,
+      "offset": "00:00:00"
+    },
+    "order": 2,
+    "key": "observations",
+    "workspaceId": "/home/sharpninja/github/beets-man",
+    "description": "Observation reconciliation, native writable library replicas, and the continuous music grid. Phase 0 remains reviewable in layer-1.",
+    "createdAtUtc": {
+      "nanosecond": 900,
+      "second": 9,
+      "minute": 37,
+      "day": 4,
+      "utcDateTime": "2026-12-04T08:37:09.1835409Z",
+      "ticks": 639319702291835409,
+      "hour": 8,
+      "localDateTime": "2026-12-04T02:37:09.1835409-06:00",
+      "date": "2026-12-04T00:00:00.0000000",
+      "totalOffsetMinutes": 0,
+      "dayOfWeek": "Friday",
+      "timeOfDay": "08:37:09.1835409",
+      "dateTime": "2026-12-04T08:37:09.1835409",
+      "utcTicks": 639319702291835409,
+      "month": 12,
+      "millisecond": 183,
+      "year": 2026,
+      "microsecond": 540,
+      "dayOfYear": 338,
+      "offset": "00:00:00"
+    }
+  },
+  "technical": [
+    {
+      "priority": "high",
+      "scopeStartLayerKey": "layer-1",
+      "body": "Authenticated host service, serialized journaled beets adapter, catalog reconciliation",
+      "title": "Manage the host music library architecture",
+      "acceptanceCriteria": [],
+      "id": "TR-BEETS-ARCH-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "scopeStartLayerKey": "layer-1",
+      "body": "Versioned YAML, direct process arguments, per-command and session strategies",
+      "title": "Use an external playback strategy architecture",
+      "acceptanceCriteria": [],
+      "id": "TR-CLI-ARCH-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "scopeStartLayerKey": "layer-1",
+      "body": "Typed JSON bootstrap, platform path resolver, and filtered ILogger providers",
+      "title": "Configure this desktop architecture",
+      "acceptanceCriteria": [],
+      "id": "TR-CONFIG-ARCH-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "scopeStartLayerKey": "observations",
+      "notes": "See docs/architecture/follow-on-design.md and target C4 model.",
+      "body": "Shortcut capture owns key handling and suppresses application shortcuts. A single cancellable navigation command applies only the latest accepted request on the Avalonia dispatcher and reports recoverable failures through ILogger.",
+      "title": "Capture shortcuts and navigate safely during concurrent reads architecture",
+      "acceptanceCriteria": [
+        {
+          "text": "Shortcut capture owns key handling and suppresses application shortcuts. A single cancellable navigation command applies only the latest accepted request on the Avalonia dispatcher and reports recoverable failures through ILogger.",
+          "isSatisfied": false,
+          "id": "ac-contract"
+        }
+      ],
+      "id": "TR-DESKTOPNAV-ARCH-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "scopeStartLayerKey": "layer-1",
+      "body": "Typed internal CQRS dispatcher, read projections, transaction ownership, and one Avalonia UIThread adapter",
+      "title": "Execute a desktop action architecture",
+      "acceptanceCriteria": [],
+      "id": "TR-DISPATCH-ARCH-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "scopeStartLayerKey": "layer-1",
+      "body": "Syncthing REST/events and per-device send-only export trees",
+      "title": "Mirror media to PCs and Android architecture",
+      "acceptanceCriteria": [],
+      "id": "TR-FILESYNC-ARCH-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "scopeStartLayerKey": "layer-1",
+      "body": "Route every library-changing intent through the same desktop-local batch boundary while its toggle is enabled. Cover scheduled and plugin-originated library writes, keeping files and records separate from the authoritative catalog and active shares until approval. Bind commit approval to an exact reviewed batch revision and publish through the authoritative library change feed.",
+      "title": "Isolate and publish reviewed library edit batches",
+      "acceptanceCriteria": [],
+      "id": "TR-LIBRARY-ARCH-002",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "critical",
+      "scopeStartLayerKey": "observations",
+      "notes": "See docs/architecture/follow-on-design.md and target C4 model.",
+      "body": "An approved beets API adapter owns metadata-only native item and album creation and replicated writes. Complete enrollment binds explicit library terms. A LiteDB apply journal and stable identity map coordinate durable native readback and checkpoints. No direct SQLite writes or new Python tooling.",
+      "title": "Reconcile complete writable native beets desktop replicas architecture",
+      "acceptanceCriteria": [
+        {
+          "text": "An approved beets API adapter owns metadata-only native item and album creation and replicated writes. Complete enrollment binds explicit library terms. A LiteDB apply journal and stable identity map coordinate durable native readback and checkpoints. No direct SQLite writes or new Python tooling.",
+          "isSatisfied": false,
+          "id": "ac-contract"
+        }
+      ],
+      "id": "TR-LIBRARYREPLICA-ARCH-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "scopeStartLayerKey": "observations",
+      "notes": "See docs/architecture/follow-on-design.md and target C4 model.",
+      "body": "Disposable optical read and FFmpeg worker ports expose discovered capabilities, progress, and failure. The metadata lookup port exposes supported workflows per provider. Nuke packages the Windows MSI with verified FFmpeg setup paths.",
+      "title": "Rip CDs, convert local media, and configure metadata sources architecture",
+      "acceptanceCriteria": [
+        {
+          "text": "Disposable optical read and FFmpeg worker ports expose discovered capabilities, progress, and failure. The metadata lookup port exposes supported workflows per provider. Nuke packages the Windows MSI with verified FFmpeg setup paths.",
+          "isSatisfied": false,
+          "id": "ac-contract"
+        }
+      ],
+      "id": "TR-MEDIAWORKFLOW-ARCH-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "scopeStartLayerKey": "observations",
+      "notes": "See docs/architecture/follow-on-design.md and target C4 model.",
+      "body": "One Avalonia music-grid control binds the result and commands for Library, Search, playlists, and all Queue surfaces. A stable result identity supports virtual range reads and complete-result selection. The grid has no page cursor or page action.",
+      "title": "Browse and act on music in one continuous grid architecture",
+      "acceptanceCriteria": [
+        {
+          "text": "One Avalonia music-grid control binds the result and commands for Library, Search, playlists, and all Queue surfaces. A stable result identity supports virtual range reads and complete-result selection. The grid has no page cursor or page action.",
+          "isSatisfied": false,
+          "id": "ac-contract"
+        }
+      ],
+      "id": "TR-MUSICGRID-ARCH-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "medium",
+      "scopeStartLayerKey": "observations",
+      "notes": "See docs/architecture/follow-on-design.md and target C4 model.",
+      "body": "The opt-in extension uses the supported embedded player. A selection token binds results to the active occurrence and an audio handoff allows one active source.",
+      "title": "Play a matching YouTube video in the Now Playing extension architecture",
+      "acceptanceCriteria": [
+        {
+          "text": "The opt-in extension uses the supported embedded player. A selection token binds results to the active occurrence and an audio handoff allows one active source.",
+          "isSatisfied": false,
+          "id": "ac-contract"
+        }
+      ],
+      "id": "TR-MUSICVIDEO-ARCH-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "critical",
+      "scopeStartLayerKey": "observations",
+      "notes": "See docs/architecture/follow-on-design.md and target C4 model.",
+      "body": "A shared typed beets port uses a supported API and native commands. The native database owns track, album, artist, and tag state. LiteDB holds only app state and references. Startup validates native configuration before activation and ordinary writes honor it.",
+      "title": "Open and manage a native beets library architecture",
+      "acceptanceCriteria": [
+        {
+          "text": "A shared typed beets port uses a supported API and native commands. The native database owns track, album, artist, and tag state. LiteDB holds only app state and references. Startup validates native configuration before activation and ordinary writes honor it.",
+          "isSatisfied": false,
+          "id": "ac-contract"
+        }
+      ],
+      "id": "TR-NATIVELIBRARY-ARCH-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "scopeStartLayerKey": "observations",
+      "notes": "See docs/architecture/follow-on-design.md and target C4 model.",
+      "body": "Store gain, timing, EQ and assignments by native library identity. Evaluate selected local playback settings outside the real-time callback. App-stream output capabilities and native tag writes are separate from playback-state persistence.",
+      "title": "Configure track playback and edit native metadata in Track Details architecture",
+      "acceptanceCriteria": [
+        {
+          "text": "Store gain, timing, EQ and assignments by native library identity. Evaluate selected local playback settings outside the real-time callback. App-stream output capabilities and native tag writes are separate from playback-state persistence.",
+          "isSatisfied": false,
+          "id": "ac-contract"
+        }
+      ],
+      "id": "TR-PLAYBACKPROFILE-ARCH-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "scopeStartLayerKey": "layer-1",
+      "body": "SoundFlow, MiniAudio, FFmpeg, independent deck state, and one playback session",
+      "title": "Play and mix music architecture",
+      "acceptanceCriteria": [],
+      "id": "TR-PLAYER-ARCH-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "scopeStartLayerKey": "observations",
+      "notes": "See docs/architecture/follow-on-design.md and target C4 model.",
+      "body": "Use the shared music grid and one live queue session. Persist album and disc checks by source identity and queue checks by occurrence. Playlist checks are transient within the current load.",
+      "title": "Play checked occurrences in Album, Playlist and Queue modes architecture",
+      "acceptanceCriteria": [
+        {
+          "text": "Use the shared music grid and one live queue session. Persist album and disc checks by source identity and queue checks by occurrence. Playlist checks are transient within the current load.",
+          "isSatisfied": false,
+          "id": "ac-contract"
+        }
+      ],
+      "id": "TR-PLAYQUEUE-ARCH-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "scopeStartLayerKey": "layer-1",
+      "body": "Versioned worker IPC, declarative host rendering, local trust, ILoggerFactory SDK",
+      "title": "Install and run extensions architecture",
+      "acceptanceCriteria": [],
+      "id": "TR-PLUGINS-ARCH-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "scopeStartLayerKey": "layer-1",
+      "body": "Host and local LiteDB, consistent snapshots, cursor checkpoints, and durable notification delivery",
+      "title": "Sync catalog, listening records and defaults architecture",
+      "acceptanceCriteria": [
+        {
+          "text": "The desktop and host use separate LiteDB files behind typed repository adapters. Each write transaction atomically commits the related records, operation receipts, and applicable revision or delivery state.",
+          "isSatisfied": false,
+          "id": "ac-litedb-repositories"
+        },
+        {
+          "text": "The C4 workspace defines the desktop and host LiteDB collections, their document keys and fields, and their logical relationships. The entity views match the repository collection inventory.",
+          "isSatisfied": false,
+          "id": "ac-litedb-c4-entities"
+        }
+      ],
+      "id": "TR-RECORDS-ARCH-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "scopeStartLayerKey": "layer-1",
+      "body": "Typed, versioned registry and revisioned host settings with device-local storage",
+      "title": "Set shared and local preferences architecture",
+      "acceptanceCriteria": [
+        {
+          "text": "Resolve a validated desktop-local whitespace preference through the typed preference CQRS contracts and existing local preference repository. Bind the accepted value to shared Avalonia spacing resources before mounting the configured desktop and on successful Toolkit Apply or Reset. Use effective font size and padding for grid minimums, preserving wrapping and usable control and resize targets. Preserve existing preference records and host defaults.",
+          "isSatisfied": false,
+          "id": "ac-ui-whitespace-layout"
+        },
+        {
+          "text": "The Avalonia Settings workspace uses reusable adaptive navigation, settings cards and one-level expanders for existing subordinate options. Keyboard focus, automation names, theme, whitespace and logical busy feedback work in both sizes. Bind the existing CommunityToolkit.Mvvm commands and CQRS contracts, keeping current settings persistence and local versus shared behavior.",
+          "isSatisfied": false,
+          "id": "ac-fluent-settings-components"
+        }
+      ],
+      "id": "TR-SETTINGS-ARCH-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "scopeStartLayerKey": "observations",
+      "notes": "See docs/architecture/follow-on-design.md and target C4 model.",
+      "body": "Store only confirmed relationships and preferences against distinct native records. Resolve exact playback from occurrence context, verified classification and local availability. Preserve album membership and ordering.",
+      "title": "Choose album-aware preferred and alternate recordings architecture",
+      "acceptanceCriteria": [
+        {
+          "text": "Store only confirmed relationships and preferences against distinct native records. Resolve exact playback from occurrence context, verified classification and local availability. Preserve album membership and ordering.",
+          "isSatisfied": false,
+          "id": "ac-contract"
+        }
+      ],
+      "id": "TR-TRACKVERSION-ARCH-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "scopeStartLayerKey": "observations",
+      "notes": "See docs/architecture/follow-on-design.md and target C4 model.",
+      "body": "Nuke excludes NetworkIntegration from default lanes unless BEETSMAN_TEST_NETWORK=1. The lab prepares firewall access outside tests and runs the multicast and listener lane explicitly.",
+      "title": "Run default Windows unit and integration gates unattended architecture",
+      "acceptanceCriteria": [
+        {
+          "text": "Nuke excludes NetworkIntegration from default lanes unless BEETSMAN_TEST_NETWORK=1. The lab prepares firewall access outside tests and runs the multicast and listener lane explicitly.",
+          "isSatisfied": false,
+          "id": "ac-contract"
+        }
+      ],
+      "id": "TR-UNATTENDED-ARCH-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    }
+  ],
+  "functional": [
+    {
+      "priority": "high",
+      "scopeStartLayerKey": "layer-1",
+      "body": "Library operator can manage the host music library. Open a library on a connected desktop. Upload, review, edit, organize or remove music. Review the resulting catalog and any errors.",
+      "title": "Manage the host music library",
+      "acceptanceCriteria": [
+        {
+          "text": "An authorized desktop can open or initialize the beets library and manage supported paths, naming, import behavior and installed plugins.",
+          "isSatisfied": true,
+          "id": "ac-open",
+          "evidence": "Registered desktop and HTTPS handler tests verified existing and approved new libraries, supported paths, revision-checked naming and installed plugin updates, and persisted import defaults on Linux and Windows. Pre-UI review pre-ui-hv-20261126T084609 Task 3 AGREE 99/99 and desktop-ui-review-20261203T184334 T5B PASS. Verified TRXs: TestResults/beets-open-handler-acceptance-20261203T235527.json."
+        },
+        {
+          "text": "Uploading makes staged copies. Guided import offers match, keep tags, or skip; failures show recoverable job state.",
+          "isSatisfied": false,
+          "id": "ac-import"
+        },
+        {
+          "text": "Tag edits reject stale revisions. Organize previews affected paths; catalog removal and audio deletion are separate choices, and deletion requires confirmation.",
+          "isSatisfied": false,
+          "id": "ac-edit"
+        },
+        {
+          "text": "Partial beets changes are reconciled before publishing revisions or retrying; offline metadata mutations are unavailable.",
+          "isSatisfied": false,
+          "id": "ac-recover"
+        }
+      ],
+      "id": "FR-BEETS-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "scopeStartLayerKey": "layer-1",
+      "body": "Desktop operator can use an external playback strategy. Choose a CLI profile. Validate and switch backend; invoke transport. Observe structured status on success or an actionable error.",
+      "title": "Use an external playback strategy",
+      "acceptanceCriteria": [
+        {
+          "text": "Profiles validate declared actions, arguments, capabilities and status mappings for one-shot commands and stdin/stdout sessions. Unsupported controls are identified.",
+          "isSatisfied": true,
+          "id": "ac-profiles",
+          "evidence": "Production handler evidence on LAB-OMARCHY and PAYTON-LEGION2. Cases: Profiles_MatchesContract. TRX: TestResults/linux-pre-ui-20261126T104044/integration/BeetsMan.Desktop.IntegrationTests/BeetsMan.Desktop.IntegrationTests.trx, TestResults/windows-pre-ui-20261126T104101/integration/BeetsMan.Desktop.IntegrationTests/BeetsMan.Desktop.IntegrationTests.trx. Independent pre-UI pre-ui-hv-20261126T104724 AGREE 99/99."
+        },
+        {
+          "text": "Switching stops the prior backend, retains queue and track, and awaits explicit Play. Paths are passed as data; timeout, exit, and malformed replies are surfaced.",
+          "isSatisfied": true,
+          "id": "ac-switch",
+          "evidence": "Production handler evidence on LAB-OMARCHY and PAYTON-LEGION2. Cases: ClassifiesFailuresAndRequiresExplicitPlayForAReplacementWorker, ReceivesStructuredTransportWithoutChangingTheMediaArgument, Switch_MatchesContract. TRX: TestResults/linux-pre-ui-20261126T104044/integration/BeetsMan.Desktop.IntegrationTests/BeetsMan.Desktop.IntegrationTests.trx, TestResults/windows-pre-ui-20261126T104101/integration/BeetsMan.Desktop.IntegrationTests/BeetsMan.Desktop.IntegrationTests.trx. Independent pre-UI pre-ui-hv-20261126T104724 AGREE 99/99."
+        }
+      ],
+      "id": "FR-CLI-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "scopeStartLayerKey": "layer-1",
+      "body": "Desktop operator can configure this desktop. Start with an absent configuration file. Launch the desktop. Inspect resolved settings; restart after editing a local value.",
+      "title": "Configure this desktop",
+      "acceptanceCriteria": [
+        {
+          "text": "First launch creates a populated per-user appsettings.json with Information by default, Microsoft at Warning, bounded rolling logs, a local LiteDB path, and a resolved Music folder.",
+          "isSatisfied": true,
+          "id": "ac-defaults",
+          "evidence": "First Run with default locations created populated per-user settings and local LiteDB, resolved the Music folder, and verified the default logging levels and rolling retention. Native Linux and Windows tests, prior independent Task 1 AGREE 99/99 and current T1A PASS. Verified TRXs: TestResults/configuration-criteria-acceptance-20261204T003912.json."
+        },
+        {
+          "text": "After restart, explicit logging levels, database location, and music root take effect. Upgrades supply missing defaults and retain explicit and unknown keys.",
+          "isSatisfied": true,
+          "id": "ac-overrides",
+          "evidence": "A fresh bootstrap applied overridden log settings, database and music root, added the missing Microsoft default, and retained unknown settings and explicit values. Native Linux and Windows tests, prior independent Task 1 AGREE 99/99 and current T1A PASS. Verified TRXs: TestResults/configuration-criteria-acceptance-20261204T003912.json."
+        },
+        {
+          "text": "Malformed configuration and database paths inside a share show an actionable repair state. A newly selected missing database requires explicit creation approval; an unavailable music root leaves cached browsing usable.",
+          "isSatisfied": false,
+          "id": "ac-repair"
+        },
+        {
+          "text": "Diagnostics expose category, event, correlation and plugin identity where relevant. Secrets, raw CLI arguments, and private media metadata are omitted, and high-rate events are bounded.",
+          "isSatisfied": true,
+          "id": "ac-logs",
+          "evidence": "The logger and typed diagnostics query retained relevant category, event, correlation and plugin identity, redacted credentials, arguments and private metadata including exception messages, bounded repeated events, and retained the configured number of log files across restart. Native Linux and Windows tests, prior independent Task 1 AGREE 99/99 and current T1A PASS. Verified TRXs: TestResults/configuration-criteria-acceptance-20261204T003912.json."
+        }
+      ],
+      "id": "FR-CONFIG-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "scopeStartLayerKey": "observations",
+      "notes": "observations.md sections 1, 3. Confirmed follow-on decisions are in docs/stage-0/README.md.",
+      "body": "Capture shortcuts and navigate safely during concurrent reads.",
+      "title": "Capture shortcuts and navigate safely during concurrent reads",
+      "acceptanceCriteria": [
+        {
+          "text": "Settings offers a visible Assign action for the selected shortcut row, brings focus into capture, and supports save and cancel.",
+          "isSatisfied": false,
+          "id": "ac-discoverable-assignment"
+        },
+        {
+          "text": "Ordinary and modified application shortcuts are suspended during capture and resume afterward. Cancel, conflict, or OS denial preserves accepted mappings.",
+          "isSatisfied": false,
+          "id": "ac-capture-owns-keys"
+        },
+        {
+          "text": "Rapid navigation, late reads, and recoverable query failures keep the process running and preserve the latest requested view. Failures appear in the scoped feedback and ILogger.",
+          "isSatisfied": false,
+          "id": "ac-latest-navigation"
+        }
+      ],
+      "id": "FR-DESKTOPNAV-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "scopeStartLayerKey": "layer-1",
+      "body": "Desktop operator can execute a desktop action. Open Library. Invoke an action from a button, shortcut, or plugin. Observe the result after UI dispatch.",
+      "title": "Execute a desktop action",
+      "acceptanceCriteria": [
+        {
+          "text": "Each app action submits exactly one typed Unit of Work to its handler; real validation failures and cancellation produce a typed result.",
+          "isSatisfied": false,
+          "id": "ac-routing"
+        },
+        {
+          "text": "A result does not change bound UI state until a dispatcher callback applies it; a stale result cannot replace a newer view.",
+          "isSatisfied": true,
+          "id": "ac-update",
+          "evidence": "The production ViewModel updates only at the scheduler callback. Out-of-order replies preserve the newer search, including the rows rendered by the production grid. Native Linux and Windows tests, prior independent Task 1 AGREE 99/99 and current T1B PASS. Verified TRXs: TestResults/phase-zero-dispatch-criteria-20261204T011714.json."
+        },
+        {
+          "text": "A long import does not block commands for UI navigation. Commands writing the same state do not expose partially applied changes.",
+          "isSatisfied": true,
+          "id": "ac-responsive",
+          "evidence": "Search returns visible results while an import upload is still held. The shared presentation write owner rejects the competing write while navigation executes independently. Only the accepted import receipt is projected through the scheduler. Native Linux and Windows tests, prior independent Task 1 AGREE 99/99 and current T1B PASS. Verified TRXs: TestResults/phase-zero-dispatch-criteria-20261204T011714.json."
+        },
+        {
+          "text": "While a background operation makes its owning UI scope logically noninteractive, that scope displays the operating system wait pointer. Completion, failure, or cancellation clears the override. Background work that leaves the scope interactive does not request the wait pointer.",
+          "isSatisfied": true,
+          "id": "ac-wait-pointer",
+          "evidence": "Production First Run shows the system Wait cursor for its blocked scope. The shared converter and command scope clear it on completion, failure, cancellation and owner replacement. The unrelated scope stays interactive, and a held import does not request a wait cursor. Native Linux and Windows tests, prior independent Task 1 AGREE 99/99 and current T1B PASS. Verified TRXs: TestResults/phase-zero-dispatch-criteria-20261204T011714.json."
+        }
+      ],
+      "id": "FR-DISPATCH-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "scopeStartLayerKey": "layer-1",
+      "body": "Library operator can mirror media to PCs and Android. Pair a receiving peer. Select a layout or confirm mirror and sync. Verify playable media or diagnose share and transfer errors.",
+      "title": "Mirror media to PCs and Android",
+      "acceptanceCriteria": [
+        {
+          "text": "PC peers mirror the full music library, show connection and share status, and expose pause, resume and rescan. A pending file remains unavailable to play.",
+          "isSatisfied": true,
+          "id": "ac-mirror",
+          "evidence": "Production screens and HTTPS handlers verify status, Pause, Resume and Rescan on the selected mirror. The native Syncthing run verifies pending bytes absent during Pause, exact transfer after Resume and the receiver scan event. The actual catalog resolver refuses a playable path while the file is pending. Native Linux and Windows tests, prior independent Task 5 AGREE 99/99 and current T3B T3C PASS. Verified TRXs: TestResults/phase-zero-sync-20261204T013253.json."
+        },
+        {
+          "text": "Each Android device can choose a validated YAML layout with independent export and share ID. New devices default to musicolet.yaml with album-based paths and relative UTF-8 M3U8 playlists.",
+          "isSatisfied": true,
+          "id": "ac-layouts",
+          "evidence": "Validated per-device profiles, share assignment, default Musicolet album layout and relative UTF-8 M3U8 through the production parser and HTTPS handlers. Pre-UI review pre-ui-hv-20261126T104724 Task 5 AGREE 99/99 with QBrain readback req-20261126T174451Z-prompt-6e66. Current review desktop-ui-review-20261203T184334 T3B PASS with no regression. TRX verification: TestResults/direct-peer-final-gates-20261203T181700.json."
+        },
+        {
+          "text": "Preview identifies file adds, moves and removals and profile-driven removals need confirmation. Interrupted exports preserve the source and other shares.",
+          "isSatisfied": true,
+          "id": "ac-safety",
+          "evidence": "Production planner and publication tests verified exact adds, moves, removals, approval identity, restart, source preservation and other-share isolation. Pre-UI review pre-ui-hv-20261126T104724 Task 5 AGREE 99/99 with QBrain readback req-20261126T174451Z-prompt-6e66. Current review desktop-ui-review-20261203T184334 T3B PASS with no regression. TRX verification: TestResults/direct-peer-final-gates-20261203T181700.json."
+        },
+        {
+          "text": "A registered Android connection immediately selects Normal UI on Sync and the peer through CQRS. Playback and modal draft/focus survive. Duplicate, desktop and historical events do not trigger navigation.",
+          "isSatisfied": true,
+          "id": "ac-arrival",
+          "evidence": "Production screens and an authenticated HTTPS fixture verify new registered Android connection routing from all four player modes into Normal Sync with the correct peer, preserved playback and draft focus. Historical and duplicate events and other peers leave the current view untouched. Native Linux and Windows tests, prior independent Task 5 AGREE 99/99 and current T3B T3C PASS. Verified TRXs: TestResults/phase-zero-sync-20261204T013253.json."
+        },
+        {
+          "text": "Dropping a saved playlist into a device's Sync list stages a playlist file in the selected app profile's format, preserving every track in order. Stage only audio missing at that device's export destination, reusing audio already on the device or already staged. When all audio is present, stage just the playlist file.",
+          "isSatisfied": true,
+          "id": "ac-playlist-drop",
+          "evidence": "The actual drop target submits the exact playlist, device and profile. The authenticated handlers produce the selected M3U8 or PLS file with repeated occurrences in order, reuse existing and staged audio, and stage only the playlist when all audio is present. Verified Linux and Windows tests and independent technical finding T3B. Evidence: TestResults/batch-sync-criteria-acceptance-20261204T004255.json."
+        }
+      ],
+      "id": "FR-FILESYNC-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "scopeStartLayerKey": "layer-1",
+      "body": "Listener can browse the music catalog. Open a cached or online catalog. Browse or search by artist, album or track. Select an available track or inspect a pending track.",
+      "title": "Browse the music catalog",
+      "acceptanceCriteria": [
+        {
+          "text": "Artists, albums, tracks, playlists, and search show matching catalog records and player actions.",
+          "isSatisfied": false,
+          "id": "ac-browse"
+        },
+        {
+          "text": "Cached records remain browsable offline. Downloaded tracks play from the local root and pending media are identified as unavailable.",
+          "isSatisfied": true,
+          "id": "ac-offline",
+          "evidence": "Production CQRS and media resolution preserved the offline catalog and selection through a registered-host outage, played downloaded local audio through SoundFlow, and rejected pending playback. Single and mixed selections both passed. Exact native Linux and Windows TRXs and independent technical finding T2A in desktop-ui-review-20261203T184334: TestResults/local-catalog-criteria-acceptance-20261204T002746.json."
+        }
+      ],
+      "id": "FR-LIBRARY-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "scopeStartLayerKey": "layer-1",
+      "body": "The desktop exposes a batch-mode toggle. While enabled, every change to the library stays in the local batch until the operator approves and commits it or reverts the entire batch. Committed changes synchronize to peers.",
+      "title": "Review and apply a batch of library edits",
+      "acceptanceCriteria": [
+        {
+          "text": "Turning on the batch-mode toggle sends every library change, including imports, organization and file moves, removals and deletions, metadata edits and saved playlist changes, to the local batch. No library changes reach the host or peers before explicit commit.",
+          "isSatisfied": true,
+          "id": "ac-batch-local",
+          "evidence": "The enabled local batch held private import copies, file moves, both removal modes, metadata and rating changes, and playlist saves including queue auto-save. The registered host and peer receipts establish privacy through explicit commit. Verified Linux and Windows tests and independent technical finding T3A. Evidence: TestResults/batch-sync-criteria-acceptance-20261204T004255.json."
+        },
+        {
+          "text": "A review dialog lists every pending change in the batch and requires explicit approval to commit the reviewed changes.",
+          "isSatisfied": true,
+          "id": "ac-batch-review",
+          "evidence": "The production dialog renders every staged item in order, including metadata, imports, moves, deletions, and saved playlist changes. Opening and canceling send no commit. Explicit confirmation sends the displayed revision and review identifier. The connected flow verifies publication of the approved playlist and the persistence test rejects a foreign or incomplete receipt. Native Linux and Windows tests, prior independent Task 3 AGREE 99/99 and current T3A PASS. Verified TRXs: TestResults/phase-zero-library-batch-review-20261204T012848.json."
+        },
+        {
+          "text": "Committing the approved batch makes its library edits eligible for synchronization to registered peers. Peers receive no unapproved changes.",
+          "isSatisfied": true,
+          "id": "ac-batch-commit",
+          "evidence": "Production handler evidence on LAB-OMARCHY and PAYTON-LEGION2. Cases: GuidedBatchExecutionRecoversBeforePublishingOneRevision, MixedNativeBatchResumesBeforePublishingAnyCatalogEffect, RegisteredDesktopSharesTheBatchGateForPlaylistsAndQueueAutoSave. TRX: TestResults/linux-pre-ui-20261126T104044/integration/BeetsMan.Host.IntegrationTests/BeetsMan.Host.IntegrationTests.trx, TestResults/windows-pre-ui-20261126T104101/integration/BeetsMan.Host.IntegrationTests/BeetsMan.Host.IntegrationTests.trx. Independent pre-UI pre-ui-hv-20261126T104724 AGREE 99/99."
+        },
+        {
+          "text": "Reverting a pending batch restores all changes in that batch on the originating desktop and propagates none of them to peers.",
+          "isSatisfied": true,
+          "id": "ac-batch-revert",
+          "evidence": "Production handler evidence on LAB-OMARCHY and PAYTON-LEGION2. Cases: ImportCopiesStayPrivateAcrossRestartAndAreReleasedOnRevert, LocalMaintenanceProjectsTheWorkingCatalogUntilReverted, RegisteredDesktopSharesTheBatchGateForPlaylistsAndQueueAutoSave, TagAndNamedPlaylistCommandsStayLocalAndTheirEffectsRevert. TRX: TestResults/linux-pre-ui-20261126T104044/integration/BeetsMan.Desktop.IntegrationTests/BeetsMan.Desktop.IntegrationTests.trx, TestResults/linux-pre-ui-20261126T104044/integration/BeetsMan.Host.IntegrationTests/BeetsMan.Host.IntegrationTests.trx, TestResults/windows-pre-ui-20261126T104101/integration/BeetsMan.Desktop.IntegrationTests/BeetsMan.Desktop.IntegrationTests.trx, TestResults/windows-pre-ui-20261126T104101/integration/BeetsMan.Host.IntegrationTests/BeetsMan.Host.IntegrationTests.trx. Independent pre-UI pre-ui-hv-20261126T104724 AGREE 99/99."
+        },
+        {
+          "text": "Turning batch mode off with pending edits requires the user to resolve the batch through commit or revert. Closing the review leaves the pending batch intact.",
+          "isSatisfied": true,
+          "id": "ac-batch-toggle-off",
+          "evidence": "A dirty toggle-off opens the review with the toggle still on. Commit and revert each resolve the displayed version and turn mode off. Cancel closes without sending a command that changes the batch and preserves its pending count. The durable lifecycle rejects a direct attempt to disable an unresolved batch. Native Linux and Windows tests, prior independent Task 3 AGREE 99/99 and current T3A PASS. Verified TRXs: TestResults/phase-zero-library-batch-review-20261204T012848.json."
+        }
+      ],
+      "id": "FR-LIBRARY-002",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "critical",
+      "scopeStartLayerKey": "observations",
+      "notes": "observations.md sections 7. Confirmed follow-on decisions are in docs/stage-0/README.md.",
+      "body": "Reconcile complete writable native beets desktop replicas.",
+      "title": "Reconcile complete writable native beets desktop replicas",
+      "acceptanceCriteria": [
+        {
+          "text": "When enabled, Windows and Linux Beets Man instances on the same local link discover peers, distinguish duplicate names, update candidates after disappearance or address changes, and grant no access through discovery alone. Registered-host enrollment remains available alongside Direct Sync.",
+          "isSatisfied": false,
+          "id": "ac-direct-discovery"
+        },
+        {
+          "text": "Every enrolled desktop has a complete writable native beets catalog, metadata, and all audio in its chosen root for both registered-host and Direct Sync enrollment. Catalog and playback work locally after offline restart.",
+          "isSatisfied": false,
+          "id": "ac-full-replica"
+        },
+        {
+          "text": "Both parties approve the exact library, identities, and full replica terms. Approval survives restart. Refused, expired, edited, stale, replayed, or mismatched proposals cannot grant access. Earlier narrower agreements require fresh approval. Revocation stops new exchange and retries while preserving local files and private libraries.",
+          "isSatisfied": false,
+          "id": "ac-mutual-enrollment"
+        },
+        {
+          "text": "An approved native beets adapter creates the native album or item when metadata arrives before audio. Playback stays unavailable until the corresponding bytes are verified.",
+          "isSatisfied": false,
+          "id": "ac-native-pending-track"
+        },
+        {
+          "text": "Verified native metadata and its starting checkpoint activate as one observable state. Interruptions resume without replacing unrelated catalogs. Audio transfer reuses matching local bytes, rejects tampered data and unsafe paths, and preserves existing or private files on failure or conflict.",
+          "isSatisfied": false,
+          "id": "ac-baseline-resume"
+        },
+        {
+          "text": "Committed catalog, ordered playlist, favorite, and listening-history edits from both desktops replay by stable origin, operation and entity identity. Acknowledgment follows durable application and readback by the owning store. Retries and restarts leave one effect. Compatible edits converge and competing versions stay reviewable until resolution converges.",
+          "isSatisfied": false,
+          "id": "ac-durable-reconciliation"
+        },
+        {
+          "text": "Unapproved changes remain in the local batch. Revert restores staged values and approved commit makes those changes eligible for replication. Physical file removal has separate review.",
+          "isSatisfied": false,
+          "id": "ac-local-review"
+        },
+        {
+          "text": "A read-only snapshot stored outside LiteDB supports setup or recovery. It is disposable and local native beets remains the writable library after enrollment.",
+          "isSatisfied": false,
+          "id": "ac-recovery-snapshot"
+        }
+      ],
+      "id": "FR-LIBRARYREPLICA-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "scopeStartLayerKey": "observations",
+      "notes": "observations.md sections 6, 8, 18. Confirmed follow-on decisions are in docs/stage-0/README.md.",
+      "body": "Rip CDs, convert local media, and configure metadata sources.",
+      "title": "Rip CDs, convert local media, and configure metadata sources",
+      "acceptanceCriteria": [
+        {
+          "text": "Windows and Linux rip physical audio CDs, identify disc metadata, and write track number, title, track artist, album, and album artist before native beets import. Partial and ambiguous matches require review and preserve compilation artists.",
+          "isSatisfied": false,
+          "id": "ac-rip-tagged-disc"
+        },
+        {
+          "text": "The actual FFmpeg executable determines compatible formats, encoders, and quality settings. Missing or unsupported encoders are explained before starting.",
+          "isSatisfied": false,
+          "id": "ac-runtime-capabilities"
+        },
+        {
+          "text": "Local audio transcoding and selected video-audio extraction preserve source bytes and supported tags. Compatible extraction offers stream copy. The extraction import toggle defaults on and off preserves the catalog.",
+          "isSatisfied": false,
+          "id": "ac-convert-extract"
+        },
+        {
+          "text": "Settings defaults to MusicBrainz and lists configured providers with supported capabilities for CD identification, guided import and Track Details. The chosen provider is visible, and embedded-tags-only uses no network lookups.",
+          "isSatisfied": false,
+          "id": "ac-explicit-provider"
+        },
+        {
+          "text": "A WiX-built Windows MSI preserves usable installed FFmpeg. Windows setup supports vetted bundled and verified download alternatives, and verifies usable encoder discovery after installation.",
+          "isSatisfied": false,
+          "id": "ac-wix-ffmpeg"
+        }
+      ],
+      "id": "FR-MEDIAWORKFLOW-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "scopeStartLayerKey": "observations",
+      "notes": "observations.md sections 2, 3, 5. Confirmed follow-on decisions are in docs/stage-0/README.md.",
+      "body": "Browse and act on music in one continuous grid.",
+      "title": "Browse and act on music in one continuous grid",
+      "acceptanceCriteria": [
+        {
+          "text": "Library, Search, playlists, and Queue present a single continuously scrollable result with no page actions. The listener can reach the last matching item beyond the old page limit.",
+          "isSatisfied": false,
+          "id": "ac-continuous-scroll"
+        },
+        {
+          "text": "Library, Search, saved and editable playlists, and all Queue layouts use the same grid control for sorting, manual resizing, double-click divider fit to heading and measured values, text wrapping with taller rows, selection, activation, ratings where enabled, and drag or reorder where enabled. Minimum column width follows font and spacing.",
+          "isSatisfied": false,
+          "id": "ac-shared-control"
+        },
+        {
+          "text": "Library navigation groups the complete filtered result by Artist, Album, Genre, or Year, with missing values under Unknown. The ungrouped Library view remains available. The Library toolbar has no group picker. Queue grouping is independent. Playback and saved playlist order are preserved.",
+          "isSatisfied": false,
+          "id": "ac-library-navigation-grouping"
+        },
+        {
+          "text": "Clicking a group header selects all its matching members, including unrealized rows. Dragging the header carries those exact rows in display order, preserving repeated occurrences.",
+          "isSatisfied": false,
+          "id": "ac-select-drag-group"
+        },
+        {
+          "text": "Pointer and keyboard can set a one-to-five-star rating or clear the exact track rating. Accepted values survive restart. A failed or stale change preserves the accepted rating and exposes recovery. Ratings remain distinct from favorites and preserve media bytes.",
+          "isSatisfied": false,
+          "id": "ac-rating"
+        },
+        {
+          "text": "Batch mode stages ratings locally for review and revert. A peer sees a rating only after approved commit, and standalone changes remain local.",
+          "isSatisfied": false,
+          "id": "ac-rating-batch"
+        }
+      ],
+      "id": "FR-MUSICGRID-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "medium",
+      "scopeStartLayerKey": "observations",
+      "notes": "observations.md sections 16. Confirmed follow-on decisions are in docs/stage-0/README.md.",
+      "body": "Play a matching YouTube video in the Now Playing extension.",
+      "title": "Play a matching YouTube video in the Now Playing extension",
+      "acceptanceCriteria": [
+        {
+          "text": "The opt-in extension offers candidate choice and a saved or cleared preferred video for each exact recording, using the supported embedded player with its controls and branding.",
+          "isSatisfied": false,
+          "id": "ac-video-choice"
+        },
+        {
+          "text": "Only one audio source plays. Dismissal or failure restores local playback, and unavailable and late results leave the current queue and recording unchanged. The extension does not download or import YouTube media.",
+          "isSatisfied": false,
+          "id": "ac-single-source-fallback"
+        }
+      ],
+      "id": "FR-MUSICVIDEO-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "critical",
+      "scopeStartLayerKey": "observations",
+      "notes": "observations.md sections 7, 17. Confirmed follow-on decisions are in docs/stage-0/README.md.",
+      "body": "Open and manage a native beets library.",
+      "title": "Open and manage a native beets library",
+      "acceptanceCriteria": [
+        {
+          "text": "Opening an existing native library shows all preexisting albums and singleton tracks. Catalog, configuration, and media bytes stay unchanged during open, and LiteDB does not store a duplicate catalog.",
+          "isSatisfied": false,
+          "id": "ac-native-readonly-open"
+        },
+        {
+          "text": "Local and registered-host actions use the effective beets configuration, including includes, path rules, import defaults, and applicable provider settings. A supported override is visible before a write.",
+          "isSatisfied": false,
+          "id": "ac-effective-config"
+        },
+        {
+          "text": "An existing folder-index profile requires native catalog selection. Original data stays available and only uniquely matched, reviewed app references migrate.",
+          "isSatisfied": false,
+          "id": "ac-legacy-selection"
+        },
+        {
+          "text": "Native item and album queries support keywords, fields, ranges, exclusions, combinations, and sort. Album and filtered-result selections include every intended target.",
+          "isSatisfied": false,
+          "id": "ac-native-query"
+        },
+        {
+          "text": "Bulk review lists exact entities and paths, proposes changes and collisions, and rejects stale targets before applying.",
+          "isSatisfied": false,
+          "id": "ac-bulk-review"
+        },
+        {
+          "text": "Copy, move, in-place and existing-library retag modes expose duplicate, skipped and failed outcomes. Singleton, multi-album and supported archive intake preserve the match, keep-tags and skip workflow.",
+          "isSatisfied": false,
+          "id": "ac-import-retag"
+        },
+        {
+          "text": "Album and bulk native fields are editable where supported. Reading file tags to beets and writing beets tags to files are distinct operations. Refresh observes external native edits and missing files.",
+          "isSatisfied": false,
+          "id": "ac-native-update-write"
+        },
+        {
+          "text": "Organization follows effective native naming rules. Move, copy and repoint and catalog removal or explicit audio deletion appear distinctly in the review.",
+          "isSatisfied": false,
+          "id": "ac-organize-remove"
+        },
+        {
+          "text": "The listener can read native statistics and field capabilities and receives actionable diagnostics for invalid configuration and native command failures.",
+          "isSatisfied": false,
+          "id": "ac-inspection"
+        },
+        {
+          "text": "Startup shows the Beets Man icon, branding and clickable repository link, then opens setup, repair, or the workspace. Setup actions are readable in normal, hovered and pressed states in both themes. Invalid configuration or an unavailable catalog opens recoverable repair.",
+          "isSatisfied": false,
+          "id": "ac-startup-experience"
+        }
+      ],
+      "id": "FR-NATIVELIBRARY-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "scopeStartLayerKey": "observations",
+      "notes": "observations.md sections 9, 10, 11, 12, 13, 17. Confirmed follow-on decisions are in docs/stage-0/README.md.",
+      "body": "Configure track playback and edit native metadata in Track Details.",
+      "title": "Configure track playback and edit native metadata in Track Details",
+      "acceptanceCriteria": [
+        {
+          "text": "A single dialog from Library and Now Playing shows the exact recording, catalog and embedded tags, read-only fields, and supported track options. It preserves drafts on failure, reports partial save, and rejects stale writes.",
+          "isSatisfied": false,
+          "id": "ac-track-details"
+        },
+        {
+          "text": "Quiet and loud tracks use measured per-track playback gain against an app-wide target after restart. Changing the target updates effective gain, prevents clipping, and preserves source and generated file bytes.",
+          "isSatisfied": false,
+          "id": "ac-loudness"
+        },
+        {
+          "text": "A saved nonnegative start offset measured from track end applies with automatic crossfade and a playable successor. Reject values longer than the track; clearing restores default timing.",
+          "isSatisfied": false,
+          "id": "ac-crossfade-offset"
+        },
+        {
+          "text": "Named EQ profiles and track or album assignments survive restart. Track overrides album, then mapped genre and player defaults. The active profile and source are visible.",
+          "isSatisfied": false,
+          "id": "ac-eq-profiles"
+        },
+        {
+          "text": "Built-in genre curves can be mapped or cleared, and the listener can prioritize multiple genres and disable automatic genre EQ. Exactly one profile applies, and explicit assignments keep working.",
+          "isSatisfied": false,
+          "id": "ac-genre-eq"
+        },
+        {
+          "text": "The setting applies to the Beets Man playback stream. Verified backend and endpoint support is required to show bypass as active; unsupported or changed devices report their actual capability.",
+          "isSatisfied": false,
+          "id": "ac-system-processing"
+        }
+      ],
+      "id": "FR-PLAYBACKPROFILE-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "scopeStartLayerKey": "layer-1",
+      "body": "Listener can play and mix music. Cue two local tracks. Play and blend them; switch presentation. Observe continuity and return from fullscreen.",
+      "title": "Play and mix music",
+      "acceptanceCriteria": [
+        {
+          "text": "Play, pause, seek, previous, next, volume, shuffle and repeat update a persistent queue and the active deck.",
+          "isSatisfied": false,
+          "id": "ac-transport"
+        },
+        {
+          "text": "Two independently cueable decks expose per-deck transport and gain; manual crossfader and bypassable master EQ apply to the output.",
+          "isSatisfied": false,
+          "id": "ac-mix"
+        },
+        {
+          "text": "Automatic crossfade uses the configured duration; manual input takes over; an incoming-track failure preserves the outgoing track and surfaces the error.",
+          "isSatisfied": true,
+          "id": "ac-fade",
+          "evidence": "Production handler evidence on LAB-OMARCHY and PAYTON-LEGION2. Cases: DesktopPumpAdvancesAndPublishesTheFadeUntilOrderlyShutdown, Fade_MatchesContract. TRX: TestResults/linux-pre-ui-20261126T104044/integration/BeetsMan.Desktop.IntegrationTests/BeetsMan.Desktop.IntegrationTests.trx, TestResults/windows-pre-ui-20261126T104101/integration/BeetsMan.Desktop.IntegrationTests/BeetsMan.Desktop.IntegrationTests.trx. Independent pre-UI pre-ui-hv-20261126T104724 AGREE 99/99."
+        },
+        {
+          "text": "Minimum, Normal, bounded visualization, and full visualization keep the session and queue. Escape restores the prior windowed mode; missing telemetry preserves usable transport and exit controls.",
+          "isSatisfied": false,
+          "id": "ac-modes"
+        },
+        {
+          "text": "When the active queue is backed by a saved playlist, the user can turn automatic saving of queue edits to that playlist on or off.",
+          "isSatisfied": true,
+          "id": "ac-queue-autosave",
+          "evidence": "Production handler evidence on LAB-OMARCHY and PAYTON-LEGION2. Cases: QueueAutoSave_MatchesContract, RegisteredDesktopSharesTheBatchGateForPlaylistsAndQueueAutoSave. TRX: TestResults/linux-pre-ui-20261126T104044/integration/BeetsMan.Desktop.IntegrationTests/BeetsMan.Desktop.IntegrationTests.trx, TestResults/linux-pre-ui-20261126T104044/integration/BeetsMan.Host.IntegrationTests/BeetsMan.Host.IntegrationTests.trx, TestResults/windows-pre-ui-20261126T104101/integration/BeetsMan.Desktop.IntegrationTests/BeetsMan.Desktop.IntegrationTests.trx, TestResults/windows-pre-ui-20261126T104101/integration/BeetsMan.Host.IntegrationTests/BeetsMan.Host.IntegrationTests.trx. Independent pre-UI pre-ui-hv-20261126T104724 AGREE 99/99."
+        },
+        {
+          "text": "A desktop-local toggle controls whether playback of the active playlist continues automatically when the desktop application restarts.",
+          "isSatisfied": true,
+          "id": "ac-resume-playback-after-restart",
+          "evidence": "The production Settings switch sends the desktop-local preference for both choices. After restart, both choices restore the same saved occurrence and position, and only the enabled eligible playlist starts playback. The real SoundFlow deck starts at the saved position. The handlers keep paused and unbacked queues stopped, preserve play identity, reject shared override and allow retry for unavailable audio. Native Linux and Windows tests, prior independent Task 2 AGREE 99/99 and current T5A PASS. Verified TRXs: TestResults/phase-zero-playback-restart-20261204T012342.json."
+        }
+      ],
+      "id": "FR-PLAYER-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "scopeStartLayerKey": "observations",
+      "notes": "observations.md sections 6, 20, 21. Confirmed follow-on decisions are in docs/stage-0/README.md.",
+      "body": "Play checked occurrences in Album, Playlist and Queue modes.",
+      "title": "Play checked occurrences in Album, Playlist and Queue modes",
+      "acceptanceCriteria": [
+        {
+          "text": "Album follows disc and track order, Playlist follows saved occurrence order, and Queue follows manual order. Switching modes preserves saved lists and item identities.",
+          "isSatisfied": false,
+          "id": "ac-mode-order"
+        },
+        {
+          "text": "Each occurrence has an independent checkbox. Playback skips unchecked entries without changing order, rechecking restores eligibility, and no checked entries ends playback.",
+          "isSatisfied": false,
+          "id": "ac-checked-occurrence"
+        },
+        {
+          "text": "Album or disc checks survive reload and restart independently per source. Each playlist starts checked, with transient edits for that load. Queue keeps its session checks.",
+          "isSatisfied": false,
+          "id": "ac-check-persistence"
+        },
+        {
+          "text": "Playing a physical CD switches to Album mode and uses the disc tracks regardless of the previous mode or library versions.",
+          "isSatisfied": false,
+          "id": "ac-cd-album-mode"
+        },
+        {
+          "text": "Both full-screen surfaces toggle the same live queue without leaving full screen, interrupting playback, or changing order, mode, or checks.",
+          "isSatisfied": false,
+          "id": "ac-fullscreen-queue"
+        }
+      ],
+      "id": "FR-PLAYQUEUE-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "scopeStartLayerKey": "layer-1",
+      "body": "Desktop operator can install and run extensions. Select a local plugin package. Review compatibility and trust; enable it. Use its contribution or observe isolated failure.",
+      "title": "Install and run extensions",
+      "acceptanceCriteria": [
+        {
+          "text": "Local plugin packages can be installed, trusted per version, enabled, disabled, updated, and removed; shared defaults cannot trust or activate code.",
+          "isSatisfied": true,
+          "id": "ac-manage",
+          "evidence": "Actual ZIP, LiteDB and desktop CQRS gates verify version-scoped trust, exact archive identity, enable, disable, update, remove and restart persistence. The shared-default handler rejects plugin trust, and plugin activation is owned by the trusted local package registry. Native Linux and Windows tests, prior independent Task 2 AGREE 99/99 and current T4C PASS. Verified TRXs: TestResults/phase-zero-extension-criteria-20261204T010858.json."
+        },
+        {
+          "text": "Validated plugin contributions render in host-owned surfaces. Visualization receives bounded available telemetry and app commands enter CQRS.",
+          "isSatisfied": true,
+          "id": "ac-visualize",
+          "evidence": "The live worker and host-owned views verified the mounted contribution, scoped visualization frame data, bounded worker replies, stale-frame rejection, and the real listening-notes action through the desktop command and registered handler. Native Linux and Windows tests, prior independent Task 2 AGREE 99/99 and current T4C PASS. Verified TRXs: TestResults/phase-zero-extension-criteria-20261204T010858.json."
+        },
+        {
+          "text": "Worker timeout or crash removes its contribution while playback and navigation remain usable. Diagnostics identify plugin/version, and recovery startup disables plugins.",
+          "isSatisfied": true,
+          "id": "ac-recovery",
+          "evidence": "The actual crash and timeout paths detach the contribution and preserve playback and navigation. Redacted diagnostics identify the failed plugin version and its correlation. The recovery startup suppresses workers before any restart attempt and preserves registrations for later normal startup. Native Linux and Windows tests, prior independent Task 2 AGREE 99/99 and current T4C PASS. Verified TRXs: TestResults/phase-zero-extension-criteria-20261204T010858.json."
+        }
+      ],
+      "id": "FR-PLUGINS-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "scopeStartLayerKey": "layer-1",
+      "body": "Registered desktop operator can sync catalog, listening records and defaults. Register two desktops. Edit from one and reconnect the other. Observe independent catch-up and conflict handling.",
+      "title": "Sync catalog, listening records and defaults",
+      "acceptanceCriteria": [
+        {
+          "text": "Registered instances can originate host changes; revocation prevents further access from that instance.",
+          "isSatisfied": true,
+          "id": "ac-register",
+          "evidence": "Production handler evidence on LAB-OMARCHY and PAYTON-LEGION2. Cases: Host.IntegrationTests.RECORDSAcceptanceTests.Register_MatchesContract. TRX: TestResults/linux-pre-ui-20261126T104044/integration/BeetsMan.Host.IntegrationTests/BeetsMan.Host.IntegrationTests.trx, TestResults/windows-pre-ui-20261126T104101/integration/BeetsMan.Host.IntegrationTests/BeetsMan.Host.IntegrationTests.trx. Independent pre-UI pre-ui-hv-20261126T104724 AGREE 99/99."
+        },
+        {
+          "text": "Catalog, playlists, favorites, history and eligible defaults converge through stable IDs, revisions and tombstones. Applying a page and its checkpoint is atomic.",
+          "isSatisfied": true,
+          "id": "ac-replicate",
+          "evidence": "Production handler evidence on LAB-OMARCHY and PAYTON-LEGION2. Cases: Host.IntegrationTests.RECORDSAcceptanceTests.Notify_MatchesContract, Host.IntegrationTests.RECORDSAcceptanceTests.Replicate_MatchesContract. TRX: TestResults/linux-pre-ui-20261126T104044/integration/BeetsMan.Host.IntegrationTests/BeetsMan.Host.IntegrationTests.trx, TestResults/windows-pre-ui-20261126T104101/integration/BeetsMan.Host.IntegrationTests/BeetsMan.Host.IntegrationTests.trx. Independent pre-UI pre-ui-hv-20261126T104724 AGREE 99/99."
+        },
+        {
+          "text": "Other registered recipients pull and acknowledge committed changes independently. Duplicate delivery does not reapply changes and an offline recipient cannot block others.",
+          "isSatisfied": true,
+          "id": "ac-notify",
+          "evidence": "Production handler evidence on LAB-OMARCHY and PAYTON-LEGION2. Cases: Host.IntegrationTests.RECORDSAcceptanceTests.Notify_MatchesContract, RegisteredDesktopSharesTheBatchGateForPlaylistsAndQueueAutoSave. TRX: TestResults/linux-pre-ui-20261126T104044/integration/BeetsMan.Host.IntegrationTests/BeetsMan.Host.IntegrationTests.trx, TestResults/windows-pre-ui-20261126T104101/integration/BeetsMan.Host.IntegrationTests/BeetsMan.Host.IntegrationTests.trx. Independent pre-UI pre-ui-hv-20261126T104724 AGREE 99/99."
+        },
+        {
+          "text": "Offline playlists, favorites and history retain stable operation IDs. Plays merge by play ID and conflicting drafts survive replay and snapshot recovery.",
+          "isSatisfied": true,
+          "id": "ac-offline",
+          "evidence": "Production handler evidence on LAB-OMARCHY and PAYTON-LEGION2. Cases: Host.IntegrationTests.RECORDSAcceptanceTests.Offline_MatchesContract, ReorderedDraftAndPendingSaveSurviveRestartThenReplayExactlyOnce. TRX: TestResults/linux-pre-ui-20261126T104044/integration/BeetsMan.Desktop.IntegrationTests/BeetsMan.Desktop.IntegrationTests.trx, TestResults/linux-pre-ui-20261126T104044/integration/BeetsMan.Host.IntegrationTests/BeetsMan.Host.IntegrationTests.trx, TestResults/windows-pre-ui-20261126T104101/integration/BeetsMan.Desktop.IntegrationTests/BeetsMan.Desktop.IntegrationTests.trx, TestResults/windows-pre-ui-20261126T104101/integration/BeetsMan.Host.IntegrationTests/BeetsMan.Host.IntegrationTests.trx. Independent pre-UI pre-ui-hv-20261126T104724 AGREE 99/99."
+        }
+      ],
+      "id": "FR-RECORDS-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "scopeStartLayerKey": "layer-1",
+      "body": "Desktop operator can set shared and local preferences. Open Settings. Change an eligible default or apply a local override. Inspect the effective value and source.",
+      "title": "Set shared and local preferences",
+      "acceptanceCriteria": [
+        {
+          "text": "An explicit local override wins over a shared default, which wins over a built-in default. Clearing the override restores inheritance.",
+          "isSatisfied": true,
+          "id": "ac-precedence",
+          "evidence": "Production handler evidence on LAB-OMARCHY and PAYTON-LEGION2. Cases: SETTINGSAcceptanceTests.Precedence_MatchesContract. TRX: TestResults/linux-pre-ui-20261126T104044/integration/BeetsMan.Desktop.IntegrationTests/BeetsMan.Desktop.IntegrationTests.trx, TestResults/windows-pre-ui-20261126T104101/integration/BeetsMan.Desktop.IntegrationTests/BeetsMan.Desktop.IntegrationTests.trx. Independent pre-UI pre-ui-hv-20261126T104724 AGREE 99/99."
+        },
+        {
+          "text": "Offline operation uses the last valid shared defaults. Invalid values are rejected; credentials, local paths, plugin trust and OS registration stay local.",
+          "isSatisfied": true,
+          "id": "ac-availability",
+          "evidence": "Production handler evidence on LAB-OMARCHY and PAYTON-LEGION2. Cases: Host.IntegrationTests.RECORDSAcceptanceTests.Replicate_MatchesContract, SETTINGSAcceptanceTests.Availability_MatchesContract. TRX: TestResults/linux-pre-ui-20261126T104044/integration/BeetsMan.Desktop.IntegrationTests/BeetsMan.Desktop.IntegrationTests.trx, TestResults/linux-pre-ui-20261126T104044/integration/BeetsMan.Host.IntegrationTests/BeetsMan.Host.IntegrationTests.trx, TestResults/windows-pre-ui-20261126T104101/integration/BeetsMan.Desktop.IntegrationTests/BeetsMan.Desktop.IntegrationTests.trx, TestResults/windows-pre-ui-20261126T104101/integration/BeetsMan.Host.IntegrationTests/BeetsMan.Host.IntegrationTests.trx. Independent pre-UI pre-ui-hv-20261126T104724 AGREE 99/99."
+        },
+        {
+          "text": "Contextual key mappings identify conflicts. Opt-in system playback shortcuts report OS denial and leave in-app mappings usable.",
+          "isSatisfied": true,
+          "id": "ac-shortcuts",
+          "evidence": "The production Settings control identifies the winning binding and displays registration denial while retaining the in-app mapping. Contextual actions route by focus, dialog and workspace. Windows User32 rejects duplicate ownership until release. The production Linux Portal adapter verifies authorization and revocation over private D-Bus, and an unavailable portal leaves local bindings usable. Native Linux and Windows tests, prior independent Task 4 AGREE 99/99 and current T5A PASS. Verified TRXs: TestResults/phase-zero-shortcuts-20261204T012606.json."
+        },
+        {
+          "text": "Appearance offers Minimal, Normal and Spacious UI whitespace on this desktop. Normal preserves the default spacing for existing and new catalogs. Applying a choice updates the spacing of the desktop UI, including open screens and dialogs, and retains it after restart. The setting works with or without a connected host. A failed save leaves the last applied spacing visible and presents a recoverable error.",
+          "isSatisfied": false,
+          "id": "ac-ui-whitespace"
+        },
+        {
+          "text": "The Settings workspace follows Windows 11 and Windows App SDK settings patterns. Users navigate the existing categories and read related options in one scrolling column of grouped settings cards. At narrow widths, users can reach the same categories and settings without clipped controls. Existing settings actions stay available according to their current connection and permission rules.",
+          "isSatisfied": false,
+          "id": "ac-fluent-settings-layout"
+        }
+      ],
+      "id": "FR-SETTINGS-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "scopeStartLayerKey": "observations",
+      "notes": "observations.md sections 14, 15, 17, 19, 20. Confirmed follow-on decisions are in docs/stage-0/README.md.",
+      "body": "Choose album-aware preferred and alternate recordings.",
+      "title": "Choose album-aware preferred and alternate recordings",
+      "acceptanceCriteria": [
+        {
+          "text": "Alternate encodings and studio, live and karaoke recordings remain distinct native records. A user-confirmed preference survives restart and remains saved when its file is unavailable.",
+          "isSatisfied": false,
+          "id": "ac-confirmed-versions"
+        },
+        {
+          "text": "Explicit Play this version wins. Automatic selection prioritizes the current album file under the active mode before the globally preferred eligible version. Missing files or alternatives have visible fallback.",
+          "isSatisfied": false,
+          "id": "ac-album-precedence"
+        },
+        {
+          "text": "Concert, Studio, and Karaoke resolve only verified recording classifications. Disabling a mode restores normal selection and repeated occurrences retain their order and IDs.",
+          "isSatisfied": false,
+          "id": "ac-verified-modes"
+        }
+      ],
+      "id": "FR-TRACKVERSION-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "scopeStartLayerKey": "observations",
+      "notes": "observations.md sections 4. Confirmed follow-on decisions are in docs/stage-0/README.md.",
+      "body": "Run default Windows unit and integration gates unattended.",
+      "title": "Run default Windows unit and integration gates unattended",
+      "acceptanceCriteria": [
+        {
+          "text": "Default Windows unit and integration gates finish unattended without a Firewall or elevation prompt.",
+          "isSatisfied": false,
+          "id": "ac-no-prompt"
+        },
+        {
+          "text": "The prepared opt-in network lane still validates discovery and listeners, and test code leaves firewall configuration unchanged.",
+          "isSatisfied": false,
+          "id": "ac-explicit-lan-lane"
+        }
+      ],
+      "id": "FR-UNATTENDED-001",
+      "status": "pending",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    }
+  ],
+  "testing": [
+    {
+      "priority": "high",
+      "status": "pending",
+      "scopeStartLayerKey": "layer-1",
+      "title": "Isolated acceptance tests: Manage the host music library",
+      "acceptanceCriteria": [],
+      "id": "TEST-BEETS-001",
+      "condition": "xUnit v3, FR only. Inject a journal and fake beets results for upload A, a stale revision, a move preview, catalog removal and a write failure after one result. Compare intended changes and published revisions.\nBEETSAcceptanceTests.Open_MatchesContract (FR-BEETS-001#ac-open): An authorized desktop can open or initialize the beets library and manage supported paths, naming, import behavior and installed plugins.\nBEETSAcceptanceTests.Import_MatchesContract (FR-BEETS-001#ac-import): Uploading makes staged copies. Guided import offers match, keep tags, or skip; failures show recoverable job state.\nBEETSAcceptanceTests.Edit_MatchesContract (FR-BEETS-001#ac-edit): Tag edits reject stale revisions. Organize previews affected paths; catalog removal and audio deletion are separate choices, and deletion requires confirmation.\nBEETSAcceptanceTests.Recover_MatchesContract (FR-BEETS-001#ac-recover): Partial beets changes are reconciled before publishing revisions or retrying; offline metadata mutations are unavailable.\nRun with an independent correct fake and reject a deliberate incorrect outcome for each case. Bind the same cases and assertions to production.",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "status": "pending",
+      "scopeStartLayerKey": "layer-1",
+      "title": "Windows/Linux integration: Manage the host music library",
+      "acceptanceCriteria": [],
+      "id": "TEST-BEETS-002",
+      "condition": "Use real beets and a disposable library, inspect staged bytes, tags, filenames, catalog revisions and partial job recovery.",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "status": "pending",
+      "scopeStartLayerKey": "layer-1",
+      "title": "Isolated acceptance tests: Use an external playback strategy",
+      "acceptanceCriteria": [],
+      "id": "TEST-CLI-001",
+      "condition": "xUnit v3, FR only. Supply synthetic one-shot and session replies for Play, an unsupported EQ action, an exit failure and a timeout. Compare the structured state and exact argument tokens.\nCLIAcceptanceTests.Profiles_MatchesContract (FR-CLI-001#ac-profiles): Profiles validate declared actions, arguments, capabilities and status mappings for one-shot commands and stdin/stdout sessions. Unsupported controls are identified.\nCLIAcceptanceTests.Switch_MatchesContract (FR-CLI-001#ac-switch): Switching stops the prior backend, retains queue and track, and awaits explicit Play. Paths are passed as data; timeout, exit, and malformed replies are surfaced.\nRun with an independent correct fake and reject a deliberate incorrect outcome for each case. Bind the same cases and assertions to production.",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "status": "pending",
+      "scopeStartLayerKey": "layer-1",
+      "title": "Windows/Linux integration: Use an external playback strategy",
+      "acceptanceCriteria": [],
+      "id": "TEST-CLI-002",
+      "condition": "Use fixture executables with spaced arguments, timeout, process exit, request/reply and malformed records in both invocation modes.",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "status": "pending",
+      "scopeStartLayerKey": "layer-1",
+      "title": "Isolated acceptance tests: Configure this desktop",
+      "acceptanceCriteria": [],
+      "id": "TEST-CONFIG-001",
+      "condition": "xUnit v3, FR only. Inject a Windows or Linux profile root, absent JSON, configured overrides, malformed JSON, and a seeded private field. Compare generated/resolved keys and filtered events.\nCONFIGAcceptanceTests.Defaults_MatchesContract (FR-CONFIG-001#ac-defaults): First launch creates a populated per-user appsettings.json with Information by default, Microsoft at Warning, bounded rolling logs, a local LiteDB path, and a resolved Music folder.\nCONFIGAcceptanceTests.Overrides_MatchesContract (FR-CONFIG-001#ac-overrides): After restart, explicit logging levels, database location, and music root take effect. Upgrades supply missing defaults and retain explicit and unknown keys.\nCONFIGAcceptanceTests.Repair_MatchesContract (FR-CONFIG-001#ac-repair): Malformed configuration and database paths inside a share show an actionable repair state. A newly selected missing database requires explicit creation approval; an unavailable music root leaves cached browsing usable.\nCONFIGAcceptanceTests.Logs_MatchesContract (FR-CONFIG-001#ac-logs): Diagnostics expose category, event, correlation and plugin identity where relevant. Secrets, raw CLI arguments, and private media metadata are omitted, and high-rate events are bounded.\nRun with an independent correct fake and reject a deliberate incorrect outcome for each case. Bind the same cases and assertions to production.",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "status": "pending",
+      "scopeStartLayerKey": "layer-1",
+      "title": "Windows/Linux integration: Configure this desktop",
+      "acceptanceCriteria": [],
+      "id": "TEST-CONFIG-002",
+      "condition": "Run first launch and restart against disposable directories. Inspect actual JSON, real LiteDB, and rolling app and worker log files.",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "status": "pending",
+      "notes": "Planned. Prove independent green mocks and rejected negative controls, then bind the same assertions to production and run the applicable native Nuke gates.",
+      "scopeStartLayerKey": "observations",
+      "title": "Capture shortcuts and navigate safely during concurrent reads verification",
+      "acceptanceCriteria": [
+        {
+          "text": "Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.",
+          "isSatisfied": false,
+          "id": "ac-mock-then-bind"
+        }
+      ],
+      "id": "TEST-DESKTOPNAV-001",
+      "condition": "FR-DESKTOPNAV-001#ac-discoverable-assignment -> ShortcutCaptureOwnsInput. Settings offers a visible Assign action for the selected shortcut row, brings focus into capture, and supports save and cancel.\nFR-DESKTOPNAV-001#ac-capture-owns-keys -> ShortcutCaptureOwnsInput. Ordinary and modified application shortcuts are suspended during capture and resume afterward. Cancel, conflict, or OS denial preserves accepted mappings.\nFR-DESKTOPNAV-001#ac-latest-navigation -> RapidNavigationKeepsLatestResult. Rapid navigation, late reads, and recoverable query failures keep the process running and preserve the latest requested view. Failures appear in the scoped feedback and ILogger.",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "status": "pending",
+      "scopeStartLayerKey": "layer-1",
+      "title": "Isolated acceptance tests: Execute a desktop action",
+      "acceptanceCriteria": [],
+      "id": "TEST-DISPATCH-001",
+      "condition": "xUnit v3, FR only. Use recording handlers and a queued fake dispatcher. Deliver query revision 2 before revision 1 and hold a fake import open while navigating.\nDISPATCHAcceptanceTests.Routing_MatchesContract (FR-DISPATCH-001#ac-routing): Each app action submits exactly one typed Unit of Work to its handler; real validation failures and cancellation produce a typed result.\nDISPATCHAcceptanceTests.Update_MatchesContract (FR-DISPATCH-001#ac-update): A result does not change bound UI state until a dispatcher callback applies it; a stale result cannot replace a newer view.\nDISPATCHAcceptanceTests.Responsive_MatchesContract (FR-DISPATCH-001#ac-responsive): A long import does not block commands for UI navigation. Commands writing the same state do not expose partially applied changes.\nRun with an independent correct fake and reject a deliberate incorrect outcome for each case. Bind the same cases and assertions to production.\nPlanned presentation verification (FR-DISPATCH-001#ac-wait-pointer): Hold startup with a controlled task, check the interaction-blocked state while waiting, and clear it on success, failure, or cancellation. A concurrent import or transfer leaves the logical cursor state clear. Reject inverted blocking and a stale completion that affects a new scope.",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "status": "pending",
+      "scopeStartLayerKey": "layer-1",
+      "title": "Windows/Linux integration: Execute a desktop action",
+      "acceptanceCriteria": [],
+      "id": "TEST-DISPATCH-002",
+      "condition": "Exercise an actual Avalonia window, dispatcher, focus, modal draft and bound collection changes with background callbacks.\nPlanned pointer verification (FR-DISPATCH-001#ac-wait-pointer): Bind the owning Avalonia control to the system wait cursor while its action logically blocks interaction. Verify default cursor restoration and usable controls during independent background work on Windows and Linux.",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "status": "pending",
+      "scopeStartLayerKey": "layer-1",
+      "title": "Isolated acceptance tests: Mirror media to PCs and Android",
+      "acceptanceCriteria": [],
+      "id": "TEST-FILESYNC-001",
+      "condition": "xUnit v3, FR only. Inject Android and desktop IDs, overlapping template paths, one interrupted export and a modal draft. Compare export ownership, preview, allowed removals and the final selected peer.\nFILESYNCAcceptanceTests.Mirror_MatchesContract (FR-FILESYNC-001#ac-mirror): PC peers mirror the full music library, show connection and share status, and expose pause, resume and rescan. A pending file remains unavailable to play.\nFILESYNCAcceptanceTests.Layouts_MatchesContract (FR-FILESYNC-001#ac-layouts): Each Android device can choose a validated YAML layout with independent export and share ID. New devices default to musicolet.yaml with album-based paths and relative UTF-8 M3U8 playlists.\nFILESYNCAcceptanceTests.Safety_MatchesContract (FR-FILESYNC-001#ac-safety): Preview identifies file adds, moves and removals and profile-driven removals need confirmation. Interrupted exports preserve the source and other shares.\nFILESYNCAcceptanceTests.Arrival_MatchesContract (FR-FILESYNC-001#ac-arrival): A registered Android connection immediately selects Normal UI on Sync and the peer through CQRS. Playback and modal draft/focus survive. Duplicate, desktop and historical events do not trigger navigation.\nFILESYNCAcceptanceTests.PlaylistDrop_MatchesContract (FR-FILESYNC-001#ac-playlist-drop): Exercise mixed and fully present device inventory, repeated or overlapping drops, and two selected app profiles with different playlist formats. Assert ordered references to every track in the formatted playlist, exactly the distinct missing audio destinations staged, and no additional audio when everything is already present.\nRun with an independent correct fake and reject a deliberate incorrect outcome for each case. Bind the same cases and assertions to production.",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "status": "pending",
+      "scopeStartLayerKey": "layer-1",
+      "title": "Windows/Linux integration: Mirror media to PCs and Android",
+      "acceptanceCriteria": [],
+      "id": "TEST-FILESYNC-002",
+      "condition": "Use two PC replicas and an Android device or the approved Google Play-enabled Android emulator with Syncthing-Fork. Verify authenticated arrival from all four desktop modes, share isolation, restart recovery and deletion propagation.\nFor the pre-UI checkpoint, inspect the documented Musicolet M3U8 structure, relative paths, exact playlist order and missing-audio staging, and verify the actual receiver transfer by file digest. The arrival-mode integration cases use controlled events through the application composition. Record the separate UI acceptance evidence when screens are implemented.",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "status": "pending",
+      "scopeStartLayerKey": "layer-1",
+      "title": "Isolated acceptance tests: Browse the music catalog",
+      "acceptanceCriteria": [],
+      "id": "TEST-LIBRARY-001",
+      "condition": "xUnit v3, FR only. Seed album A with matching downloaded track T1 and pending track T2. Disconnect the host and compare filtering, status, and the playback request.\nLIBRARYAcceptanceTests.Browse_MatchesContract (FR-LIBRARY-001#ac-browse): Artists, albums, tracks, playlists, and search show matching catalog records and player actions.\nLIBRARYAcceptanceTests.Offline_MatchesContract (FR-LIBRARY-001#ac-offline): Cached records remain browsable offline. Downloaded tracks play from the local root and pending media are identified as unavailable.\nRun with an independent correct fake and reject a deliberate incorrect outcome for each case. Bind the same cases and assertions to production.",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "status": "pending",
+      "scopeStartLayerKey": "layer-1",
+      "title": "Isolated acceptance tests: Library edit batches",
+      "acceptanceCriteria": [],
+      "id": "TEST-LIBRARY-003",
+      "condition": "For FR-LIBRARY-002#ac-batch-local, FR-LIBRARY-002#ac-batch-review, FR-LIBRARY-002#ac-batch-commit and FR-LIBRARY-002#ac-batch-revert, exercise toggle on/off, edits from every library mutation family, full review, stale approval, successful commit and full revert. Independently reject fixtures that bypass batching through import, organize/move, removal/deletion, queue auto-save or a background writer, upload or publish early, omit a change, commit the wrong revision, or leave a local edit after revert. Include FR-LIBRARY-002#ac-batch-toggle-off by proving the dirty batch survives cancellation and exits only after commit or revert.",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "status": "pending",
+      "scopeStartLayerKey": "layer-1",
+      "title": "Windows/Linux integration: Library edit batches",
+      "acceptanceCriteria": [],
+      "id": "TEST-LIBRARY-004",
+      "condition": "For FR-LIBRARY-002#ac-batch-local, FR-LIBRARY-002#ac-batch-review, FR-LIBRARY-002#ac-batch-commit and FR-LIBRARY-002#ac-batch-revert, exercise real desktop and host stores, scratch media, beets and registered peer replicas. Verify private files and records across restart, exact mixed-batch approval, commit and peer delivery, uncertain commit recovery and full revert. At the screen phase verify the toggle, complete change list and revision-bound approval dialog using the actual desktop. Include FR-LIBRARY-002#ac-batch-toggle-off by proving the dirty batch survives cancellation and exits only after commit or revert.",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "critical",
+      "status": "pending",
+      "notes": "Planned. Prove independent green mocks and rejected negative controls, then bind the same assertions to production and run the applicable native Nuke gates.",
+      "scopeStartLayerKey": "observations",
+      "title": "Reconcile complete writable native beets desktop replicas verification",
+      "acceptanceCriteria": [
+        {
+          "text": "Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.",
+          "isSatisfied": false,
+          "id": "ac-mock-then-bind"
+        }
+      ],
+      "id": "TEST-LIBRARYREPLICA-001",
+      "condition": "FR-LIBRARYREPLICA-001#ac-direct-discovery -> CompleteReplicaAgreementLifecycle. When enabled, Windows and Linux Beets Man instances on the same local link discover peers, distinguish duplicate names, update candidates after disappearance or address changes, and grant no access through discovery alone. Registered-host enrollment remains available alongside Direct Sync.\nFR-LIBRARYREPLICA-001#ac-full-replica -> CompleteReplicaWorksOfflineAndReconciles. Every enrolled desktop has a complete writable native beets catalog, metadata, and all audio in its chosen root for both registered-host and Direct Sync enrollment. Catalog and playback work locally after offline restart.\nFR-LIBRARYREPLICA-001#ac-mutual-enrollment -> CompleteReplicaAgreementLifecycle. Both parties approve the exact library, identities, and full replica terms. Approval survives restart. Refused, expired, edited, stale, replayed, or mismatched proposals cannot grant access. Earlier narrower agreements require fresh approval. Revocation stops new exchange and retries while preserving local files and private libraries.\nFR-LIBRARYREPLICA-001#ac-native-pending-track -> MetadataOnlyItemExistsInNativeBeets. An approved native beets adapter creates the native album or item when metadata arrives before audio. Playback stays unavailable until the corresponding bytes are verified.\nFR-LIBRARYREPLICA-001#ac-baseline-resume -> CompleteReplicaBaselineResumes. Verified native metadata and its starting checkpoint activate as one observable state. Interruptions resume without replacing unrelated catalogs. Audio transfer reuses matching local bytes, rejects tampered data and unsafe paths, and preserves existing or private files on failure or conflict.\nFR-LIBRARYREPLICA-001#ac-durable-reconciliation -> ReplicaRestartsWithoutDuplicateEffects. Committed catalog, ordered playlist, favorite, and listening-history edits from both desktops replay by stable origin, operation and entity identity. Acknowledgment follows durable application and readback by the owning store. Retries and restarts leave one effect. Compatible edits converge and competing versions stay reviewable until resolution converges.\nFR-LIBRARYREPLICA-001#ac-local-review -> ReplicaBatchAndDeletionRemainReviewable. Unapproved changes remain in the local batch. Revert restores staged values and approved commit makes those changes eligible for replication. Physical file removal has separate review.\nFR-LIBRARYREPLICA-001#ac-recovery-snapshot -> ReplicaRecoverySnapshotIsReadOnly. A read-only snapshot stored outside LiteDB supports setup or recovery. It is disposable and local native beets remains the writable library after enrollment.",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "status": "pending",
+      "notes": "Planned. Prove independent green mocks and rejected negative controls, then bind the same assertions to production and run the applicable native Nuke gates.",
+      "scopeStartLayerKey": "observations",
+      "title": "Rip CDs, convert local media, and configure metadata sources verification",
+      "acceptanceCriteria": [
+        {
+          "text": "Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.",
+          "isSatisfied": false,
+          "id": "ac-mock-then-bind"
+        }
+      ],
+      "id": "TEST-MEDIAWORKFLOW-001",
+      "condition": "FR-MEDIAWORKFLOW-001#ac-rip-tagged-disc -> RipDiscWithReviewedCompilationTags. Windows and Linux rip physical audio CDs, identify disc metadata, and write track number, title, track artist, album, and album artist before native beets import. Partial and ambiguous matches require review and preserve compilation artists.\nFR-MEDIAWORKFLOW-001#ac-runtime-capabilities -> MediaCapabilitiesRejectInvalidSettings. The actual FFmpeg executable determines compatible formats, encoders, and quality settings. Missing or unsupported encoders are explained before starting.\nFR-MEDIAWORKFLOW-001#ac-convert-extract -> TranscodeAndExtractPreservingSourceAndTags. Local audio transcoding and selected video-audio extraction preserve source bytes and supported tags. Compatible extraction offers stream copy. The extraction import toggle defaults on and off preserves the catalog.\nFR-MEDIAWORKFLOW-001#ac-explicit-provider -> MetadataProviderIsExplicit. Settings defaults to MusicBrainz and lists configured providers with supported capabilities for CD identification, guided import and Track Details. The chosen provider is visible, and embedded-tags-only uses no network lookups.\nFR-MEDIAWORKFLOW-001#ac-wix-ffmpeg -> WixReusesOrProvisionsFfmpeg. A WiX-built Windows MSI preserves usable installed FFmpeg. Windows setup supports vetted bundled and verified download alternatives, and verifies usable encoder discovery after installation.",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "status": "pending",
+      "notes": "Planned. Prove independent green mocks and rejected negative controls, then bind the same assertions to production and run the applicable native Nuke gates.",
+      "scopeStartLayerKey": "observations",
+      "title": "Browse and act on music in one continuous grid verification",
+      "acceptanceCriteria": [
+        {
+          "text": "Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.",
+          "isSatisfied": false,
+          "id": "ac-mock-then-bind"
+        }
+      ],
+      "id": "TEST-MUSICGRID-001",
+      "condition": "FR-MUSICGRID-001#ac-continuous-scroll -> MusicGridContinuousScroll. Library, Search, playlists, and Queue present a single continuously scrollable result with no page actions. The listener can reach the last matching item beyond the old page limit.\nFR-MUSICGRID-001#ac-shared-control -> MusicGridSharedBehaviors. Library, Search, saved and editable playlists, and all Queue layouts use the same grid control for sorting, manual resizing, double-click divider fit to heading and measured values, text wrapping with taller rows, selection, activation, ratings where enabled, and drag or reorder where enabled. Minimum column width follows font and spacing.\nFR-MUSICGRID-001#ac-library-navigation-grouping -> MusicGridSharedBehaviors. Library navigation groups the complete filtered result by Artist, Album, Genre, or Year, with missing values under Unknown. The ungrouped Library view remains available. The Library toolbar has no group picker. Queue grouping is independent. Playback and saved playlist order are preserved.\nFR-MUSICGRID-001#ac-select-drag-group -> MusicGridSelectsAndDragsCompleteGroup. Clicking a group header selects all its matching members, including unrealized rows. Dragging the header carries those exact rows in display order, preserving repeated occurrences.\nFR-MUSICGRID-001#ac-rating -> MusicGridSharedBehaviors. Pointer and keyboard can set a one-to-five-star rating or clear the exact track rating. Accepted values survive restart. A failed or stale change preserves the accepted rating and exposes recovery. Ratings remain distinct from favorites and preserve media bytes.\nFR-MUSICGRID-001#ac-rating-batch -> TrackRatingBatch_MatchesContract. Batch mode stages ratings locally for review and revert. A peer sees a rating only after approved commit, and standalone changes remain local.",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "medium",
+      "status": "pending",
+      "notes": "Planned. Prove independent green mocks and rejected negative controls, then bind the same assertions to production and run the applicable native Nuke gates.",
+      "scopeStartLayerKey": "observations",
+      "title": "Play a matching YouTube video in the Now Playing extension verification",
+      "acceptanceCriteria": [
+        {
+          "text": "Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.",
+          "isSatisfied": false,
+          "id": "ac-mock-then-bind"
+        }
+      ],
+      "id": "TEST-MUSICVIDEO-001",
+      "condition": "FR-MUSICVIDEO-001#ac-video-choice -> YouTubeVisualizationUsesOneAudioSource. The opt-in extension offers candidate choice and a saved or cleared preferred video for each exact recording, using the supported embedded player with its controls and branding.\nFR-MUSICVIDEO-001#ac-single-source-fallback -> YouTubeVisualizationUsesOneAudioSource. Only one audio source plays. Dismissal or failure restores local playback, and unavailable and late results leave the current queue and recording unchanged. The extension does not download or import YouTube media.",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "critical",
+      "status": "pending",
+      "notes": "Planned. Prove independent green mocks and rejected negative controls, then bind the same assertions to production and run the applicable native Nuke gates.",
+      "scopeStartLayerKey": "observations",
+      "title": "Open and manage a native beets library verification",
+      "acceptanceCriteria": [
+        {
+          "text": "Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.",
+          "isSatisfied": false,
+          "id": "ac-mock-then-bind"
+        }
+      ],
+      "id": "TEST-NATIVELIBRARY-001",
+      "condition": "FR-NATIVELIBRARY-001#ac-native-readonly-open -> NativeLibraryOpensWithoutWrites. Opening an existing native library shows all preexisting albums and singleton tracks. Catalog, configuration, and media bytes stay unchanged during open, and LiteDB does not store a duplicate catalog.\nFR-NATIVELIBRARY-001#ac-effective-config -> EffectiveBeetsConfigurationControlsWrites. Local and registered-host actions use the effective beets configuration, including includes, path rules, import defaults, and applicable provider settings. A supported override is visible before a write.\nFR-NATIVELIBRARY-001#ac-legacy-selection -> LegacyProfileRequiresNativeSelection. An existing folder-index profile requires native catalog selection. Original data stays available and only uniquely matched, reviewed app references migrate.\nFR-NATIVELIBRARY-001#ac-native-query -> NativeQueriesMatchBeets. Native item and album queries support keywords, fields, ranges, exclusions, combinations, and sort. Album and filtered-result selections include every intended target.\nFR-NATIVELIBRARY-001#ac-bulk-review -> BulkReviewPinsExactTargets. Bulk review lists exact entities and paths, proposes changes and collisions, and rejects stale targets before applying.\nFR-NATIVELIBRARY-001#ac-import-retag -> NativeImportModesAndRetagging. Copy, move, in-place and existing-library retag modes expose duplicate, skipped and failed outcomes. Singleton, multi-album and supported archive intake preserve the match, keep-tags and skip workflow.\nFR-NATIVELIBRARY-001#ac-native-update-write -> NativeUpdateAndWriteRemainSeparate. Album and bulk native fields are editable where supported. Reading file tags to beets and writing beets tags to files are distinct operations. Refresh observes external native edits and missing files.\nFR-NATIVELIBRARY-001#ac-organize-remove -> NativeOrganizationAndRemovalPreview. Organization follows effective native naming rules. Move, copy and repoint and catalog removal or explicit audio deletion appear distinctly in the review.\nFR-NATIVELIBRARY-001#ac-inspection -> NativeLibraryInspection. The listener can read native statistics and field capabilities and receives actionable diagnostics for invalid configuration and native command failures.\nFR-NATIVELIBRARY-001#ac-startup-experience -> NativeSetupPreservesStartupExperience. Startup shows the Beets Man icon, branding and clickable repository link, then opens setup, repair, or the workspace. Setup actions are readable in normal, hovered and pressed states in both themes. Invalid configuration or an unavailable catalog opens recoverable repair.",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "status": "pending",
+      "notes": "Planned. Prove independent green mocks and rejected negative controls, then bind the same assertions to production and run the applicable native Nuke gates.",
+      "scopeStartLayerKey": "observations",
+      "title": "Configure track playback and edit native metadata in Track Details verification",
+      "acceptanceCriteria": [
+        {
+          "text": "Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.",
+          "isSatisfied": false,
+          "id": "ac-mock-then-bind"
+        }
+      ],
+      "id": "TEST-PLAYBACKPROFILE-001",
+      "condition": "FR-PLAYBACKPROFILE-001#ac-track-details -> TrackDetailsPreservesScopeAndDraft. A single dialog from Library and Now Playing shows the exact recording, catalog and embedded tags, read-only fields, and supported track options. It preserves drafts on failure, reports partial save, and rejects stale writes.\nFR-PLAYBACKPROFILE-001#ac-loudness -> PlaybackProfilesPersistAndAvoidClipping. Quiet and loud tracks use measured per-track playback gain against an app-wide target after restart. Changing the target updates effective gain, prevents clipping, and preserves source and generated file bytes.\nFR-PLAYBACKPROFILE-001#ac-crossfade-offset -> CrossfadeOffsetStartsAtExpectedPosition. A saved nonnegative start offset measured from track end applies with automatic crossfade and a playable successor. Reject values longer than the track; clearing restores default timing.\nFR-PLAYBACKPROFILE-001#ac-eq-profiles -> PlaybackProfilesPersistAndAvoidClipping. Named EQ profiles and track or album assignments survive restart. Track overrides album, then mapped genre and player defaults. The active profile and source are visible.\nFR-PLAYBACKPROFILE-001#ac-genre-eq -> GenreEqPrecedenceUsesOneProfile. Built-in genre curves can be mapped or cleared, and the listener can prioritize multiple genres and disable automatic genre EQ. Exactly one profile applies, and explicit assignments keep working.\nFR-PLAYBACKPROFILE-001#ac-system-processing -> OutputProcessingReportsVerifiedCapability. The setting applies to the Beets Man playback stream. Verified backend and endpoint support is required to show bypass as active; unsupported or changed devices report their actual capability.",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "status": "pending",
+      "scopeStartLayerKey": "layer-1",
+      "title": "Isolated acceptance tests: Play and mix music",
+      "acceptanceCriteria": [],
+      "id": "TEST-PLAYER-001",
+      "condition": "xUnit v3, FR only. Use a fake backend, two tracks A and B and a controllable audio clock. Compare queue, channel targets, fade cancellation, and state before and after each mode transition.\nPLAYERAcceptanceTests.Transport_MatchesContract (FR-PLAYER-001#ac-transport): Play, pause, seek, previous, next, volume, shuffle and repeat update a persistent queue and the active deck.\nPLAYERAcceptanceTests.Mix_MatchesContract (FR-PLAYER-001#ac-mix): Two independently cueable decks expose per-deck transport and gain; manual crossfader and bypassable master EQ apply to the output.\nPLAYERAcceptanceTests.Fade_MatchesContract (FR-PLAYER-001#ac-fade): Automatic crossfade uses the configured duration; manual input takes over; an incoming-track failure preserves the outgoing track and surfaces the error.\nPLAYERAcceptanceTests.Modes_MatchesContract (FR-PLAYER-001#ac-modes): Minimum, Normal, bounded visualization, and full visualization keep the session and queue. Escape restores the prior windowed mode; missing telemetry preserves usable transport and exit controls.\nPLAYERAcceptanceTests.QueueAutoSave_MatchesContract (FR-PLAYER-001#ac-queue-autosave): Load a saved playlist into the active queue. With auto-save on, apply and persist an ordered queue edit to that playlist. With auto-save off, verify a queue edit leaves the saved playlist unchanged.\nRun with an independent correct fake and reject a deliberate incorrect outcome for each case. Bind the same cases and assertions to production.\nPLAYERAcceptanceTests.RestartResume_MatchesContract (FR-PLAYER-001#ac-resume-playback-after-restart): Model a restart with and without the toggle enabled. Verify that an eligible saved playlist resumes only when enabled and that restoration retains the saved queue occurrence and position.",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "status": "pending",
+      "scopeStartLayerKey": "layer-1",
+      "title": "Windows/Linux integration: Play and mix music",
+      "acceptanceCriteria": [],
+      "id": "TEST-PLAYER-002",
+      "condition": "Verify SoundFlow native output by codec, mixer and EQ response, physical output and window transitions.\nPlaybackRestartIntegrationTests.RestartResume_MatchesContract (FR-PLAYER-001#ac-resume-playback-after-restart): Restart against a disposable LiteDB playback store and the configured audio adapter. Verify opt-in playback, restore-only behavior with the toggle off, and a recoverable result if the saved track is unavailable.",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "status": "pending",
+      "notes": "Planned. Prove independent green mocks and rejected negative controls, then bind the same assertions to production and run the applicable native Nuke gates.",
+      "scopeStartLayerKey": "observations",
+      "title": "Play checked occurrences in Album, Playlist and Queue modes verification",
+      "acceptanceCriteria": [
+        {
+          "text": "Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.",
+          "isSatisfied": false,
+          "id": "ac-mock-then-bind"
+        }
+      ],
+      "id": "TEST-PLAYQUEUE-001",
+      "condition": "FR-PLAYQUEUE-001#ac-mode-order -> QueueModesPreserveOccurrenceAndChecks. Album follows disc and track order, Playlist follows saved occurrence order, and Queue follows manual order. Switching modes preserves saved lists and item identities.\nFR-PLAYQUEUE-001#ac-checked-occurrence -> QueueModesPreserveOccurrenceAndChecks. Each occurrence has an independent checkbox. Playback skips unchecked entries without changing order, rechecking restores eligibility, and no checked entries ends playback.\nFR-PLAYQUEUE-001#ac-check-persistence -> QueueModesPreserveOccurrenceAndChecks. Album or disc checks survive reload and restart independently per source. Each playlist starts checked, with transient edits for that load. Queue keeps its session checks.\nFR-PLAYQUEUE-001#ac-cd-album-mode -> DiscPlaybackSelectsAlbumMode. Playing a physical CD switches to Album mode and uses the disc tracks regardless of the previous mode or library versions.\nFR-PLAYQUEUE-001#ac-fullscreen-queue -> FullScreenQueueTogglePreservesPlayback. Both full-screen surfaces toggle the same live queue without leaving full screen, interrupting playback, or changing order, mode, or checks.",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "status": "pending",
+      "scopeStartLayerKey": "layer-1",
+      "title": "Isolated acceptance tests: Install and run extensions",
+      "acceptanceCriteria": [],
+      "id": "TEST-PLUGINS-001",
+      "condition": "xUnit v3, FR only. Supply plugin sample ID example.scope at versions 1 and 2, a valid view, an invalid view, a stale frame and a simulated dead worker. Observe trust, rendered contribution and recovery.\nPLUGINSAcceptanceTests.Manage_MatchesContract (FR-PLUGINS-001#ac-manage): Local plugin packages can be installed, trusted per version, enabled, disabled, updated, and removed; shared defaults cannot trust or activate code.\nPLUGINSAcceptanceTests.Visualize_MatchesContract (FR-PLUGINS-001#ac-visualize): Validated plugin contributions render in host-owned surfaces. Visualization receives bounded available telemetry and app commands enter CQRS.\nPLUGINSAcceptanceTests.Recovery_MatchesContract (FR-PLUGINS-001#ac-recovery): Worker timeout or crash removes its contribution while playback and navigation remain usable. Diagnostics identify plugin/version, and recovery startup disables plugins.\nRun with an independent correct fake and reject a deliberate incorrect outcome for each case. Bind the same cases and assertions to production.",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "status": "pending",
+      "scopeStartLayerKey": "layer-1",
+      "title": "Windows/Linux integration: Install and run extensions",
+      "acceptanceCriteria": [],
+      "id": "TEST-PLUGINS-002",
+      "condition": "Run real workers and send valid/invalid IPC; kill a worker during playback. Inspect categorized logs and recovery startup.",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "status": "pending",
+      "scopeStartLayerKey": "layer-1",
+      "title": "Isolated acceptance tests: Sync catalog, listening records and defaults",
+      "acceptanceCriteria": [],
+      "id": "TEST-RECORDS-001",
+      "condition": "xUnit v3, FR only. Register A, B and C. Deliver the same change twice to B while C is offline, then reconnect C with an expired cursor and a conflicting draft.\nRECORDSAcceptanceTests.Register_MatchesContract (FR-RECORDS-001#ac-register): Registered instances can originate host changes; revocation prevents further access from that instance.\nRECORDSAcceptanceTests.Replicate_MatchesContract (FR-RECORDS-001#ac-replicate): Catalog, playlists, favorites, history and eligible defaults converge through stable IDs, revisions and tombstones. Applying a page and its checkpoint is atomic.\nRECORDSAcceptanceTests.Notify_MatchesContract (FR-RECORDS-001#ac-notify): Other registered recipients pull and acknowledge committed changes independently. Duplicate delivery does not reapply changes and an offline recipient cannot block others.\nRECORDSAcceptanceTests.Offline_MatchesContract (FR-RECORDS-001#ac-offline): Offline playlists, favorites and history retain stable operation IDs. Plays merge by play ID and conflicting drafts survive replay and snapshot recovery.\nRECORDSAcceptanceTests.RepositoryWrites_MatchesContract (FR-RECORDS-001#ac-replicate, TR-RECORDS-ARCH-001#ac-litedb-repositories): Use independent fakes for the typed repositories, reject a stale expected revision and repeated operation with different intent, and inject a failure mid-write. Verify that records, receipt, and applicable revision or delivery entries become visible together only on commit.\nRun with an independent correct fake and reject a deliberate incorrect outcome for each case. Bind the same cases and assertions to production.",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "status": "pending",
+      "scopeStartLayerKey": "layer-1",
+      "title": "Windows/Linux integration: Sync catalog, listening records and defaults",
+      "acceptanceCriteria": [],
+      "id": "TEST-RECORDS-002",
+      "condition": "Restart live host and replicas around commit and acknowledgment, revoke an instance, and prove catch-up after expiry.\nRepository and C4 verification (TR-RECORDS-ARCH-001#ac-litedb-repositories, TR-RECORDS-ARCH-001#ac-litedb-c4-entities): Use separate disposable LiteDB files to verify rollback across collections, replay receipt lookup after reopening, and atomic page and checkpoint writes. Validate the Structurizr model. LiteDbC4EntityParityTests.DesktopAndHostMappingsMatchDocumentedKeysFieldsAndRelationships compares collection inventories, keys, scoped mappings, compatibility rules and relationships. Verify first-run schema one, rejection and preservation of unsupported newer schemas, and schema-one reads that omit WasPlaying or IsDirect.",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "status": "pending",
+      "scopeStartLayerKey": "layer-1",
+      "title": "Isolated acceptance tests: Set shared and local preferences",
+      "acceptanceCriteria": [
+        {
+          "text": "WhitespacePreference_MatchesContract proves the three values, Normal fallback for absent and invalid stored values, idempotent application, persistence after reopening, stale or failed write recovery, local reset, and no shared publication in connected and standalone composition.",
+          "isSatisfied": false,
+          "id": "ac-ui-whitespace-contract"
+        }
+      ],
+      "id": "TEST-SETTINGS-001",
+      "condition": "xUnit v3, FR only. Use fade duration 0 built-in, 4 shared, and 2 local. Drop connectivity, clear the local override, and deny a synthetic global shortcut.\nSETTINGSAcceptanceTests.Precedence_MatchesContract (FR-SETTINGS-001#ac-precedence): An explicit local override wins over a shared default, which wins over a built-in default. Clearing the override restores inheritance.\nSETTINGSAcceptanceTests.Availability_MatchesContract (FR-SETTINGS-001#ac-availability): Offline operation uses the last valid shared defaults. Invalid values are rejected; credentials, local paths, plugin trust and OS registration stay local.\nSETTINGSAcceptanceTests.Shortcuts_MatchesContract (FR-SETTINGS-001#ac-shortcuts): Contextual key mappings identify conflicts. Opt-in system playback shortcuts report OS denial and leave in-app mappings usable.\nRun with an independent correct fake and reject a deliberate incorrect outcome for each case. Bind the same cases and assertions to production.",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "status": "pending",
+      "scopeStartLayerKey": "layer-1",
+      "title": "Windows/Linux integration: Set shared and local preferences",
+      "acceptanceCriteria": [
+        {
+          "text": "WhitespaceLayout_MatchesContract proves the Appearance choices, promotion after Apply, failure and Reset outcomes, ordered spacing on open and newly opened desktop surfaces, restart startup spacing, theme independence, Normal parity, and representative wrapped-grid, font-relative minimum and hit-target behavior in narrow and normal layouts.",
+          "isSatisfied": false,
+          "id": "ac-ui-whitespace-desktop"
+        },
+        {
+          "text": "FluentSettingsLayout_MatchesContract verifies category navigation, order, action availability, keyboard focus and unclipped card controls at narrow and wide sizes on Windows and Linux. Verify both themes, existing draft, Apply and reset workflows, and standalone and connected Settings. Run discriminating mock cases before implementation and bind the same observations to the real Settings workspace.",
+          "isSatisfied": false,
+          "id": "ac-fluent-settings-desktop"
+        }
+      ],
+      "id": "TEST-SETTINGS-002",
+      "condition": "Propagate defaults between running desktops and exercise OS-level hotkey registrations and conflicts.",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "status": "pending",
+      "notes": "Planned. Prove independent green mocks and rejected negative controls, then bind the same assertions to production and run the applicable native Nuke gates.",
+      "scopeStartLayerKey": "observations",
+      "title": "Choose album-aware preferred and alternate recordings verification",
+      "acceptanceCriteria": [
+        {
+          "text": "Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.",
+          "isSatisfied": false,
+          "id": "ac-mock-then-bind"
+        }
+      ],
+      "id": "TEST-TRACKVERSION-001",
+      "condition": "FR-TRACKVERSION-001#ac-confirmed-versions -> VersionResolutionPreservesAlbumAndOccurrence. Alternate encodings and studio, live and karaoke recordings remain distinct native records. A user-confirmed preference survives restart and remains saved when its file is unavailable.\nFR-TRACKVERSION-001#ac-album-precedence -> VersionResolutionPreservesAlbumAndOccurrence. Explicit Play this version wins. Automatic selection prioritizes the current album file under the active mode before the globally preferred eligible version. Missing files or alternatives have visible fallback.\nFR-TRACKVERSION-001#ac-verified-modes -> VersionResolutionPreservesAlbumAndOccurrence. Concert, Studio, and Karaoke resolve only verified recording classifications. Disabling a mode restores normal selection and repeated occurrences retain their order and IDs.",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    },
+    {
+      "priority": "high",
+      "status": "pending",
+      "notes": "Planned. Prove independent green mocks and rejected negative controls, then bind the same assertions to production and run the applicable native Nuke gates.",
+      "scopeStartLayerKey": "observations",
+      "title": "Run default Windows unit and integration gates unattended verification",
+      "acceptanceCriteria": [
+        {
+          "text": "Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.",
+          "isSatisfied": false,
+          "id": "ac-mock-then-bind"
+        }
+      ],
+      "id": "TEST-UNATTENDED-001",
+      "condition": "FR-UNATTENDED-001#ac-no-prompt -> UnattendedWindowsTestSelection. Default Windows unit and integration gates finish unattended without a Firewall or elevation prompt.\nFR-UNATTENDED-001#ac-explicit-lan-lane -> UnattendedWindowsTestSelection. The prepared opt-in network lane still validates discovery and listeners, and test code leaves firewall configuration unchanged.",
+      "workspaceId": "/home/sharpninja/github/beets-man"
+    }
+  ]
+}

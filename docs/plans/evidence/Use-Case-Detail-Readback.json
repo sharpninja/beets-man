@@ -1,0 +1,711 @@
+[
+  {
+    "useCaseId": 20026,
+    "title": "Browse and select music in the shared grid",
+    "scope": "observations",
+    "frLinks": [
+      {
+        "useCaseId": 20026,
+        "linkId": 20059,
+        "linkOrder": 0,
+        "frId": "FR-MUSICGRID-001",
+        "createdAtUtc": {
+          "day": 4,
+          "totalOffsetMinutes": 0,
+          "microsecond": 74,
+          "date": "2026-12-04T00:00:00.0000000",
+          "minute": 38,
+          "millisecond": 33,
+          "dayOfYear": 338,
+          "timeOfDay": "08:38:00.0330747",
+          "month": 12,
+          "utcDateTime": "2026-12-04T08:38:00.0330747Z",
+          "year": 2026,
+          "offset": "00:00:00",
+          "utcTicks": 639319702800330747,
+          "dateTime": "2026-12-04T08:38:00.0330747",
+          "nanosecond": 700,
+          "dayOfWeek": "Friday",
+          "ticks": 639319702800330747,
+          "localDateTime": "2026-12-04T02:38:00.0330747-06:00",
+          "hour": 8,
+          "second": 0
+        },
+        "linkType": "Realizes"
+      }
+    ],
+    "flows": [
+      {
+        "flowType": "Basic",
+        "steps": [
+          {
+            "stepNumber": 1,
+            "action": "The listener opens Library, Search, a playlist, or Queue.",
+            "systemResponse": null
+          },
+          {
+            "stepNumber": 2,
+            "action": "The listener scrolls and sorts the complete result or opens Library grouping from navigation.",
+            "systemResponse": null
+          },
+          {
+            "stepNumber": 3,
+            "action": "The listener selects, opens, rates, or drags the exact track or occurrence.",
+            "systemResponse": null
+          }
+        ]
+      },
+      {
+        "flowType": "Alternative",
+        "steps": [
+          {
+            "stepNumber": 1,
+            "action": "A newer result replaces a stale response, and a failed rating keeps the last accepted stars.",
+            "systemResponse": null
+          }
+        ]
+      }
+    ],
+    "storyboards": [
+      "obs-music-grid"
+    ]
+  },
+  {
+    "useCaseId": 20027,
+    "title": "Assign a shortcut and switch Library views",
+    "scope": "observations",
+    "frLinks": [
+      {
+        "useCaseId": 20027,
+        "linkId": 20060,
+        "linkOrder": 0,
+        "frId": "FR-DESKTOPNAV-001",
+        "createdAtUtc": {
+          "day": 4,
+          "totalOffsetMinutes": 0,
+          "microsecond": 770,
+          "date": "2026-12-04T00:00:00.0000000",
+          "minute": 38,
+          "millisecond": 88,
+          "dayOfYear": 338,
+          "timeOfDay": "08:38:19.0887707",
+          "month": 12,
+          "utcDateTime": "2026-12-04T08:38:19.0887707Z",
+          "year": 2026,
+          "offset": "00:00:00",
+          "utcTicks": 639319702990887707,
+          "dateTime": "2026-12-04T08:38:19.0887707",
+          "nanosecond": 700,
+          "dayOfWeek": "Friday",
+          "ticks": 639319702990887707,
+          "localDateTime": "2026-12-04T02:38:19.0887707-06:00",
+          "hour": 8,
+          "second": 19
+        },
+        "linkType": "Realizes"
+      }
+    ],
+    "flows": [
+      {
+        "flowType": "Basic",
+        "steps": [
+          {
+            "stepNumber": 1,
+            "action": "The listener activates Assign on a Settings shortcut row.",
+            "systemResponse": null
+          },
+          {
+            "stepNumber": 2,
+            "action": "The capture field receives focus and accepts the gesture.",
+            "systemResponse": null
+          },
+          {
+            "stepNumber": 3,
+            "action": "The listener saves or cancels and returns to Library navigation.",
+            "systemResponse": null
+          }
+        ]
+      },
+      {
+        "flowType": "Alternative",
+        "steps": [
+          {
+            "stepNumber": 1,
+            "action": "Conflicting or denied shortcuts keep the accepted binding. Rapid view changes keep the newest result.",
+            "systemResponse": null
+          }
+        ]
+      }
+    ],
+    "storyboards": [
+      "obs-shortcuts"
+    ]
+  },
+  {
+    "useCaseId": 20028,
+    "title": "Run unattended verification and the explicit LAN lane",
+    "scope": "observations",
+    "frLinks": [
+      {
+        "useCaseId": 20028,
+        "linkId": 20061,
+        "linkOrder": 0,
+        "frId": "FR-UNATTENDED-001",
+        "createdAtUtc": {
+          "day": 4,
+          "totalOffsetMinutes": 0,
+          "microsecond": 809,
+          "date": "2026-12-04T00:00:00.0000000",
+          "minute": 38,
+          "millisecond": 796,
+          "dayOfYear": 338,
+          "timeOfDay": "08:38:35.7968094",
+          "month": 12,
+          "utcDateTime": "2026-12-04T08:38:35.7968094Z",
+          "year": 2026,
+          "offset": "00:00:00",
+          "utcTicks": 639319703157968094,
+          "dateTime": "2026-12-04T08:38:35.7968094",
+          "nanosecond": 400,
+          "dayOfWeek": "Friday",
+          "ticks": 639319703157968094,
+          "localDateTime": "2026-12-04T02:38:35.7968094-06:00",
+          "hour": 8,
+          "second": 35
+        },
+        "linkType": "Realizes"
+      }
+    ],
+    "flows": [
+      {
+        "flowType": "Basic",
+        "steps": [
+          {
+            "stepNumber": 1,
+            "action": "The verifier runs the default Windows unit and integration gates.",
+            "systemResponse": null
+          },
+          {
+            "stepNumber": 2,
+            "action": "The default gates complete without a security prompt.",
+            "systemResponse": null
+          },
+          {
+            "stepNumber": 3,
+            "action": "The verifier runs the separately prepared LAN lane and inspects discovery and listener evidence.",
+            "systemResponse": null
+          }
+        ]
+      },
+      {
+        "flowType": "Alternative",
+        "steps": [
+          {
+            "stepNumber": 1,
+            "action": "The explicit lane reports its unmet preparation instead of making firewall changes.",
+            "systemResponse": null
+          }
+        ]
+      }
+    ],
+    "storyboards": []
+  },
+  {
+    "useCaseId": 20029,
+    "title": "Open and maintain an existing beets library",
+    "scope": "observations",
+    "frLinks": [
+      {
+        "useCaseId": 20029,
+        "linkId": 20062,
+        "linkOrder": 0,
+        "frId": "FR-NATIVELIBRARY-001",
+        "createdAtUtc": {
+          "day": 4,
+          "totalOffsetMinutes": 0,
+          "microsecond": 795,
+          "date": "2026-12-04T00:00:00.0000000",
+          "minute": 38,
+          "millisecond": 686,
+          "dayOfYear": 338,
+          "timeOfDay": "08:38:51.6867957",
+          "month": 12,
+          "utcDateTime": "2026-12-04T08:38:51.6867957Z",
+          "year": 2026,
+          "offset": "00:00:00",
+          "utcTicks": 639319703316867957,
+          "dateTime": "2026-12-04T08:38:51.6867957",
+          "nanosecond": 700,
+          "dayOfWeek": "Friday",
+          "ticks": 639319703316867957,
+          "localDateTime": "2026-12-04T02:38:51.6867957-06:00",
+          "hour": 8,
+          "second": 51
+        },
+        "linkType": "Realizes"
+      }
+    ],
+    "flows": [
+      {
+        "flowType": "Basic",
+        "steps": [
+          {
+            "stepNumber": 1,
+            "action": "The listener discovers or selects the native beets configuration, database, and music root.",
+            "systemResponse": null
+          },
+          {
+            "stepNumber": 2,
+            "action": "Beets Man shows the existing albums and singleton tracks and their effective configuration.",
+            "systemResponse": null
+          },
+          {
+            "stepNumber": 3,
+            "action": "The listener searches, reviews exact targets, and applies a native operation.",
+            "systemResponse": null
+          }
+        ]
+      },
+      {
+        "flowType": "Alternative",
+        "steps": [
+          {
+            "stepNumber": 1,
+            "action": "A legacy folder-index profile requires native selection. An ambiguous reference remains available for migration review, and a stale write requires refresh.",
+            "systemResponse": null
+          }
+        ]
+      }
+    ],
+    "storyboards": [
+      "obs-native-library"
+    ]
+  },
+  {
+    "useCaseId": 20030,
+    "title": "Enroll and reconcile complete writable libraries",
+    "scope": "observations",
+    "frLinks": [
+      {
+        "useCaseId": 20030,
+        "linkId": 20063,
+        "linkOrder": 0,
+        "frId": "FR-LIBRARYREPLICA-001",
+        "createdAtUtc": {
+          "day": 4,
+          "totalOffsetMinutes": 0,
+          "microsecond": 430,
+          "date": "2026-12-04T00:00:00.0000000",
+          "minute": 39,
+          "millisecond": 736,
+          "dayOfYear": 338,
+          "timeOfDay": "08:39:07.7364304",
+          "month": 12,
+          "utcDateTime": "2026-12-04T08:39:07.7364304Z",
+          "year": 2026,
+          "offset": "00:00:00",
+          "utcTicks": 639319703477364304,
+          "dateTime": "2026-12-04T08:39:07.7364304",
+          "nanosecond": 400,
+          "dayOfWeek": "Friday",
+          "ticks": 639319703477364304,
+          "localDateTime": "2026-12-04T02:39:07.7364304-06:00",
+          "hour": 8,
+          "second": 7
+        },
+        "linkType": "Realizes"
+      }
+    ],
+    "flows": [
+      {
+        "flowType": "Basic",
+        "steps": [
+          {
+            "stepNumber": 1,
+            "action": "Both operators verify the library and approve complete catalog, metadata and audio replication.",
+            "systemResponse": null
+          },
+          {
+            "stepNumber": 2,
+            "action": "The receiving desktop opens its verified native catalog while verified audio continues to arrive.",
+            "systemResponse": null
+          },
+          {
+            "stepNumber": 3,
+            "action": "Both operators edit offline and reconnect to review conflicts and converge.",
+            "systemResponse": null
+          }
+        ]
+      },
+      {
+        "flowType": "Alternative",
+        "steps": [
+          {
+            "stepNumber": 1,
+            "action": "A pending item is unavailable to play until its bytes verify. Revocation ends further exchange and preserves received local data.",
+            "systemResponse": null
+          }
+        ]
+      }
+    ],
+    "storyboards": [
+      "obs-replicas"
+    ]
+  },
+  {
+    "useCaseId": 20031,
+    "title": "Rip or convert audio and optionally import it into beets",
+    "scope": "observations",
+    "frLinks": [
+      {
+        "useCaseId": 20031,
+        "linkId": 20064,
+        "linkOrder": 0,
+        "frId": "FR-MEDIAWORKFLOW-001",
+        "createdAtUtc": {
+          "day": 4,
+          "totalOffsetMinutes": 0,
+          "microsecond": 224,
+          "date": "2026-12-04T00:00:00.0000000",
+          "minute": 39,
+          "millisecond": 883,
+          "dayOfYear": 338,
+          "timeOfDay": "08:39:23.8832241",
+          "month": 12,
+          "utcDateTime": "2026-12-04T08:39:23.8832241Z",
+          "year": 2026,
+          "offset": "00:00:00",
+          "utcTicks": 639319703638832241,
+          "dateTime": "2026-12-04T08:39:23.8832241",
+          "nanosecond": 100,
+          "dayOfWeek": "Friday",
+          "ticks": 639319703638832241,
+          "localDateTime": "2026-12-04T02:39:23.8832241-06:00",
+          "hour": 8,
+          "second": 23
+        },
+        "linkType": "Realizes"
+      }
+    ],
+    "flows": [
+      {
+        "flowType": "Basic",
+        "steps": [
+          {
+            "stepNumber": 1,
+            "action": "The listener selects a disc, audio file, or video audio stream and a compatible output.",
+            "systemResponse": null
+          },
+          {
+            "stepNumber": 2,
+            "action": "The listener reviews metadata and runs the job.",
+            "systemResponse": null
+          },
+          {
+            "stepNumber": 3,
+            "action": "Beets Man verifies output tags and imports when enabled.",
+            "systemResponse": null
+          }
+        ]
+      },
+      {
+        "flowType": "Alternative",
+        "steps": [
+          {
+            "stepNumber": 1,
+            "action": "Missing metadata, missing audio, or unsupported options keep the source intact and show an actionable result.",
+            "systemResponse": null
+          }
+        ]
+      }
+    ],
+    "storyboards": [
+      "obs-media",
+      "obs-windows-setup"
+    ]
+  },
+  {
+    "useCaseId": 20032,
+    "title": "Review Track Details and apply playback overrides",
+    "scope": "observations",
+    "frLinks": [
+      {
+        "useCaseId": 20032,
+        "linkId": 20065,
+        "linkOrder": 0,
+        "frId": "FR-PLAYBACKPROFILE-001",
+        "createdAtUtc": {
+          "day": 4,
+          "totalOffsetMinutes": 0,
+          "microsecond": 207,
+          "date": "2026-12-04T00:00:00.0000000",
+          "minute": 39,
+          "millisecond": 322,
+          "dayOfYear": 338,
+          "timeOfDay": "08:39:40.3222075",
+          "month": 12,
+          "utcDateTime": "2026-12-04T08:39:40.3222075Z",
+          "year": 2026,
+          "offset": "00:00:00",
+          "utcTicks": 639319703803222075,
+          "dateTime": "2026-12-04T08:39:40.3222075",
+          "nanosecond": 500,
+          "dayOfWeek": "Friday",
+          "ticks": 639319703803222075,
+          "localDateTime": "2026-12-04T02:39:40.3222075-06:00",
+          "hour": 8,
+          "second": 40
+        },
+        "linkType": "Realizes"
+      }
+    ],
+    "flows": [
+      {
+        "flowType": "Basic",
+        "steps": [
+          {
+            "stepNumber": 1,
+            "action": "The listener opens Track Details from Library or Now Playing.",
+            "systemResponse": null
+          },
+          {
+            "stepNumber": 2,
+            "action": "The dialog shows the exact recording, native tags, and inherited playback settings.",
+            "systemResponse": null
+          },
+          {
+            "stepNumber": 3,
+            "action": "The listener saves tags or local playback options and sees the accepted values.",
+            "systemResponse": null
+          }
+        ]
+      },
+      {
+        "flowType": "Alternative",
+        "steps": [
+          {
+            "stepNumber": 1,
+            "action": "A partial save reports each outcome and preserves any failed draft. Unsupported device bypass is shown as unavailable.",
+            "systemResponse": null
+          }
+        ]
+      }
+    ],
+    "storyboards": [
+      "obs-track-details"
+    ]
+  },
+  {
+    "useCaseId": 20033,
+    "title": "Choose an alternate recording or playback mode",
+    "scope": "observations",
+    "frLinks": [
+      {
+        "useCaseId": 20033,
+        "linkId": 20066,
+        "linkOrder": 0,
+        "frId": "FR-TRACKVERSION-001",
+        "createdAtUtc": {
+          "day": 4,
+          "totalOffsetMinutes": 0,
+          "microsecond": 95,
+          "date": "2026-12-04T00:00:00.0000000",
+          "minute": 39,
+          "millisecond": 606,
+          "dayOfYear": 338,
+          "timeOfDay": "08:39:59.6060950",
+          "month": 12,
+          "utcDateTime": "2026-12-04T08:39:59.6060950Z",
+          "year": 2026,
+          "offset": "00:00:00",
+          "utcTicks": 639319703996060950,
+          "dateTime": "2026-12-04T08:39:59.6060950",
+          "nanosecond": 0,
+          "dayOfWeek": "Friday",
+          "ticks": 639319703996060950,
+          "localDateTime": "2026-12-04T02:39:59.6060950-06:00",
+          "hour": 8,
+          "second": 59
+        },
+        "linkType": "Realizes"
+      }
+    ],
+    "flows": [
+      {
+        "flowType": "Basic",
+        "steps": [
+          {
+            "stepNumber": 1,
+            "action": "The listener links verified versions and marks their classifications in Track Details.",
+            "systemResponse": null
+          },
+          {
+            "stepNumber": 2,
+            "action": "The listener chooses a preferred version or enables Concert, Studio, or Karaoke mode.",
+            "systemResponse": null
+          },
+          {
+            "stepNumber": 3,
+            "action": "The player resolves and shows the exact file for each queued occurrence.",
+            "systemResponse": null
+          }
+        ]
+      },
+      {
+        "flowType": "Alternative",
+        "steps": [
+          {
+            "stepNumber": 1,
+            "action": "A missing verified version is disclosed and the original stays available when playable.",
+            "systemResponse": null
+          }
+        ]
+      }
+    ],
+    "storyboards": [
+      "obs-versions"
+    ]
+  },
+  {
+    "useCaseId": 20034,
+    "title": "Play selected queue occurrences and show the queue full-screen",
+    "scope": "observations",
+    "frLinks": [
+      {
+        "useCaseId": 20034,
+        "linkId": 20067,
+        "linkOrder": 0,
+        "frId": "FR-PLAYQUEUE-001",
+        "createdAtUtc": {
+          "day": 4,
+          "totalOffsetMinutes": 0,
+          "microsecond": 493,
+          "date": "2026-12-04T00:00:00.0000000",
+          "minute": 40,
+          "millisecond": 401,
+          "dayOfYear": 338,
+          "timeOfDay": "08:40:19.4014938",
+          "month": 12,
+          "utcDateTime": "2026-12-04T08:40:19.4014938Z",
+          "year": 2026,
+          "offset": "00:00:00",
+          "utcTicks": 639319704194014938,
+          "dateTime": "2026-12-04T08:40:19.4014938",
+          "nanosecond": 800,
+          "dayOfWeek": "Friday",
+          "ticks": 639319704194014938,
+          "localDateTime": "2026-12-04T02:40:19.4014938-06:00",
+          "hour": 8,
+          "second": 19
+        },
+        "linkType": "Realizes"
+      }
+    ],
+    "flows": [
+      {
+        "flowType": "Basic",
+        "steps": [
+          {
+            "stepNumber": 1,
+            "action": "The listener opens an album, playlist, manual queue, or audio CD.",
+            "systemResponse": null
+          },
+          {
+            "stepNumber": 2,
+            "action": "The listener checks the desired occurrences and starts playback.",
+            "systemResponse": null
+          },
+          {
+            "stepNumber": 3,
+            "action": "The listener opens or hides the live queue in full-screen Now Playing or the visualizer.",
+            "systemResponse": null
+          }
+        ]
+      },
+      {
+        "flowType": "Alternative",
+        "steps": [
+          {
+            "stepNumber": 1,
+            "action": "The deck stops when no eligible checked occurrence remains.",
+            "systemResponse": null
+          }
+        ]
+      }
+    ],
+    "storyboards": [
+      "obs-queue"
+    ]
+  },
+  {
+    "useCaseId": 20035,
+    "title": "Watch a matching video for the current recording",
+    "scope": "observations",
+    "frLinks": [
+      {
+        "useCaseId": 20035,
+        "linkId": 20068,
+        "linkOrder": 0,
+        "frId": "FR-MUSICVIDEO-001",
+        "createdAtUtc": {
+          "day": 4,
+          "totalOffsetMinutes": 0,
+          "microsecond": 72,
+          "date": "2026-12-04T00:00:00.0000000",
+          "minute": 40,
+          "millisecond": 705,
+          "dayOfYear": 338,
+          "timeOfDay": "08:40:39.7050722",
+          "month": 12,
+          "utcDateTime": "2026-12-04T08:40:39.7050722Z",
+          "year": 2026,
+          "offset": "00:00:00",
+          "utcTicks": 639319704397050722,
+          "dateTime": "2026-12-04T08:40:39.7050722",
+          "nanosecond": 200,
+          "dayOfWeek": "Friday",
+          "ticks": 639319704397050722,
+          "localDateTime": "2026-12-04T02:40:39.7050722-06:00",
+          "hour": 8,
+          "second": 39
+        },
+        "linkType": "Realizes"
+      }
+    ],
+    "flows": [
+      {
+        "flowType": "Basic",
+        "steps": [
+          {
+            "stepNumber": 1,
+            "action": "The listener enables the video extension and selects a matching video.",
+            "systemResponse": null
+          },
+          {
+            "stepNumber": 2,
+            "action": "The player displays the supported embed and switches to the video audio.",
+            "systemResponse": null
+          },
+          {
+            "stepNumber": 3,
+            "action": "The listener may save the preference for that recording and return to local playback.",
+            "systemResponse": null
+          }
+        ]
+      },
+      {
+        "flowType": "Alternative",
+        "steps": [
+          {
+            "stepNumber": 1,
+            "action": "An unavailable embed or late result leaves the current local track available and explains the outcome.",
+            "systemResponse": null
+          }
+        ]
+      }
+    ],
+    "storyboards": [
+      "obs-video"
+    ]
+  }
+]

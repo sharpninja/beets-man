@@ -61,5 +61,5 @@
 <rect x='276' y='545' width='154' height='34' rx='6' class='accent'/>
 <text x='291' y='567' class='white label'>Open music video</text>
 <rect x='269' y='634' width='879' height='38' rx='6' class='success'/>
-<text x='282' y='658' class='small'>Local audio resumed.</text>
+<text x='282' y='658' class='small'>Night Drive is playing locally.</text>
 </svg>

@@ -223,33 +223,38 @@ function Get-StartupSurface($State) {
     '</g>'
 }
 
+function Resolve-ReviewFrameState($State) {
+    if (!$State.Template) { return $State }
+    $source = $inputData.Storyboards.Frames | Where-Object { $_.Id -ceq $State.Template -and !$_.Template -and !$_.Reuse }
+    if (!$source -or $source.Kind -cne $State.Kind) { throw "No matching frame template for $($State.Id)." }
+    $frame = $source.Clone()
+    foreach ($key in $State.Keys) { $frame[$key] = $State[$key] }
+    $fields = @($frame.Fields | ForEach-Object { ($_ -split '\|',2)[0] })
+    $overrides = $State.FieldOverrides ?? @{}
+    foreach ($field in $overrides.Keys) {
+        if ($field -cnotin $fields) { throw "Unknown field $field in template for $($State.Id)." }
+    }
+    $frame.Fields = @(foreach ($entry in $frame.Fields) {
+        $label = ($entry -split '\|',2)[0]
+        if ($overrides.ContainsKey($label)) { "$label|$($overrides[$label])" }
+        else { $entry }
+    })
+    $frame
+}
+
 function Get-ReviewFrame($State,$Transport) {
     $frameId = ConvertTo-SvgText $State.Id
-    if ($State.Template) {
-        $source = $inputData.Storyboards.Frames | Where-Object { $_.Id -ceq $State.Template -and !$_.Template -and !$_.Reuse }
-        if (!$source -or $source.Kind -cne $State.Kind) { throw "No matching frame template for $frameId." }
-        $frame = $source.Clone()
-        foreach ($key in $State.Keys) { $frame[$key] = $State[$key] }
-        $fields = @($frame.Fields | ForEach-Object { ($_ -split '\|',2)[0] })
-        $overrides = $State.FieldOverrides ?? @{}
-        foreach ($field in $overrides.Keys) {
-            if ($field -cnotin $fields) { throw "Unknown field $field in template for $frameId." }
-        }
-        $frame.Fields = @(foreach ($entry in $frame.Fields) {
-            $label = ($entry -split '\|',2)[0]
-            if ($overrides.ContainsKey($label)) { "$label|$($overrides[$label])" }
-            else { $entry }
-        })
-        $State = $frame
-    }
     $compact = $State.Kind -ceq 'CompactSettings'
     if ($compact) {
         $sourceId = $State.LayoutFrom
-        $State = $inputData.Storyboards.Frames | Where-Object { $_.Id -ceq $sourceId -and $_.Category -and $_.Kind -cin @('Form','Dialog') }
-        if (!$State) { throw "No Settings form for compact frame $frameId." }
+        $source = $inputData.Storyboards.Frames | Where-Object { $_.Id -ceq $sourceId -and $_.Kind -cin @('Form','Dialog') }
+        if (!$source) { throw "No Settings form for compact frame $frameId." }
+        $State = Resolve-ReviewFrameState $source
+        if (!$State.Category) { throw "No Settings category for compact frame $frameId." }
         $width = 700
         $height = 680
     } else {
+        $State = Resolve-ReviewFrameState $State
         $width = 1200
         $height = 760
     }

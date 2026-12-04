@@ -1,0 +1,280 @@
+{
+  "candidate_commit": "9df6418c239a4ed38b5ad04f4a9c9e3d13b81ce1",
+  "review_model": "gpt-6.2-astra",
+  "review_effort": "xhigh",
+  "profile_loaded": false,
+  "OverallVerdict": "DISAGREE",
+  "accuracy": 98,
+  "completeness": 96,
+  "counts": {
+    "substantive_evidence_groups": {
+      "PASS": 12,
+      "FAIL": 6,
+      "UNKNOWN": 0
+    },
+    "round_10_rechecks": {
+      "PASS": 2,
+      "FAIL": 0,
+      "UNKNOWN": 0
+    },
+    "stages": {
+      "AGREE": 1,
+      "DISAGREE": 2
+    },
+    "tasks": {
+      "AGREE": 5,
+      "DISAGREE": 2
+    },
+    "previously_accepted_planning_claims_checked": 6,
+    "regressions_invalidating_previously_accepted_planning_claims": 0
+  },
+  "stages": {
+    "c4-model-exit": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "regression": "none",
+      "findings": []
+    },
+    "ui-artifacts-exit": {
+      "verdict": "DISAGREE",
+      "accuracy": 96,
+      "completeness": 95,
+      "findings": [
+        "R11-01",
+        "R11-02",
+        "R11-03",
+        "R11-04",
+        "R11-05",
+        "R11-06"
+      ]
+    },
+    "plan-ready": {
+      "verdict": "DISAGREE",
+      "accuracy": 98,
+      "completeness": 96,
+      "required_open_gate": "ui-artifacts-exit",
+      "findings": [
+        "R11-01",
+        "R11-02",
+        "R11-03",
+        "R11-04",
+        "R11-05",
+        "R11-06"
+      ]
+    }
+  },
+  "tasks": {
+    "SLICE-BEETSMAN-001": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "review": "regression",
+      "regression": "none",
+      "findings": []
+    },
+    "SLICE-BEETSMAN-002": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "review": "regression",
+      "regression": "none",
+      "findings": []
+    },
+    "SLICE-BEETSMAN-003": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "review": "regression",
+      "regression": "none",
+      "findings": []
+    },
+    "SLICE-BEETSMAN-004": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "review": "regression",
+      "regression": "none",
+      "findings": []
+    },
+    "SLICE-BEETSMAN-005": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "review": "regression",
+      "regression": "none",
+      "findings": []
+    },
+    "SLICE-BEETSMAN-006": {
+      "verdict": "DISAGREE",
+      "accuracy": 97,
+      "completeness": 96,
+      "review": "full",
+      "findings": [
+        "R11-01",
+        "R11-02",
+        "R11-03"
+      ]
+    },
+    "SLICE-BEETSMAN-007": {
+      "verdict": "DISAGREE",
+      "accuracy": 97,
+      "completeness": 96,
+      "review": "full",
+      "findings": [
+        "R11-04",
+        "R11-05",
+        "R11-06"
+      ]
+    }
+  },
+  "prior_findings": {
+    "R10-01": "PASS on the reported active link, cancel, preference, EQ and provider transport routes",
+    "R10-02": "PASS on the originally requested paused opt-in, lookup, natural end, clear and shared Tags/Versions transport route"
+  },
+  "findings": [
+    {
+      "id": "R11-01",
+      "status": "FAIL",
+      "task": "SLICE-BEETSMAN-006",
+      "criteria": [
+        "FR-TRACKVERSION-001#ac-album-precedence",
+        "FR-TRACKVERSION-001#ac-verified-modes"
+      ],
+      "observed": "Back from the unavailable album recording displays Pause and restores the unavailable file as eligible. The destination showed Play in Round 10.",
+      "source": [
+        "docs/design/follow-on/_manifest.md:664",
+        "docs/design/follow-on/frames/version-album-missing.svg:68",
+        "docs/design/follow-on/frames/version-album-context.svg:47"
+      ],
+      "remediation": "Preserve the unavailable result and stopped transport on Back. Assert zero commands until explicit alternative playback."
+    },
+    {
+      "id": "R11-02",
+      "status": "FAIL",
+      "task": "SLICE-BEETSMAN-006",
+      "criteria": [
+        "FR-TRACKVERSION-001#ac-confirmed-versions"
+      ],
+      "observed": "The five-row confirmed Encore result returns to the four-row pre-confirmation Versions list.",
+      "source": [
+        "docs/design/follow-on/frames/video-link-confirmed-paused.svg:79",
+        "docs/design/follow-on/_manifest.md:874",
+        "docs/design/follow-on/frames/video-track-versions-paused.svg:78"
+      ],
+      "remediation": "Retain Encore after confirm and preserve the original rows after cancel. Assert both row sets with unchanged transport."
+    },
+    {
+      "id": "R11-03",
+      "status": "FAIL",
+      "task": "SLICE-BEETSMAN-006",
+      "criteria": [
+        "FR-PLAYBACKPROFILE-001#ac-track-details",
+        "TR-SETTINGS-ARCH-001#ac-fluent-settings-components"
+      ],
+      "observed": "Paused tags and options have no published tag-save or Playback settings resize round trip. The 14 compact track Playback settings all show Pause.",
+      "source": [
+        "docs/plans/PLAN-BEETSMAN-001.migration.md:165",
+        "docs/design/follow-on/_manifest.md:859",
+        "docs/design/follow-on/frames/video-track-options-paused.svg:106",
+        "docs/design/follow-on/frames/track-leveling-settings-compact.svg:61"
+      ],
+      "remediation": "Publish one paused wide/compact return and paused tag-save return for the same recording and position, using the existing zero-command case."
+    },
+    {
+      "id": "R11-04",
+      "status": "FAIL",
+      "task": "SLICE-BEETSMAN-007",
+      "criteria": [
+        "FR-MUSICVIDEO-001#ac-video-choice",
+        "FR-MUSICVIDEO-001#ac-single-source-fallback"
+      ],
+      "observed": "The paused chooser can play only the preselected Official match. The paused saved-match reopen displays Choose a different video with no corresponding branch.",
+      "source": [
+        "docs/design/follow-on/frames/video-choose-paused.svg:67",
+        "docs/design/follow-on/_manifest.md:839",
+        "docs/design/follow-on/_manifest.md:851",
+        "docs/design/follow-on/frames/video-saved-playing.svg:72"
+      ],
+      "remediation": "Connect paused second-candidate selection and replacement to the existing workflow. Verify the exact ID on save, reopen and cancel while preserving the paused return point."
+    },
+    {
+      "id": "R11-05",
+      "status": "FAIL",
+      "task": "SLICE-BEETSMAN-007",
+      "criteria": [
+        "FR-MUSICVIDEO-001#ac-single-source-fallback"
+      ],
+      "observed": "Active chooser cancellations that retain continuous local playback reuse embed-return statuses reporting that local audio resumed.",
+      "source": [
+        "docs/design/follow-on/_manifest.md:885",
+        "docs/design/follow-on/_manifest.md:893",
+        "docs/design/follow-on/frames/video-return-unsaved.svg:64"
+      ],
+      "remediation": "Use accurate current-state feedback for shared frames or reserve resume feedback for an actual embed return. Assert zero commands on chooser cancellation."
+    },
+    {
+      "id": "R11-06",
+      "status": "FAIL",
+      "task": "SLICE-BEETSMAN-007",
+      "criteria": [
+        "FR-PLAYQUEUE-001#ac-checked-occurrence"
+      ],
+      "observed": "Rechecking one occurrence in a stopped queue and opening the manual queue from the stopped source picker both lead to an active Pause control without Play checked.",
+      "source": [
+        "docs/stage-0/README.md:155",
+        "docs/design/follow-on/_manifest.md:713",
+        "docs/design/follow-on/_manifest.md:814",
+        "docs/design/follow-on/frames/queue-empty.svg:80",
+        "docs/design/follow-on/frames/queue-manual.svg:47"
+      ],
+      "remediation": "Show an eligible stopped queue after opening or rechecking. Advance to playing on Play checked and reject a checkbox-triggered start."
+    }
+  ],
+  "infrastructure": {
+    "host": "PAYTON-LEGION2",
+    "runtime_verified": true,
+    "thread_id": "01a241f3-fe93-7921-93c7-4af18643a216",
+    "native_turn_id": "01a241f4-01aa-7503-ace8-fdfdf44d18c5",
+    "plugin": "mcpserver-codex-plugin 1.122.0",
+    "profile_skill_executed": true,
+    "global_profile_files_read": 1,
+    "global_memories_read": 12,
+    "global_memories_total": 12,
+    "global_memory_request": "req-20261204T165040Z-d414",
+    "resolved_marker": "C:/Users/kingd/AGENTS-README-FIRST.yaml",
+    "resolved_marker_signature_valid": true,
+    "resolved_marker_workspace": "kingd",
+    "exact_beets_man_marker_available": false,
+    "beets_man_workspace_memory_count": null,
+    "plugin_initial_status": "no-session",
+    "plugin_final_status": "available",
+    "plugin_final_has_session": true,
+    "plugin_final_has_current_turn": false,
+    "dedicated_reviewer_session_written": false,
+    "reviewer_session_id": null,
+    "reviewer_request_id": null,
+    "trusted_linux_full_response_persistence": "pending requestor",
+    "response_stream_progress_percent_verified": [
+      0,
+      15,
+      55,
+      90
+    ],
+    "initial_runner_error": "timed out after 15000ms connecting runner pipe-in",
+    "reviewer_tooling_deviation": "Initial raw PowerShell reads and an unsuccessful read-only Node call during profile discovery. Substantive review used one PowerShell.MCP console.",
+    "c4_model_sha256": "A2530385608FCA0A3F52F47EB9D8AF0597A0647EE7ED4AD02E927BCA79C3E261",
+    "ui_sha256": "8ED5E1230E23A403A804D6BFF5844D5F1E8AC6783143D7C09B5C3E25CFFCF398",
+    "ui_approval_disposition": "Operator directs the existing approval to carry through in-scope review fixes.",
+    "implementation_authorization": "pending",
+    "implementation_approval_record_ref": null,
+    "fresh_phase_zero_exit": false,
+    "fresh_product_test_run": false,
+    "deployment_performed": false,
+    "source_edits": 0,
+    "final_git_status": "clean"
+  },
+  "reviewerThreadId": "01a241f3-fe93-7921-93c7-4af18643a216",
+  "responseSha256": "BB3A497B0F17B556B84E99DBA6677D87AC47EABABF8FD8A074924FBDD0E690CF",
+  "verdictSha256": "7F04D05C798CF933797742991B388DF748B0B6F20031F18A973A1524FF357BE3"
+}

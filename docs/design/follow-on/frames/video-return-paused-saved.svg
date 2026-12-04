@@ -65,6 +65,8 @@
 </g>
 <rect x='276' y='545' width='154' height='34' rx='6' class='accent'/>
 <text x='291' y='567' class='white label'>Open saved video</text>
-<rect x='442' y='545' width='154' height='34' rx='6' class='field'/>
-<text x='457' y='567' class='label'>Clear preference</text>
+<rect x='442' y='545' width='214' height='34' rx='6' class='field'/>
+<text x='457' y='567' class='label'>Choose a different video</text>
+<rect x='668' y='545' width='154' height='34' rx='6' class='field'/>
+<text x='683' y='567' class='label'>Clear preference</text>
 </svg>

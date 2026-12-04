@@ -33,7 +33,7 @@
   "globalLoudness": "Change the target from −16 to −14 LUFS and read back +5.3 dB on the same exact recording. Bypass retains the approved target and track options.",
   "namedEq": "Save a named curve before assignment. The exact track and album paths reopen their respective accepted scopes, with an existing track override preserved when assigning an album.",
   "genreToggle": "Off preserves the saved order and explicit Night Drive override. Reopening Off bypasses the genre mapping, and turning it back on restores the same order.",
-  "versionTransport": "Preferred live and Concert playback show the verified 4:12 file. The original studio file selected by fallback, exact-file choice or Studio mode shows 3:46. Active recording and fallback states render Pause, including the named Sessions alternative; the unavailable pre-playback state renders Play.",
+  "versionTransport": "Preferred live and Concert playback show the verified 4:12 file. Active recording and fallback states render Pause. The unavailable album warning and its Back destination keep the stopped transport until the listener explicitly starts the named Sessions alternative.",
   "occurrenceModel": "The model stores manual checks per EntryId with a legacy checked default and exposes scoped Item and optional Album lookups for all four owner shapes.",
   "playlistSourceSort": "The draft keeps the selected original order and displays the Title ascending source cue without enabling a new destination sort.",
   "openWaterPath": "The file-to-catalog review and complete bulk preview identify the same First Light file. The Open Water list retains eleven exact paths and the full selection retains nineteen.",
@@ -77,6 +77,12 @@
   "mediaInterrupted": "The audio CD is untouched. The unfinished second file is removed. Only the explicitly published verified first file reaches native import.",
   "cancelVideoReplacement": "Cancel from the chooser or from a replacement preview retains the exact previous match for direct reopen. Clear removes either previous choice.",
   "videoEnded": "Both accepted videos retain visible audio ownership immediately after saving. Natural end routes to the retained local playback once, with the correct saved or unsaved state.",
-  "detailsTransport": "Track Details and Versions preserve the active transport across tags, options, compact layouts and link review. The explicit unavailable playback attempt waits for a playable alternative. Shared media layouts preserve their stopped transport.",
-  "videoPausedInput": "Opt-in, choice, return, clear and shared Track Details keep the paused occurrence and position. Playing and ending the embed restores the same paused local recording. Link confirmation and return keep the paused transport."
+  "detailsTransport": "Track Details and Versions preserve the active transport across tags, options, compact layouts and link review. Shared media layouts preserve their stopped transport.",
+  "albumUnavailableReturn": "The unavailable album warning and Back keep the stopped context, elapsed position and Play control. Only the explicit alternate-file action starts Sessions for the selected occurrence.",
+  "videoPausedInput": "Opt-in, choice, return, clear and shared Track Details keep the paused occurrence and position. Playing and ending the embed restores the same paused local recording. Link confirmation and return keep the paused transport.",
+  "pausedLinkedRecording": "Cancel returns to the pre-link list. Confirm retains the Encore row after returning to Versions and reopening it from Track Details, with playback paused throughout.",
+  "pausedTagAndLayout": "Paused tag-save reopens the accepted catalog and embedded values. The wide and compact Playback settings preserve the same Play control, recording and position.",
+  "pausedAlternateVideo": "Either paused video choice can be played, saved and reopened. Canceling a replacement retains its exact previous match and paused local return point.",
+  "cancelVideoFeedback": "Shared local return feedback describes the actual playing state. Canceling a chooser does not imply that local playback stopped or restarted.",
+  "queueExplicitStart": "Opening or restoring the manual queue is stopped. Rechecking the first occurrence restores eligibility and keeps Play visible. The separate Play checked action starts playback."
 }

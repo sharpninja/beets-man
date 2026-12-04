@@ -661,7 +661,9 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Branch: The Open Water recording is unavailable -> version-album-missing
 - `frames/version-album-missing.svg` {#version-album-missing}
   - Branch: Play the eligible Sessions alternative -> version-album-fallback
-  - Loop: Review playback options -> version-album-context
+  - Branch: Return to options with the file still unavailable -> version-album-back
+- `frames/version-album-back.svg` {#version-album-back}
+  - Branch: Play the eligible Sessions alternative -> version-album-fallback
 - `frames/version-album-fallback.svg` {#version-album-fallback}
 - `frames/version-album-playing.svg` {#version-album-playing}
 - `frames/version-link-review.svg` {#version-link-review}
@@ -754,19 +756,24 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Loop: Hide queue -> queue-playlist-visualizer
   - Loop: Return to Now Playing -> queue-playlist-full
 - `frames/queue-manual.svg` {#queue-manual}
-  - Branch: Show full-screen Now Playing -> queue-manual-full
+  - Branch: Play checked occurrences -> queue-manual-playing
   - Branch: Uncheck the remaining occurrence -> queue-empty
   - Branch: Restart and reopen the current queue -> queue-manual-reopened
   - Loop: Switch source -> queue-source
+- `frames/queue-manual-playing.svg` {#queue-manual-playing}
+  - Branch: Show full-screen Now Playing -> queue-manual-full
+  - Branch: Uncheck the last eligible occurrence and stop -> queue-empty
+  - Loop: Switch source -> queue-source
 - `frames/queue-manual-reopened.svg` {#queue-manual-reopened}
+  - Branch: Play the restored checked occurrences -> queue-manual-playing
 - `frames/queue-manual-full.svg` {#queue-manual-full}
   - Branch: Show queue -> queue-manual-full-shown
   - Branch: Open visualizer -> queue-manual-visualizer
-  - Loop: Exit full screen -> queue-manual
+  - Loop: Exit full screen -> queue-manual-playing
 - `frames/queue-manual-full-shown.svg` {#queue-manual-full-shown}
   - Branch: Open full-screen visualizer -> queue-manual-visualizer
   - Loop: Hide queue -> queue-manual-full
-  - Loop: Exit full screen -> queue-manual
+  - Loop: Exit full screen -> queue-manual-playing
 - `frames/queue-manual-visualizer.svg` {#queue-manual-visualizer}
   - Branch: Show queue in visualizer -> queue-manual-visualizer-shown
   - Loop: Return to Now Playing -> queue-manual-full
@@ -811,7 +818,7 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Loop: Hide queue -> queue-disc-changed-visualizer
   - Loop: Return to Now Playing -> queue-disc-changed-full
 - `frames/queue-empty.svg` {#queue-empty}
-  - Loop: Recheck an occurrence -> queue-manual
+  - Loop: Recheck Night Drive at position 01 without starting playback -> queue-manual
 - `frames/queue-full-hidden.svg` {#queue-full-hidden}
   - Branch: Show queue in Now Playing -> queue-full-shown
   - Branch: Open full-screen visualizer -> queue-visualizer
@@ -837,7 +844,27 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Branch: Show available video matches -> video-choose-paused
 - `frames/video-choose-paused.svg` {#video-choose-paused}
   - Branch: Play the selected video from the paused occurrence -> video-playing-from-paused
+  - Branch: Select the Studio performance while paused -> video-choose-studio-paused
   - Branch: Close choices and keep local playback paused -> video-return-paused
+- `frames/video-choose-studio-paused.svg` {#video-choose-studio-paused}
+  - Branch: Play the selected Studio performance -> video-studio-playing-paused
+  - Loop: Select the Official music video -> video-choose-paused
+  - Branch: Close choices and keep local playback paused -> video-return-paused
+- `frames/video-studio-playing-paused.svg` {#video-studio-playing-paused}
+  - Branch: Save this Studio match -> video-studio-preferred-paused
+  - Branch: Close to the paused local recording -> video-return-paused
+  - Branch: Current video ends and restores the paused recording -> video-return-paused
+- `frames/video-studio-preferred-paused.svg` {#video-studio-preferred-paused}
+  - Branch: Close to the paused recording with the Studio preference -> video-studio-return-paused
+  - Branch: Current video ends and restores the paused recording -> video-studio-return-paused
+- `frames/video-studio-return-paused.svg` {#video-studio-return-paused}
+  - Branch: Reopen the saved Studio match -> video-studio-reopen-paused
+  - Branch: Choose a different video -> video-replace-paused-studio
+  - Branch: Clear the saved choice without resuming music -> video-preference-cleared-paused
+- `frames/video-studio-reopened.svg` {#video-studio-reopen-paused}
+  - Loop: Close to the same paused occurrence -> video-studio-return-paused
+  - Loop: Current video ends and restores the paused occurrence -> video-studio-return-paused
+  - Branch: Choose a different video -> video-replace-paused-studio
 - `frames/video-playing-from-paused.svg` {#video-playing-from-paused}
   - Branch: Save the preferred video for the paused recording -> video-preferred-from-paused
   - Branch: Close and restore the paused occurrence -> video-return-paused
@@ -847,10 +874,26 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Branch: Current video ends and restores the paused local state -> video-return-paused-saved
 - `frames/video-return-paused-saved.svg` {#video-return-paused-saved}
   - Branch: Open the saved exact match -> video-reopened-from-paused
+  - Branch: Choose a different video -> video-replace-paused-official
   - Branch: Clear the saved choice without resuming music -> video-preference-cleared-paused
 - `frames/video-saved-playing.svg` {#video-reopened-from-paused}
   - Loop: Close to the same paused occurrence -> video-return-paused-saved
   - Loop: Current video ends and restores the paused local state -> video-return-paused-saved
+  - Branch: Choose a different video -> video-replace-paused-official
+- `frames/video-replace-paused-official.svg` {#video-replace-paused-official}
+  - Branch: Preview the selected replacement -> video-replace-paused-official-playing
+  - Loop: Cancel and retain the saved match -> video-return-paused-saved
+- `frames/video-replace-paused-official-playing.svg` {#video-replace-paused-official-playing}
+  - Branch: Save the selected replacement -> video-studio-preferred-paused
+  - Loop: Cancel and retain the saved match -> video-return-paused-saved
+  - Loop: Current video ends and restores the previous paused local state -> video-return-paused-saved
+- `frames/video-replace-paused-studio.svg` {#video-replace-paused-studio}
+  - Branch: Preview the selected replacement -> video-replace-paused-studio-playing
+  - Loop: Cancel and retain the saved match -> video-studio-return-paused
+- `frames/video-replace-paused-studio-playing.svg` {#video-replace-paused-studio-playing}
+  - Loop: Save the selected replacement -> video-preferred-from-paused
+  - Loop: Cancel and retain the saved match -> video-studio-return-paused
+  - Loop: Current video ends and restores the previous paused local state -> video-studio-return-paused
 - `frames/video-preference-cleared-paused.svg` {#video-preference-cleared-paused}
   - Branch: Open Track Details for the paused recording -> video-track-details-paused
 - `frames/video-return-paused.svg` {#video-return-paused}
@@ -859,9 +902,22 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
 - `frames/video-track-details-paused.svg` {#video-track-details-paused}
   - Branch: Open Playback options -> video-track-options-paused
   - Branch: Open Versions -> video-track-versions-paused
+  - Branch: Edit the embedded genre -> video-tag-draft-paused
+- `frames/video-tag-draft-paused.svg` {#video-tag-draft-paused}
+  - Branch: Save the reviewed embedded genre -> video-tag-saved-paused
+  - Loop: Cancel and keep the existing tag -> video-track-details-paused
+- `frames/video-tag-saved-paused.svg` {#video-tag-saved-paused}
+  - Branch: Reopen the accepted tags -> video-tag-reopened-paused
+- `frames/video-tag-reopened-paused.svg` {#video-tag-reopened-paused}
 - `frames/video-track-options-paused.svg` {#video-track-options-paused}
   - Branch: Open the cleared video preference -> video-preference-readback-paused
   - Loop: Return to Tags -> video-track-details-paused
+  - Branch: Open Loudness settings -> video-leveling-paused
+- `frames/video-leveling-paused.svg` {#video-leveling-paused}
+  - Branch: Resize to the compact Settings layout -> video-leveling-paused-compact
+  - Loop: Return to paused Playback options -> video-track-options-paused
+- `frames/video-leveling-paused-compact.svg` {#video-leveling-paused-compact}
+  - Loop: Resize back to wide Settings -> video-leveling-paused
 - `frames/video-preference-readback-paused.svg` {#video-preference-readback-paused}
   - Loop: Return to Playback options -> video-track-options-paused
 - `frames/video-track-versions-paused.svg` {#video-track-versions-paused}
@@ -871,7 +927,11 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Branch: Confirm the link -> video-link-confirmed-paused
   - Loop: Cancel and keep the paused Versions list -> video-track-versions-paused
 - `frames/video-link-confirmed-paused.svg` {#video-link-confirmed-paused}
-  - Loop: Return to the same paused Versions list -> video-track-versions-paused
+  - Branch: Return to Versions with the accepted link -> video-linked-list-paused
+- `frames/video-linked-list-paused.svg` {#video-linked-list-paused}
+  - Branch: Close Versions with the link saved -> video-linked-tags-paused
+- `frames/video-linked-tags-paused.svg` {#video-linked-tags-paused}
+  - Loop: Reopen Versions with the Encore link retained -> video-linked-list-paused
 - `frames/video-search.svg` {#video-search}
   - Branch: Matching videos are available -> video-choose
   - Branch: The device is offline -> video-offline

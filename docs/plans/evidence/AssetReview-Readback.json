@@ -1,11 +1,11 @@
 {
   "endpoint": "http://127.0.0.1:38563/api/assets",
-  "aggregateSha256": "8ED5E1230E23A403A804D6BFF5844D5F1E8AC6783143D7C09B5C3E25CFFCF398",
-  "svgCount": 326,
+  "aggregateSha256": "762C6E315DCF34B12A56280CED191303E89AEC2E4ECAB3057723F3BE1DA8C5AA",
+  "svgCount": 343,
   "sequenceCount": 10,
-  "entryAndNodeCount": 344.0,
-  "transitionCount": 582.0,
-  "verifiedCellTexts": 2390,
+  "entryAndNodeCount": 362.0,
+  "transitionCount": 624.0,
+  "verifiedCellTexts": 2438,
   "sequences": [
     {
       "id": "obs-music-grid",
@@ -3386,6 +3386,10 @@
             "path": "frames/version-album-missing.svg"
           },
           {
+            "id": "version-album-back",
+            "path": "frames/version-album-back.svg"
+          },
+          {
             "id": "version-album-fallback",
             "path": "frames/version-album-fallback.svg"
           },
@@ -3501,9 +3505,15 @@
           },
           {
             "fromFrameId": "version-album-missing",
-            "toFrameId": "version-album-context",
-            "kind": "loop",
-            "label": "Review playback options"
+            "toFrameId": "version-album-back",
+            "kind": "branch",
+            "label": "Return to options with the file still unavailable"
+          },
+          {
+            "fromFrameId": "version-album-back",
+            "toFrameId": "version-album-fallback",
+            "kind": "branch",
+            "label": "Play the eligible Sessions alternative"
           },
           {
             "fromFrameId": "version-link-review",
@@ -3712,6 +3722,10 @@
           {
             "id": "queue-manual",
             "path": "frames/queue-manual.svg"
+          },
+          {
+            "id": "queue-manual-playing",
+            "path": "frames/queue-manual-playing.svg"
           },
           {
             "id": "queue-manual-reopened",
@@ -3993,9 +4007,9 @@
           },
           {
             "fromFrameId": "queue-manual",
-            "toFrameId": "queue-manual-full",
+            "toFrameId": "queue-manual-playing",
             "kind": "branch",
-            "label": "Show full-screen Now Playing"
+            "label": "Play checked occurrences"
           },
           {
             "fromFrameId": "queue-manual",
@@ -4016,6 +4030,30 @@
             "label": "Switch source"
           },
           {
+            "fromFrameId": "queue-manual-playing",
+            "toFrameId": "queue-manual-full",
+            "kind": "branch",
+            "label": "Show full-screen Now Playing"
+          },
+          {
+            "fromFrameId": "queue-manual-playing",
+            "toFrameId": "queue-empty",
+            "kind": "branch",
+            "label": "Uncheck the last eligible occurrence and stop"
+          },
+          {
+            "fromFrameId": "queue-manual-playing",
+            "toFrameId": "queue-source",
+            "kind": "loop",
+            "label": "Switch source"
+          },
+          {
+            "fromFrameId": "queue-manual-reopened",
+            "toFrameId": "queue-manual-playing",
+            "kind": "branch",
+            "label": "Play the restored checked occurrences"
+          },
+          {
             "fromFrameId": "queue-manual-full",
             "toFrameId": "queue-manual-full-shown",
             "kind": "branch",
@@ -4029,7 +4067,7 @@
           },
           {
             "fromFrameId": "queue-manual-full",
-            "toFrameId": "queue-manual",
+            "toFrameId": "queue-manual-playing",
             "kind": "loop",
             "label": "Exit full screen"
           },
@@ -4047,7 +4085,7 @@
           },
           {
             "fromFrameId": "queue-manual-full-shown",
-            "toFrameId": "queue-manual",
+            "toFrameId": "queue-manual-playing",
             "kind": "loop",
             "label": "Exit full screen"
           },
@@ -4235,7 +4273,7 @@
             "fromFrameId": "queue-empty",
             "toFrameId": "queue-manual",
             "kind": "loop",
-            "label": "Recheck an occurrence"
+            "label": "Recheck Night Drive at position 01 without starting playback"
           },
           {
             "fromFrameId": "queue-full-hidden",
@@ -4312,6 +4350,26 @@
             "path": "frames/video-choose-paused.svg"
           },
           {
+            "id": "video-choose-studio-paused",
+            "path": "frames/video-choose-studio-paused.svg"
+          },
+          {
+            "id": "video-studio-playing-paused",
+            "path": "frames/video-studio-playing-paused.svg"
+          },
+          {
+            "id": "video-studio-preferred-paused",
+            "path": "frames/video-studio-preferred-paused.svg"
+          },
+          {
+            "id": "video-studio-return-paused",
+            "path": "frames/video-studio-return-paused.svg"
+          },
+          {
+            "id": "video-studio-reopen-paused",
+            "path": "frames/video-studio-reopened.svg"
+          },
+          {
             "id": "video-playing-from-paused",
             "path": "frames/video-playing-from-paused.svg"
           },
@@ -4328,6 +4386,22 @@
             "path": "frames/video-saved-playing.svg"
           },
           {
+            "id": "video-replace-paused-official",
+            "path": "frames/video-replace-paused-official.svg"
+          },
+          {
+            "id": "video-replace-paused-official-playing",
+            "path": "frames/video-replace-paused-official-playing.svg"
+          },
+          {
+            "id": "video-replace-paused-studio",
+            "path": "frames/video-replace-paused-studio.svg"
+          },
+          {
+            "id": "video-replace-paused-studio-playing",
+            "path": "frames/video-replace-paused-studio-playing.svg"
+          },
+          {
             "id": "video-preference-cleared-paused",
             "path": "frames/video-preference-cleared-paused.svg"
           },
@@ -4340,8 +4414,28 @@
             "path": "frames/video-track-details-paused.svg"
           },
           {
+            "id": "video-tag-draft-paused",
+            "path": "frames/video-tag-draft-paused.svg"
+          },
+          {
+            "id": "video-tag-saved-paused",
+            "path": "frames/video-tag-saved-paused.svg"
+          },
+          {
+            "id": "video-tag-reopened-paused",
+            "path": "frames/video-tag-reopened-paused.svg"
+          },
+          {
             "id": "video-track-options-paused",
             "path": "frames/video-track-options-paused.svg"
+          },
+          {
+            "id": "video-leveling-paused",
+            "path": "frames/video-leveling-paused.svg"
+          },
+          {
+            "id": "video-leveling-paused-compact",
+            "path": "frames/video-leveling-paused-compact.svg"
           },
           {
             "id": "video-preference-readback-paused",
@@ -4358,6 +4452,14 @@
           {
             "id": "video-link-confirmed-paused",
             "path": "frames/video-link-confirmed-paused.svg"
+          },
+          {
+            "id": "video-linked-list-paused",
+            "path": "frames/video-linked-list-paused.svg"
+          },
+          {
+            "id": "video-linked-tags-paused",
+            "path": "frames/video-linked-tags-paused.svg"
           },
           {
             "id": "video-search",
@@ -4507,9 +4609,99 @@
           },
           {
             "fromFrameId": "video-choose-paused",
+            "toFrameId": "video-choose-studio-paused",
+            "kind": "branch",
+            "label": "Select the Studio performance while paused"
+          },
+          {
+            "fromFrameId": "video-choose-paused",
             "toFrameId": "video-return-paused",
             "kind": "branch",
             "label": "Close choices and keep local playback paused"
+          },
+          {
+            "fromFrameId": "video-choose-studio-paused",
+            "toFrameId": "video-studio-playing-paused",
+            "kind": "branch",
+            "label": "Play the selected Studio performance"
+          },
+          {
+            "fromFrameId": "video-choose-studio-paused",
+            "toFrameId": "video-choose-paused",
+            "kind": "loop",
+            "label": "Select the Official music video"
+          },
+          {
+            "fromFrameId": "video-choose-studio-paused",
+            "toFrameId": "video-return-paused",
+            "kind": "branch",
+            "label": "Close choices and keep local playback paused"
+          },
+          {
+            "fromFrameId": "video-studio-playing-paused",
+            "toFrameId": "video-studio-preferred-paused",
+            "kind": "branch",
+            "label": "Save this Studio match"
+          },
+          {
+            "fromFrameId": "video-studio-playing-paused",
+            "toFrameId": "video-return-paused",
+            "kind": "branch",
+            "label": "Close to the paused local recording"
+          },
+          {
+            "fromFrameId": "video-studio-playing-paused",
+            "toFrameId": "video-return-paused",
+            "kind": "branch",
+            "label": "Current video ends and restores the paused recording"
+          },
+          {
+            "fromFrameId": "video-studio-preferred-paused",
+            "toFrameId": "video-studio-return-paused",
+            "kind": "branch",
+            "label": "Close to the paused recording with the Studio preference"
+          },
+          {
+            "fromFrameId": "video-studio-preferred-paused",
+            "toFrameId": "video-studio-return-paused",
+            "kind": "branch",
+            "label": "Current video ends and restores the paused recording"
+          },
+          {
+            "fromFrameId": "video-studio-return-paused",
+            "toFrameId": "video-studio-reopen-paused",
+            "kind": "branch",
+            "label": "Reopen the saved Studio match"
+          },
+          {
+            "fromFrameId": "video-studio-return-paused",
+            "toFrameId": "video-replace-paused-studio",
+            "kind": "branch",
+            "label": "Choose a different video"
+          },
+          {
+            "fromFrameId": "video-studio-return-paused",
+            "toFrameId": "video-preference-cleared-paused",
+            "kind": "branch",
+            "label": "Clear the saved choice without resuming music"
+          },
+          {
+            "fromFrameId": "video-studio-reopen-paused",
+            "toFrameId": "video-studio-return-paused",
+            "kind": "loop",
+            "label": "Close to the same paused occurrence"
+          },
+          {
+            "fromFrameId": "video-studio-reopen-paused",
+            "toFrameId": "video-studio-return-paused",
+            "kind": "loop",
+            "label": "Current video ends and restores the paused occurrence"
+          },
+          {
+            "fromFrameId": "video-studio-reopen-paused",
+            "toFrameId": "video-replace-paused-studio",
+            "kind": "branch",
+            "label": "Choose a different video"
           },
           {
             "fromFrameId": "video-playing-from-paused",
@@ -4549,6 +4741,12 @@
           },
           {
             "fromFrameId": "video-return-paused-saved",
+            "toFrameId": "video-replace-paused-official",
+            "kind": "branch",
+            "label": "Choose a different video"
+          },
+          {
+            "fromFrameId": "video-return-paused-saved",
             "toFrameId": "video-preference-cleared-paused",
             "kind": "branch",
             "label": "Clear the saved choice without resuming music"
@@ -4564,6 +4762,72 @@
             "toFrameId": "video-return-paused-saved",
             "kind": "loop",
             "label": "Current video ends and restores the paused local state"
+          },
+          {
+            "fromFrameId": "video-reopened-from-paused",
+            "toFrameId": "video-replace-paused-official",
+            "kind": "branch",
+            "label": "Choose a different video"
+          },
+          {
+            "fromFrameId": "video-replace-paused-official",
+            "toFrameId": "video-replace-paused-official-playing",
+            "kind": "branch",
+            "label": "Preview the selected replacement"
+          },
+          {
+            "fromFrameId": "video-replace-paused-official",
+            "toFrameId": "video-return-paused-saved",
+            "kind": "loop",
+            "label": "Cancel and retain the saved match"
+          },
+          {
+            "fromFrameId": "video-replace-paused-official-playing",
+            "toFrameId": "video-studio-preferred-paused",
+            "kind": "branch",
+            "label": "Save the selected replacement"
+          },
+          {
+            "fromFrameId": "video-replace-paused-official-playing",
+            "toFrameId": "video-return-paused-saved",
+            "kind": "loop",
+            "label": "Cancel and retain the saved match"
+          },
+          {
+            "fromFrameId": "video-replace-paused-official-playing",
+            "toFrameId": "video-return-paused-saved",
+            "kind": "loop",
+            "label": "Current video ends and restores the previous paused local state"
+          },
+          {
+            "fromFrameId": "video-replace-paused-studio",
+            "toFrameId": "video-replace-paused-studio-playing",
+            "kind": "branch",
+            "label": "Preview the selected replacement"
+          },
+          {
+            "fromFrameId": "video-replace-paused-studio",
+            "toFrameId": "video-studio-return-paused",
+            "kind": "loop",
+            "label": "Cancel and retain the saved match"
+          },
+          {
+            "fromFrameId": "video-replace-paused-studio-playing",
+            "toFrameId": "video-preferred-from-paused",
+            "kind": "loop",
+            "label": "Save the selected replacement"
+          },
+          {
+            "fromFrameId": "video-replace-paused-studio-playing",
+            "toFrameId": "video-studio-return-paused",
+            "kind": "loop",
+            "label": "Cancel and retain the saved match"
+          },
+          {
+            "fromFrameId": "video-replace-paused-studio-playing",
+            "toFrameId": "video-studio-return-paused",
+            "kind": "loop",
+            "label": "Current video ends and restores the previous paused local state"
           },
           {
             "fromFrameId": "video-preference-cleared-paused",
@@ -4596,6 +4860,30 @@
             "label": "Open Versions"
           },
           {
+            "fromFrameId": "video-track-details-paused",
+            "toFrameId": "video-tag-draft-paused",
+            "kind": "branch",
+            "label": "Edit the embedded genre"
+          },
+          {
+            "fromFrameId": "video-tag-draft-paused",
+            "toFrameId": "video-tag-saved-paused",
+            "kind": "branch",
+            "label": "Save the reviewed embedded genre"
+          },
+          {
+            "fromFrameId": "video-tag-draft-paused",
+            "toFrameId": "video-track-details-paused",
+            "kind": "loop",
+            "label": "Cancel and keep the existing tag"
+          },
+          {
+            "fromFrameId": "video-tag-saved-paused",
+            "toFrameId": "video-tag-reopened-paused",
+            "kind": "branch",
+            "label": "Reopen the accepted tags"
+          },
+          {
             "fromFrameId": "video-track-options-paused",
             "toFrameId": "video-preference-readback-paused",
             "kind": "branch",
@@ -4606,6 +4894,30 @@
             "toFrameId": "video-track-details-paused",
             "kind": "loop",
             "label": "Return to Tags"
+          },
+          {
+            "fromFrameId": "video-track-options-paused",
+            "toFrameId": "video-leveling-paused",
+            "kind": "branch",
+            "label": "Open Loudness settings"
+          },
+          {
+            "fromFrameId": "video-leveling-paused",
+            "toFrameId": "video-leveling-paused-compact",
+            "kind": "branch",
+            "label": "Resize to the compact Settings layout"
+          },
+          {
+            "fromFrameId": "video-leveling-paused",
+            "toFrameId": "video-track-options-paused",
+            "kind": "loop",
+            "label": "Return to paused Playback options"
+          },
+          {
+            "fromFrameId": "video-leveling-paused-compact",
+            "toFrameId": "video-leveling-paused",
+            "kind": "loop",
+            "label": "Resize back to wide Settings"
           },
           {
             "fromFrameId": "video-preference-readback-paused",
@@ -4639,9 +4951,21 @@
           },
           {
             "fromFrameId": "video-link-confirmed-paused",
-            "toFrameId": "video-track-versions-paused",
+            "toFrameId": "video-linked-list-paused",
+            "kind": "branch",
+            "label": "Return to Versions with the accepted link"
+          },
+          {
+            "fromFrameId": "video-linked-list-paused",
+            "toFrameId": "video-linked-tags-paused",
+            "kind": "branch",
+            "label": "Close Versions with the link saved"
+          },
+          {
+            "fromFrameId": "video-linked-tags-paused",
+            "toFrameId": "video-linked-list-paused",
             "kind": "loop",
-            "label": "Return to the same paused Versions list"
+            "label": "Reopen Versions with the Encore link retained"
           },
           {
             "fromFrameId": "video-search",
@@ -4999,7 +5323,7 @@
   "files": [
     {
       "path": "_manifest.md",
-      "sha256": "6F087EE85F5539349CF8F9DA1CA63A2AA717216AED49ACF107DCC75B2C2E134C"
+      "sha256": "3215663A19606974C9F729A562579F725F6D8A31AF8F4284F86EFE3420742A1C"
     },
     {
       "path": "frames/ffmpeg-bundle.svg",
@@ -5618,8 +5942,12 @@
       "sha256": "A46524455DC721AA36D5CB36D5EDB2837E1CCFAC9EC97C5FA3FCC68A8370BBC7"
     },
     {
+      "path": "frames/queue-manual-playing.svg",
+      "sha256": "B8179D8D9DADC6D0928C6BE58EF247DBC0EA5EA146DB2CF62911BDF9561A304A"
+    },
+    {
       "path": "frames/queue-manual-reopened.svg",
-      "sha256": "6154E691072360F6ECFDF584F71B9144B6100EAF6E848A88D361FF4C5C8B9752"
+      "sha256": "F88AF0D6CC016EE0F84FB391BBF34CE3404A59261A82CB1F6CAFAC2DC2419B5D"
     },
     {
       "path": "frames/queue-manual-visualizer-shown.svg",
@@ -5631,7 +5959,7 @@
     },
     {
       "path": "frames/queue-manual.svg",
-      "sha256": "9856A22A59002B8A028580E1D5979CFAA452EF5FE2A0769A34DA15047CE3F784"
+      "sha256": "86F22594170BAC4883B0F69A8574956718A57E640FAB27741412BB53853D575D"
     },
     {
       "path": "frames/queue-playlist-changed-full-shown.svg",
@@ -6062,8 +6390,12 @@
       "sha256": "1CBFEB535207D491A5A5ABE0E4C4008B0E84C25699D25A8DA8F57B3341CE024A"
     },
     {
+      "path": "frames/version-album-back.svg",
+      "sha256": "439324338D94CF46A953C91BD47A5178370347A9107321D7883E3DDC77CB9F2D"
+    },
+    {
       "path": "frames/version-album-context.svg",
-      "sha256": "668BAAD4F959B134758C8AA232BD411BC19DE11D86B56D000805EC89D210027E"
+      "sha256": "4A8527247F39BBE9A3A1F864EF1852856FC91B086A1BE8CB51EB9B3269031C0F"
     },
     {
       "path": "frames/version-album-fallback.svg",
@@ -6071,7 +6403,7 @@
     },
     {
       "path": "frames/version-album-missing.svg",
-      "sha256": "D1F639FC10383A09F288DA32B5919D7BADA8EC23E220A5C41EC44F66950274AA"
+      "sha256": "8DA31C86B7CA75DEEAF0D20603496830C67AC5A71ACFA0E762876CEB014302A3"
     },
     {
       "path": "frames/version-album-playing.svg",
@@ -6155,7 +6487,11 @@
     },
     {
       "path": "frames/video-choose-paused.svg",
-      "sha256": "DC41BB93F342888EA1D44B3AF21842F9750B5019DB29980E1392B44F474BE985"
+      "sha256": "EA4D357FC693C2CDA9508A0E7BB2415E67CD7E8512E51B52686DCD3C74C6231A"
+    },
+    {
+      "path": "frames/video-choose-studio-paused.svg",
+      "sha256": "83DC22AF2F4492F7329966FDCCA236DDE2B79FEFC702AA680F96A687A0C3122D"
     },
     {
       "path": "frames/video-choose-studio.svg",
@@ -6170,12 +6506,28 @@
       "sha256": "EA2E4DD76B050107118F101429DEE1196B6C59F026E246E97E2A8DE0B65B8692"
     },
     {
+      "path": "frames/video-leveling-paused-compact.svg",
+      "sha256": "7592E1387F0D018EA8A85916B732C6A7521E375947E005716A03532A2332EB3B"
+    },
+    {
+      "path": "frames/video-leveling-paused.svg",
+      "sha256": "0F49196827CF6417B10B83D6DA0E59586E994F419B9DD0558A8268060BFD5281"
+    },
+    {
       "path": "frames/video-link-confirmed-paused.svg",
-      "sha256": "66630CE93C00CBC9F6CFA24B98D0C781E61D95B0BCA247B87058DF35A975D658"
+      "sha256": "4B0BD827CB9E7C20540A24AFBD8465EC5A48300EE875A6BA8A3E2756EB466680"
     },
     {
       "path": "frames/video-link-review-paused.svg",
       "sha256": "2E559351A3E0A2C9351308B0A4D84757BA94DDA3B5CC61FFBBE5796325E3BC40"
+    },
+    {
+      "path": "frames/video-linked-list-paused.svg",
+      "sha256": "E1E15CDFE9D5E1A9EF56289D63ED3BF332D774AE0B20D673816D29AC2993B382"
+    },
+    {
+      "path": "frames/video-linked-tags-paused.svg",
+      "sha256": "FDACA7E97C1443D7475EF474E717DEB8C1A48418B91A44FCC24E713965277D85"
     },
     {
       "path": "frames/video-next-occurrence.svg",
@@ -6234,6 +6586,22 @@
       "sha256": "B65AC10EAF9A74B82E3E3E7FF645E41AA2A9BFF62C4E2E670D0ABF3A2C474180"
     },
     {
+      "path": "frames/video-replace-paused-official-playing.svg",
+      "sha256": "DEE3BC45DD2159D01B937B0C8EACA7320D77AA52ABCDCC903621288B3B7AD195"
+    },
+    {
+      "path": "frames/video-replace-paused-official.svg",
+      "sha256": "1A26118205507DCF4D505322AFDD04872B538FD5E245AD23567B5EE32E886096"
+    },
+    {
+      "path": "frames/video-replace-paused-studio-playing.svg",
+      "sha256": "79415529CA87CF38942B8338F2A412D7AE8E6C3EC8137A7F4D27F5615024B3D1"
+    },
+    {
+      "path": "frames/video-replace-paused-studio.svg",
+      "sha256": "E5153F680FDC83248BC6AD036F22C270FD8B70801909108F9028ECDC07801373"
+    },
+    {
       "path": "frames/video-replace-studio-playing.svg",
       "sha256": "0E1DBAFF17F30AC695D026F35DD29D3B08A388E378839EDBEA2751FAB07F7CF3"
     },
@@ -6247,7 +6615,7 @@
     },
     {
       "path": "frames/video-return-paused-saved.svg",
-      "sha256": "4EF4AD09FCDE656FCDEBAFFFBDB4A60B578E983D42254DA8C3BE8B798AE8DDD5"
+      "sha256": "F41CC383A4226417B09C384729271F3B9A59FA24BE7BEE19A9EB4B8D115EE574"
     },
     {
       "path": "frames/video-return-paused.svg",
@@ -6255,11 +6623,11 @@
     },
     {
       "path": "frames/video-return-unsaved.svg",
-      "sha256": "5C5DF35A762C569E8A4B136C8E8A747A2EE9DEAEF405D232F8901FA030AE6882"
+      "sha256": "A4CF10241F4E74745B54335670D5AECD528676AE1A1B2341594AD4196805DE36"
     },
     {
       "path": "frames/video-return.svg",
-      "sha256": "7D332B81AEE283D9436BC1F1F6A73B77B1DC9E0B8BE898B8B396F86B3CF2F5AA"
+      "sha256": "CEA796A23E63DBC124327C005CC37A47DEA86FD29BC2F69247B55E1B408CF74C"
     },
     {
       "path": "frames/video-saved-playing.svg",
@@ -6274,8 +6642,16 @@
       "sha256": "CF507471B49EF5758308EF7CE63CF36F905F373F14C5C20C9417125BA17D1C07"
     },
     {
+      "path": "frames/video-studio-playing-paused.svg",
+      "sha256": "AC7D8FD7EF72162A2E0C0993C537668199DEFF35F9E74EC7094C90053152C4D1"
+    },
+    {
       "path": "frames/video-studio-playing.svg",
       "sha256": "4CBC1556BCBDBD9555F2FA8B7F7C2B3155247940BB99DB47C32AAE1796200B1B"
+    },
+    {
+      "path": "frames/video-studio-preferred-paused.svg",
+      "sha256": "06543C20FAD4C4457CCB132FFD36289639207681DCCA4A1C05F6BCE8C961E969"
     },
     {
       "path": "frames/video-studio-preferred.svg",
@@ -6286,8 +6662,24 @@
       "sha256": "E62B73D2CBCB5EBF466839D1BC46FC9DF5B3336746597C8DECE24E7F2E230A22"
     },
     {
+      "path": "frames/video-studio-return-paused.svg",
+      "sha256": "5643B49CB6FA5B9988337B7980D4E6BC5DD536C653D11FA297832B22FA62F4BC"
+    },
+    {
       "path": "frames/video-studio-return.svg",
-      "sha256": "EE116C209EE0C34262F5FCF344B26852F0151E170F7BF474ACB360EBBC666174"
+      "sha256": "065227526D046983FD0C8FBD8E82EDB886E9F1114728EAA1F6D90A4B8C911FC1"
+    },
+    {
+      "path": "frames/video-tag-draft-paused.svg",
+      "sha256": "4E49B8F79B1E44BF0413EE6BBE45A9D7B590A2607BB5DA53FAE95908736F62B2"
+    },
+    {
+      "path": "frames/video-tag-reopened-paused.svg",
+      "sha256": "4D84765AAFC6FC80BCE83AC2FF4FA10FCAA85C586343370D4FB29FC79CF3F55D"
+    },
+    {
+      "path": "frames/video-tag-saved-paused.svg",
+      "sha256": "E3A8B1C7F353B6A73A74C91FAF4330E162D63DB64E8C50C233D6FCE5FC30C4D9"
     },
     {
       "path": "frames/video-track-details-paused.svg",
@@ -6307,7 +6699,7 @@
     },
     {
       "path": "traceability.md",
-      "sha256": "C2C465ED0B9F1465B11706A7D92CC5E29737140103FFE2A39850167EF170E27E"
+      "sha256": "DB7CB59680AB224B63280FFBD8CDC76ED0F6DC634CA14551F35C1B130E3066A0"
     }
   ]
 }

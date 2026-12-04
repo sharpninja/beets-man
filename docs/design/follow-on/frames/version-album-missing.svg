@@ -48,22 +48,25 @@
 <path d='M245 106h922' class='line'/>
 <text x='268' y='151' class='title'>Album recording unavailable</text>
 <text x='269' y='177' class='small muted'>Queue source: Evening mix · Occurrence 2</text>
-<text x='272' y='231' class='label'>Recording mode</text>
+<text x='272' y='231' class='label'>Current playback</text>
 <rect x='493' y='207' width='654' height='35' rx='6' class='field'/>
-<text x='504' y='230' class='small'>Studio</text>
-<text x='272' y='279' class='label'>Saved entry context</text>
+<text x='504' y='230' class='small'>Stopped at the selected occurrence</text>
+<text x='272' y='279' class='label'>Recording mode</text>
 <rect x='493' y='255' width='654' height='35' rx='6' class='field'/>
-<text x='504' y='278' class='small'>Open Water</text>
-<text x='272' y='327' class='label'>Unavailable album recording</text>
+<text x='504' y='278' class='small'>Studio</text>
+<text x='272' y='327' class='label'>Saved entry context</text>
 <rect x='493' y='303' width='654' height='35' rx='6' class='field'/>
-<text x='504' y='326' class='small'>Night Drive · Open Water · Studio FLAC</text>
-<text x='272' y='375' class='label'>Eligible preferred recording</text>
+<text x='504' y='326' class='small'>Open Water</text>
+<text x='272' y='375' class='label'>Unavailable album recording</text>
 <rect x='493' y='351' width='654' height='35' rx='6' class='field'/>
-<text x='504' y='374' class='small'>Night Drive · Sessions · Studio MP3</text>
+<text x='504' y='374' class='small'>Night Drive · Open Water · Studio FLAC</text>
+<text x='272' y='423' class='label'>Eligible preferred recording</text>
+<rect x='493' y='399' width='654' height='35' rx='6' class='field'/>
+<text x='504' y='422' class='small'>Night Drive · Sessions · Studio MP3</text>
 <rect x='272' y='553' width='237' height='34' rx='6' class='accent'/>
 <text x='287' y='575' class='white label'>Play the Sessions recording</text>
 <rect x='521' y='553' width='92' height='34' rx='6' class='field'/>
 <text x='536' y='575' class='label'>Back</text>
 <rect x='269' y='634' width='879' height='38' rx='6' class='warning'/>
-<text x='282' y='658' class='small'>Playback starts only after choosing the alternative. The album context and preference are retained.</text>
+<text x='282' y='658' class='small'>The file is unavailable. Playback waits for an explicit alternative.</text>
 </svg>

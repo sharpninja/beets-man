@@ -47,7 +47,7 @@
 <path d='M353 713v20l16-10z' fill='#314965'/>
 <path d='M245 106h922' class='line'/>
 <text x='268' y='151' class='title'>Queue · Manual</text>
-<text x='269' y='177' class='small muted'>Current queue restored · 3 occurrences</text>
+<text x='269' y='177' class='small muted'>Current queue restored · Playback stopped · 3 occurrences</text>
 <rect x='270' y='195' width='123' height='34' rx='6' class='accent'/>
 <text x='285' y='217' class='white label'>Play checked</text>
 <rect x='270' y='244' width='878' height='155' rx='6' class='surface'/>

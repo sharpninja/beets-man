@@ -149,6 +149,20 @@ documents:
     platforms:
       - github
       - azure
+  - id: architecture-direct-sync
+    title: Direct desktop sync
+    source: docs/architecture/direct-peer-sync.md
+    target: Direct-Desktop-Sync.md
+    platforms:
+      - github
+      - azure
+  - id: architecture-track-ratings
+    title: Track ratings
+    source: docs/architecture/track-ratings.md
+    target: Track-Ratings.md
+    platforms:
+      - github
+      - azure
 navigation:
   - document: home
   - document: functional
@@ -167,6 +181,8 @@ navigation:
       - document: architecture-presentation
       - document: architecture-ui-commands
       - document: architecture-persistence
+      - document: architecture-direct-sync
+      - document: architecture-track-ratings
   - title: Stage 0
     path: Stage-Zero
     children:

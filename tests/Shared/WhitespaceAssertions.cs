@@ -56,6 +56,22 @@ internal static class WhitespaceAssertions
 
     internal sealed record TargetBounds(double Width, double Height, double VisibleWidth, double VisibleHeight, bool Focused = false);
 
+    /// <summary>Preserves the historical visible size of each notification switch.</summary>
+    /// <remarks>2026-12-03: Pin the reconstructed Normal sizes for TEST-SETTINGS-002#ac-ui-whitespace-desktop.</remarks>
+    internal static void VerifyNotificationTarget(string flag, TargetBounds measured, int horizontalHits, int verticalHits)
+    {
+        var minimumWidth = flag switch
+        {
+            "SyncCompleted" => 152,
+            "PeerNeedsAttention" => 182,
+            "PlaybackErrors" => 150,
+            _ => throw new ArgumentOutOfRangeException(nameof(flag), flag, "Unknown notification switch.")
+        };
+        VerifyTarget(measured, minimumWidth, 32);
+        Assert.True(horizontalHits >= minimumWidth, $"Horizontal hit span {horizontalHits} is below {minimumWidth}.");
+        Assert.True(verticalHits >= 22, $"Vertical hit span {verticalHits} is below 22.");
+    }
+
     internal sealed record AppearanceTargets(string State, TargetBounds Picker, TargetBounds Apply);
 
     internal sealed record ResetDialog(string Composition, string Theme, double ViewportWidth, double ViewportHeight, double Padding,

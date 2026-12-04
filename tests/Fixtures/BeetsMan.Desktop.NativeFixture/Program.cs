@@ -64,6 +64,7 @@ public static class Program
 
     /// <summary>Starts the action-only fixture server and reports asynchronous failures to the parent process.</summary>
     /// <remarks>2026-11-28: Observe work and explicitly dispatch visual access for TEST-SETTINGS-002#ac-ui-whitespace-desktop.</remarks>
+    /// <remarks>2026-12-03: Signal endpoint readiness after closing the port file for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
     private static async Task ServeAsync(IClassicDesktopStyleApplicationLifetime desktop, string directory, string token)
     {
         try
@@ -97,6 +98,7 @@ public static class Program
                 if (address is null || !address.IsLoopback)
                     throw new InvalidOperationException("The fixture listener is unavailable on loopback.");
                 File.WriteAllText(Path.Combine(directory, "port"), address.Port.ToString(CultureInfo.InvariantCulture));
+                File.WriteAllText(Path.Combine(directory, "port-ready"), string.Empty);
                 await CaptureUntilCloseAsync(window, directory, address, token).ConfigureAwait(false);
                 await host.StopAsync(CancellationToken.None).ConfigureAwait(false);
             }

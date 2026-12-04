@@ -5,3 +5,5 @@ CQRS-Interfaces
 ViewModels-and-Presentation
 UI-Command-Catalog
 LiteDB-Repositories
+Direct-Desktop-Sync
+Track-Ratings

@@ -1,6 +1,6 @@
 # Beets Man v1 Stage 0
 
-This workspace contains the current requirements and design for Beets Man v1. The .NET projects include a runnable library host, typed desktop application boundaries, and an Avalonia desktop executable that opens First Run and the local Library. The [desktop screen tasks](#desktop-screen-tasks) define the remaining implementation and verification. Asset Review approval applies to the individual wireframe states under review.
+This workspace contains the requirements, design, and implementation for the Beets Man v1 Stage 0 checkpoint. The .NET projects include a library host, typed desktop application boundaries, and the Avalonia player and library manager. The [desktop screen tasks](#desktop-screen-tasks) define the scope of the checkpoint. The current WinUI storyboards are approved and the [Phase 0 evidence packet](ui-review-evidence.md) is ready for independent HV. Stage acceptance follows that review.
 
 - [QBrain requirements payload and proposed mappings](requirements-candidate.json)
 - [Structurizr workspace and architecture decisions](../architecture/README.md)
@@ -16,10 +16,10 @@ This workspace contains the current requirements and design for Beets Man v1. Th
 
 The QBrain baseline uses effective layer `layer-1`. See the [requirement source payload](requirements-candidate.json) for current records and the [readback](readback.md) for historical counts and verification. TEST records ending in 001 identify isolated xUnit v3 cases. Those ending in 002 are Windows/Linux integration obligations. macOS is a target with authored-only tests and no release or HV gate.
 
-The SVGs are draft wireframes. In Asset Review, each storyboard path is an ordered sequence of full-size wireframes. Open the review catalog from the repository root.
+Asset Review presents linear and branching storyboards using full-size wireframes. Each frame shows the UI state after the preceding action, and branching storyboards show the available choices and returns. Open the review catalog from the repository root.
 
-```sh
-asset-review --asset-root docs/design
+```powershell
+asset-review --asset-root docs/design --feedback-file .asset-review/winui-feedback.jsonl
 ```
 
 The [storyboard index](../testing/ui/coverage.md#storyboards) lists the action and visible result for each step. The [use-case index](../use-cases/README.md) connects all ten use cases to their wireframes and storyboard paths.
@@ -56,7 +56,7 @@ For each slice, implement the named FR-only tests first. Use independent fakes a
 
 The [desktop UI evidence index](ui-review-evidence.md) links the storyboard families to the tasks, passing test reports, captured states, and open review decisions.
 
-Use the latest Asset Review decision per frame together with the [test inventory](../testing/ui/coverage.md). Exercise real Avalonia controls by automation ID with SharpNinja.Avalonia.RemoteControl and remote input disabled. Verify that each action changes the visible state of the actual view and sends the documented request through its existing Toolkit command. Run each scenario against a green mock harness with negative controls before binding it to production.
+Use the approved storyboard states together with the [test inventory](../testing/ui/coverage.md). Exercise real Avalonia controls by automation ID with SharpNinja.Avalonia.RemoteControl and remote input disabled. Verify that each action changes the visible state of the actual view and sends the documented request through its existing Toolkit command. Run each scenario against a green mock harness with negative controls before binding it to production. The evidence records the scope of the operator-approved historical test-order exceptions.
 
 1. First run, configuration repair, startup handoff, and diagnostics. Verify explicit defaults and path approval, recovery, restart behavior, redacted diagnostics, and the system wait pointer on the affected UI scope. Use STB01 and STB11 and trace to `FR-CONFIG-001`, `FR-DISPATCH-001` and `FR-STARTUP-001`.
 2. Normal Library, playlists, and the shared player. Verify the Details grid, category navigation and search, cached availability, multi-selection, in-place playlist creation, drag and reorder, the queue, and the shared seek slider. Use STB02–STB04, STB12 and STB13 and trace to `FR-LIBRARY-001`, `FR-LIBRARY-003`, `FR-PLAYER-001` and `FR-DISPATCH-001`.

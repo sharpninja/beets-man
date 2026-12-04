@@ -13,6 +13,8 @@
   - [ViewModels and presentation](ViewModels-and-Presentation)
   - [UI command catalog](UI-Command-Catalog)
   - [LiteDB repositories](LiteDB-Repositories)
+  - [Direct desktop sync](Direct-Desktop-Sync)
+  - [Track ratings](Track-Ratings)
 - Stage 0
   - [Stage 0 scope and status](Stage-Zero)
   - [Interface and recovery decisions](Interface-and-Recovery-Decisions)

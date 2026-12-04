@@ -2,6 +2,8 @@
 
 CQRS write handlers use repositories named for the state they own. Query handlers use read-only projection ports with explicit filters and pagination. LiteDB collections, BSON documents, indexes, and mappings belong to the adapters. This boundary serves [CQRS dispatch](cqrs.md), local catalog browsing, and host record replication.
 
+The [direct peer storage contract](direct-peer-sync.md#audio-and-local-storage) and [entity view](views.md#directpeerlitedbentities) specify the planned agreement, replica, checkpoint and file journal collections. These entities belong to each participating desktop's existing local database.
+
 ## Projects and database ownership
 
 - `BeetsMan.Desktop.Application` defines desktop repository ports. `BeetsMan.Desktop/Adapters/Persistence` implements them for the desktop's local LiteDB file.

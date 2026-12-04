@@ -3,10 +3,12 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.RemoteControl.Protocol.V1;
+using Avalonia.Rendering.Composition;
 using Avalonia.VisualTree;
 using BeetsMan.Desktop.Application.Configuration;
 using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Presentation;
+using BeetsMan.Desktop.Tests;
 using BeetsMan.Desktop.Views;
 using Grpc.Core;
 using Xunit;
@@ -85,6 +87,8 @@ public sealed class NotificationSettingsScreenTests
     /// <summary>Probes the same actions and resulting states through any driver.</summary>
     /// <remarks>2026-11-27: Retain the acknowledged values and reset review captures for FR-SETTINGS-001#ac-precedence.</remarks>
     /// <remarks>2026-11-27: Compare the setting and inherited source independently of fixture order for TEST-SETTINGS-002.</remarks>
+    /// <remarks>2026-12-03: Verify the original switch target dimensions in real settings cards for TEST-SETTINGS-002#ac-ui-whitespace-desktop.</remarks>
+    /// <remarks>2026-12-03: Await the completed composition batch before sampling Notification hit targets for TEST-SETTINGS-002#ac-ui-whitespace-desktop.</remarks>
     private static async Task ObserveAsync(Driver driver, SettingsViewModel model, NotificationPort port,
         RemoteControl.RemoteControlClient client, Metadata headers, DateTime deadline, CancellationToken token, Window? capture)
     {
@@ -110,17 +114,23 @@ public sealed class NotificationSettingsScreenTests
         Assert.Equal("Built-in default", driver.PeerSource());
         if (capture is not null)
         {
+            capture.UpdateLayout();
+            var composition = ElementComposition.GetElementVisual(capture);
+            Assert.NotNull(composition);
+            await composition.Compositor.RequestCompositionBatchCommitAsync().Rendered.WaitAsync(TimeSpan.FromSeconds(5), token);
+            Capture("stb07-06-notifications.png");
             var cards = capture.GetVisualDescendants().OfType<Border>().Where(card => card.IsEffectivelyVisible).ToArray();
             foreach (var flag in new[] { "SyncCompleted", "PeerNeedsAttention", "PlaybackErrors" })
             {
                 var id = $"Settings.Notifications.{flag}";
                 var card = Assert.Single(cards, item => AutomationProperties.GetAutomationId(item) == id + ".Card");
-                Assert.Contains(card.GetVisualDescendants().OfType<ToggleSwitch>(), control => AutomationProperties.GetAutomationId(control) == id);
+                var toggle = Assert.Single(card.GetVisualDescendants().OfType<ToggleSwitch>(), control => AutomationProperties.GetAutomationId(control) == id);
+                Assert.True(toggle.IsEffectivelyEnabled, $"Expected the {flag} switch to be enabled before measuring its hit target.");
+                var (horizontalHits, verticalHits) = WhitespaceGeometry.ObserveCenterlineHits(toggle, capture);
+                WhitespaceAssertions.VerifyNotificationTarget(flag, WhitespaceGeometry.Observe(toggle, capture), horizontalHits, verticalHits);
                 Assert.Contains(card.GetVisualDescendants().OfType<TextBlock>(), source => AutomationProperties.GetAutomationId(source) == id + ".Source");
             }
         }
-        Capture("stb07-06-notifications.png");
-
         await Click("Settings.Notifications.SyncCompleted");
         Assert.True(driver.SyncCompleted());
         Assert.True(port.Writes.Count == 0, "A notification edit must wait for Apply.");

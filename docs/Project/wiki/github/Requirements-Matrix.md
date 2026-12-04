@@ -12,6 +12,7 @@ Traceability policy: see `Requirements-Traceability-Policy.md`.
 | FR-LIBRARY-001 | Tracked | Functional-Requirements.md |
 | FR-LIBRARY-002 | Tracked | Functional-Requirements.md |
 | FR-LIBRARY-003 | Tracked | Functional-Requirements.md |
+| FR-PEERSYNC-001 | Tracked | Functional-Requirements.md |
 | FR-PLAYER-001 | Tracked | Functional-Requirements.md |
 | FR-PLUGINS-001 | Tracked | Functional-Requirements.md |
 | FR-RECORDS-001 | Tracked | Functional-Requirements.md |
@@ -25,6 +26,7 @@ Traceability policy: see `Requirements-Traceability-Policy.md`.
 | TR-LIBRARY-ARCH-001 | Tracked | Technical-Requirements.md |
 | TR-LIBRARY-ARCH-002 | Tracked | Technical-Requirements.md |
 | TR-LIBRARY-GRID-001 | Tracked | Technical-Requirements.md |
+| TR-PEERSYNC-ARCH-001 | Tracked | Technical-Requirements.md |
 | TR-PLAYER-ARCH-001 | Tracked | Technical-Requirements.md |
 | TR-PLUGINS-ARCH-001 | Tracked | Technical-Requirements.md |
 | TR-RECORDS-ARCH-001 | Tracked | Technical-Requirements.md |
@@ -45,6 +47,7 @@ Traceability policy: see `Requirements-Traceability-Policy.md`.
 | TEST-LIBRARY-003 | Tracked | Testing-Requirements.md |
 | TEST-LIBRARY-004 | Tracked | Testing-Requirements.md |
 | TEST-LIBRARY-005 | Tracked | Testing-Requirements.md |
+| TEST-PEERSYNC-001 | Tracked | Testing-Requirements.md |
 | TEST-PLAYER-001 | Tracked | Testing-Requirements.md |
 | TEST-PLAYER-002 | Tracked | Testing-Requirements.md |
 | TEST-PLUGINS-001 | Tracked | Testing-Requirements.md |

@@ -22,6 +22,7 @@ internal static class Program
 {
     /// <summary>Runs the platform lifetime until the desktop has checkpointed playback and released its resources.</summary>
     /// <remarks>2026-11-26: Preserve startup and process exception receipts for FR-CONFIG-001#ac-logs.</remarks>
+    /// <remarks>2026-12-03: Probe the Wayland compositor and retain X11 as a fallback for FR-CONFIG-001#ac-defaults.</remarks>
     [STAThread]
     public static int Main(string[] args)
     {
@@ -39,7 +40,7 @@ internal static class Program
             if (UsesWayland(OperatingSystem.IsLinux(), Environment.GetEnvironmentVariable("XDG_SESSION_TYPE"),
                 Environment.GetEnvironmentVariable("WAYLAND_DISPLAY")))
             {
-                builder.UseWayland();
+                builder.UseWaylandWithFallback();
                 if (UsesSoftwareWayland(Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP"), File.Exists("/proc/driver/nvidia/version")))
                     builder.With(new WaylandPlatformOptions { GlProfiles = [] });
             }
@@ -57,7 +58,7 @@ internal static class Program
         }
     }
 
-    /// <summary>Selects native Wayland for a Linux Wayland session that declares its compositor display.</summary>
+    /// <summary>Probes native Wayland in Linux Wayland sessions that declare a compositor display.</summary>
     /// <remarks>2026-11-26: Launch on Omarchy without requiring a live XWayland server for FR-CONFIG-001#ac-defaults.</remarks>
     internal static bool UsesWayland(bool linux, string? session, string? display) =>
         linux && session == "wayland" && !string.IsNullOrWhiteSpace(display);

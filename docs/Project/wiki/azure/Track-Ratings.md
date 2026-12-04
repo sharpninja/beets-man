@@ -1,0 +1,21 @@
+# Track rating contracts
+
+`FR-LIBRARY-003#ac-track-rating` covers setting and clearing a track rating. `FR-LIBRARY-003#ac-rating-batch` covers local staging, review, revert and approved publication. `TR-LIBRARY-GRID-001` governs the repository and presentation boundaries. The tests are `TEST-LIBRARY-005` and the UI path is [STB03](../design/_manifest.md#stb03-rate-a-track).
+
+## CQRS contracts
+
+- `GetTrackRating(trackId)` returns `TrackRatingState(trackId, rating, trackRevision, stage?)`. The revision belongs to the selected track. An omitted or null rating means unrated.
+- `SetTrackRating(trackId, expectedTrackRevision, rating)` returns the accepted `TrackRatingState`. The value is null or an integer from 1 to 5. The desktop dispatch scope identifies the owning library and origin. The command operation ID identifies replays. A stale track revision produces `stale-track-rating` with the current revision. Reusing an accepted operation ID with a changed track, revision or value produces an intent conflict. A replay of the same request returns its original receipt, including after a lost reply or restart.
+- `BrowseCatalog` carries the existing nullable rating and the track source revision on each track row. The batch projection applies the latest staged value before filtering, sorting and paging. Every occurrence of that track uses the same accepted value.
+
+## Routing and persistence
+
+The rating handler uses the existing library batch lane. With batching off, a standalone desktop writes its existing `catalog_tracks.Rating` field and advances the local catalog and track revisions. It records the operation result in the same LiteDB transaction. A registered desktop sends the typed request to the authenticated host using the original operation ID. It receives the host's committed rating immediately. Normal feed application advances the durable cache in journal order.
+
+The host uses the same library mutation permission as the batch approval. Its rating repository checks the authoritative track revision, updates the nullable field and publishes one revision with its operation receipt and peer delivery records in a single transaction. The track update is catalog data. It leaves the beets record, embedded tags, favorites, media bytes, queue and playlist order intact. Existing snapshots and feed pages already carry the nullable rating. No schema migration is required. The dedicated HTTPS route is additive. Older hosts can still serve their catalog and report the write unavailable.
+
+With batching on, the handler stages a typed rating change containing the track ID, expected source revision, previous effective rating and proposed rating. The originating desktop alone sees that projection. Revert discards the entries and reveals the latest committed rating. The working projection and staged receipts survive restart. The reviewed batch pins the exact rating changes in order, including repeated edits of a track. Approval validates each expected source revision and the previous value at its position. A standalone batch commits its rating changes and local catalog revision with an idempotent approval receipt. A connected batch publishes the final rating for each affected track in the existing whole-batch catalog revision. If native work also updates the track, its verified fields and approved rating are published together. A reviewed removal of the track has the final effect of a tombstone. Before native execution, pending work is rechecked against the reviewed baseline. A running batch holds its affected track against concurrent direct rating changes.
+
+## ViewModel and UI
+
+`Library.SetRatingCommand` sends the rating and source revision for the row whose star or Clear rating action was activated. `Library.ReloadRatingCommand` refreshes the affected track from the current catalog after a conflict. The ViewModel projects only accepted results on the Avalonia scheduler. It reconciles a direct acknowledgment with feed catch-up, and refreshes staged cells when the batch resolves. The active presenter retains selection, playback and occurrence order. The rating column remains sortable and resizable. A focusable star uses the same command for pointer and keyboard activation. The cell menu provides Clear rating for both input methods.

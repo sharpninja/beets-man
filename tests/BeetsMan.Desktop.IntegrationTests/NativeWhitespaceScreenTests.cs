@@ -261,6 +261,7 @@ public sealed class NativeWhitespaceScreenTests
     }
 
     /// <summary>Runs the isolated native fixture until the action-only verification closes its window.</summary>
+    /// <remarks>2026-12-03: Wait for the fixture to close its port file before reading it for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
     private static async Task RunDesktopAsync(DirectoryInfo root, DirectoryInfo profile, string name,
         Func<RemoteWindow, Task> run, CancellationToken token, NativeHostConnection? connection = null)
     {
@@ -288,18 +289,18 @@ public sealed class NativeWhitespaceScreenTests
                 await process.StandardInput.WriteLineAsync(connection.BearerToken);
             process.StandardInput.Close();
             var portFile = Path.Combine(control, "port");
+            var portReady = Path.Combine(control, "port-ready");
             using var startup = CancellationTokenSource.CreateLinkedTokenSource(token);
             startup.CancelAfter(TimeSpan.FromSeconds(30));
-            var port = 0;
-            while (port == 0)
+            while (!File.Exists(portReady))
             {
                 if (process.HasExited)
                     throw new InvalidOperationException($"Native fixture exit {process.ExitCode}: {await errors}\n{await output}");
-                if (File.Exists(portFile) &&
-                    int.TryParse(await File.ReadAllTextAsync(portFile, startup.Token), CultureInfo.InvariantCulture, out port))
-                    break;
                 await Task.Delay(50, startup.Token);
             }
+            var endpoint = await File.ReadAllTextAsync(portFile, startup.Token);
+            if (!ushort.TryParse(endpoint, NumberStyles.None, CultureInfo.InvariantCulture, out var port) || port == 0)
+                throw new InvalidDataException("The ready native fixture published an invalid Remote Control port.");
             using (var channel = GrpcChannel.ForAddress(new UriBuilder("http", "127.0.0.1", port).Uri,
                 new GrpcChannelOptions { MaxReceiveMessageSize = 16 * 1024 * 1024 }))
                 await run(new(new RemoteControl.RemoteControlClient(channel), new Metadata { { "authorization", $"Bearer {auth}" } }, control, token));
@@ -534,8 +535,23 @@ public sealed class NativeWhitespaceScreenTests
             await File.WriteAllTextAsync(Path.Combine(evidence, $"settings-interactions-{scope}.json"), JsonSerializer.Serialize(result), token);
         }
 
-        private Task<TreeSnapshot> Snapshot() => client.GetSnapshotAsync(new GetSnapshotRequest(), headers,
-            DateTime.UtcNow.AddSeconds(5), token).ResponseAsync;
+        /// <summary>Reads the current native visual tree with one bounded retry after an RPC deadline.</summary>
+        /// <remarks>2026-12-03: Allow a second read when a resize delays the native snapshot for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
+        private async Task<TreeSnapshot> Snapshot()
+        {
+            Task<TreeSnapshot> Read() => client.GetSnapshotAsync(new GetSnapshotRequest(), headers,
+                DateTime.UtcNow.AddSeconds(5), token).ResponseAsync;
+
+            try
+            {
+                return await Read();
+            }
+            catch (RpcException error) when (error.StatusCode == StatusCode.DeadlineExceeded && !token.IsCancellationRequested)
+            {
+                TestContext.Current.TestOutputHelper?.WriteLine("Native Settings snapshot exceeded five seconds. Retrying the read once.");
+                return await Read();
+            }
+        }
 
         private static string[] MenuOrder(TreeSnapshot tree) =>
             [.. tree.Nodes.Where(node => IsVisible(node) &&

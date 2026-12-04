@@ -56,6 +56,15 @@ Scope: layer-1+
 **Status:** pending
 Scope: layer-1+
 
+## TR-PEERSYNC-ARCH-001
+
+**Direct peer identity, agreement and replication** — Provide application-owned typed CQRS handlers and a versioned direct transport. Bind TLS identities, reciprocal decisions and revocations to the exact proposal and scope. Persist separate local library bindings, verified snapshots, scoped operations, receipts, conflicts, checkpoints and audio journals in desktop-owned repositories. Admit incoming effects only under the current agreement and preserve transaction and file recovery across restarts.
+**Covered by:** FR: FR-PEERSYNC-001; TEST: TEST-PEERSYNC-001
+**Status:** pending
+Scope: layer-1+
+**Acceptance Criteria:**
+- [ ] Discovery remains separate from authority. Record effects, conflict receipts and checkpoints share the local database transaction. Audio uses verified staging and a recoverable publish journal under a validated receiving root. No peer opens the other desktop database.
+
 ## TR-PLAYER-ARCH-001
 
 **Play and mix music architecture** — SoundFlow, MiniAudio, FFmpeg, independent deck state, and one playback session

@@ -6,6 +6,29 @@ namespace BeetsMan.Desktop.Tests;
 /// <remarks>2026-11-27: Establish the mock gate for TEST-SETTINGS-001#ac-ui-whitespace-contract and TEST-SETTINGS-002#ac-ui-whitespace-desktop.</remarks>
 public sealed class WhitespaceMockTests
 {
+    /// <summary>Rejects notification switches that shrink or clip their original target.</summary>
+    /// <remarks>2026-12-03: Mock-gate the historical dimensions for TEST-SETTINGS-002#ac-ui-whitespace-desktop.</remarks>
+    [Theory]
+    [InlineData("SyncCompleted", 152)]
+    [InlineData("PeerNeedsAttention", 182)]
+    [InlineData("PlaybackErrors", 150)]
+    public void NotificationToggleRetainsHistoricalTarget(string flag, int width)
+    {
+        var baseline = new WhitespaceAssertions.TargetBounds(width, 32, width, 32);
+        WhitespaceAssertions.VerifyNotificationTarget(flag, baseline, width, 22);
+        foreach (var invalid in new[]
+        {
+            baseline with { Width = 71, VisibleWidth = 71 },
+            baseline with { VisibleWidth = width - 1 },
+            baseline with { Height = 31, VisibleHeight = 31 }
+        })
+        {
+            Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => WhitespaceAssertions.VerifyNotificationTarget(flag, invalid, width, 22));
+        }
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => WhitespaceAssertions.VerifyNotificationTarget(flag, baseline, 71, 0));
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => WhitespaceAssertions.VerifyNotificationTarget(flag, baseline, width, 21));
+    }
+
     /// <summary>Rejects narrow reset dialogs with missing focus, clipped controls or broken theme and dismissal.</summary>
     /// <remarks>2026-11-28: Supply light and dark observations in both compositions for TEST-SETTINGS-002#ac-ui-whitespace-desktop.</remarks>
     [Theory]

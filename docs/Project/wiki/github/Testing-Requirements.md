@@ -122,6 +122,21 @@ GridFitAndWrap_MatchesContract: prove divider double-click is distinct from sort
 
 
 
+## TEST-PEERSYNC
+
+### TEST-PEERSYNC-001
+
+Use independent green mocks with deliberate negative controls before production code. Bind the same cases and assertions to production, then verify both native desktops on the same LAN without an HTTPS host or Syncthing. Cover the storage atomicity and recoverable audio journal with scoped fault injection.
+DirectPeerSyncAcceptanceTests.Discovery_MatchesContract (FR-PEERSYNC-001#ac-discovery): When enabled, Windows and Linux Beets Man desktops on the same local link discover each other directly and distinguish duplicate names. Disappearance and address changes update the candidate list. Advertisements confer no authority to read or write library data.
+DirectPeerSyncAcceptanceTests.MutualAgreement_MatchesContract (FR-PEERSYNC-001#ac-mutual-agreement): Both operators verify the two application identities and approve the exact library and record and audio directions before any exchange. Refusing, expiring or editing a proposal, a mismatched or replaced identity, and stale or replayed approval cannot grant access. An agreed identity and scope survive restart. Either operator can revoke the agreement, stopping new effects locally and denying stale sessions or retries once the other peer reconnects.
+DirectPeerSyncAcceptanceTests.LibraryBaseline_MatchesContract (FR-PEERSYNC-001#ac-library-baseline): One selected library supplies the initial baseline. The receiving desktop uses an empty catalog or a separate shared catalog and preserves stable record identities. Interrupted transfer resumes, invalid content is rejected, and the verified baseline and its checkpoint become active together without replacing another catalog.
+DirectPeerSyncAcceptanceTests.CommittedRecords_MatchesContract (FR-PEERSYNC-001#ac-committed-records): Both desktops exchange committed catalog, ordered playlist, favorite and listening-history changes. Uncommitted batches remain local. Offline changes replay or resume on reconnect without duplicate effects, and acknowledgments follow durable results. Competing edits retain both versions for explicit resolution and both desktops converge after resolution.
+DirectPeerSyncAcceptanceTests.MissingAudio_MatchesContract (FR-PEERSYNC-001#ac-missing-audio): When both operators agree to the applicable audio direction, the receiving desktop retrieves only missing approved audio under its chosen local root. Matching content is reused. Interrupted transfers resume, modified bytes and unsafe paths are rejected, and an existing local file survives a failed or conflicting transfer. File removal stays separately reviewed.
+
+**Acceptance Criteria:**
+- [ ] Every linked FR criterion passes with discriminating mocks and production-bound checks. Native Windows and Linux peers demonstrate discovery, reciprocal approval, shared baseline, offline replay and conflict resolution, approved missing audio, recovery and revocation without a separate host.
+
+
 ## TEST-PLAYER
 
 ### TEST-PLAYER-001

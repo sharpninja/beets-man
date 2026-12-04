@@ -18,9 +18,9 @@ internal sealed class NotificationSettingsPanel
 {
     private static readonly FlagDefinition[] Definitions =
     [
-        new(NotificationPreferences.SyncCompleted, "SyncCompleted", "Sync completed", "Notify when a transfer finishes"),
-        new(NotificationPreferences.PeerNeedsAttention, "PeerNeedsAttention", "Peer needs attention", "Notify when a share or folder fails"),
-        new(NotificationPreferences.PlaybackErrors, "PlaybackErrors", "Playback errors", "Notify when an engine cannot play a track")
+        new(NotificationPreferences.SyncCompleted, "SyncCompleted", "Sync completed", "Notify when a transfer finishes", 152),
+        new(NotificationPreferences.PeerNeedsAttention, "PeerNeedsAttention", "Peer needs attention", "Notify when a share or folder fails", 182),
+        new(NotificationPreferences.PlaybackErrors, "PlaybackErrors", "Playback errors", "Notify when an engine cannot play a track", 150)
     ];
 
     private readonly SettingsViewModel model;
@@ -125,10 +125,18 @@ internal sealed class NotificationSettingsPanel
         resetStatus.Text = failure is null ? string.Empty : failure.Issues.FirstOrDefault()?.Code ?? failure.Code ?? "The reset could not be applied.";
     }
 
+    /// <summary>Mounts a notification switch and its preference source inside a settings card.</summary>
+    /// <remarks>2026-12-03: Preserve the historical switch target widths across card layouts for TEST-SETTINGS-002#ac-ui-whitespace-desktop.</remarks>
     private FlagControls AddFlag(Panel panel, FlagDefinition item)
     {
         var id = $"Settings.Notifications.{item.Id}";
-        var toggle = new ToggleSwitch { OnContent = "On", OffContent = "Off" };
+        var toggle = new ToggleSwitch
+        {
+            OnContent = "On",
+            OffContent = "Off",
+            MinWidth = item.MinimumTargetWidth,
+            Background = Brushes.Transparent
+        };
         var source = new TextBlock { TextWrapping = TextWrapping.Wrap };
         AutomationProperties.SetAutomationId(toggle, id);
         AutomationProperties.SetName(toggle, item.Name);
@@ -204,6 +212,6 @@ internal sealed class NotificationSettingsPanel
     private static string FlagValue(PreferenceValue? value) => value switch { PreferenceValue.Flag { Value: true } => "On", PreferenceValue.Flag => "Off", _ => "Unavailable" };
     private static TextBlock Heading(string text, int size) => new() { Text = text, FontSize = size, FontWeight = FontWeight.SemiBold };
 
-    private sealed record FlagDefinition(string Key, string Id, string Name, string Description);
+    private sealed record FlagDefinition(string Key, string Id, string Name, string Description, double MinimumTargetWidth);
     private sealed record FlagControls(FlagDefinition Definition, ToggleSwitch Toggle, TextBlock Source);
 }

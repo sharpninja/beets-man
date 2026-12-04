@@ -7,12 +7,13 @@ The native desktop launcher opens First Run and the Library Details grid. It can
 The application services support these workflows.
 
 - Browse a local LiteDB catalog, edit playlists and queues, seek during playback, and opt in to resume a playlist after restart.
-- Sort, resize, auto-fit, and group library grid columns. Open Settings > Appearance to choose Minimal, Normal, or Spacious UI spacing.
+- Sort, resize, and auto-fit columns, wrap cell text, group Library and Queue tracks, and edit ratings in the grid. Open Settings > Appearance to choose Minimal, Normal, or Spacious UI spacing.
 - Batch library edits locally, review the staged changes, and commit them for peer synchronization or revert the batch.
 - Run guided imports with existing tags or an approved MusicBrainz match, edit track tags, and recover interrupted host jobs.
 - Mirror media to registered PCs and stage Android playlists in the selected player's format with only the audio missing from the device.
+- Use [Direct Sync](docs/architecture/direct-peer-sync.md) to discover another Beets Man desktop on the local network. Both desktops approve the shared library and its permissions before exchanging records or transferring allowed audio.
 
-The November 28 desktop verification recorded 1,102 passing cases on Linux and 1,097 on Windows. The [verification readback](docs/stage-0/readback.md) records the earlier pre-UI review and native Syncthing transfer. The desktop design and phase-exit decisions remain open.
+The December 4 Phase 0 checkpoint is ready for independent hostile validation (HV). The native suites passed 1,594 tests on Linux and 1,589 on Windows with zero failures or skips. The WinUI storyboards are approved, and the two-machine Direct Sync run verified reconnect, conflict resolution, approved audio transfer, and revocation. [Phase 0 evidence](docs/stage-0/ui-review-evidence.md)
 
 ## Review the design
 
@@ -45,10 +46,16 @@ Launch the desktop on a machine with a graphical session.
 dotnet run --project src/BeetsMan.Desktop
 ```
 
-On Omarchy, use Nuke to publish and install the single-file, self-contained ReadyToRun Linux desktop for the current account. Open **Beets Man** from the application launcher afterward.
+On Omarchy, use Nuke to publish and install the single-file, self-contained ReadyToRun Linux desktop for the current account. The Linux desktop uses native Wayland with X11 fallback. Open **Beets Man** from the application launcher afterward.
 
 ```powershell
 pwsh -NoProfile -NonInteractive -File ./build.ps1 DeployOmarchy
+```
+
+On Linux, `PublishAppImage` packages the same self-contained x86-64 ReadyToRun build as `BeetsMan-x86_64.AppImage`. Put [`appimagetool`](https://github.com/AppImage/appimagetool/releases/latest) on `PATH` or pass its executable path with `--appimage-tool`.
+
+```powershell
+pwsh -NoProfile -NonInteractive -File ./build.ps1 PublishAppImage --linux-artifacts ./artifacts/linux
 ```
 
 Configure the host's local storage, TLS listener, and OS credential references before starting it. The [library host configuration guide](docs/architecture/code-structure.md#standalone-host) documents the launch command and the Android and PC share settings. The [UI command catalog](docs/architecture/ui-commands.md) maps desktop commands to their CQRS requests and results.

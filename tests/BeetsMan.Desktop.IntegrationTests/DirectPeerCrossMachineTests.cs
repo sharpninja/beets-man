@@ -1,6 +1,9 @@
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.RemoteControl.Protocol.V1;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.Library;
 using BeetsMan.Desktop.Application.PeerSync;
@@ -26,6 +29,9 @@ public sealed class DirectPeerCrossMachineTests
             throw new InvalidOperationException("Specify the shared fixture track on both native machines."));
         var expected = Environment.GetEnvironmentVariable("BEETSMAN_TEST_CROSS_PEER") ??
             throw new InvalidOperationException("Specify the other native machine's display name.");
+        var barrier = Environment.GetEnvironmentVariable("BEETSMAN_TEST_CROSS_BARRIER") ??
+            throw new InvalidOperationException("Specify a fresh shared fixture directory on both native machines.");
+        Assert.True(Path.IsPathFullyQualified(barrier) && Directory.Exists(barrier));
         Assert.False(string.Equals(Environment.MachineName, expected, StringComparison.OrdinalIgnoreCase));
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         deadline.CancelAfter(TimeSpan.FromMinutes(4));
@@ -34,7 +40,7 @@ public sealed class DirectPeerCrossMachineTests
         await session.Dispatch(async () =>
         {
             using var fixture = new DirectPeerDesktopStartupTests();
-            await fixture.ExerciseCrossMachineAsync(track, expected, source: OperatingSystem.IsLinux(), token);
+            await fixture.ExerciseCrossMachineAsync(track, expected, barrier, source: OperatingSystem.IsLinux(), token);
             return true;
         }, TestContext.Current.CancellationToken);
     }
@@ -44,7 +50,7 @@ public sealed partial class DirectPeerDesktopStartupTests
 {
     /// <summary>Mounts the real standalone desktop composition against one isolated LiteDB library.</summary>
     /// <remarks>2026-11-30: Keep user data outside the cross-machine fixture for TEST-PEERSYNC-001.</remarks>
-    internal async Task ExerciseCrossMachineAsync(Guid track, string expectedPeer, bool source, CancellationToken token)
+    internal async Task ExerciseCrossMachineAsync(Guid track, string expectedPeer, string barrier, bool source, CancellationToken token)
     {
         var seed = RatedTrack(track, source ? 1 : 2);
         if (!source)
@@ -64,7 +70,7 @@ public sealed partial class DirectPeerDesktopStartupTests
         var window = new Window { Content = view, Width = 1080, Height = 800 };
         await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, _) =>
         {
-            var remote = new DirectCrossActions(client, headers, token);
+            var remote = new DirectCrossActions(client, headers, window, token);
             var model = presentation.DirectPeerSync;
             await remote.ClickAsync("Workspace.Sync");
             await remote.ClickAsync("DirectSync.Discover");
@@ -92,9 +98,9 @@ public sealed partial class DirectPeerDesktopStartupTests
                 Assert.Equal(1, (await ReadScopedRatingAsync(workspace, target, track, token)).Rating);
             ReportCross($"Activated agreement {active.AgreementId:D} fingerprint {review.Fingerprint} on {Environment.MachineName}");
             if (source)
-                await CrossSourceAsync(remote, model, workspace, target, track, token);
+                await CrossSourceAsync(remote, model, workspace, target, track, barrier, token);
             else
-                await CrossReceiverAsync(remote, presentation, workspace, target, track, root!, privateContent, music, token);
+                await CrossReceiverAsync(remote, presentation, workspace, target, track, root!, privateContent, music, barrier, token);
         }, token, ["Text", "SelectedIndex", "IsChecked"], maxSnapshotBytes: 16 * 1024 * 1024);
     }
 
@@ -123,11 +129,12 @@ public sealed partial class DirectPeerDesktopStartupTests
     }
 
     private async Task CrossSourceAsync(DirectCrossActions remote, DirectPeerSyncViewModel model, IRequestDispatcher workspace,
-        DirectPeerCatalogTarget target, Guid track, CancellationToken token)
+        DirectPeerCatalogTarget target, Guid track, string barrier, CancellationToken token)
     {
         var rating = await WaitForAsync(async () => await ReadScopedRatingAsync(workspace, target, track, token) is { Rating: 4 } received ? received : null, token);
         Success(await workspace.SendAsync(new SetTrackRating(track, rating.TrackRevision, 5), ScopedRatingCommand(target), token));
         ReportCross("Received rating 4 and published rating 5; awaiting the audio acknowledgement.");
+        await ReviewCrossMachineConflictAsync(remote, workspace, target, track, barrier, source: true, token);
         await WaitForAsync(async () => Success(await workspace.QueryAsync(new GetFavorite(track), Request() with { DirectCatalog = target }, token)) is
             { IsFavorite: true } received ? received : null, token);
         await remote.ClickAsync("DirectSync.ReviewRevoke");
@@ -139,14 +146,15 @@ public sealed partial class DirectPeerDesktopStartupTests
 
     /// <summary>Commits an offline edit, then verifies the returned rating, received file, and remote revocation.</summary>
     /// <remarks>2026-11-30: Exercise TEST-PEERSYNC-001 offline replay without restarting the Omarchy listener.</remarks>
+    /// <remarks>2026-12-03: Verify TEST-PEERSYNC-001 reconnect through the visible discovery action and shared-library status.</remarks>
     private async Task CrossReceiverAsync(DirectCrossActions remote, DesktopPresentation presentation, IRequestDispatcher workspace,
-        DirectPeerCatalogTarget target, Guid track, DirectPeerReceivingRoot root, byte[] privateContent, string privatePath, CancellationToken token)
+        DirectPeerCatalogTarget target, Guid track, DirectPeerReceivingRoot root, byte[] privateContent, string privatePath, string barrier, CancellationToken token)
     {
         var context = Request() with { DirectCatalog = target };
-        var running = (await ReadAsync(workspace, token)).Discovery;
-        Assert.True(running.IsRunning);
-        var offline = Success(await workspace.SendAsync(new SetPeerDiscoveryEnabled(false, running.PreferenceRevision), Command(), token));
-        Assert.False(offline.IsRunning);
+        await remote.ClickAsync("DirectSync.BackToOverview");
+        await remote.ClickAsync("DirectSync.Discover");
+        var disconnected = await remote.WaitForTextAsync("DirectSync.DiscoveryStatus", "Discovery is off on this desktop.");
+        Assert.False((await ReadAsync(workspace, token)).Discovery.IsRunning);
         var rating = await ReadScopedRatingAsync(workspace, target, track, token);
         Success(await workspace.SendAsync(new SetLibraryBatchMode(true, 0), ScopedRatingCommand(target), token));
         Assert.NotNull(Success(await workspace.SendAsync(new SetTrackRating(track, rating.TrackRevision, 4), ScopedRatingCommand(target), token)).Stage);
@@ -156,9 +164,12 @@ public sealed partial class DirectPeerDesktopStartupTests
         Assert.Equal(4, (await ReadScopedRatingAsync(workspace, target, track, token)).Rating);
         Assert.False((await ReadAsync(workspace, token)).Discovery.IsRunning);
         ReportCross("Committed the rating batch with the receiver listener stopped.");
-        var online = Success(await workspace.SendAsync(new SetPeerDiscoveryEnabled(true, offline.PreferenceRevision), Command(), token));
-        Assert.True(online.IsRunning);
-        ReportCross("Re-enabled receiver discovery; awaiting delivery and the returning rating.");
+        await remote.ClickAsync("DirectSync.Discover");
+        var discovered = await remote.WaitForTextAsync("DirectSync.DiscoveryStatus", "Select a desktop to review what you want to share.");
+        await remote.ClickAsync($"DirectSync.Agreement.{target.AgreementId:N}");
+        var ready = await remote.WaitForTextAsync("DirectSync.AgreementStatus", "Library ready · changes sync in the background");
+        DirectPeerConflictAssertions.VerifyCrossMachineReconnect(disconnected, discovered, ready);
+        ReportCross($"Discovery controls showed '{disconnected}', '{discovered}', and '{ready}'.");
         await WaitForAsync(async () => await ReadScopedRatingAsync(workspace, target, track, token) is { Rating: 5 } received ? received : null, token);
         Assert.Equal(2, Success(await workspace.QueryAsync(new GetTrackRating(track), Request(), token)).Rating);
         await remote.ClickAsync("DirectSync.OpenCatalog");
@@ -172,9 +183,11 @@ public sealed partial class DirectPeerDesktopStartupTests
         Assert.Equal(DirectPeerAudioStageAssertions.Expected, await File.ReadAllBytesAsync(Path.Combine(root.AbsolutePath, "test", "clip.flac"), token));
         Assert.Equal(privateContent, await File.ReadAllBytesAsync(privatePath, token));
         Assert.Equal(Digest(DirectPeerAudioStageAssertions.Expected), transfer.ContentDigest);
+        await ReviewCrossMachineConflictAsync(remote, workspace, target, track, barrier, source: false, token);
+        Assert.Equal(2, Success(await workspace.QueryAsync(new GetTrackRating(track), Request(), token)).Rating);
         Success(await workspace.SendAsync(new SetFavorite(track, true, 0), ScopedRatingCommand(target), token));
         await WaitForAsync(() => model.SelectedAgreement is { IsRevoked: true } closed ? closed : null, token);
-        Assert.Equal(5, (await ReadScopedRatingAsync(workspace, target, track, token)).Rating);
+        Assert.Equal(3, (await ReadScopedRatingAsync(workspace, target, track, token)).Rating);
         Assert.IsType<Outcome<TrackRatingState>.Invalid>(await workspace.SendAsync(new SetTrackRating(track, 1, 1), ScopedRatingCommand(target), token));
         ReportCross($"Verified audio {transfer.ContentDigest}, retained the private file, and refused a write after remote revocation.");
         await Task.Delay(TimeSpan.FromSeconds(4), token);
@@ -189,7 +202,7 @@ public sealed partial class DirectPeerDesktopStartupTests
             File.AppendAllText(path, $"{DateTimeOffset.Now:O} {message}{Environment.NewLine}");
     }
 
-    private sealed class DirectCrossActions(RemoteControl.RemoteControlClient client, Metadata headers, CancellationToken token)
+    private sealed class DirectCrossActions(RemoteControl.RemoteControlClient client, Metadata headers, Window window, CancellationToken token)
     {
         internal async Task ClickAsync(string id)
         {
@@ -204,6 +217,14 @@ public sealed partial class DirectPeerDesktopStartupTests
             var result = await client.SetPropertyAsync(new SetPropertyRequest { NodeId = node.Id, PropertyName = property, Value = value }, headers, Deadline(), token);
             Assert.True(result.Succeeded, $"{id}: {result.Message}");
         }
+
+        /// <summary>Waits for the expected text on a visible Avalonia control.</summary>
+        /// <remarks>2026-12-03: Observe TEST-PEERSYNC-001 disconnect and reconnect from the rendered window.</remarks>
+        internal Task<string> WaitForTextAsync(string id, string expected) => WaitForAsync(async () =>
+            await Dispatcher.UIThread.InvokeAsync(() => window.GetVisualDescendants().OfType<TextBlock>()
+                .SingleOrDefault(text => text.IsEffectivelyVisible &&
+                    string.Equals(AutomationProperties.GetAutomationId(text), id, StringComparison.Ordinal) &&
+                    string.Equals(text.Text, expected, StringComparison.Ordinal))?.Text), token);
 
         private async Task<TreeNode> FindAsync(string id) => await WaitForAsync(async () =>
         {

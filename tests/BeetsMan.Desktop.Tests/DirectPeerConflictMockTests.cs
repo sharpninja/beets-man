@@ -48,6 +48,35 @@ public sealed class DirectPeerConflictMockTests
         Assert.ThrowsAny<XunitException>(() => Verify(bad));
     }
 
+    /// <summary>Exercises the observations used by the physical Direct Sync fixture.</summary>
+    /// <remarks>2026-12-03: Prove both TEST-PEERSYNC-001 conflict assertions before binding to the lab peers.</remarks>
+    [Fact]
+    public void CrossMachineReviewPreservesTheCommonRatingThenConverges()
+    {
+        var id = new string('F', 64);
+        VerifyCrossMachineConflict(5, id, [3, 4]);
+        VerifyCrossMachineResolution(3, 0);
+        Assert.ThrowsAny<XunitException>(() => VerifyCrossMachineConflict(3, id, [3, 4]));
+        Assert.ThrowsAny<XunitException>(() => VerifyCrossMachineConflict(5, "invalid", [3, 4]));
+        Assert.ThrowsAny<XunitException>(() => VerifyCrossMachineConflict(5, id, [4]));
+        Assert.ThrowsAny<XunitException>(() => VerifyCrossMachineResolution(4, 0));
+        Assert.ThrowsAny<XunitException>(() => VerifyCrossMachineResolution(3, 1));
+    }
+
+    /// <summary>Proves that the physical reconnect observation rejects missing or stale visible states.</summary>
+    /// <remarks>2026-12-03: Exercise TEST-PEERSYNC-001 visible reconnect before binding the physical fixture.</remarks>
+    [Fact]
+    public void CrossMachineReconnectShowsDiscoveryAndTheSharedLibrary()
+    {
+        const string disconnected = "Discovery is off on this desktop.";
+        const string discovered = "Select a desktop to review what you want to share.";
+        const string ready = "Library ready · changes sync in the background";
+        VerifyCrossMachineReconnect(disconnected, discovered, ready);
+        Assert.ThrowsAny<XunitException>(() => VerifyCrossMachineReconnect(discovered, discovered, ready));
+        Assert.ThrowsAny<XunitException>(() => VerifyCrossMachineReconnect(disconnected, disconnected, ready));
+        Assert.ThrowsAny<XunitException>(() => VerifyCrossMachineReconnect(disconnected, discovered, "Agreement unavailable"));
+    }
+
     private static Observations Observe() => new(2, 2, 2, new string('F', 64), new string('F', 64), 1, 1, [3, 4],
         "direct-peer-conflict-changed", true, "direct-peer-operation-intent-mismatch", 5, 5, 0, 1, false);
 }

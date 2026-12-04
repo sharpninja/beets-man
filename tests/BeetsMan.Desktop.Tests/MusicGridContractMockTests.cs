@@ -28,6 +28,8 @@ public sealed class MusicGridContractMockTests
     [InlineData("StaleRead", "superseded result")]
     [InlineData("ReuseFilteredResult", "Changing the filter must create a new result")]
     [InlineData("PageAction", "no page actions")]
+    [InlineData("DropOffscreenSelection", "preserve selection and focus by occurrence")]
+    [InlineData("FocusSameTrackWrongOccurrence", "preserve selection and focus by occurrence")]
     public void ContinuousScrollRejectsWrongFixture(string defect, string expectedFailure)
     {
         var error = Assert.ThrowsAny<XunitException>(() => VerifyContinuousScroll(new Fixture(defect), "Library"));
@@ -54,6 +56,25 @@ public sealed class MusicGridContractMockTests
         Assert.Contains("complete ordered group", error.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void MusicGridRequiresCurrentGroupIdentity(bool changeFilter, bool drag) =>
+        VerifySupersededGroup(new Fixture(), changeFilter, drag);
+
+    [Theory]
+    [InlineData("ApplyStaleGroup", false, false)]
+    [InlineData("ApplyStaleGroup", true, true)]
+    [InlineData("DispatchThenRejectStaleGroup", false, true)]
+    [InlineData("DispatchThenRejectStaleGroup", true, false)]
+    public void SupersededGroupRejectsWrongFixture(string defect, bool changeFilter, bool drag)
+    {
+        var error = Assert.ThrowsAny<XunitException>(() => VerifySupersededGroup(new Fixture(defect), changeFilter, drag));
+        Assert.Contains("reject its stale action without dispatch", error.Message, StringComparison.Ordinal);
+    }
+
     /// <summary>Reads successive offsets and verifies the pinned result identity and sort-change invalidation.</summary>
     internal static void VerifyContinuousScroll(IMusicGridObservation source, string surface)
     {
@@ -62,20 +83,26 @@ public sealed class MusicGridContractMockTests
         Assert.True(!opened.HasPageActions, "The continuously scrolling grid must expose no page actions.");
         Assert.Equal(ExpectedKey(1), opened.Initial[0]);
         Assert.Equal(ExpectedKey(ViewportSize), opened.Initial[^1]);
+        RowKey[] selection = [ExpectedKey(3), ExpectedKey(8)];
+        source.Select(opened.Result, selection, selection[0]);
 
-        foreach (var start in new[] { ViewportSize, PreviousPageLimit - 2, MatchedRowCount - 3 })
+        foreach (var start in new[] { ViewportSize, 88, PreviousPageLimit - 2, MatchedRowCount - 3, 0 })
         {
             var range = source.Read(opened.Result, start, ViewportSize);
             var expected = Enumerable.Range(start + 1, Math.Min(ViewportSize, MatchedRowCount - start)).Select(ExpectedKey);
             Assert.True(range is not null && range.Result == opened.Result && range.Start == start && range.Keys.SequenceEqual(expected),
                 "Viewport movement must read the same result at the requested offset.");
+            var visible = source.ReadViewport();
+            Assert.Equal(opened.Result, visible.Result);
+            Assert.Equal(start, visible.Start);
+            Assert.True(visible.Focus == selection[0] && visible.Selection.SequenceEqual(selection),
+                "Viewport movement must preserve selection and focus by occurrence, including when the same recording appears in another row.");
         }
 
         var reversed = source.Open(surface, "Match", descending: true, groupByArtist: false);
         Assert.NotEqual(opened.Result, reversed.Result);
         Assert.Equal(MatchedRowCount, reversed.Count);
         Assert.Equal(ExpectedKey(MatchedRowCount), reversed.Initial[0]);
-        Assert.Null(source.SelectGroup(opened.Result, "North", drag: false));
         Assert.True(source.Read(opened.Result, 0, ViewportSize) is null, "A superseded result must reject a later range read.");
 
         var filtered = source.Open(surface, "Other", descending: true, groupByArtist: false);
@@ -104,6 +131,25 @@ public sealed class MusicGridContractMockTests
         Assert.Equal(before, source.ReadStoredOrder());
     }
 
+    internal static void VerifySupersededGroup(IMusicGridObservation source, bool changeFilter, bool drag)
+    {
+        const string name = "South";
+        var before = source.Open("Library", "Match", descending: false, groupByArtist: true);
+        Assert.Contains(before.Groups, group => group.Name is name && group.Count == 26);
+        Assert.Equal(Enumerable.Range(111, 26).Select(ExpectedKey), source.SelectGroup(before.Result, name, drag));
+        Assert.Equal(new GroupAction(before.Result, name, drag), Assert.Single(source.GroupActions));
+
+        var current = source.Open("Library", changeFilter ? "Other" : "Match", descending: !changeFilter, groupByArtist: true);
+        Assert.NotEqual(before.Result, current.Result);
+        Assert.Contains(current.Groups, group => group.Name is name && group.Count == (changeFilter ? 8 : 26));
+        Assert.True(source.SelectGroup(before.Result, name, drag) is null && source.GroupActions.Count == 1,
+            "An existing group must reject its stale action without dispatch to selection or drag.");
+        var expected = changeFilter ? Enumerable.Range(138, 8) : Enumerable.Range(111, 26).Reverse();
+        Assert.Equal(expected.Select(ExpectedKey), source.SelectGroup(current.Result, name, drag));
+        Assert.Equal(new GroupAction(current.Result, name, drag), source.GroupActions[1]);
+        Assert.Equal(2, source.GroupActions.Count);
+    }
+
     private static RowKey ExpectedKey(int occurrence) => new(occurrence == 91 ? 3 : occurrence, occurrence);
 
     /// <summary>Supplies the observations shared by the mock suite and the later production binding.</summary>
@@ -111,7 +157,10 @@ public sealed class MusicGridContractMockTests
     {
         OpenedGrid Open(string surface, string filter, bool descending, bool groupByArtist);
         GridRange? Read(Guid result, int start, int count);
+        void Select(Guid result, RowKey[] selection, RowKey focus);
+        Viewport ReadViewport();
         RowKey[]? SelectGroup(Guid result, string group, bool drag);
+        IReadOnlyList<GroupAction> GroupActions { get; }
         RowKey[] ReadStoredOrder();
     }
 
@@ -119,6 +168,8 @@ public sealed class MusicGridContractMockTests
     internal sealed record GroupBoundary(string Name, int Start, int Count);
     internal sealed record OpenedGrid(Guid Result, int Count, RowKey[] Initial, GroupBoundary[] Groups, bool HasPageActions);
     internal sealed record GridRange(Guid Result, int Start, RowKey[] Keys);
+    internal sealed record Viewport(Guid Result, int Start, RowKey[] Selection, RowKey? Focus);
+    internal sealed record GroupAction(Guid Result, string Group, bool Drag);
 
     private sealed class Fixture(string? defect = null) : IMusicGridObservation
     {
@@ -130,6 +181,12 @@ public sealed class MusicGridContractMockTests
 
         private SourceRow[] rows = [];
         private Guid active;
+        private int viewportStart;
+        private RowKey[] selection = [];
+        private RowKey? focused;
+        private readonly List<GroupAction> groupActions = [];
+
+        public IReadOnlyList<GroupAction> GroupActions => groupActions;
 
         public OpenedGrid Open(string surface, string filter, bool descending, bool groupByArtist)
         {
@@ -144,6 +201,9 @@ public sealed class MusicGridContractMockTests
 
             if (defect is not "ReuseFilteredResult" || filter is not "Other")
                 active = Guid.NewGuid();
+            viewportStart = 0;
+            selection = [];
+            focused = null;
             var groups = new List<GroupBoundary>();
             var start = 0;
             if (groupByArtist)
@@ -165,15 +225,37 @@ public sealed class MusicGridContractMockTests
                 return null;
 
             var offset = defect is "ResetRange" ? 0 : start;
-            return new(result, offset, rows.Skip(offset).Take(count).Select(row => row.Key).ToArray());
+            var keys = rows.Skip(offset).Take(count).Select(row => row.Key).ToArray();
+            viewportStart = offset;
+            if (defect is "DropOffscreenSelection")
+                selection = selection.Where(keys.Contains).ToArray();
+            if (defect is "FocusSameTrackWrongOccurrence" && focused is { } previous &&
+                Array.Find(keys, key => key.CatalogId == previous.CatalogId) is { } replacement)
+                focused = replacement;
+            return new(result, offset, keys);
         }
+
+        public void Select(Guid result, RowKey[] selected, RowKey focus)
+        {
+            if (result != active)
+                return;
+            selection = selected;
+            focused = focus;
+        }
+
+        public Viewport ReadViewport() => new(active, viewportStart, selection, focused);
 
         public RowKey[]? SelectGroup(Guid result, string group, bool drag)
         {
-            if (result != active)
+            if (result != active && defect is not "ApplyStaleGroup")
+            {
+                if (defect is "DispatchThenRejectStaleGroup")
+                    groupActions.Add(new(result, group, drag));
                 return null;
+            }
 
             var keys = rows.Where(row => string.Equals(row.Artist ?? "Unknown", group, StringComparison.Ordinal)).Select(row => row.Key);
+            groupActions.Add(new(result, group, drag));
             return defect switch
             {
                 "OnlyRealized" => keys.Take(ViewportSize).ToArray(),

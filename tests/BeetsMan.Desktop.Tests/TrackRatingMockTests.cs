@@ -16,7 +16,21 @@ public sealed class TrackRatingMockTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void TrackRatingBatch_MatchesContract(bool connected) => VerifyBatch(ObserveBatch(connected));
+    public void TrackRatingBatch_MatchesContract(bool connected)
+    {
+        var observed = ObserveBatch(connected);
+        VerifyBatch(observed.Batch);
+        VerifyBatchPublication(connected, observed.Publication);
+    }
+
+    [Fact]
+    public void StandalonePublicationRejectsWrongFixture()
+    {
+        var observed = ObserveBatch(connected: false, leakPublication: true);
+        VerifyBatch(observed.Batch);
+        var rejection = Assert.ThrowsAny<XunitException>(() => VerifyBatchPublication(false, observed.Publication));
+        Assert.Contains("must never request peer publication", rejection.Message, StringComparison.Ordinal);
+    }
 
     /// <summary>Proves the direct assertions reject a misaddressed, stale, or destructive result.</summary>
     [Theory]
@@ -55,7 +69,7 @@ public sealed class TrackRatingMockTests
     [InlineData("standalone fails to persist")]
     public void BatchAssertionsRejectBrokenBehavior(string defect)
     {
-        var observed = ObserveBatch(defect != "standalone fails to persist");
+        var observed = ObserveBatch(defect is not "standalone fails to persist").Batch;
         var broken = defect switch
         {
             "restart loses stage" => observed with { ReopenedWhileStaged = 2 },
@@ -86,37 +100,76 @@ public sealed class TrackRatingMockTests
             [Occurrences[0], Occurrences[1], Occurrences[2]], [Occurrences[2], Occurrences[1], Occurrences[0]], true, true, Occurrences[2]);
     }
 
-    private static Batch ObserveBatch(bool connected)
+    internal static void VerifyBatchPublication(bool connected, BatchPublication publication)
     {
-        var catalog = new ScriptedCatalog();
+        Assert.Equal(0, publication.AttemptsBeforeApproval);
+        Assert.Equal(0, publication.AttemptsAfterRevert);
+        if (connected)
+        {
+            Assert.Equal(1, publication.AttemptsAfterApproval);
+            Assert.Equal(new[] { new Publication(Track, 4, 13), new Publication(Track, null, 14) }, publication.Attempts);
+        }
+        else
+        {
+            Assert.True(publication.AttemptsAfterApproval == 0 && publication.Attempts.Length == 0,
+                "A durable local commit in standalone mode must never request peer publication.");
+        }
+    }
+
+    private static (Batch Batch, BatchPublication Publication) ObserveBatch(bool connected, bool leakPublication = false)
+    {
+        var peer = new PeerPublicationProbe();
+        Action<Publication>? requestPublication = connected || leakPublication ? peer.Publish : null;
+        var catalog = new ScriptedCatalog(requestPublication);
         catalog.Stage(3);
         catalog.Stage(4);
         var staged = catalog.Rating;
         var reopened = catalog.Reopen();
         var reopenedWhileStaged = reopened.Rating;
         var review = reopened.Pending.ToArray();
-        var beforeApproval = connected ? reopened.Committed : null;
+        int? beforeApproval = connected ? peer.Rating : null;
+        var attemptsBeforeApproval = peer.Attempts.Count;
         var afterCancel = reopened.Rating;
         reopened.Pending.Clear();
         var localAfterRevert = reopened.Rating;
-        var peerAfterRevert = connected ? reopened.Committed : null;
+        int? peerAfterRevert = connected ? peer.Rating : null;
+        var attemptsAfterRevert = peer.Attempts.Count;
         reopened.Stage(3);
         reopened.Stage(4);
-        var beforeRevision = reopened.Revision;
+        var beforeRevision = peer.Revision;
         reopened.Commit();
         var afterCommit = reopened.Rating;
-        var afterPeerCommit = connected ? reopened.Committed : null;
-        long? revisionStep = connected ? reopened.Revision - beforeRevision : null;
+        int? afterPeerCommit = connected ? peer.Rating : null;
+        var attemptsAfterApproval = peer.Attempts.Count;
+        long? revisionStep = connected ? peer.Revision - beforeRevision : null;
         var afterRestart = reopened.Reopen();
         var reopenedAfterCommit = afterRestart.Rating;
         afterRestart.Stage(null);
         afterRestart.Commit();
-        return new(connected, staged, reopenedWhileStaged, review, beforeApproval, afterCancel, localAfterRevert, peerAfterRevert,
-            afterCommit, afterPeerCommit, revisionStep, reopenedAfterCommit, afterRestart.Reopen().Rating, true, true);
+        return (new(connected, staged, reopenedWhileStaged, review, beforeApproval, afterCancel, localAfterRevert, peerAfterRevert,
+            afterCommit, afterPeerCommit, revisionStep, reopenedAfterCommit, afterRestart.Reopen().Rating, true, true),
+            new(attemptsBeforeApproval, attemptsAfterRevert, attemptsAfterApproval, [.. peer.Attempts]));
+    }
+
+    internal sealed record Publication(Guid TrackId, int? Rating, long Revision);
+    internal sealed record BatchPublication(int AttemptsBeforeApproval, int AttemptsAfterRevert, int AttemptsAfterApproval, Publication[] Attempts);
+
+    private sealed class PeerPublicationProbe
+    {
+        public List<Publication> Attempts { get; } = [];
+        public int? Rating { get; private set; } = 2;
+        public long Revision { get; private set; } = InitialRevision;
+
+        public void Publish(Publication request)
+        {
+            Attempts.Add(request);
+            Rating = request.Rating;
+            Revision = request.Revision;
+        }
     }
 
     /// <summary>Provides isolated accepted state, persistent receipts and unpublished changes for the mock gate.</summary>
-    private sealed class ScriptedCatalog
+    private sealed class ScriptedCatalog(Action<Publication>? requestPublication = null)
     {
         private readonly Dictionary<string, Edit> receipts = new(StringComparer.Ordinal);
         internal List<Reviewed> Pending { get; } = [];
@@ -150,11 +203,12 @@ public sealed class TrackRatingMockTests
             Committed = Rating;
             Pending.Clear();
             Revision++;
+            requestPublication?.Invoke(new(Track, Committed, Revision));
         }
 
         internal ScriptedCatalog Reopen()
         {
-            var reopened = new ScriptedCatalog { Committed = Committed, Revision = Revision };
+            var reopened = new ScriptedCatalog(requestPublication) { Committed = Committed, Revision = Revision };
             reopened.Pending.AddRange(Pending);
             foreach (var entry in receipts)
                 reopened.receipts.Add(entry.Key, entry.Value);

@@ -22,6 +22,20 @@ public sealed class ShortcutCaptureContractMockTests
     [InlineData("Denied")]
     public void ShortcutCaptureOwnsInput(string resolution) => VerifyCapture(new CaptureFixture(), resolution);
 
+    [Theory]
+    [InlineData(1280, true)]
+    [InlineData(700, false)]
+    public void ShortcutAssignFollowsSelectedRow(int width, bool save) => VerifySecondRow(new CaptureFixture(), width, save);
+
+    [Theory]
+    [InlineData("AssignAlwaysOpensLibrary", "open Focus search")]
+    [InlineData("AssignOnlyLibraryVisible", "visible Assign for Focus search")]
+    public void SecondRowRejectsWrongFixture(string defect, string expected)
+    {
+        var rejection = Assert.ThrowsAny<XunitException>(() => VerifySecondRow(new CaptureFixture(defect), 700, true));
+        Assert.Contains(expected, rejection.Message, StringComparison.Ordinal);
+    }
+
     /// <summary>Checks that the same assertions detect unsafe focus, dispatch, and assignment outcomes.</summary>
     [Theory]
     [InlineData("WrongRow", "Save", "Assign must open on the selected row")]
@@ -70,7 +84,8 @@ public sealed class ShortcutCaptureContractMockTests
         surface.Press("Ctrl+F");
         Assert.Equal(new[] { PlayPause, FocusSearch }, surface.Dispatched);
 
-        surface.Assign(OpenLibrary);
+        surface.SelectRow(OpenLibrary);
+        surface.AssignSelected();
         var opened = surface.Capture();
         Assert.True(opened is { Action: OpenLibrary, KeyboardFocused: true, Current: Original },
             "Assign must open on the selected row with keyboard focus and the accepted shortcut.");
@@ -113,11 +128,46 @@ public sealed class ShortcutCaptureContractMockTests
             "The ordinary and modified shortcuts must resume after capture closes.");
     }
 
+    internal static void VerifySecondRow(ICaptureObservation surface, int width, bool save)
+    {
+        const string replacement = "Ctrl+Shift+F";
+        surface.ShowSettings(width, false, false, "Normal");
+        surface.SelectRow(OpenLibrary);
+        Assert.Equal(OpenLibrary, surface.ReadCard().AssignOwner);
+
+        surface.SelectRow(FocusSearch);
+        var row = surface.ReadCard();
+        Assert.True(row is { Selected: FocusSearch, AssignOwner: FocusSearch, Binding: "Ctrl+F", AssignWidth: > 0 } &&
+            row.VisibleAssignWidth == row.AssignWidth, "The selected row must have a visible Assign for Focus search.");
+        surface.AssignSelected();
+        Assert.True(surface.Capture() is { Action: FocusSearch, Current: "Ctrl+F", KeyboardFocused: true },
+            "Assign must open Focus search capture with its own accepted binding.");
+        surface.Press(replacement);
+        Assert.Equal(replacement, surface.Capture()?.Draft);
+        Assert.Equal("Ctrl+F", surface.Binding(FocusSearch));
+        if (save)
+        {
+            surface.Save(null);
+            Assert.Equal(new Assignment(FocusSearch, replacement), Assert.Single(surface.SaveAttempts));
+            Assert.Equal(replacement, surface.Binding(FocusSearch));
+        }
+        else
+        {
+            surface.Cancel();
+            Assert.Empty(surface.SaveAttempts);
+            Assert.Equal("Ctrl+F", surface.Binding(FocusSearch));
+        }
+        Assert.Null(surface.Capture());
+        Assert.Equal(Original, surface.Binding(OpenLibrary));
+        Assert.Equal(FocusSearch, surface.ReadCard().Selected);
+    }
+
     /// <summary>Verifies the approved shortcut card retains its action, value, theme, and spacing across resize.</summary>
     internal static void VerifyAdaptive(ICaptureObservation surface, bool dark, bool connected, string density)
     {
         surface.ShowSettings(1280, dark, connected, density);
-        surface.Assign(OpenLibrary);
+        surface.SelectRow(OpenLibrary);
+        surface.AssignSelected();
         surface.Press(Replacement);
         surface.Save(null);
 
@@ -134,7 +184,7 @@ public sealed class ShortcutCaptureContractMockTests
             Assert.Equal(dark, card.Dark);
             Assert.Equal(connected, card.Connected);
             Assert.Equal(density switch { "Minimal" => 12, "Spacious" => 20, _ => 16 }, card.CardPadding);
-            surface.Assign(card.AssignOwner);
+            surface.AssignSelected();
             Assert.True(surface.Capture() is { Action: OpenLibrary, KeyboardFocused: true, Current: Replacement });
             surface.Cancel();
         }
@@ -148,7 +198,8 @@ public sealed class ShortcutCaptureContractMockTests
         IReadOnlyList<Assignment> SaveAttempts { get; }
         void ShowSettings(int width, bool dark, bool connected, string density);
         Card ReadCard();
-        void Assign(string action);
+        void SelectRow(string action);
+        void AssignSelected();
         void Press(string gesture);
         void Save(string? rejection);
         void Cancel();
@@ -158,7 +209,7 @@ public sealed class ShortcutCaptureContractMockTests
 
     internal sealed record Assignment(string Action, string Gesture);
     internal sealed record CaptureState(string Action, bool KeyboardFocused, string Current, string? Draft = null, string? Feedback = null);
-    internal sealed record Card(string Selected, string AssignOwner, string Binding, bool Compact, bool Dark, bool Connected,
+    internal sealed record Card(string Selected, string? AssignOwner, string Binding, bool Compact, bool Dark, bool Connected,
         int CardPadding, int AssignWidth, int VisibleAssignWidth);
 
     private sealed class CaptureFixture(string? defect = null) : ICaptureObservation
@@ -168,7 +219,11 @@ public sealed class ShortcutCaptureContractMockTests
         private readonly List<string> dispatches = [];
         private readonly List<Assignment> attempts = [];
         private CaptureState? capture;
-        private Card card = new(OpenLibrary, OpenLibrary, Original, false, false, false, 16, 64, 64);
+        private string selected = OpenLibrary;
+        private bool compact;
+        private bool dark;
+        private bool connected;
+        private int padding = 16;
         private bool assignmentFinished;
 
         public IReadOnlyList<string> Dispatched => dispatches;
@@ -176,18 +231,31 @@ public sealed class ShortcutCaptureContractMockTests
 
         public void ShowSettings(int width, bool dark, bool connected, string density)
         {
-            var compact = width < 1008;
-            card = new(OpenLibrary, compact && defect is "DetachAssign" ? FocusSearch : OpenLibrary,
-                compact && defect is "LoseAcceptedOnResize" ? Original : Binding(OpenLibrary),
-                compact, dark, connected, density switch { "Minimal" => 12, "Spacious" => 20, _ => 16 },
-                64, compact && defect is "ClipCompact" ? 43 : 64);
+            compact = width < 1008;
+            this.dark = dark;
+            this.connected = connected;
+            padding = density switch { "Minimal" => 12, "Spacious" => 20, _ => 16 };
         }
 
-        public Card ReadCard() => card;
-
-        public void Assign(string action)
+        public Card ReadCard()
         {
-            var target = defect is "WrongRow" ? FocusSearch : action;
+            var owner = defect is "AssignOnlyLibraryVisible" && selected is not OpenLibrary ? null :
+                compact && defect is "DetachAssign" ? FocusSearch : selected;
+            var width = owner is null ? 0 : 64;
+            return new(selected, owner, compact && defect is "LoseAcceptedOnResize" ? Original : Binding(selected),
+                compact, dark, connected, padding, width, compact && defect is "ClipCompact" ? 43 : width);
+        }
+
+        public void SelectRow(string action) => selected = action;
+
+        public void AssignSelected()
+        {
+            var target = defect switch
+            {
+                "WrongRow" => FocusSearch,
+                "AssignAlwaysOpensLibrary" => OpenLibrary,
+                _ => selected
+            };
             capture = new(target, defect is not "NoFocus", Binding(target));
         }
 

@@ -30,6 +30,17 @@ The beets database owns tracks, albums, their computed artists and catalog metad
 | Batch and conflicts | Pending local changes, exact review identity, competing revisions, and accepted resolution intent. |
 | App preferences and playback | Playlist and queue occurrences, favorites and history where app-owned, gain, timing, EQ, preferred versions and videos, and queue mode state. |
 
+The catalog state belongs to native beets on both the registered host and each enrolled desktop. The Phase 0 `catalog_artists`, `catalog_albums`, and `catalog_tracks` collections are historical catalog projections. Use the following target persistence map when verifying repository and C4 parity.
+
+| Scope | Entities and ownership | Verification |
+| --- | --- | --- |
+| Desktop native beets | Native track and album records, computed artist views, and media references. Typed catalog operations and native file effects share the approved scope. | Read the changed native item or album and verify tags, paths or bytes when the operation affects a file. |
+| Desktop listener repositories | Ordered playlist occurrences, favorites, listening history, playback profiles, queue, drafts and metadata provider preference. | Read the owning persisted playlist order, favorite revision, or play identity before acknowledging the operation. |
+| Desktop replica repositories | Profile binding, native identity mappings, agreements, outbox, apply intent, receipts, conflicts and checkpoints. | Verify scope and identity, recover a lost acknowledgment, and advance checkpoints only after owning-store readback. |
+| Registered host native beets | Host-owned native items and albums, configuration, and approved file effects in its own music root. | Verify host scope, native transaction and required file effects before publishing the revision. |
+| Registered host record repositories | Authenticated recipient scope, `saved_playlists`, `listening_records`, shared preferences, `operation_receipts`, native-operation journal, conflict outcomes and delivery checkpoints. | Read applicable owning mutations and advance the authenticated feed only after durable outcome. Retain existing registration, replay and delivery responsibilities. |
+| Setup and recovery snapshot | Separate read-only projection under the selected library scope. | Verify disposal, enrollment isolation and absence of catalog writes through the snapshot. |
+
 ### Host and Direct Sync transport
 
 Reconcile both registered-host and direct paths into the same native adapter contract. Direct discovery uses the current local-link transport and candidate identity. Discovery contributes no authorization. Extend mutual consent and capability negotiation with a versioned complete-replica mode. The scope includes writable native metadata and all audio for the approved library. Use an isolated destination native catalog when the receiving desktop has another library. Require fresh approval for different terms or identity. Revocation disables future reads and effects under the revoked agreement, with previously accepted local files and unrelated catalogs preserved.
@@ -44,11 +55,11 @@ Verify the adapter on independent preexisting libraries in both labs. Its API-me
 
 ### Apply and recovery
 
-Before requesting a native mutation, retain exact approved intent in the journal. Apply or reconcile it at the native boundary, then persist receipt and checkpoint after native readback. If interrupted, read native state to distinguish an unapplied, applied, or competing change. Reuse the same operation identity and intended values. Record conflicts rather than applying an edit to a replacement record or overwriting a competing value. This preserves idempotence across separate stores and keeps approvals attributable. Observe external beets edits through native reads, compare against the last accepted revision or observed field state, and preserve exact targets for previews and bulk actions.
+Before requesting a mutation, retain exact approved intent in the journal. Use native beets and verify required file effects for native records. Use the app-owned listener repository for playlists, favorites and history, and verify the accepted occurrence order or value from that store. Persist the verified outcome and checkpoint before acknowledging either kind. Use the same rule for Direct Sync and the registered host's publication coordinator. After interruption, read the owning state to distinguish an unapplied, applied, or competing change and reuse the same operation identity. Compare external beets changes against the last accepted revision or observed field state before committing an exact preview.
 
 ## Media jobs, metadata, and distribution
 
-Use a typed optical-disc port and an FFmpeg capability and job port. Disc identity, track sectors, assigned metadata, input stream, selected container and encoder, and import choice are part of the reviewed job. The FFmpeg worker uses the resolved executable and verifies its supported combinations. Use case-owned staged output and verify tags and output files before publication or an optional native import. Progress and cancellation run outside the UI dispatcher. Report partial publication explicitly and preserve source bytes. Use a common metadata-source port across optical discs, import, and Track Details, with an explicit provider and required capability for each lookup.
+Use a typed optical-disc port and an FFmpeg capability and job port. Disc identity, track sectors, assigned metadata, input stream, selected container and encoder, and import choice are part of the reviewed job. The FFmpeg worker uses the resolved executable and verifies its supported combinations. Use case-owned staged output and verify tags and output files before publication or an optional native import. Progress and cancellation run outside the UI dispatcher. Report partial publication explicitly and preserve source bytes. Task 4 owns the common metadata capability, preference and selection contract. It serves CD identification, Task 3 guided import, and Task 5 Track Details. Design and mock each consumer against the common contract. At integrated validation observe the selected provider and required capability across all three consumers. Embedded-tags-only issues zero remote calls. An unsupported provider offers another source or manual tags.
 
 Nuke produces the ReadyToRun app packages and a WiX MSI. Windows setup checks for a usable installed FFmpeg first and can provision a vetted bundled build or a verified download. Pin the setup payload and verify it before installing. The app independently discovers runtime encoder and container capability afterward. Linux keeps the existing ReadyToRun/AppImage build path.
 
@@ -71,7 +82,7 @@ The gains below are in dB. Observation 12 derives these initial curves from VLC 
 | Dance | 5 | 5 | 4 | 2 | 0.5 | 0 | -2 | -3 | -3.5 | 0 |
 | Pop | -1 | -0.5 | 1.5 | 3 | 4 | 3 | 1 | -0.5 | -1 | -1 |
 | Reggae | 0 | 0 | 0 | 0 | -2 | 0 | 2 | 3 | 2 | 0 |
-| Rock | 4 | 4 | 3 | -1 | -3.5 | -1.5 | -0.5 | 3 | 5 | 5.5 |
+| Rock | 4 | 4 | 3 | -1 | -3.5 | -1.5 | 0.5 | 3 | 5 | 5.5 |
 | Ska | -1 | -1 | -2 | -2 | -0.5 | 2 | 2.5 | 3.5 | 4.5 | 5 |
-| Soft Rock | 2 | 2 | 2 | 1.5 | 0.5 | -2 | -2.5 | -1 | 0 | 4.5 |
+| Soft Rock | 2 | 2 | 2 | 1.5 | 0.5 | -2 | -2.5 | -2.5 | -1 | 4.5 |
 | Techno | 4 | 4 | 3 | 1 | -2 | -2.5 | -1 | 1.5 | 4.5 | 4.5 |

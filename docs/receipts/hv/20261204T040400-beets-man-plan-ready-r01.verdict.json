@@ -1,0 +1,346 @@
+{
+  "candidate_commit": "585cfd8234b27efb6628ae10c19bc64a7c89c631",
+  "review_model": "gpt-6.2-astra",
+  "review_effort": "xhigh",
+  "profile_loaded": false,
+  "OverallVerdict": "DISAGREE",
+  "accuracy": 83,
+  "completeness": 69,
+  "stages": {
+    "c4-model-exit": {
+      "verdict": "DISAGREE",
+      "accuracy": 85,
+      "completeness": 68,
+      "findings": [
+        "F1",
+        "F3",
+        "F7",
+        "U1"
+      ]
+    },
+    "ui-artifacts-exit": {
+      "verdict": "DISAGREE",
+      "accuracy": 78,
+      "completeness": 66,
+      "findings": [
+        "F4",
+        "F5",
+        "F7",
+        "U2"
+      ]
+    },
+    "plan-ready": {
+      "verdict": "DISAGREE",
+      "accuracy": 86,
+      "completeness": 72,
+      "findings": [
+        "F1",
+        "F2",
+        "F3",
+        "F4",
+        "F5",
+        "F6",
+        "F7",
+        "F8",
+        "F9",
+        "F10",
+        "U1",
+        "U2"
+      ]
+    }
+  },
+  "tasks": {
+    "SLICE-BEETSMAN-001": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "basis": "Frozen verification charter only. Exact original scope and separate checkpoint exits."
+    },
+    "SLICE-BEETSMAN-002": {
+      "verdict": "DISAGREE",
+      "accuracy": 88,
+      "completeness": 76,
+      "basis": "11 functional criteria match. Grid values, navigation transitions and legacy regression disposition are deficient."
+    },
+    "SLICE-BEETSMAN-003": {
+      "verdict": "DISAGREE",
+      "accuracy": 80,
+      "completeness": 64,
+      "basis": "12 functional criteria match. Effective storage contracts, owning-store readback, host modeling and replica branches require correction."
+    },
+    "SLICE-BEETSMAN-004": {
+      "verdict": "DISAGREE",
+      "accuracy": 84,
+      "completeness": 72,
+      "basis": "Six functional criteria and production predecessors match. File mutations, import outcomes, deletion approval and shared lookup remain incomplete."
+    },
+    "SLICE-BEETSMAN-005": {
+      "verdict": "DISAGREE",
+      "accuracy": 89,
+      "completeness": 77,
+      "basis": "Five functional criteria match. Disc and FFmpeg scope is preserved. Provider handoff, visible outcomes and final package identity remain incomplete."
+    },
+    "SLICE-BEETSMAN-006": {
+      "verdict": "DISAGREE",
+      "accuracy": 81,
+      "completeness": 67,
+      "basis": "Nine functional criteria match. Three EQ values conflict. Track Details, exact-version, shared-provider and endpoint qualification evidence needs correction."
+    },
+    "SLICE-BEETSMAN-007": {
+      "verdict": "DISAGREE",
+      "accuracy": 86,
+      "completeness": 73,
+      "basis": "Seven functional criteria match. Queue and CD behavior are distinguished. Occurrence identity, late-video handling and final artifact handoff remain incomplete."
+    }
+  },
+  "findings": [
+    {
+      "id": "F1",
+      "claim": "FAIL",
+      "severity": "high",
+      "tasks": [
+        "002",
+        "003",
+        "004",
+        "005",
+        "006",
+        "007"
+      ],
+      "location": "../evidence/observations.json:76,440,582,743; docs/plans/PLAN-BEETSMAN-001.yaml:146,1949; tests/BeetsMan.Desktop.IntegrationTests/GridGroupingScreenTests.cs:43,86",
+      "owners": [
+        "TR-LIBRARY-ARCH-001",
+        "TEST-LIBRARY-002",
+        "FR-BEETS-001#ac-recover",
+        "FR-NATIVELIBRARY-001#ac-native-readonly-open",
+        "FR-LIBRARYREPLICA-001#ac-full-replica",
+        "FR-MUSICGRID-001#ac-continuous-scroll",
+        "TEST-PLAYER-002"
+      ],
+      "correction": "Reconcile inherited storage, host/offline and physical-output scope in the owning layer. Identify superseded regression assertions and successor cases."
+    },
+    {
+      "id": "F2",
+      "claim": "FAIL",
+      "severity": "high",
+      "tasks": [
+        "002",
+        "003",
+        "004",
+        "005",
+        "006",
+        "007"
+      ],
+      "location": "docs/plans/PLAN-BEETSMAN-001.migration.md:31; docs/plans/PLAN-BEETSMAN-001.yaml:597-1207,1922",
+      "owners": [
+        "All ten observation TR #ac-contract criteria",
+        "All ten observation TEST #ac-mock-then-bind criteria"
+      ],
+      "correction": "Map each qualified criterion to its concrete check and gate, including both Native Library slices."
+    },
+    {
+      "id": "F3",
+      "claim": "FAIL",
+      "severity": "high",
+      "tasks": [
+        "003",
+        "004",
+        "005",
+        "006",
+        "007"
+      ],
+      "location": "docs/architecture/follow-on.dsl:14-38,50-71,86-107; docs/stage-0/README.md:110; ../evidence/observations.json:239-244,639",
+      "owners": [
+        "FR-LIBRARYREPLICA-001#ac-durable-reconciliation",
+        "TR-RECORDS-ARCH-001#ac-litedb-c4-entities",
+        "TEST-RECORDS-002",
+        "FR-NATIVELIBRARY-001#ac-native-update-write",
+        "FR-NATIVELIBRARY-001#ac-organize-remove"
+      ],
+      "correction": "Model affected host internals, app-owned and native readback before acknowledgment, file effects, and current persistence entities. Regenerate affected views."
+    },
+    {
+      "id": "F4",
+      "claim": "FAIL",
+      "severity": "high",
+      "tasks": [
+        "002",
+        "003",
+        "004",
+        "005",
+        "006",
+        "007"
+      ],
+      "location": "docs/wireframes/follow-on/Publish-Review.ps1:76-78; docs/design/follow-on/frames/grid-fit.svg:51-55; docs/design/follow-on/frames/replica-pending.svg:45-47; docs/design/follow-on/frames/native-import-result.svg:44-46",
+      "owners": [
+        "UC 20026, 20027, 20029-20035",
+        "Data-bearing grid frames and dialog backdrops"
+      ],
+      "correction": "Preserve single-line cell arrays, regenerate, compare the published values with authored values, and obtain approval of the revised digest."
+    },
+    {
+      "id": "F5",
+      "claim": "FAIL",
+      "severity": "high",
+      "tasks": [
+        "002",
+        "003",
+        "004",
+        "005",
+        "006",
+        "007"
+      ],
+      "location": "docs/design/follow-on/_manifest.md:14-39,59-89,109-119,123-154,170-202,234-244; docs/design/follow-on/traceability.md:17,26,33,56,67,71,92",
+      "owners": [
+        "FR-DESKTOPNAV-001#ac-latest-navigation",
+        "FR-MUSICGRID-001#ac-rating",
+        "FR-NATIVELIBRARY-001#ac-startup-experience",
+        "FR-NATIVELIBRARY-001#ac-organize-remove",
+        "FR-LIBRARYREPLICA-001#ac-durable-reconciliation",
+        "FR-LIBRARYREPLICA-001#ac-mutual-enrollment",
+        "FR-MEDIAWORKFLOW-001#ac-explicit-provider",
+        "FR-MEDIAWORKFLOW-001#ac-convert-extract",
+        "FR-PLAYBACKPROFILE-001#ac-track-details",
+        "FR-PLAYBACKPROFILE-001#ac-system-processing",
+        "FR-MUSICVIDEO-001#ac-single-source-fallback"
+      ],
+      "correction": "Represent distinct observable results, loop exits and cross-storyboard handoffs. Rewalk and approve affected states."
+    },
+    {
+      "id": "F6",
+      "claim": "FAIL",
+      "severity": "high",
+      "tasks": [
+        "006"
+      ],
+      "location": "observations.md:100,102; docs/architecture/follow-on-design.md:74,76; docs/plans/PLAN-BEETSMAN-001.yaml:1070",
+      "owners": [
+        "FR-PLAYBACKPROFILE-001#ac-genre-eq"
+      ],
+      "correction": "Reconcile Rock 2 kHz and Soft Rock 4 and 8 kHz, then pin the complete expected preset table."
+    },
+    {
+      "id": "F7",
+      "claim": "FAIL",
+      "severity": "high",
+      "tasks": [
+        "004",
+        "005",
+        "006"
+      ],
+      "location": "docs/stage-0/README.md:128; docs/architecture/follow-on.dsl:66-69; docs/plans/PLAN-BEETSMAN-001.yaml:987,1745-1793",
+      "owners": [
+        "FR-MEDIAWORKFLOW-001#ac-explicit-provider",
+        "TR-MEDIAWORKFLOW-ARCH-001#ac-contract"
+      ],
+      "correction": "Assign the common provider contract and its three consumers. Gate cross-workflow real acceptance after all required inputs are available."
+    },
+    {
+      "id": "F8",
+      "claim": "FAIL",
+      "severity": "high",
+      "tasks": [
+        "002",
+        "003",
+        "004",
+        "005",
+        "006",
+        "007"
+      ],
+      "location": "docs/plans/PLAN-BEETSMAN-001.yaml:1367-1372,1767-1772,1794-1835; docs/plans/PLAN-BEETSMAN-001.migration.md:79-81",
+      "owners": [
+        "artifactDependencies",
+        "validation-exit",
+        "release-exit",
+        "mock-to-real test identity"
+      ],
+      "correction": "Version the combined package separately from Task 4 packaging capability, connect later outputs and consumers, and pin the reused test harness."
+    },
+    {
+      "id": "F9",
+      "claim": "FAIL",
+      "severity": "medium",
+      "tasks": [
+        "plan-wide"
+      ],
+      "location": "docs/plans/PLAN-BEETSMAN-001.migration.md:3,104-112,118-122; docs/plans/PLAN-BEETSMAN-001.yaml:124,189-193; ../evidence/Preflight.json:2",
+      "owners": [
+        "Plan revision and requirement baseline"
+      ],
+      "correction": "Distinguish the old draft and resolved decisions from the submitted revision. Bind both effective-layer snapshots."
+    },
+    {
+      "id": "F10",
+      "claim": "FAIL",
+      "severity": "medium",
+      "tasks": [
+        "future independent exits"
+      ],
+      "location": "docs/plans/PLAN-BEETSMAN-001.yaml:168-173,2007-2013; operator profile section 7.1",
+      "owners": [
+        "reviewPolicy"
+      ],
+      "correction": "Scope the operator-selected Codex reviewer to its authorized review and verify future reviewer independence against the actual implementer."
+    },
+    {
+      "id": "U1",
+      "claim": "UNKNOWN",
+      "severity": "medium",
+      "tasks": [
+        "002",
+        "003",
+        "004",
+        "005",
+        "006",
+        "007"
+      ],
+      "location": "docs/plans/PLAN-BEETSMAN-001.yaml:1854; docs/architecture/follow-on-views/README.md:11; docs/plans/PLAN-BEETSMAN-001.migration.md:88",
+      "owners": [
+        "c4-model-exit validator execution"
+      ],
+      "correction": "Supply exact follow-on validator output, input blob, tool identity and exit status."
+    },
+    {
+      "id": "U2",
+      "claim": "UNKNOWN",
+      "severity": "medium",
+      "tasks": [
+        "002",
+        "003",
+        "004",
+        "005",
+        "006",
+        "007"
+      ],
+      "location": "../evidence/Use-Case-Trace-Readback.json:1-72; ../evidence/AssetReview-Readback.json:1-8; docs/plans/PLAN-BEETSMAN-001.migration.md:89,120",
+      "owners": [
+        "Exact persisted use-case step text",
+        "Exact service-returned Asset Review edge tuples"
+      ],
+      "correction": "Supply the narrow per-step and per-edge readbacks or immutable field-by-field comparison receipts."
+    }
+  ],
+  "infrastructure": {
+    "host": "PAYTON-LEGION2",
+    "codex_thread_id": "01a24083-c6d8-71d1-92cc-431a6795143c",
+    "codex_turn_id": "01a24083-ce63-7d12-958b-299d25520536",
+    "runtime_identity_verified": true,
+    "add_profile_skill_read": true,
+    "local_profile_files_read": 1,
+    "local_profile": "PROFILE-MERGED.md",
+    "live_global_memory_count": null,
+    "live_workspace_memory_count": null,
+    "profile_status": "Partial under the installed skill's full-load contract.",
+    "codex_plugin_version": "1.122.0",
+    "registered_workspace": "/home/sharpninja/github/beets-man",
+    "plugin_status": "Exact registered path does not exist on this host. Review checkout has no trusted workspace marker.",
+    "reviewer_qbrain_session_log": "Persistence unverified. Requesting agent owns preservation of the raw run and recording of the verdict in the actual workspace.",
+    "initial_shell_runner": "Sandbox runner pipe timed out. Read-only host inspection recovered.",
+    "candidate_worktree_clean_at_end": true,
+    "application_builds_tests_deployments": 0,
+    "formal_execution_approval": "Outstanding",
+    "historical_checkpoint_exit": "Separate and unadjudicated in this round"
+  },
+  "reviewerThreadId": "01a24083-c6d8-71d1-92cc-431a6795143c",
+  "responseSha256": "EF4A3EFAB174D9C922E4202633AFD90162511362E03FB0453FF13EFAD4D18F5E",
+  "verdictSha256": "EA563D56DEF2F5EA0BB9E378C218612A1E238B6F7893DFAB6E1CBE4D5BAA33FC"
+}

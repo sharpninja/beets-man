@@ -1,6 +1,6 @@
 # Follow-on C4 views
 
-These views render the validated [follow-on Structurizr model](../follow-on.dsl) at source commit `12b6a8c9bf030e364d28acd155b5b2f04453d705`. The DSL Git blob is `49ce909154df8cb8b11024a04cc3bce220f4e535`. They describe the observation release and keep the [original Phase 0 model](../workspace.dsl) available for its separate review.
+These views render the follow-on Structurizr model at source commit `12b6a8c9bf030e364d28acd155b5b2f04453d705` and DSL Git blob `49ce909154df8cb8b11024a04cc3bce220f4e535`. The [current model](../follow-on.dsl) includes changes from the first plan review round that are pending validation and rendering. The [Phase 0 model](../workspace.dsl) remains available for its separate review.
 
 - [System context](FollowOnContext.svg)
 - [Containers](FollowOnContainers.svg)

@@ -15,7 +15,7 @@ The application services support these workflows.
 
 The December 4 Phase 0 checkpoint is ready for independent hostile validation (HV). The native suites passed 1,594 tests on Linux and 1,589 on Windows with zero failures or skips. The WinUI storyboards are approved, and the two-machine Direct Sync run verified reconnect, conflict resolution, approved audio transfer, and revocation. [Phase 0 evidence](docs/stage-0/ui-review-evidence.md)
 
-The follow-on plan covers continuous music grids, complete local writable beets replicas, and the media and playback observations. Its requirements and draft use cases are recorded in QBrain's `observations` layer. [Follow-on implementation plan](https://github.com/sharpninja/beets-man/blob/master/docs/stage-0/README.md#follow-on-implementation)
+The follow-on plan covers continuous music grids, complete local writable beets replicas, and the media and playback observations. Its requirements and use cases are recorded in QBrain's `observations` layer. The follow-on plan is under independent review. [Implementation plan](docs/plans/PLAN-BEETSMAN-001.yaml) · [Follow-on architecture](docs/architecture/follow-on-design.md) · [Storyboard traceability](docs/design/follow-on/traceability.md)
 
 ## Review the design
 
@@ -23,6 +23,12 @@ With Asset Review installed, run this from the repository root.
 
 ```powershell
 asset-review --asset-root docs/design --feedback-file .asset-review/winui-feedback.jsonl
+```
+
+To open the separate follow-on storyboards, use their asset root and feedback file.
+
+```powershell
+asset-review --asset-root docs/design/follow-on --feedback-file .asset-review/follow-on-feedback.jsonl
 ```
 
 - [Implementation plan and Phase 0 checkpoint](docs/stage-0/README.md)

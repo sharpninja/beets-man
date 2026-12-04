@@ -205,6 +205,27 @@ documents:
     platforms:
       - github
       - azure
+  - id: architecture-follow-on-views
+    title: Follow-on C4 view snapshot
+    source: docs/architecture/follow-on-views/README.md
+    target: Follow-On-C4-Views.md
+    platforms:
+      - github
+      - azure
+  - id: review-follow-on-storyboards
+    title: Follow-on storyboard manifest
+    source: docs/design/follow-on/_manifest.md
+    target: Follow-On-Storyboard-Manifest.md
+    platforms:
+      - github
+      - azure
+  - id: review-follow-on-traceability
+    title: Follow-on UI traceability
+    source: docs/design/follow-on/traceability.md
+    target: Follow-On-UI-Traceability.md
+    platforms:
+      - github
+      - azure
 navigation:
   - document: home
   - document: functional
@@ -226,6 +247,7 @@ navigation:
       - document: architecture-direct-sync
       - document: architecture-track-ratings
       - document: architecture-follow-on
+      - document: architecture-follow-on-views
   - title: Implementation plan
     path: Stage-Zero
     children:
@@ -242,6 +264,8 @@ navigation:
     children:
       - document: review-storyboards
       - document: review-use-cases
+      - document: review-follow-on-storyboards
+      - document: review-follow-on-traceability
   - title: UI testing
     path: UI-Testing
     children:

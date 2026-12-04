@@ -12,6 +12,7 @@ This plan covers the frozen Phase 0 checkpoint and the [follow-on implementation
 - [Interface and recovery decisions](contracts.md)
 - [QBrain and design verification receipts](readback.md)
 - [Follow-on use cases](../use-cases/README.md#follow-on-use-cases) and [target architecture and contracts](../architecture/follow-on-design.md)
+- [Canonical BDPv4 plan](../plans/PLAN-BEETSMAN-001.yaml), [follow-on storyboard catalog](../design/follow-on/_manifest.md), and [use-case-to-frame traceability](../design/follow-on/traceability.md)
 
 ## Phase 0 checkpoint
 

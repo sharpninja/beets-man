@@ -16,6 +16,7 @@
   - [Direct desktop sync](Direct-Desktop-Sync)
   - [Track ratings](Track-Ratings)
   - [Follow-on architecture and contracts](Follow-On-Architecture)
+  - [Follow-on C4 view snapshot](Follow-On-C4-Views)
 - Implementation plan
   - [Implementation plan and Phase 0 checkpoint](Stage-Zero)
   - [Interface and recovery decisions](Interface-and-Recovery-Decisions)
@@ -28,6 +29,8 @@
 - Design review
   - [Asset Review storyboard manifest](Storyboard-Manifest)
   - [Use case index](Use-Case-Index)
+  - [Follow-on storyboard manifest](Follow-On-Storyboard-Manifest)
+  - [Follow-on UI traceability](Follow-On-UI-Traceability)
 - UI testing
   - [UI test specifications](UI-Test-Specifications)
   - [UI coverage inventory](UI-Coverage-Inventory)

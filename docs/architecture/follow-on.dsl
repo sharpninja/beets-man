@@ -15,6 +15,8 @@ workspace "Beets Man follow-on" "Target architecture for the observations requir
                 replicaRepositories = component "Replica state repositories" "Own native bindings and mappings, agreements, outbox and apply journals, receipts, checkpoints, and conflicts." "LiteDB adapter"
                 listenerRepositories = component "Listener state repositories" "Own batch drafts, playlist and queue occurrences, playback profiles, and recording links and preferences." "LiteDB adapter"
                 jobs = component "Media workflows" "Prepare a disc or local conversion job, review metadata and publish verified results."
+                trackDetails = component "Track Details workflows" "Uses native tag actions, app-owned playback options, and the shared metadata selection."
+                metadataLookup = component "Shared metadata lookup" "Reads the effective capability and source preference. Serves CD identification, guided import and Track Details."
                 player = component "Queue and playback policy" "Resolves occurrences, recording versions, checks, gain, EQ and transitions."
                 video = component "Video visualization" "Uses occurrence-scoped matching and coordinates an exclusive audio handoff."
             }
@@ -31,7 +33,21 @@ workspace "Beets Man follow-on" "Target architecture for the observations requir
             snapshot = container "Recovery snapshot" "Separate disposable read-only catalog projection for setup or recovery." "Versioned snapshot" {
                 tags "Database"
             }
-            host = container "Registered library host" "Provides authorized enrollment and relays committed native changes to registered desktops." "ASP.NET Core"
+            host = container "Registered library host" "Provides authorized enrollment and relays committed native and app-owned changes." "ASP.NET Core" {
+                hostApi = component "Replica enrollment and sync API" "Authenticates library scope and routes approved native and listener operations."
+                hostApply = component "Host apply and publication coordinator" "Journals approved operations, verifies owning-store results, and advances the published revision."
+                hostNative = component "Host native beets adapter" "Uses the scoped native commands and approved Library API adapter for replicated native changes."
+                hostRecords = component "Host record repository" "Persists and verifies app-owned playlist, favorite and history operations and retains sync receipts."
+            }
+            hostCatalog = container "Host native beets catalog" "Registered host native catalog, distinct from the enrolled desktop catalog." "beets database" {
+                tags "Database"
+            }
+            hostMusic = container "Host music root" "Native tag and file effects on the registered library's audio." "File system" {
+                tags "Database"
+            }
+            hostState = container "Host app state" "Stores app-owned records, registration scope, pending native operations, conflict records and durable publication checkpoints." "LiteDB" {
+                tags "Database"
+            }
             peer = container "Another Beets Man desktop" "Runs its own writable native replica with the complete verified media." "Avalonia, beets, and application state"
             ffmpeg = container "Media worker" "Reports capabilities and converts selected local audio streams or captured disc audio." "FFmpeg process"
             disc = container "Optical disc reader" "Reads an audio CD track layout and captures disc audio." "Platform adapter"
@@ -45,26 +61,42 @@ workspace "Beets Man follow-on" "Target architecture for the observations requir
         dispatch -> library "Queries native results and runs reviewed native actions"
         dispatch -> replica "Enrolls or synchronizes a complete replica"
         dispatch -> jobs "Runs an approved media job"
+        dispatch -> trackDetails "Opens the exact track and applies reviewed metadata or playback preferences"
         dispatch -> player "Changes the queue, exact version, or playback options"
         dispatch -> video "Switches the active occurrence to its selected video"
         library -> adapter "Discovers configuration and reads or updates native records"
         library -> snapshot "Reads a disposable offline projection during setup or recovery"
         library -> replicaRepositories "Loads the active binding and scoped native identity"
         library -> listenerRepositories "Loads and persists app-owned review drafts"
+        library -> metadataLookup "Looks up guided import candidates with the selected provider and capability"
+        trackDetails -> metadataLookup "Looks up metadata for the selected track or resolves a manual fallback"
+        trackDetails -> library "Submits scoped native tag reads and writes"
+        trackDetails -> listenerRepositories "Reads and updates track and album playback preferences"
         replica -> adapter "Creates pending native items and applies changes through the beets API"
         replica -> replicaRepositories "Records scope, apply intent, receipts, conflicts and checkpoints"
+        replica -> listenerRepositories "Applies and reads back committed ordered playlists, favorites and listening history"
         replicaRepositories -> state "Persists replica collections and checkpoints"
         listenerRepositories -> state "Persists listener-owned collections and drafts"
         replica -> host "Exchanges approved changes and verified media via registered sync"
+        replica -> hostApi "Negotiates scoped enrollment and exchanges native and listener operations"
         replica -> peer "Exchanges approved changes and verified media via Direct Sync"
         replica -> music "Makes verified audio available in the local replica root"
         adapter -> catalog "Reads native items, albums and tags and applies native transactions"
+        adapter -> music "Reads file tags and verifies reviewed tag writes, moves, copies or separately approved deletion"
+        hostApi -> hostApply "Routes authenticated operations from the registered desktop"
+        hostApply -> hostNative "Applies and reads back native metadata and explicitly reviewed host file effects"
+        hostApply -> hostRecords "Applies and reads back app-owned changes, records intents and advances checkpoints"
+        hostNative -> hostCatalog "Applies native operations and verifies catalog readback"
+        hostNative -> hostMusic "Verifies native tag writes, reviewed path effects and approved deletions"
+        hostRecords -> hostState "Persists app-owned records, scope, conflicts, journals, receipts and checkpoints"
         player -> adapter "Resolves the native recording, album and file"
         player -> listenerRepositories "Restores queue, checked occurrences and playback options"
         player -> music "Plays the verified selected local file"
         player -> disc "Plays the selected optical track in Album mode"
         jobs -> disc "Reads disc layout and captures selected tracks"
-        jobs -> providers "Requests candidates through the configured metadata source"
+        jobs -> metadataLookup "Requests disc identification against the effective preference"
+        metadataLookup -> listenerRepositories "Reads the app-owned metadata source preference"
+        metadataLookup -> providers "Uses the exact configured provider for a supported lookup"
         jobs -> ffmpeg "Checks capabilities and runs the approved conversion"
         jobs -> library "Hands verified tagged output to the native import workflow"
         video -> youtube "Embeds the authorized video and observes player state"
@@ -87,6 +119,10 @@ workspace "Beets Man follow-on" "Target architecture for the observations requir
             include *
             autolayout lr
         }
+        component host "RegisteredHostComponents" "Native host and listener record publication boundaries" {
+            include *
+            autolayout lr
+        }
         dynamic desktop "ContinuousMusicGrid" "A library result is scrolled and selected as one continuous result" {
             musicGrid -> viewModels "Requests the selected filter, sort and grouping"
             viewModels -> dispatch "Opens the stable result and reads a row range"
@@ -99,11 +135,32 @@ workspace "Beets Man follow-on" "Target architecture for the observations requir
         dynamic desktop "NativeReplicaApply" "Replica applies approved metadata and then makes verified media available" {
             replica -> peer "Checks full-library consent and requests a pinned baseline or change"
             replica -> replicaRepositories "Records durable apply intent and the source operation identity"
-            replica -> adapter "Creates or updates native records, with missing audio represented explicitly"
+            replica -> adapter "For a native record, creates or updates metadata, including pending audio"
             adapter -> catalog "Commits via beets and reads back the native state"
+            replica -> listenerRepositories "For a listener-owned record, commits and reads back the playlist, favorite or history change"
             replica -> replicaRepositories "Persists the verified outcome and advances the checkpoint"
             replica -> peer "Acknowledges the verified result and resumes missing audio transfer"
             replica -> music "Publishes verified bytes under the receiving root"
+            autolayout lr
+        }
+        dynamic host "RegisteredReplicaPublish" "Registered-host native and listener effects are published after owning-store readback" {
+            replica -> hostApi "Submits the approved operation and its stable identity"
+            hostApi -> hostApply "Checks the current agreement and authenticates the library scope"
+            hostApply -> hostRecords "Stores durable apply intent"
+            hostApply -> hostNative "For native changes, applies the approved catalog or file operation"
+            hostNative -> hostCatalog "Reads back the committed native record"
+            hostNative -> hostMusic "Reads back approved file effects when required"
+            hostApply -> hostRecords "For listener changes, applies and reads back app-owned records"
+            hostRecords -> hostState "Commits verified receipt and advances its published checkpoint"
+            hostApi -> hostApply "Reads the durable result for acknowledgment"
+            autolayout lr
+        }
+        dynamic desktop "SharedMetadataSelection" "CD, guided import, and Track Details use the same metadata selection" {
+            jobs -> metadataLookup "Requests disc identification"
+            library -> metadataLookup "Requests a guided import match"
+            trackDetails -> metadataLookup "Requests a lookup for the exact native recording"
+            metadataLookup -> listenerRepositories "Reads one effective preference"
+            metadataLookup -> providers "Uses a supported remote operation only for a selected capable provider"
             autolayout lr
         }
     }

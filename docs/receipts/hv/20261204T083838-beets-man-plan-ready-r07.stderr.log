@@ -1,0 +1,2 @@
+2026-12-04T14:39:20.539689Z ERROR codex_core::tools::router: error=exec_command failed: CreateProcess { message: "Rejected(\"Failed to create unified exec process: timed out after 15000ms connecting runner pipe-in\")" }
+2026-12-04T14:40:44.799650Z ERROR codex_core::tools::router: error=exec_command failed: CreateProcess { message: "Rejected(\"Failed to create unified exec process: timed out after 15000ms connecting runner pipe-in\")" }

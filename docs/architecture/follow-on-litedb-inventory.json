@@ -37,7 +37,7 @@
     "symbol": "desktopDraft",
     "role": "Desktop",
     "collection": "playlist_drafts",
-    "documentShape": "_id: DraftId (Guid) for a private draft or direct/AgreementId/DraftId for a shared draft. PlaylistId: Guid?. ExpectedHostRevision: Int64?. DraftRevision: Int64. ProposedName: string. Entries: ordered { EntryId: Guid, TrackId: Guid, AlbumContextId: Guid? } list. An absent occurrence context is null for older records.",
+    "documentShape": "_id: DraftId (Guid) for a private draft or direct/AgreementId/DraftId for a shared draft. PlaylistId: Guid?. LibraryId and LocalCatalogId: Guid pair recorded when a private or shared native draft is created. Direct shared drafts carry the catalog pair bound to their agreement. Legacy draft records may resolve the pair only from their uniquely identified original profile; otherwise retain the draft unresolved. ExpectedHostRevision: Int64?. DraftRevision: Int64. ProposedName: string. Entries: ordered { EntryId: Guid, TrackId: Guid, AlbumContextId: Guid? } list. An absent occurrence context is null for older records.",
     "status": "retained",
     "relationships": [
       {
@@ -47,6 +47,10 @@
       {
         "to": "desktopNativeKey",
         "meaning": "TrackId resolves the scoped Item. Optional AlbumContextId resolves a scoped Album in the same LibraryId"
+      },
+      {
+        "to": "desktopNativeBinding",
+        "meaning": "The durable LibraryId and LocalCatalogId bind private and shared drafts before resolving entries"
       }
     ]
   },
@@ -54,7 +58,7 @@
     "symbol": "desktopPlayback",
     "role": "Desktop",
     "collection": "playback_sessions",
-    "documentShape": "_id: SessionId (Guid). CheckpointRevision, QueueRevision and PositionTicks: Int64. ActiveEntryId: Guid?. WasPlaying: Boolean, absent on older checkpoints and then read as false. ActivePlay: optional {PlayId, TrackId, QueueEntryId} for the open primary occurrence. Shuffle: Boolean. Repeat: string enum. Mode: Album, Playlist or Queue. Source: optional discriminated NativeAlbum, AudioDisc, SavedPlaylist or ManualSession identity. NativeAlbum uses StableAlbumId; AudioDisc uses DiscLayoutDigest; SavedPlaylist uses PlaylistId; ManualSession uses SessionId. Queue: ordered distinct EntryId (Guid) occurrences with optional AlbumContextId (stable native album Guid). Recording reference is either native TrackId (Guid) or AudioDisc { DiscLayoutDigest, TrackNumber }; media byte availability is rechecked on resume. ManualChecked: Boolean? per EntryId for Queue mode; absent in older checkpoints means checked. Playlist checked state is load-local and starts checked. An absent occurrence context is null for older checkpoints and does not infer an album from the queued track. The source identity supplies album context for Album mode. PlaylistBacking: optional { PlaylistId: Guid, Revision: Int64, Name: string, DirectCatalog: optional {AgreementId: Guid, LocalCatalogId: Guid}, LastSave: direct operation key?, StagedSave: optional { OperationId and BatchId: Guid, Revision: Int64, Position: Int32 } }.",
+    "documentShape": "_id: SessionId (Guid). CheckpointRevision, QueueRevision and PositionTicks: Int64. ActiveEntryId: Guid?. WasPlaying: Boolean, absent on older checkpoints and then read as false. ActivePlay: optional {PlayId, TrackId, QueueEntryId} for the open primary occurrence. Shuffle: Boolean. Repeat: string enum. Mode: Album, Playlist or Queue. LibraryId and LocalCatalogId: Guid pair for native-backed sessions. Direct replicas carry the pair for their selected local native catalog. Optical-only sessions may omit the pair. A legacy native session may restore only when its original profile uniquely resolves the pair. Source: optional discriminated NativeAlbum, AudioDisc, SavedPlaylist or ManualSession identity. NativeAlbum uses StableAlbumId; AudioDisc uses DiscLayoutDigest; SavedPlaylist uses PlaylistId; ManualSession uses SessionId. Queue: ordered distinct EntryId (Guid) occurrences with optional AlbumContextId (stable native album Guid). Recording reference is either native TrackId (Guid) or AudioDisc { DiscLayoutDigest, TrackNumber }; media byte availability is rechecked on resume. ManualChecked: Boolean? per EntryId for Queue mode; absent in older checkpoints means checked. Playlist checked state is load-local and starts checked. An absent occurrence context is null for older checkpoints and does not infer an album from the queued track. The source identity supplies album context for Album mode. PlaylistBacking: optional { PlaylistId: Guid, Revision: Int64, Name: string, DirectCatalog: optional {AgreementId: Guid, LocalCatalogId: Guid}, LastSave: direct operation key?, StagedSave: optional { OperationId and BatchId: Guid, Revision: Int64, Position: Int32 } }.",
     "status": "retained",
     "relationships": [
       {
@@ -72,6 +76,10 @@
       {
         "to": "desktopAlbumSourceCheck",
         "meaning": "Loads durable Album checks only for the active native album or verified physical disc"
+      },
+      {
+        "to": "desktopNativeBinding",
+        "meaning": "LibraryId and LocalCatalogId recover the bound native catalog before resolving saved occurrences"
       },
       {
         "to": "desktopRecordingRelation",

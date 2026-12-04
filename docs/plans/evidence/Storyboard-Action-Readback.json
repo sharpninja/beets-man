@@ -33,7 +33,7 @@
   "globalLoudness": "Change the target from −16 to −14 LUFS and read back +5.3 dB on the same exact recording. Bypass retains the approved target and track options.",
   "namedEq": "Save a named curve before assignment. The exact track and album paths reopen their respective accepted scopes, with an existing track override preserved when assigning an album.",
   "genreToggle": "Off preserves the saved order and explicit Night Drive override. Reopening Off bypasses the genre mapping, and turning it back on restores the same order.",
-  "versionTransport": "Preferred live and Concert playback show the verified 4:12 file. The original studio file selected by fallback, exact-file choice or Studio mode shows 3:46.",
+  "versionTransport": "Preferred live and Concert playback show the verified 4:12 file. The original studio file selected by fallback, exact-file choice or Studio mode shows 3:46. Active recording and fallback states render Pause, including the named Sessions alternative; the unavailable pre-playback state renders Play.",
   "occurrenceModel": "The model stores manual checks per EntryId with a legacy checked default and exposes scoped Item and optional Album lookups for all four owner shapes.",
   "playlistSourceSort": "The draft keeps the selected original order and displays the Title ascending source cue without enabling a new destination sort.",
   "openWaterPath": "The file-to-catalog review and complete bulk preview identify the same First Light file. The Open Water list retains eleven exact paths and the full selection retains nineteen.",
@@ -48,5 +48,18 @@
   "genreProfileSelection": "Choose the already saved Late listening profile, assign it to Alternative Rock and read back the choice and its effective unassigned profile.",
   "albumFileFallback": "Disclose missing Open Water before the eligible Sessions preference plays for the same occurrence. The context is retained.",
   "videoReasons": "Offline, empty results, blocked embedding and blocked autoplay retain Night Drive with an applicable reason and recovery action.",
-  "queueAdvance": "Playback advances from 01 to 03 while 02 remains unchecked and in place. Rechecking 02 preserves all positions and Cold Pier playback."
+  "queueAdvance": "Playback advances from 01 to 03 while 02 remains unchecked and in place. Rechecking 02 preserves all positions and Cold Pier playback.",
+  "manualLibraryScope": "The saved manual queue has a native library and local catalog pair, a scoped binding for restore, and a unique-original-profile rule for legacy checkpoints.",
+  "nativeAdaptiveSettings": "Base, reviewed and accepted native Library settings have corresponding narrow and wide states with matching controls and catalog values.",
+  "libraryGrouping": "The Genres and Years sidebar destinations display the Library grid and explicitly group missing values under Unknown.",
+  "libraryReadRecovery": "A failed Albums query keeps the destination and prior rows selected with scoped feedback and Retry. The successful retry clears the failure.",
+  "hostApproval": "The selected registered host has approved the exact laptop, catalog and complete replica scope. Transfer begins on matching local approval.",
+  "nativePaths": "Move shows the verified new path and vacated source, repoint preserves both files, and catalog removal preserves the audio at its original path.",
+  "discRelease": "Two MusicBrainz results share the same disc. The reviewed release carries its identity and the exact reviewed tags into encoding and verified output.",
+  "outputReadback": "Both Studio DAC states survive closing and reopening Output. The USB capability state occurs on explicit USB Headphones selection.",
+  "limitedGain": "The exact Grey Streets recording needs +4 dB to reach −14 LUFS. Peak headroom limits gain to +1 dB and shows an effective −17 LUFS.",
+  "karaokeTiming": "The accepted Live Performance classification is distinct from Concert mode. Karaoke discloses the missing linked file with current live playback intact before the original Studio file starts.",
+  "fullScreenTransport": "Active album playback retains Night Drive, its position and Pause through Now Playing and the visualizer, including when the queue is shown.",
+  "savedVideo": "The saved match opens directly for the exact studio recording, with local audio paused and the separate change-selection branch available.",
+  "privateDraftScope": "The library binding is persisted at private or shared draft creation. Legacy drafts reopen only under their uniquely resolved original binding."
 }

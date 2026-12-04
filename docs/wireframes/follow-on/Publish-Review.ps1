@@ -129,6 +129,9 @@ function Get-FormControl($State,[int]$X,[int]$Y,[int]$Width,[switch]$Cards,[swit
 function Get-CompactSettingsSurface($State,$Transport) {
     "<rect width='700' height='680' fill='url(#page)'/>"
     Get-TextElement 25 31 'Beets Man' 'section'
+    if ($State.Kind -ceq 'Dialog') {
+        "<rect x='0' y='43' width='700' height='574' fill='#15243a' opacity='.38'/>"
+    }
     Get-SvgRect 17 46 666 570 'surface' 12
     Get-TextElement 33 72 "‹ Settings / $($State.Category)" 'small key'
     Get-TextElement 32 111 $State.Title 'title'
@@ -204,7 +207,7 @@ function Get-ReviewFrame($State,$Transport) {
     $compact = $State.Kind -ceq 'CompactSettings'
     if ($compact) {
         $sourceId = $State.LayoutFrom
-        $State = $inputData.Storyboards.Frames | Where-Object { $_.Id -ceq $sourceId -and $_.Category -and $_.Kind -ceq 'Form' }
+        $State = $inputData.Storyboards.Frames | Where-Object { $_.Id -ceq $sourceId -and $_.Category -and $_.Kind -cin @('Form','Dialog') }
         if (!$State) { throw "No Settings form for compact frame $frameId." }
         $width = 700
         $height = 680
@@ -238,6 +241,11 @@ function Get-ReviewFrame($State,$Transport) {
             $parts += @(Get-MusicGrid $State 680 171 461)
         }
         $parts += "<use href='#fullscreen-transport'/>"
+        $parts += if ($State.Playing) {
+            "<path d='M374 695h4v20h-4zM383 695h4v20h-4z' class='light' data-transport-action='Pause'/>"
+        } else {
+            "<path d='M374 695v20l16-10z' class='light' data-transport-action='Play'/>"
+        }
         $parts += '</svg>'
         return $parts -join "`n"
     }

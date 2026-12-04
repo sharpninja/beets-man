@@ -8,6 +8,8 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Branch: Scroll to the end -> grid-last
   - Branch: Double-click the Title divider -> grid-fit
   - Branch: Select Artists -> grid-grouped
+  - Branch: Select Genres -> grid-library-genres
+  - Branch: Select Years -> grid-library-years
   - Branch: Search the library -> grid-search
   - Branch: Open the saved playlist -> grid-playlist
   - Branch: Open Queue -> grid-queue
@@ -21,6 +23,10 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
 - `frames/grid-grouped.svg` {#grid-grouped}
   - Branch: Select the artist group header -> grid-group-selected
   - Branch: Open Search while Artists is loading -> grid-search
+- `frames/grid-library-genres.svg` {#grid-library-genres}
+  - Loop: Open Tracks -> grid-library
+- `frames/grid-library-years.svg` {#grid-library-years}
+  - Loop: Open Tracks -> grid-library
 - `frames/grid-group-selected.svg` {#grid-group-selected}
   - Next: grid-group-dropped
 - `frames/grid-group-dropped.svg` {#grid-group-dropped}
@@ -65,6 +71,10 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
 - `frames/shortcuts-saved.svg` {#shortcuts-saved}
   - Next: shortcuts-nav
 - `frames/shortcuts-nav.svg` {#shortcuts-nav}
+  - Branch: The latest Albums refresh fails -> shortcuts-nav-failed
+- `frames/shortcuts-nav-failed.svg` {#shortcuts-nav-failed}
+  - Branch: Retry Albums query successfully -> shortcuts-nav-recovered
+- `frames/shortcuts-nav-recovered.svg` {#shortcuts-nav-recovered}
 
 ### Sequence: Open and maintain a native beets library {#obs-native-library}
 
@@ -116,11 +126,17 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Branch: Select one album folder instead -> native-import-single
   - Branch: Inspect native fields -> native-inspect
 - `frames/native-settings.svg` {#native-settings}
+  - Branch: Resize to the compact Settings layout -> native-settings-compact
   - Branch: Review an import option override -> native-settings-override
   - Loop: Return to Library -> native-browse
+- `frames/native-settings-compact.svg` {#native-settings-compact}
+  - Loop: Resize back to wide Settings -> native-settings
 - `frames/native-settings-override.svg` {#native-settings-override}
+  - Branch: Resize to the compact Settings layout -> native-settings-override-compact
   - Branch: Apply the reviewed override -> native-settings-overridden
   - Loop: Keep the inherited values -> native-settings
+- `frames/native-settings-override-compact.svg` {#native-settings-override-compact}
+  - Loop: Resize back to wide Settings -> native-settings-override
 - `frames/native-settings-overridden.svg` {#native-settings-overridden}
   - Branch: Resize to the compact Settings layout -> native-settings-overridden-compact
 - `frames/native-settings-overridden-compact.svg` {#native-settings-overridden-compact}
@@ -159,15 +175,33 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
 - `frames/native-bulk-applied.svg` {#native-bulk-applied}
 - `frames/native-organize.svg` {#native-organize}
   - Branch: Resolve the exact copy collision -> native-copy-collision
-  - Branch: Review audio deletion separately -> native-delete-review
+  - Branch: Choose another operation for this recording -> native-catalog-actions
   - Loop: Return to bulk review -> native-bulk-review
+- `frames/native-catalog-actions.svg` {#native-catalog-actions}
+  - Branch: Review move -> native-move-review
+  - Branch: Review repoint -> native-repoint-review
+  - Branch: Review removal -> native-remove-review
+  - Branch: Review audio deletion separately -> native-delete-review
+  - Loop: Return to organization -> native-organize
+- `frames/native-move-review.svg` {#native-move-review}
+  - Branch: Move reviewed file -> native-move-result
+  - Loop: Cancel and return to organization -> native-catalog-actions
+- `frames/native-move-result.svg` {#native-move-result}
+- `frames/native-repoint-review.svg` {#native-repoint-review}
+  - Branch: Apply catalog path -> native-repoint-result
+  - Loop: Cancel and return to organization -> native-catalog-actions
+- `frames/native-repoint-result.svg` {#native-repoint-result}
+- `frames/native-remove-review.svg` {#native-remove-review}
+  - Branch: Remove record only -> native-remove-result
+  - Loop: Cancel and return to organization -> native-catalog-actions
+- `frames/native-remove-result.svg` {#native-remove-result}
 - `frames/native-copy-collision.svg` {#native-copy-collision}
   - Branch: Apply the reviewed keep-both copy -> native-copy-result
   - Loop: Return to the original organization review -> native-organize
 - `frames/native-copy-result.svg` {#native-copy-result}
 - `frames/native-delete-review.svg` {#native-delete-review}
   - Branch: Confirm file and catalog deletion -> native-delete-result
-  - Loop: Cancel deletion -> native-organize
+  - Loop: Cancel deletion -> native-catalog-actions
 - `frames/native-delete-result.svg` {#native-delete-result}
   - Next: native-after-delete
 - `frames/native-after-delete.svg` {#native-after-delete}
@@ -219,7 +253,8 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Branch: Both parties approve -> replica-pending
   - Branch: Approval expires or is refused -> replica-denied
 - `frames/replica-host.svg` {#replica-host}
-  - Next: replica-host-pending
+  - Branch: Approve the same terms on this desktop -> replica-host-pending
+  - Loop: Decline and return to discovery -> replica-discovery
 - `frames/replica-host-pending.svg` {#replica-host-pending}
   - Next: replica-host-local
 - `frames/replica-host-local.svg` {#replica-host-local}
@@ -262,6 +297,7 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
 - `frames/media-jobs.svg` {#media-jobs}
   - Branch: Rip the audio CD with a complete match -> media-cd
   - Branch: Rip the audio CD with a partial match -> media-match
+  - Branch: The disc matches two releases -> media-release-choose
   - Branch: Convert local audio -> media-audio
   - Branch: Extract a video audio stream -> media-video
   - Branch: Configure metadata sources -> media-provider
@@ -288,7 +324,17 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
 - `frames/media-native-result.svg` {#media-native-result}
 - `frames/media-match.svg` {#media-match}
   - Branch: Edit the unmatched track tags -> media-match-edit
+  - Branch: Choose another release -> media-release-choose
   - Loop: Return to media source choices -> media-jobs
+- `frames/media-release-choose.svg` {#media-release-choose}
+  - Branch: Review Open Water · Original release -> media-release-reviewed
+  - Loop: Choose another source -> media-jobs
+- `frames/media-release-reviewed.svg` {#media-release-reviewed}
+  - Branch: Accept the reviewed release and tags -> media-release-encoding
+  - Loop: Choose a different release -> media-release-choose
+- `frames/media-release-encoding.svg` {#media-release-encoding}
+  - Branch: Run and verify the two reviewed files -> media-imported
+  - Loop: Review the selected release again -> media-release-reviewed
 - `frames/media-match-edit.svg` {#media-match-edit}
   - Branch: Review the corrected two-track selection -> media-match-corrected
   - Loop: Return to the incomplete match -> media-match
@@ -424,6 +470,8 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Branch: Resize to the compact Settings layout -> track-leveling-saved-compact
   - Branch: Reopen the same track playback options -> track-leveling-readback
   - Branch: Turn leveling off -> track-leveling-off
+  - Branch: Play a recording with limited headroom -> track-leveling-limited
+- `frames/track-leveling-limited.svg` {#track-leveling-limited}
 - `frames/track-leveling-saved-compact.svg` {#track-leveling-saved-compact}
   - Loop: Resize back to wide Settings -> track-leveling-saved
 - `frames/track-leveling-off.svg` {#track-leveling-off}
@@ -517,7 +565,10 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
 - `frames/track-device-supported.svg` {#track-device-supported}
   - Branch: Choose bypass for this app stream -> track-device-active
   - Branch: Resize to the compact Settings layout -> track-device-supported-compact
-  - Loop: Return to playback options -> track-overrides
+  - Branch: Close Settings -> track-device-supported-closed
+  - Loop: Select USB Headphones -> track-device
+- `frames/track-device-supported-closed.svg` {#track-device-supported-closed}
+  - Loop: Reopen Output with Studio DAC selected -> track-device-supported
 - `frames/track-device-supported-compact.svg` {#track-device-supported-compact}
   - Loop: Resize back to wide Settings -> track-device-supported
 - `frames/track-device-compact.svg` {#track-device-compact}
@@ -525,7 +576,10 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
 - `frames/track-device-active.svg` {#track-device-active}
   - Branch: Resize to the compact Settings layout -> track-device-active-compact
   - Loop: Restore system processing for this stream -> track-device-supported
-  - Loop: Return to playback options -> track-overrides
+  - Branch: Close Settings -> track-device-active-closed
+  - Loop: Select USB Headphones -> track-device
+- `frames/track-device-active-closed.svg` {#track-device-active-closed}
+  - Loop: Reopen Output with bypass still active -> track-device-active
 - `frames/track-device-active-compact.svg` {#track-device-active-compact}
   - Loop: Resize back to wide Settings -> track-device-active
 - `frames/track-saved.svg` {#track-saved}
@@ -584,7 +638,10 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Loop: Disable Studio and restore Automatic -> version-preference-playing
 - `frames/version-karaoke-choice.svg` {#version-karaoke-choice}
   - Branch: The verified karaoke file is available -> version-karaoke-playing
-  - Branch: The verified karaoke file is unavailable -> version-karaoke
+  - Branch: The verified karaoke file is unavailable -> version-karaoke-missing
+- `frames/version-karaoke-missing.svg` {#version-karaoke-missing}
+  - Branch: Play original recording -> version-karaoke
+  - Loop: Cancel and retain the current mode -> version-preference-playing
 - `frames/version-karaoke-playing.svg` {#version-karaoke-playing}
   - Loop: Disable Karaoke and restore Automatic -> version-preference-playing
 - `frames/version-karaoke.svg` {#version-karaoke}
@@ -740,7 +797,11 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
 - `frames/video-return-unsaved.svg` {#video-return-unsaved}
   - Loop: Choose a different video -> video-choose
 - `frames/video-return.svg` {#video-return}
+  - Branch: Open the saved Official music video -> video-saved-playing
   - Branch: Clear the saved video preference -> video-preference-cleared
+  - Loop: Choose a different video -> video-choose
+- `frames/video-saved-playing.svg` {#video-saved-playing}
+  - Loop: Back to local audio -> video-return
   - Loop: Choose a different video -> video-choose
 - `frames/video-preference-cleared.svg` {#video-preference-cleared}
   - Next: video-preference-readback

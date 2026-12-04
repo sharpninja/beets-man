@@ -77,7 +77,7 @@
       <path d="M38 675h1124" stroke="#435973"/>
       <text x="49" y="708" class="label white">Night Drive</text>
       <text x="49" y="730" class="small light">Aster and the Coast</text>
-      <path d="M348 695v20m3-10 14 9v-18zm23-10v20l16-10zM846 695v20m-4-10-14-9v18z" class="light" stroke="#e6efff"/>
+      <path d="M348 695v20m3-10 14 9v-18zM846 695v20m-4-10-14-9v18z" class="light" stroke="#e6efff"/>
       <rect x="420" y="703" width="385" height="4" rx="2" fill="#435973"/>
       <rect x="420" y="703" width="113" height="4" rx="2" fill="#8ebaff"/>
       <circle cx="533" cy="705" r="6" fill="#8ebaff"/>

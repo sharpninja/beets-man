@@ -1,6 +1,6 @@
 # Windows 11-style Settings
 
-Implementation is underway. The desktop shell, adaptive navigation, and card layouts for all seven Settings categories are implemented. Playback engine selection stays visible, and engine details and CLI profile actions open in one expandable section. Shortcuts, Plugins, and Diagnostics retain their tables. QBrain tracks this under `FR-SETTINGS-001#ac-fluent-settings-layout`, `TR-SETTINGS-ARCH-001#ac-fluent-settings-components`, and `TEST-SETTINGS-002#ac-fluent-settings-desktop`.
+The Phase 0 review verified the desktop shell, adaptive navigation, and card layouts for all seven Settings categories. Playback engine selection stays visible, and engine details and CLI profile actions open in one expandable section. Shortcuts, Plugins, and Diagnostics retain their tables. QBrain tracks this under `FR-SETTINGS-001#ac-fluent-settings-layout`, `TR-SETTINGS-ARCH-001#ac-fluent-settings-components`, and `TEST-SETTINGS-002#ac-fluent-settings-desktop`. [Phase 0 evidence](ui-review-evidence.md#current-phase-0-checkpoint)
 
 ## Workspace design
 

@@ -30,7 +30,7 @@ The first delivery covers direct links between two Beets Man desktops on the sam
 - **Replicate directly.** Deliver changes from both directions, including offline replay and approved batches. Reject uncommitted batches, duplicate effects, and acknowledgments written before durable application. Preserve competing edits and confirm convergence after explicit resolution.
 - **Transfer approved audio.** Approve file transfer separately within the agreement. Skip present content, verify missing bytes, and interrupt and resume a transfer. Reject path escapes, changed identities, and corrupted bytes. Preserve playable data throughout.
 
-QBrain records the approved scope under `FR-PEERSYNC-001`, `TR-PEERSYNC-ARCH-001`, and `TEST-PEERSYNC-001` in `layer-1`. All five functional criteria are pending and map to named acceptance cases. The [direct peer contracts](../architecture/direct-peer-sync.md) define the requests, wire messages and storage boundaries for those cases.
+QBrain records the approved scope under `FR-PEERSYNC-001`, `TR-PEERSYNC-ARCH-001`, and `TEST-PEERSYNC-001` in `layer-1`. All five functional criteria passed in the Phase 0 checkpoint. The [direct peer contracts](../architecture/direct-peer-sync.md) define the requests, wire messages and storage boundaries for those cases. [Phase 0 verdict](https://github.com/sharpninja/beets-man/blob/codex/beets-plan-hv/docs/receipts/hv/20261204T131149-beets-man-phase-zero-exit-r02.verdict.md)
 
 ## Implementation order
 

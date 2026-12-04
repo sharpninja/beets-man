@@ -8,6 +8,8 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Branch: Scroll to the end -> grid-last
   - Branch: Double-click the Title divider -> grid-fit
   - Branch: Select Artists -> grid-grouped
+  - Branch: Select Genres -> grid-library-genres
+  - Branch: Select Years -> grid-library-years
   - Branch: Search the library -> grid-search
   - Branch: Open the saved playlist -> grid-playlist
   - Branch: Open Queue -> grid-queue
@@ -15,35 +17,53 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Next: grid-wrap
 - `frames/grid-wrap.svg` {#grid-wrap}
   - Loop: Double-click to restore content fit -> grid-fit
+  - Loop: Return to the full Tracks view -> grid-library
 - `frames/grid-last.svg` {#grid-last}
   - Loop: Return to the start -> grid-library
 - `frames/grid-grouped.svg` {#grid-grouped}
   - Branch: Select the artist group header -> grid-group-selected
-  - Branch: Return an older navigation result -> grid-search
+  - Branch: Open Search while Artists is loading -> grid-search
+- `frames/grid-library-genres.svg` {#grid-library-genres}
+  - Loop: Open Tracks -> grid-library
+- `frames/grid-library-years.svg` {#grid-library-years}
+  - Loop: Open Tracks -> grid-library
 - `frames/grid-group-selected.svg` {#grid-group-selected}
   - Next: grid-group-dropped
 - `frames/grid-group-dropped.svg` {#grid-group-dropped}
   - Loop: Return to Artists -> grid-grouped
 - `frames/grid-search.svg` {#grid-search}
+  - Branch: An earlier Artists result arrives -> grid-search-after-stale
+  - Loop: Clear search -> grid-library
+- `frames/grid-search-after-stale.svg` {#grid-search-after-stale}
   - Loop: Clear search -> grid-library
 - `frames/grid-playlist.svg` {#grid-playlist}
   - Branch: Set a new star rating -> grid-rating
   - Branch: Review a staged rating -> grid-rating-review
 - `frames/grid-rating.svg` {#grid-rating}
   - Branch: Change arrives against a stale revision -> grid-rating-stale
-  - Loop: Back to playlist -> grid-playlist
+  - Branch: Back to playlist -> grid-playlist-rated
+- `frames/grid-playlist-rated.svg` {#grid-playlist-rated}
 - `frames/grid-rating-stale.svg` {#grid-rating-stale}
-  - Loop: Refresh accepted rating -> grid-rating
+  - Branch: Refresh the accepted rating -> grid-rating-refreshed
+- `frames/grid-rating-refreshed.svg` {#grid-rating-refreshed}
+  - Loop: Retry the 5-star rating against the refreshed revision -> grid-rating
 - `frames/grid-rating-review.svg` {#grid-rating-review}
   - Loop: Revert the staged value -> grid-playlist
   - Next: grid-rating
 - `frames/grid-queue.svg` {#grid-queue}
+  - Branch: Group the same manual Queue by genre -> grid-queue-genre
+  - Loop: Return to Library -> grid-library
+- `frames/grid-queue-genre.svg` {#grid-queue-genre}
+  - Loop: Group the same manual Queue by album -> grid-queue
   - Loop: Return to Library -> grid-library
 
 ### Sequence: Assign a shortcut and switch Library views {#obs-shortcuts}
 
 - `frames/shortcuts-list.svg` {#shortcuts-list}
-  - Next: shortcuts-capture
+  - Branch: Resize to the compact Settings layout -> shortcuts-list-compact
+  - Branch: Select Assign on the Open Library row -> shortcuts-capture
+- `frames/shortcuts-list-compact.svg` {#shortcuts-list-compact}
+  - Loop: Resize back to wide Settings -> shortcuts-list
 - `frames/shortcuts-capture.svg` {#shortcuts-capture}
   - Branch: Save an available binding -> shortcuts-saved
   - Branch: Enter an assigned or denied gesture -> shortcuts-denied
@@ -53,40 +73,196 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
 - `frames/shortcuts-saved.svg` {#shortcuts-saved}
   - Next: shortcuts-nav
 - `frames/shortcuts-nav.svg` {#shortcuts-nav}
+  - Branch: The latest Albums refresh fails -> shortcuts-nav-failed
+- `frames/shortcuts-nav-failed.svg` {#shortcuts-nav-failed}
+  - Branch: Retry Albums query successfully -> shortcuts-nav-recovered
+- `frames/shortcuts-nav-recovered.svg` {#shortcuts-nav-recovered}
 
 ### Sequence: Open and maintain a native beets library {#obs-native-library}
 
+- `frames/native-splash.svg` {#native-splash}
+  - Next: native-profile
+  - Branch: Open setup in dark mode -> native-profile-dark
+  - Branch: The configured catalog is unavailable -> native-catalog-repair
+  - Branch: The configuration cannot be read -> native-repair
+  - Branch: A valid library is already configured -> native-browse
+- `frames/native-catalog-repair.svg` {#native-catalog-repair}
+  - Next: native-catalog-selected
+- `frames/native-catalog-selected.svg` {#native-catalog-selected}
+  - Next: native-browse
+  - Loop: Choose a different catalog -> native-catalog-repair
 - `frames/native-profile.svg` {#native-profile}
   - Branch: Open the selected native catalog -> native-browse
   - Branch: Migrate a folder-index profile -> native-migrate
   - Branch: Configuration needs repair -> native-repair
+  - Branch: Hover over Open library -> native-profile-hover
+- `frames/native-profile-hover.svg` {#native-profile-hover}
+  - Next: native-profile-pressed
+  - Loop: Move away from the action -> native-profile
+- `frames/native-profile-pressed.svg` {#native-profile-pressed}
+  - Next: native-browse
+  - Loop: Release outside the action -> native-profile
+- `frames/native-profile-dark.svg` {#native-profile-dark}
+  - Branch: Open the selected native catalog -> native-browse
+  - Branch: Hover over Open library -> native-profile-dark-hover
+- `frames/native-profile-dark-hover.svg` {#native-profile-dark-hover}
+  - Next: native-profile-dark-pressed
+  - Loop: Move away from the action -> native-profile-dark
+- `frames/native-profile-dark-pressed.svg` {#native-profile-dark-pressed}
+  - Next: native-browse
+  - Loop: Release outside the action -> native-profile-dark
 - `frames/native-repair.svg` {#native-repair}
-  - Loop: Return to location selection -> native-profile
+  - Loop: Restart setup -> native-splash
 - `frames/native-migrate.svg` {#native-migrate}
+  - Branch: Review verified and ambiguous references -> native-migrate-review
+  - Loop: Cancel and retain the original profile -> native-profile
+- `frames/native-migrate-review.svg` {#native-migrate-review}
+  - Branch: Apply the 4 verified mappings and retain both unresolved -> native-migrate-result
+  - Loop: Return to migration -> native-migrate
+- `frames/native-migrate-result.svg` {#native-migrate-result}
   - Next: native-browse
 - `frames/native-browse.svg` {#native-browse}
   - Branch: Inspect effective settings -> native-settings
   - Branch: Search native album fields -> native-query
-  - Branch: Prepare an import -> native-import
+  - Branch: Import two folders, track and archive -> native-import
+  - Branch: Select one album folder instead -> native-import-single
   - Branch: Inspect native fields -> native-inspect
 - `frames/native-settings.svg` {#native-settings}
+  - Branch: Resize to the compact Settings layout -> native-settings-compact
+  - Branch: Review an import option override -> native-settings-override
   - Loop: Return to Library -> native-browse
+- `frames/native-settings-compact.svg` {#native-settings-compact}
+  - Loop: Resize back to wide Settings -> native-settings
+- `frames/native-settings-override.svg` {#native-settings-override}
+  - Branch: Resize to the compact Settings layout -> native-settings-override-compact
+  - Branch: Apply the reviewed override -> native-settings-overridden
+  - Loop: Keep the inherited values -> native-settings
+- `frames/native-settings-override-compact.svg` {#native-settings-override-compact}
+  - Loop: Resize back to wide Settings -> native-settings-override
+- `frames/native-settings-overridden.svg` {#native-settings-overridden}
+  - Branch: Resize to the compact Settings layout -> native-settings-overridden-compact
+- `frames/native-settings-overridden-compact.svg` {#native-settings-overridden-compact}
+  - Loop: Resize back to wide Settings -> native-settings-overridden
 - `frames/native-query.svg` {#native-query}
   - Next: native-bulk-review
 - `frames/native-bulk-review.svg` {#native-bulk-review}
+  - Branch: View affected paths -> native-bulk-paths-a
   - Branch: Target changed after review -> native-stale
-  - Branch: Review organize and removal options -> native-organize
-  - Loop: Apply and return to query -> native-query
+  - Branch: Organize the current 19-track selection -> native-organize-selection
+  - Branch: Apply the reviewed changes -> native-bulk-applied
+- `frames/native-bulk-paths-a.svg` {#native-bulk-paths-a}
+  - Branch: Scroll down -> native-bulk-paths-b
+  - Loop: Back to review -> native-bulk-review
+- `frames/native-bulk-paths-b.svg` {#native-bulk-paths-b}
+  - Branch: Scroll down -> native-bulk-paths-c
+  - Loop: Back to review -> native-bulk-review
+- `frames/native-bulk-paths-c.svg` {#native-bulk-paths-c}
+  - Loop: Back to review -> native-bulk-review
 - `frames/native-stale.svg` {#native-stale}
-  - Loop: Refresh query and selection -> native-query
+  - Branch: Refresh the same selected paths -> native-bulk-refreshed
+  - Branch: Cancel without writing -> native-bulk-refresh-cancelled
+- `frames/native-bulk-refreshed.svg` {#native-bulk-refreshed}
+  - Branch: Approve the refreshed review -> native-bulk-applied
+  - Branch: View refreshed affected paths -> native-bulk-refreshed-paths-a
+  - Branch: Cancel the refreshed edit -> native-bulk-refresh-cancelled
+- `frames/native-bulk-paths-a.svg` {#native-bulk-refreshed-paths-a}
+  - Branch: Continue scrolling -> native-bulk-refreshed-paths-b
+  - Loop: Return to the refreshed preview -> native-bulk-refreshed
+- `frames/native-bulk-paths-b.svg` {#native-bulk-refreshed-paths-b}
+  - Branch: Continue scrolling -> native-bulk-refreshed-paths-c
+  - Loop: Return to the refreshed preview -> native-bulk-refreshed
+- `frames/native-bulk-paths-c.svg` {#native-bulk-refreshed-paths-c}
+  - Loop: Return to the refreshed preview -> native-bulk-refreshed
+- `frames/native-bulk-refresh-cancelled.svg` {#native-bulk-refresh-cancelled}
+- `frames/native-bulk-applied.svg` {#native-bulk-applied}
+- `frames/native-organize-selection.svg` {#native-organize-selection}
+  - Branch: Review all 19 paths -> native-organize-paths-a
+  - Branch: Select only the Night Drive recording -> native-organize
+  - Loop: Return to the 19-track bulk review -> native-bulk-review
+- `frames/native-organize-paths-a.svg` {#native-organize-paths-a}
+  - Branch: Scroll down -> native-organize-paths-b
+  - Loop: Back to the 19-track review -> native-organize-selection
+- `frames/native-organize-paths-b.svg` {#native-organize-paths-b}
+  - Branch: Scroll down -> native-organize-paths-c
+  - Loop: Back to the 19-track review -> native-organize-selection
+- `frames/native-organize-paths-c.svg` {#native-organize-paths-c}
+  - Branch: Apply the reviewed move to 19 files -> native-organize-selection-result
+  - Loop: Back to the 19-track review -> native-organize-selection
+- `frames/native-organize-selection-result.svg` {#native-organize-selection-result}
 - `frames/native-organize.svg` {#native-organize}
-  - Loop: Return to bulk review -> native-bulk-review
+  - Branch: Resolve the exact copy collision -> native-copy-collision
+  - Branch: Choose another operation for this recording -> native-catalog-actions
+  - Loop: Return to the 19-track selection -> native-organize-selection
+- `frames/native-catalog-actions.svg` {#native-catalog-actions}
+  - Branch: Review move -> native-move-review
+  - Branch: Review repoint -> native-repoint-review
+  - Branch: Review removal -> native-remove-review
+  - Branch: Review audio deletion separately -> native-delete-review
+  - Loop: Return to organization -> native-organize
+- `frames/native-move-review.svg` {#native-move-review}
+  - Branch: Move reviewed file -> native-move-result
+  - Loop: Cancel and return to organization -> native-catalog-actions
+- `frames/native-move-result.svg` {#native-move-result}
+- `frames/native-repoint-review.svg` {#native-repoint-review}
+  - Branch: Apply catalog path -> native-repoint-result
+  - Loop: Cancel and return to organization -> native-catalog-actions
+- `frames/native-repoint-result.svg` {#native-repoint-result}
+- `frames/native-remove-review.svg` {#native-remove-review}
+  - Branch: Remove record only -> native-remove-result
+  - Loop: Cancel and return to organization -> native-catalog-actions
+- `frames/native-remove-result.svg` {#native-remove-result}
+- `frames/native-copy-collision.svg` {#native-copy-collision}
+  - Branch: Apply the reviewed keep-both copy -> native-copy-result
+  - Loop: Return to the original organization review -> native-organize
+- `frames/native-copy-result.svg` {#native-copy-result}
+- `frames/native-delete-review.svg` {#native-delete-review}
+  - Branch: Confirm file and catalog deletion -> native-delete-result
+  - Loop: Cancel deletion -> native-catalog-actions
+- `frames/native-delete-result.svg` {#native-delete-result}
+  - Next: native-after-delete
+- `frames/native-after-delete.svg` {#native-after-delete}
 - `frames/native-import.svg` {#native-import}
-  - Next: native-import-result
+  - Branch: Review the exact inputs and decisions -> native-import-review
+- `frames/native-import-single.svg` {#native-import-single}
+  - Branch: Query the default configured provider -> native-import-configured
+  - Branch: Selected source cannot match the album -> native-import-provider
+- `frames/native-import-review.svg` {#native-import-review}
+  - Branch: Apply these four decisions -> native-import-result
+  - Loop: Return to source choices -> native-import
+- `frames/native-import-configured.svg` {#native-import-configured}
+  - Branch: Review the proposed album match -> native-import-configured-review
+  - Loop: Return to the selected album folder -> native-import-single
+- `frames/native-import-configured-review.svg` {#native-import-configured-review}
+  - Branch: Apply this reviewed album -> native-import-configured-result
+  - Loop: Return to the proposed match -> native-import-configured
+- `frames/native-import-configured-result.svg` {#native-import-configured-result}
+- `frames/native-import-provider.svg` {#native-import-provider}
+  - Branch: Use MusicBrainz -> native-import-provider-match
+  - Branch: Continue with embedded tags only -> native-import-embedded
+- `frames/native-import-provider-match.svg` {#native-import-provider-match}
+  - Next: native-import-matched-result
+  - Loop: Choose a different source -> native-import-provider
+- `frames/native-import-matched-result.svg` {#native-import-matched-result}
+- `frames/native-import-embedded.svg` {#native-import-embedded}
+  - Next: native-import-embedded-result
+  - Loop: Return to the selected album folder -> native-import-single
+- `frames/native-import-embedded-result.svg` {#native-import-embedded-result}
 - `frames/native-import-result.svg` {#native-import-result}
-  - Loop: Done -> native-browse
+  - Branch: Retry only the repaired archive -> native-import-archive-review
+  - Next: native-after-import
+- `frames/native-import-archive-review.svg` {#native-import-archive-review}
+  - Branch: Import the two reviewed archive members -> native-import-archive-result
+  - Loop: Cancel and retain the earlier batch results -> native-import-result
+- `frames/native-import-archive-result.svg` {#native-import-archive-result}
+- `frames/native-after-import.svg` {#native-after-import}
+  - Loop: View the completed import details -> native-import-result
 - `frames/native-inspect.svg` {#native-inspect}
+  - Branch: Select the First Light file and review its tags -> native-read-tags-review
   - Loop: Return to Library -> native-browse
+- `frames/native-read-tags-review.svg` {#native-read-tags-review}
+  - Branch: Apply the reviewed file-to-catalog change -> native-read-tags-result
+  - Loop: Cancel and return to Library information -> native-inspect
+- `frames/native-read-tags-result.svg` {#native-read-tags-result}
 
 ### Sequence: Enroll and reconcile complete writable libraries {#obs-replicas}
 
@@ -98,7 +274,14 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Branch: Both parties approve -> replica-pending
   - Branch: Approval expires or is refused -> replica-denied
 - `frames/replica-host.svg` {#replica-host}
-  - Next: replica-pending
+  - Branch: Approve the same terms on this desktop -> replica-host-pending
+  - Loop: Decline and return to discovery -> replica-discovery
+- `frames/replica-host-pending.svg` {#replica-host-pending}
+  - Next: replica-host-local
+- `frames/replica-host-local.svg` {#replica-host-local}
+  - Branch: Revoke the registered-host agreement -> replica-host-revoke
+- `frames/replica-host-revoke.svg` {#replica-host-revoke}
+  - Next: replica-revoked-local
 - `frames/replica-denied.svg` {#replica-denied}
   - Loop: Review again -> replica-agree
 - `frames/replica-pending.svg` {#replica-pending}
@@ -111,46 +294,162 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Branch: Reconnect with competing edits -> replica-conflict
   - Branch: Revoke this agreement -> replica-revoke
 - `frames/replica-batch.svg` {#replica-batch}
-  - Loop: Revert batch or commit locally -> replica-local
+  - Branch: Commit batch -> replica-batch-committed
+  - Branch: Revert batch -> replica-batch-reverted
+- `frames/replica-batch-committed.svg` {#replica-batch-committed}
+- `frames/replica-batch-reverted.svg` {#replica-batch-reverted}
+  - Loop: Return to the direct replica -> replica-local
 - `frames/replica-conflict.svg` {#replica-conflict}
-  - Next: replica-resolved
+  - Branch: Keep local -> replica-resolved
+  - Branch: Keep peer -> replica-resolved-peer
+  - Branch: Decide later -> replica-conflict-deferred
 - `frames/replica-resolved.svg` {#replica-resolved}
+- `frames/replica-resolved-peer.svg` {#replica-resolved-peer}
+- `frames/replica-conflict-deferred.svg` {#replica-conflict-deferred}
+  - Loop: Review the conflict again -> replica-conflict
 - `frames/replica-revoke.svg` {#replica-revoke}
-  - Loop: Return to local replica -> replica-local
+  - Next: replica-revoked-local
+- `frames/replica-revoked-local.svg` {#replica-revoked-local}
 - `frames/replica-snapshot.svg` {#replica-snapshot}
   - Loop: Close snapshot -> replica-discovery
 
 ### Sequence: Rip or convert audio and optionally import it into beets {#obs-media}
 
 - `frames/media-jobs.svg` {#media-jobs}
-  - Branch: Rip the audio CD -> media-cd
+  - Branch: Rip the audio CD with a complete match -> media-cd
+  - Branch: Rip the audio CD with a partial match -> media-match
+  - Branch: The disc matches two releases -> media-release-choose
   - Branch: Convert local audio -> media-audio
   - Branch: Extract a video audio stream -> media-video
   - Branch: Configure metadata sources -> media-provider
 - `frames/media-cd.svg` {#media-cd}
   - Branch: Accept the disc tags -> media-encoding
-  - Branch: The match is partial -> media-match
+- `frames/media-provider-unsupported.svg` {#media-provider-unsupported}
+  - Branch: Look up the disc with MusicBrainz -> media-cd
+  - Branch: Enter disc tags manually -> media-manual-tags
+- `frames/media-manual-tags.svg` {#media-manual-tags}
+  - Next: media-encoding
+  - Loop: Return to provider choices -> media-provider-unsupported
 - `frames/media-audio.svg` {#media-audio}
   - Next: media-converted
 - `frames/media-converted.svg` {#media-converted}
 - `frames/media-video.svg` {#media-video}
   - Branch: Keep default import on -> media-extraction-ready
   - Branch: Turn import off -> media-file-only
-  - Branch: Audio stream is unavailable -> media-error
+  - Branch: Audio stream is unavailable -> media-video-error
 - `frames/media-extraction-ready.svg` {#media-extraction-ready}
+  - Branch: Continue to regular beets import -> media-native-review
+- `frames/media-native-review.svg` {#media-native-review}
+  - Branch: Apply the reviewed import -> media-native-result
+  - Loop: Cancel and retain verified output -> media-extraction-ready
+- `frames/media-native-result.svg` {#media-native-result}
 - `frames/media-match.svg` {#media-match}
-  - Loop: Review corrected CD tags -> media-cd
+  - Branch: Edit the unmatched track tags -> media-match-edit
+  - Branch: Choose another release -> media-release-choose
+  - Loop: Return to media source choices -> media-jobs
+- `frames/media-release-choose.svg` {#media-release-choose}
+  - Branch: Review Open Water · Original release -> media-release-reviewed
+  - Branch: Select Open Water (Reissue) -> media-release-reissue-selected
+  - Loop: Choose another source -> media-jobs
+- `frames/media-release-reissue-selected.svg` {#media-release-reissue-selected}
+  - Branch: Review the selected Reissue -> media-release-reissue-reviewed
+  - Loop: Select the original release instead -> media-release-choose
+  - Loop: Choose another source -> media-jobs
+- `frames/media-release-reissue-reviewed.svg` {#media-release-reissue-reviewed}
+  - Branch: Accept the reviewed Reissue tags -> media-release-reissue-encoding
+  - Loop: Return to both candidate releases -> media-release-choose
+- `frames/media-release-reissue-encoding.svg` {#media-release-reissue-encoding}
+  - Branch: Run and verify the selected Reissue output -> media-release-reissue-output
+  - Loop: Review the selected Reissue again -> media-release-reissue-reviewed
+- `frames/media-release-reissue-output.svg` {#media-release-reissue-output}
+  - Branch: Review the verified Reissue files -> media-release-reissue-import
+- `frames/media-release-reissue-import.svg` {#media-release-reissue-import}
+  - Branch: Import the two reviewed Reissue files -> media-release-reissue-result
+  - Loop: Cancel and keep the verified files -> media-release-reissue-output
+- `frames/media-release-reissue-result.svg` {#media-release-reissue-result}
+- `frames/media-release-reviewed.svg` {#media-release-reviewed}
+  - Branch: Accept the reviewed release and tags -> media-release-encoding
+  - Loop: Choose a different release -> media-release-choose
+- `frames/media-release-encoding.svg` {#media-release-encoding}
+  - Branch: Run and verify the two reviewed files -> media-imported
+  - Loop: Review the selected release again -> media-release-reviewed
+- `frames/media-match-edit.svg` {#media-match-edit}
+  - Branch: Review the corrected two-track selection -> media-match-corrected
+  - Loop: Return to the incomplete match -> media-match
+- `frames/media-match-corrected.svg` {#media-match-corrected}
+  - Branch: Accept the corrected disc metadata -> media-encoding
+  - Loop: Edit track 02 again -> media-match-edit
 - `frames/media-provider.svg` {#media-provider}
+  - Branch: Resize to the compact Settings layout -> media-provider-compact
+  - Branch: Choose configured provider -> media-provider-selection
+  - Branch: Select embedded-tags-only as the default -> media-provider-embedded-choice
   - Loop: Return to media source selection -> media-jobs
+- `frames/media-provider-embedded-choice.svg` {#media-provider-embedded-choice}
+  - Branch: Resize to the compact Settings layout -> media-provider-embedded-choice-compact
+  - Branch: Apply embedded-tags-only as the default -> media-provider-embedded-applied
+  - Loop: Cancel the default change -> media-provider
+- `frames/media-provider-embedded-choice-compact.svg` {#media-provider-embedded-choice-compact}
+  - Loop: Resize back to wide Settings -> media-provider-embedded-choice
+- `frames/media-provider-embedded-applied.svg` {#media-provider-embedded-applied}
+  - Branch: Resize to the compact Settings layout -> media-provider-embedded-applied-compact
+  - Branch: Open a guided import using the saved default -> media-provider-embedded-job
+- `frames/media-provider-embedded-applied-compact.svg` {#media-provider-embedded-applied-compact}
+  - Loop: Resize back to wide Settings -> media-provider-embedded-applied
+- `frames/media-provider-embedded-job.svg` {#media-provider-embedded-job}
+  - Branch: Import the reviewed album using file tags -> media-provider-embedded-result
+  - Loop: Return to the saved default -> media-provider-embedded-applied
+- `frames/native-import-embedded-result.svg` {#media-provider-embedded-result}
+- `frames/media-provider-compact.svg` {#media-provider-compact}
+  - Loop: Resize back to wide Settings -> media-provider
+- `frames/media-provider-selection.svg` {#media-provider-selection}
+  - Branch: Apply the configured provider -> media-provider-applied
+  - Loop: Cancel the selected change -> media-provider
+- `frames/media-provider-applied.svg` {#media-provider-applied}
+  - Branch: Resize to the compact Settings layout -> media-provider-applied-compact
+  - Branch: Identify the audio CD -> media-provider-unsupported
+  - Branch: Open guided import and choose one folder -> media-provider-guided-select
+  - Branch: Look up the current track -> media-provider-track
+- `frames/media-provider-applied-compact.svg` {#media-provider-applied-compact}
+  - Loop: Resize back to wide Settings -> media-provider-applied
+- `frames/native-import-single.svg` {#media-provider-guided-select}
+  - Next: media-provider-guided
+- `frames/native-import-configured.svg` {#media-provider-guided}
+  - Next: media-provider-guided-review
+- `frames/native-import-configured-review.svg` {#media-provider-guided-review}
+  - Branch: Apply this reviewed album -> media-provider-guided-result
+  - Loop: Return to the proposed match -> media-provider-guided
+- `frames/native-import-configured-result.svg` {#media-provider-guided-result}
+- `frames/media-provider-track.svg` {#media-provider-track}
+  - Next: media-provider-track-draft
+- `frames/media-provider-track-draft.svg` {#media-provider-track-draft}
+  - Branch: Save the reviewed tags -> media-provider-track-saved
+- `frames/media-provider-track-saved.svg` {#media-provider-track-saved}
+  - Next: media-provider-track-reopened
+- `frames/media-provider-track-reopened.svg` {#media-provider-track-reopened}
 - `frames/media-encoding.svg` {#media-encoding}
   - Branch: Run and verify output -> media-imported
   - Branch: Encoder becomes unavailable -> media-error
+  - Branch: Drive disconnects during track 02 -> media-interrupted
+- `frames/media-interrupted.svg` {#media-interrupted}
+  - Branch: Publish only the verified first track -> media-interrupted-output
+- `frames/media-interrupted-output.svg` {#media-interrupted-output}
+  - Branch: Review only the verified file for native import -> media-interrupted-native
+- `frames/media-interrupted-native.svg` {#media-interrupted-native}
+  - Branch: Import the verified Night Drive file -> media-interrupted-complete
+  - Loop: Cancel and retain the verified file -> media-interrupted-output
+- `frames/media-interrupted-complete.svg` {#media-interrupted-complete}
 - `frames/media-file-only.svg` {#media-file-only}
   - Next: media-saved
 - `frames/media-saved.svg` {#media-saved}
 - `frames/media-imported.svg` {#media-imported}
+  - Next: media-cd-native-review
+- `frames/media-cd-native-review.svg` {#media-cd-native-review}
+  - Branch: Import the reviewed files -> media-cd-native-result
+  - Loop: Cancel and keep the verified files -> media-imported
+- `frames/media-cd-native-result.svg` {#media-cd-native-result}
 - `frames/media-error.svg` {#media-error}
   - Loop: Review the selected disc output -> media-encoding
+- `frames/media-video-error.svg` {#media-video-error}
   - Loop: Review the selected video stream -> media-video
 
 ### Sequence: Install or reuse FFmpeg on Windows {#obs-windows-setup}
@@ -169,37 +468,244 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
 
 ### Sequence: Review Track Details and apply playback overrides {#obs-track-details}
 
+- `frames/track-library-entry.svg` {#track-library-entry}
+  - Branch: Open Track Details for the selected recording -> track-tags
+  - Branch: Open Now Playing -> track-now-playing-entry
+- `frames/track-now-playing-entry.svg` {#track-now-playing-entry}
+  - Branch: Open Track Details for the active recording -> track-tags
+  - Loop: Return to the Library selection -> track-library-entry
 - `frames/track-tags.svg` {#track-tags}
   - Branch: Edit playback options -> track-overrides
   - Branch: Save tags and local settings -> track-saved
+  - Branch: Look up the track with the configured default -> track-provider-configured
   - Branch: A native write fails -> track-partial
+  - Branch: Open Versions -> track-versions
+  - Branch: Selected provider cannot look up this recording -> track-provider
+- `frames/track-provider-configured.svg` {#track-provider-configured}
+  - Next: track-provider-configured-draft
+  - Loop: Return to track tags -> track-tags
+- `frames/track-provider-configured-draft.svg` {#track-provider-configured-draft}
+  - Branch: Save the reviewed tags -> track-tags-saved
+  - Loop: Cancel draft and return to Tags -> track-tags
+- `frames/version-links.svg` {#track-versions}
+  - Loop: Return to Track Details tags -> track-tags
+- `frames/track-provider.svg` {#track-provider}
+  - Branch: Choose MusicBrainz and review results -> track-provider-match
+  - Branch: Read embedded tags only -> track-provider-embedded
+- `frames/track-provider-match.svg` {#track-provider-match}
+  - Next: track-provider-draft
+  - Loop: Choose another source -> track-provider
+- `frames/track-provider-draft.svg` {#track-provider-draft}
+  - Branch: Save the reviewed tags -> track-tags-saved
+  - Loop: Cancel draft and return to Tags -> track-tags
+- `frames/track-provider-embedded.svg` {#track-provider-embedded}
+  - Loop: Return to Track Details -> track-tags
 - `frames/track-overrides.svg` {#track-overrides}
-  - Branch: Choose a named EQ profile -> track-eq
-  - Branch: Save playback options -> track-saved
+  - Branch: Open the track equalizer -> track-eq
+  - Branch: Save playback options -> track-playback-saved
+  - Branch: Clear the crossfade and restore the default -> track-crossfade-cleared
   - Branch: Change audio output processing -> track-device
+  - Branch: Inspect the enabled video preference -> track-video-preference
+  - Branch: Open global loudness settings -> track-leveling-settings
+- `frames/track-leveling-settings.svg` {#track-leveling-settings}
+  - Branch: Resize to the compact Settings layout -> track-leveling-settings-compact
+  - Branch: Edit the target to −14 LUFS -> track-leveling-draft
+  - Loop: Return to track playback options -> track-overrides
+- `frames/track-leveling-settings-compact.svg` {#track-leveling-settings-compact}
+  - Loop: Resize back to wide Settings -> track-leveling-settings
+- `frames/track-leveling-draft.svg` {#track-leveling-draft}
+  - Branch: Resize to the compact Settings layout -> track-leveling-draft-compact
+  - Branch: Apply the reviewed target -> track-leveling-saved
+  - Loop: Discard the edited target -> track-leveling-settings
+- `frames/track-leveling-draft-compact.svg` {#track-leveling-draft-compact}
+  - Loop: Resize back to wide Settings -> track-leveling-draft
+- `frames/track-leveling-saved.svg` {#track-leveling-saved}
+  - Branch: Resize to the compact Settings layout -> track-leveling-saved-compact
+  - Branch: Reopen the same track playback options -> track-leveling-readback
+  - Branch: Turn leveling off -> track-leveling-off
+  - Branch: Play a recording with limited headroom -> track-leveling-limited
+- `frames/track-leveling-limited.svg` {#track-leveling-limited}
+- `frames/track-leveling-saved-compact.svg` {#track-leveling-saved-compact}
+  - Loop: Resize back to wide Settings -> track-leveling-saved
+- `frames/track-leveling-off.svg` {#track-leveling-off}
+  - Branch: Resize to the compact Settings layout -> track-leveling-off-compact
+  - Loop: Turn leveling back on -> track-leveling-saved
+- `frames/track-leveling-off-compact.svg` {#track-leveling-off-compact}
+  - Loop: Resize back to wide Settings -> track-leveling-off
+- `frames/track-leveling-readback.svg` {#track-leveling-readback}
+- `frames/track-crossfade-cleared.svg` {#track-crossfade-cleared}
+  - Next: track-crossfade-reopened
+- `frames/track-crossfade-reopened.svg` {#track-crossfade-reopened}
 - `frames/track-eq.svg` {#track-eq}
+  - Branch: Manage saved equalizer profiles -> track-eq-profiles
+  - Branch: Clear the track EQ override -> track-eq-cleared
   - Branch: Edit genre priorities -> track-genre
   - Loop: Return to playback options -> track-overrides
-- `frames/track-genre.svg` {#track-genre}
-  - Loop: Return to active track profile -> track-eq
-- `frames/track-device.svg` {#track-device}
+- `frames/track-eq-profiles.svg` {#track-eq-profiles}
+  - Branch: Create a named profile and edit a band -> track-eq-profile-draft
+  - Loop: Return to the current EQ assignment -> track-eq
+- `frames/track-eq-profile-draft.svg` {#track-eq-profile-draft}
+  - Branch: Save Late listening -> track-eq-profile-saved
+  - Loop: Leave the saved profiles unchanged -> track-eq-profiles
+- `frames/track-eq-profile-saved.svg` {#track-eq-profile-saved}
+  - Branch: Assign to the exact track -> track-eq-profile-track
+  - Branch: Assign to the Open Water album -> track-eq-profile-album
+  - Branch: Choose a genre for the saved profile -> track-genre-profile-select
+- `frames/track-genre-profile-select.svg` {#track-genre-profile-select}
+  - Branch: Resize to the compact Settings layout -> track-genre-profile-select-compact
+  - Branch: Apply the selected genre profile -> track-genre-profile-saved
+  - Loop: Return to the saved profile -> track-eq-profile-saved
+- `frames/track-genre-profile-select-compact.svg` {#track-genre-profile-select-compact}
+  - Loop: Resize back to wide Settings -> track-genre-profile-select
+- `frames/track-genre-profile-saved.svg` {#track-genre-profile-saved}
+  - Branch: Resize to the compact Settings layout -> track-genre-profile-saved-compact
+  - Next: track-genre-profile-readback
+- `frames/track-genre-profile-saved-compact.svg` {#track-genre-profile-saved-compact}
+  - Loop: Resize back to wide Settings -> track-genre-profile-saved
+- `frames/track-genre-profile-readback.svg` {#track-genre-profile-readback}
+  - Branch: Resize to the compact Settings layout -> track-genre-profile-readback-compact
+- `frames/track-genre-profile-readback-compact.svg` {#track-genre-profile-readback-compact}
+  - Loop: Resize back to wide Settings -> track-genre-profile-readback
+- `frames/track-eq-profile-track.svg` {#track-eq-profile-track}
+  - Next: track-eq-profile-track-reopened
+- `frames/track-eq-profile-track-reopened.svg` {#track-eq-profile-track-reopened}
+- `frames/track-eq-profile-album.svg` {#track-eq-profile-album}
+  - Next: track-eq-profile-album-reopened
+  - Branch: Clear the Open Water album assignment -> track-eq-album-cleared
+- `frames/track-eq-album-cleared.svg` {#track-eq-album-cleared}
+  - Next: track-eq-album-clear-readback
+- `frames/track-eq-album-clear-readback.svg` {#track-eq-album-clear-readback}
+- `frames/track-eq-profile-album-reopened.svg` {#track-eq-profile-album-reopened}
+- `frames/track-eq-cleared.svg` {#track-eq-cleared}
+  - Next: track-eq-reopened
+- `frames/track-eq-reopened.svg` {#track-eq-reopened}
+- `frames/track-video-preference.svg` {#track-video-preference}
+  - Branch: Clear this recording preference -> track-video-preference-cleared
   - Loop: Return to playback options -> track-overrides
+- `frames/track-video-preference-cleared.svg` {#track-video-preference-cleared}
+- `frames/track-genre.svg` {#track-genre}
+  - Branch: Resize to the compact Settings layout -> track-genre-compact
+  - Branch: Save Dance at highest priority -> track-genre-reordered
+  - Loop: Return to active track profile -> track-eq
+- `frames/track-genre-compact.svg` {#track-genre-compact}
+  - Loop: Resize back to wide Settings -> track-genre
+- `frames/track-genre-reordered.svg` {#track-genre-reordered}
+  - Branch: Resize to the compact Settings layout -> track-genre-reordered-compact
+  - Branch: Reopen the saved priority -> track-genre-reopened
+  - Branch: Clear the Dance mapping -> track-genre-cleared
+  - Branch: Turn automatic genre EQ off -> track-genre-off
+- `frames/track-genre-off.svg` {#track-genre-off}
+  - Branch: Resize to the compact Settings layout -> track-genre-off-compact
+  - Branch: Reopen the saved Off state -> track-genre-off-reopened
+  - Loop: Turn automatic genre EQ on -> track-genre-reordered
+- `frames/track-genre-off-compact.svg` {#track-genre-off-compact}
+  - Loop: Resize back to wide Settings -> track-genre-off
+- `frames/track-genre-off-reopened.svg` {#track-genre-off-reopened}
+  - Branch: Resize to the compact Settings layout -> track-genre-off-reopened-compact
+  - Loop: Restore automatic EQ with its saved order -> track-genre-reordered
+- `frames/track-genre-off-reopened-compact.svg` {#track-genre-off-reopened-compact}
+  - Loop: Resize back to wide Settings -> track-genre-off-reopened
+- `frames/track-genre-reordered-compact.svg` {#track-genre-reordered-compact}
+  - Loop: Resize back to wide Settings -> track-genre-reordered
+- `frames/track-genre-reopened.svg` {#track-genre-reopened}
+- `frames/track-genre-cleared.svg` {#track-genre-cleared}
+  - Next: track-genre-clear-reopened
+- `frames/track-genre-clear-reopened.svg` {#track-genre-clear-reopened}
+- `frames/track-device.svg` {#track-device}
+  - Branch: Resize to the compact Settings layout -> track-device-compact
+  - Branch: Select Studio DAC and verify capability -> track-device-supported
+  - Loop: Return to playback options -> track-overrides
+- `frames/track-device-supported.svg` {#track-device-supported}
+  - Branch: Choose bypass for this app stream -> track-device-active
+  - Branch: Resize to the compact Settings layout -> track-device-supported-compact
+  - Branch: Close Settings -> track-device-supported-closed
+  - Loop: Select USB Headphones -> track-device
+- `frames/track-device-supported-closed.svg` {#track-device-supported-closed}
+  - Loop: Reopen Output with Studio DAC selected -> track-device-supported
+- `frames/track-device-supported-compact.svg` {#track-device-supported-compact}
+  - Loop: Resize back to wide Settings -> track-device-supported
+- `frames/track-device-compact.svg` {#track-device-compact}
+  - Loop: Resize back to wide Settings -> track-device
+- `frames/track-device-active.svg` {#track-device-active}
+  - Branch: Resize to the compact Settings layout -> track-device-active-compact
+  - Loop: Restore system processing for this stream -> track-device-supported
+  - Branch: Close Settings -> track-device-active-closed
+  - Loop: Select USB Headphones -> track-device
+- `frames/track-device-active-closed.svg` {#track-device-active-closed}
+  - Loop: Reopen Output with bypass still active -> track-device-active
+- `frames/track-device-active-compact.svg` {#track-device-active-compact}
+  - Loop: Resize back to wide Settings -> track-device-active
 - `frames/track-saved.svg` {#track-saved}
-  - Loop: Edit details again -> track-tags
+  - Branch: Edit details again -> track-tags-reopened
+- `frames/track-tags-saved.svg` {#track-tags-saved}
+  - Next: track-tags-reopened
+- `frames/track-tags-reopened.svg` {#track-tags-reopened}
+  - Branch: Reopen playback options -> track-saved-options-reopened
+- `frames/track-saved-options-reopened.svg` {#track-saved-options-reopened}
+  - Loop: Return to the saved tags -> track-tags-reopened
+- `frames/track-playback-saved.svg` {#track-playback-saved}
+  - Next: track-playback-options-reopened
+- `frames/track-saved-options-reopened.svg` {#track-playback-options-reopened}
 - `frames/track-partial.svg` {#track-partial}
-  - Loop: Review the latest tags -> track-tags
+  - Branch: Refresh native tags -> track-partial-reviewed
+- `frames/track-partial-reviewed.svg` {#track-partial-reviewed}
 
 ### Sequence: Choose an alternate recording or playback mode {#obs-versions}
 
 - `frames/version-links.svg` {#version-links}
+  - Branch: Show playlist playback with album context -> version-album-context
+  - Branch: Link another recording -> version-link-review
+  - Branch: Set the selected live recording as preferred -> version-preferred
+- `frames/version-album-context.svg` {#version-album-context}
+  - Branch: The Open Water recording is available -> version-album-playing
+  - Branch: The Open Water recording is unavailable -> version-album-missing
+- `frames/version-album-missing.svg` {#version-album-missing}
+  - Branch: Play the eligible Sessions alternative -> version-album-fallback
+  - Branch: Return to options with the file still unavailable -> version-album-back
+- `frames/version-album-back.svg` {#version-album-back}
+  - Branch: Play the eligible Sessions alternative -> version-album-fallback
+- `frames/version-album-fallback.svg` {#version-album-fallback}
+- `frames/version-album-playing.svg` {#version-album-playing}
+- `frames/version-link-review.svg` {#version-link-review}
+  - Next: version-linked
+  - Loop: Return to the Versions list -> version-links
+- `frames/version-linked.svg` {#version-linked}
   - Next: version-mode
+- `frames/version-preferred.svg` {#version-preferred}
+  - Next: version-preference-resolution
+- `frames/version-preference-resolution.svg` {#version-preference-resolution}
+  - Branch: Preferred recording is playable -> version-preference-playing
+  - Branch: Preferred recording is unavailable -> version-preference-fallback
+  - Branch: Play this version · Open Water -> version-explicit
+- `frames/version-preference-playing.svg` {#version-preference-playing}
+  - Branch: Choose Studio for the current live playback -> version-studio-choice
+  - Branch: Choose Karaoke for this occurrence -> version-karaoke-choice
+- `frames/version-preference-fallback.svg` {#version-preference-fallback}
+  - Loop: Review playback mode -> version-preference-resolution
+- `frames/version-explicit.svg` {#version-explicit}
+  - Loop: Review playback mode -> version-preference-resolution
 - `frames/version-mode.svg` {#version-mode}
-  - Branch: Play in the current album context -> version-playing
+  - Branch: Play the available verified live recording -> version-playing
   - Branch: No verified playable match -> version-fallback
+- `frames/version-studio-choice.svg` {#version-studio-choice}
+  - Next: version-studio
+- `frames/version-studio.svg` {#version-studio}
+  - Loop: Disable Studio and restore Automatic -> version-preference-playing
+- `frames/version-karaoke-choice.svg` {#version-karaoke-choice}
+  - Branch: The verified karaoke file is available -> version-karaoke-playing
+  - Branch: The verified karaoke file is unavailable -> version-karaoke-missing
+- `frames/version-karaoke-missing.svg` {#version-karaoke-missing}
+  - Branch: Play original recording -> version-karaoke
+  - Loop: Cancel and retain the current mode -> version-preference-playing
+- `frames/version-karaoke-playing.svg` {#version-karaoke-playing}
+  - Loop: Disable Karaoke and restore Automatic -> version-preference-playing
+- `frames/version-karaoke.svg` {#version-karaoke}
+  - Loop: Disable Karaoke and restore Automatic -> version-preference-playing
 - `frames/version-playing.svg` {#version-playing}
-  - Loop: Restore or change the playback mode -> version-mode
+  - Branch: Disable Concert and restore Automatic -> version-concert-auto
+- `frames/version-concert-auto.svg` {#version-concert-auto}
 - `frames/version-fallback.svg` {#version-fallback}
-  - Loop: Review recording modes -> version-mode
+  - Branch: Disable Concert and restore Automatic -> version-concert-auto
 
 ### Sequence: Play selected queue occurrences and show the queue full-screen {#obs-queue}
 
@@ -210,36 +716,339 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Branch: Play physical CD -> queue-disc
 - `frames/queue-album.svg` {#queue-album}
   - Next: queue-full-hidden
+  - Branch: Track 01 ends and playback skips unchecked track 02 -> queue-album-skipped
+- `frames/queue-album-skipped.svg` {#queue-album-skipped}
+  - Branch: Recheck track 02 while Cold Pier continues -> queue-album-rechecked
+- `frames/queue-album-rechecked.svg` {#queue-album-rechecked}
 - `frames/queue-playlist.svg` {#queue-playlist}
+  - Branch: Show full-screen Now Playing -> queue-playlist-full
+  - Branch: Uncheck Night Drive at position 3 -> queue-playlist-checked
   - Loop: Switch source -> queue-source
+- `frames/queue-playlist-checked.svg` {#queue-playlist-checked}
+  - Branch: Open full screen with position 3 unchecked -> queue-playlist-changed-full
+  - Loop: Reload Evening mix with all occurrences checked -> queue-playlist
+- `frames/queue-playlist-full.svg` {#queue-playlist-changed-full}
+  - Branch: Show queue -> queue-playlist-changed-full-shown
+  - Branch: Open visualizer -> queue-playlist-changed-visualizer
+  - Loop: Exit full screen -> queue-playlist-checked
+- `frames/queue-playlist-changed-full-shown.svg` {#queue-playlist-changed-full-shown}
+  - Branch: Open visualizer -> queue-playlist-changed-visualizer
+  - Loop: Hide queue -> queue-playlist-changed-full
+  - Loop: Exit full screen -> queue-playlist-checked
+- `frames/queue-playlist-visualizer.svg` {#queue-playlist-changed-visualizer}
+  - Branch: Show queue in visualizer -> queue-playlist-changed-visualizer-shown
+  - Loop: Return to Now Playing -> queue-playlist-changed-full
+- `frames/queue-playlist-changed-visualizer-shown.svg` {#queue-playlist-changed-visualizer-shown}
+  - Loop: Hide queue -> queue-playlist-changed-visualizer
+  - Loop: Return to Now Playing -> queue-playlist-changed-full
+- `frames/queue-playlist-full.svg` {#queue-playlist-full}
+  - Branch: Show queue -> queue-playlist-full-shown
+  - Branch: Open visualizer -> queue-playlist-visualizer
+  - Loop: Exit full screen -> queue-playlist
+- `frames/queue-playlist-full-shown.svg` {#queue-playlist-full-shown}
+  - Branch: Open full-screen visualizer -> queue-playlist-visualizer
+  - Loop: Hide queue -> queue-playlist-full
+  - Loop: Exit full screen -> queue-playlist
+- `frames/queue-playlist-visualizer.svg` {#queue-playlist-visualizer}
+  - Branch: Show queue in visualizer -> queue-playlist-visualizer-shown
+  - Loop: Return to Now Playing -> queue-playlist-full
+- `frames/queue-playlist-visualizer-shown.svg` {#queue-playlist-visualizer-shown}
+  - Loop: Hide queue -> queue-playlist-visualizer
+  - Loop: Return to Now Playing -> queue-playlist-full
 - `frames/queue-manual.svg` {#queue-manual}
+  - Branch: Play checked occurrences -> queue-manual-playing
   - Branch: Uncheck the remaining occurrence -> queue-empty
+  - Branch: Restart and reopen the current queue -> queue-manual-reopened
   - Loop: Switch source -> queue-source
+- `frames/queue-manual-playing.svg` {#queue-manual-playing}
+  - Branch: Show full-screen Now Playing -> queue-manual-full
+  - Branch: Uncheck the last eligible occurrence and stop -> queue-empty
+  - Loop: Switch source -> queue-source
+- `frames/queue-manual-reopened.svg` {#queue-manual-reopened}
+  - Branch: Play the restored checked occurrences -> queue-manual-playing
+- `frames/queue-manual-full.svg` {#queue-manual-full}
+  - Branch: Show queue -> queue-manual-full-shown
+  - Branch: Open visualizer -> queue-manual-visualizer
+  - Loop: Exit full screen -> queue-manual-playing
+- `frames/queue-manual-full-shown.svg` {#queue-manual-full-shown}
+  - Branch: Open full-screen visualizer -> queue-manual-visualizer
+  - Loop: Hide queue -> queue-manual-full
+  - Loop: Exit full screen -> queue-manual-playing
+- `frames/queue-manual-visualizer.svg` {#queue-manual-visualizer}
+  - Branch: Show queue in visualizer -> queue-manual-visualizer-shown
+  - Loop: Return to Now Playing -> queue-manual-full
+- `frames/queue-manual-visualizer-shown.svg` {#queue-manual-visualizer-shown}
+  - Loop: Hide queue -> queue-manual-visualizer
+  - Loop: Return to Now Playing -> queue-manual-full
 - `frames/queue-disc.svg` {#queue-disc}
+  - Branch: Show full-screen Now Playing -> queue-disc-full
+  - Branch: Uncheck First Light -> queue-disc-checked
   - Loop: Switch source -> queue-source
+- `frames/queue-disc-full.svg` {#queue-disc-full}
+  - Branch: Show queue -> queue-disc-full-shown
+  - Branch: Open visualizer -> queue-disc-visualizer
+  - Loop: Exit full screen -> queue-disc
+- `frames/queue-disc-full-shown.svg` {#queue-disc-full-shown}
+  - Branch: Open full-screen visualizer -> queue-disc-visualizer
+  - Loop: Hide queue -> queue-disc-full
+  - Loop: Exit full screen -> queue-disc
+- `frames/queue-disc-visualizer.svg` {#queue-disc-visualizer}
+  - Branch: Show queue in visualizer -> queue-disc-visualizer-shown
+  - Loop: Return to Now Playing -> queue-disc-full
+- `frames/queue-disc-visualizer-shown.svg` {#queue-disc-visualizer-shown}
+  - Loop: Hide queue -> queue-disc-visualizer
+  - Loop: Return to Now Playing -> queue-disc-full
+- `frames/queue-disc-checked.svg` {#queue-disc-checked}
+  - Next: queue-disc-reopened
+  - Branch: Open full screen with First Light unchecked -> queue-disc-changed-full
+- `frames/queue-disc-reopened.svg` {#queue-disc-reopened}
+  - Branch: Open full screen with restored disc choices -> queue-disc-changed-full
+- `frames/queue-disc-full.svg` {#queue-disc-changed-full}
+  - Branch: Show queue -> queue-disc-changed-full-shown
+  - Branch: Open visualizer -> queue-disc-changed-visualizer
+  - Loop: Exit full screen -> queue-disc-checked
+- `frames/queue-disc-changed-full-shown.svg` {#queue-disc-changed-full-shown}
+  - Branch: Open full-screen visualizer -> queue-disc-changed-visualizer
+  - Loop: Hide queue -> queue-disc-changed-full
+  - Loop: Exit full screen -> queue-disc-checked
+- `frames/queue-disc-visualizer.svg` {#queue-disc-changed-visualizer}
+  - Branch: Show queue in visualizer -> queue-disc-changed-visualizer-shown
+  - Loop: Return to Now Playing -> queue-disc-changed-full
+- `frames/queue-disc-changed-visualizer-shown.svg` {#queue-disc-changed-visualizer-shown}
+  - Loop: Hide queue -> queue-disc-changed-visualizer
+  - Loop: Return to Now Playing -> queue-disc-changed-full
 - `frames/queue-empty.svg` {#queue-empty}
-  - Loop: Recheck an occurrence -> queue-manual
+  - Loop: Recheck Night Drive at position 01 without starting playback -> queue-manual
 - `frames/queue-full-hidden.svg` {#queue-full-hidden}
   - Branch: Show queue in Now Playing -> queue-full-shown
   - Branch: Open full-screen visualizer -> queue-visualizer
 - `frames/queue-full-shown.svg` {#queue-full-shown}
+  - Branch: Open full-screen visualizer -> queue-visualizer
   - Loop: Hide the queue -> queue-full-hidden
 - `frames/queue-visualizer.svg` {#queue-visualizer}
   - Next: queue-visualizer-shown
+  - Loop: Return to Now Playing -> queue-full-hidden
 - `frames/queue-visualizer-shown.svg` {#queue-visualizer-shown}
   - Loop: Hide the queue -> queue-visualizer
+  - Loop: Return to Now Playing -> queue-full-hidden
 
 ### Sequence: Watch a matching video for the current recording {#obs-video}
 
 - `frames/video-opt-in.svg` {#video-opt-in}
-  - Next: video-choose
+  - Next: video-search
+  - Branch: Pause Night Drive before enabling the extension -> video-opt-in-paused
+- `frames/video-opt-in-paused.svg` {#video-opt-in-paused}
+  - Next: video-search-paused
+  - Loop: Resume Night Drive before enabling -> video-opt-in
+- `frames/video-search-paused.svg` {#video-search-paused}
+  - Branch: Show available video matches -> video-choose-paused
+  - Branch: The connection is offline -> video-offline-paused
+  - Branch: No suitable match is available -> video-no-match-paused
+- `frames/video-offline-paused.svg` {#video-offline-paused}
+  - Loop: Retry the paused lookup when online -> video-search-paused
+  - Branch: Keep the paused local recording -> video-return-paused
+- `frames/video-no-match-paused.svg` {#video-no-match-paused}
+  - Branch: Keep the paused local recording -> video-return-paused
+- `frames/video-choose-paused.svg` {#video-choose-paused}
+  - Branch: Play the selected video from the paused occurrence -> video-playing-from-paused
+  - Branch: Select the Studio performance while paused -> video-choose-studio-paused
+  - Branch: Embedding is blocked for the selected match -> video-embed-blocked-official-paused
+  - Branch: Autoplay is blocked for the selected match -> video-autoplay-blocked-official-paused
+  - Branch: The connection is lost -> video-offline-paused
+  - Branch: Close choices and keep local playback paused -> video-return-paused
+- `frames/video-embed-blocked-official-paused.svg` {#video-embed-blocked-official-paused}
+  - Loop: Return to the same paused video selection -> video-choose-paused
+  - Branch: Keep the paused local recording -> video-return-paused
+- `frames/video-autoplay-blocked-official-paused.svg` {#video-autoplay-blocked-official-paused}
+  - Loop: Return to the same paused video selection -> video-choose-paused
+  - Branch: Keep the paused local recording -> video-return-paused
+- `frames/video-choose-studio-paused.svg` {#video-choose-studio-paused}
+  - Branch: Play the selected Studio performance -> video-studio-playing-paused
+  - Loop: Select the Official music video -> video-choose-paused
+  - Branch: Embedding is blocked for the selected match -> video-embed-blocked-studio-paused
+  - Branch: Autoplay is blocked for the selected match -> video-autoplay-blocked-studio-paused
+  - Branch: The connection is lost -> video-offline-paused
+  - Branch: Close choices and keep local playback paused -> video-return-paused
+- `frames/video-embed-blocked-studio-paused.svg` {#video-embed-blocked-studio-paused}
+  - Loop: Return to the same paused video selection -> video-choose-studio-paused
+  - Branch: Keep the paused local recording -> video-return-paused
+- `frames/video-autoplay-blocked-studio-paused.svg` {#video-autoplay-blocked-studio-paused}
+  - Loop: Return to the same paused video selection -> video-choose-studio-paused
+  - Branch: Keep the paused local recording -> video-return-paused
+- `frames/video-studio-playing-paused.svg` {#video-studio-playing-paused}
+  - Branch: Save this Studio match -> video-studio-preferred-paused
+  - Branch: Close to the paused local recording -> video-return-paused
+  - Branch: Current video ends and restores the paused recording -> video-return-paused
+- `frames/video-studio-preferred-paused.svg` {#video-studio-preferred-paused}
+  - Branch: Close to the paused recording with the Studio preference -> video-studio-return-paused
+  - Branch: Current video ends and restores the paused recording -> video-studio-return-paused
+- `frames/video-studio-return-paused.svg` {#video-studio-return-paused}
+  - Branch: Reopen the saved Studio match -> video-studio-reopen-paused
+  - Branch: Choose a different video -> video-replace-paused-studio
+  - Branch: Clear the saved choice without resuming music -> video-preference-cleared-paused
+- `frames/video-studio-reopened.svg` {#video-studio-reopen-paused}
+  - Loop: Close to the same paused occurrence -> video-studio-return-paused
+  - Loop: Current video ends and restores the paused occurrence -> video-studio-return-paused
+  - Branch: Choose a different video -> video-replace-paused-studio
+- `frames/video-playing-from-paused.svg` {#video-playing-from-paused}
+  - Branch: Save the preferred video for the paused recording -> video-preferred-from-paused
+  - Branch: Close and restore the paused occurrence -> video-return-paused
+  - Branch: Current video ends and restores the paused local state -> video-return-paused
+- `frames/video-preferred-from-paused.svg` {#video-preferred-from-paused}
+  - Branch: Close to the paused recording with the new preference -> video-return-paused-saved
+  - Branch: Current video ends and restores the paused local state -> video-return-paused-saved
+- `frames/video-return-paused-saved.svg` {#video-return-paused-saved}
+  - Branch: Open the saved exact match -> video-reopened-from-paused
+  - Branch: Choose a different video -> video-replace-paused-official
+  - Branch: Clear the saved choice without resuming music -> video-preference-cleared-paused
+- `frames/video-saved-playing.svg` {#video-reopened-from-paused}
+  - Loop: Close to the same paused occurrence -> video-return-paused-saved
+  - Loop: Current video ends and restores the paused local state -> video-return-paused-saved
+  - Branch: Choose a different video -> video-replace-paused-official
+- `frames/video-replace-paused-official.svg` {#video-replace-paused-official}
+  - Branch: Preview the selected replacement -> video-replace-paused-official-playing
+  - Loop: Cancel and retain the saved match -> video-return-paused-saved
+- `frames/video-replace-paused-official-playing.svg` {#video-replace-paused-official-playing}
+  - Branch: Save the selected replacement -> video-studio-preferred-paused
+  - Loop: Cancel and retain the saved match -> video-return-paused-saved
+  - Loop: Current video ends and restores the previous paused local state -> video-return-paused-saved
+- `frames/video-replace-paused-studio.svg` {#video-replace-paused-studio}
+  - Branch: Preview the selected replacement -> video-replace-paused-studio-playing
+  - Loop: Cancel and retain the saved match -> video-studio-return-paused
+- `frames/video-replace-paused-studio-playing.svg` {#video-replace-paused-studio-playing}
+  - Loop: Save the selected replacement -> video-preferred-from-paused
+  - Loop: Cancel and retain the saved match -> video-studio-return-paused
+  - Loop: Current video ends and restores the previous paused local state -> video-studio-return-paused
+- `frames/video-preference-cleared-paused.svg` {#video-preference-cleared-paused}
+  - Branch: Open Track Details for the paused recording -> video-track-details-paused
+- `frames/video-return-paused.svg` {#video-return-paused}
+  - Loop: Open music video and retry lookup -> video-search-paused
+  - Branch: Open Track Details for the paused recording -> video-track-details-paused
+- `frames/video-track-details-paused.svg` {#video-track-details-paused}
+  - Branch: Open Playback options -> video-track-options-paused
+  - Branch: Open Versions -> video-track-versions-paused
+  - Branch: Edit the embedded genre -> video-tag-draft-paused
+- `frames/video-tag-draft-paused.svg` {#video-tag-draft-paused}
+  - Branch: Save the reviewed embedded genre -> video-tag-saved-paused
+  - Loop: Cancel and keep the existing tag -> video-track-details-paused
+- `frames/video-tag-saved-paused.svg` {#video-tag-saved-paused}
+  - Branch: Reopen the accepted tags -> video-tag-reopened-paused
+- `frames/video-tag-reopened-paused.svg` {#video-tag-reopened-paused}
+- `frames/video-track-options-paused.svg` {#video-track-options-paused}
+  - Branch: Open the cleared video preference -> video-preference-readback-paused
+  - Loop: Return to Tags -> video-track-details-paused
+  - Branch: Open Loudness settings -> video-leveling-paused
+- `frames/video-leveling-paused.svg` {#video-leveling-paused}
+  - Branch: Resize to the compact Settings layout -> video-leveling-paused-compact
+  - Loop: Return to paused Playback options -> video-track-options-paused
+- `frames/video-leveling-paused-compact.svg` {#video-leveling-paused-compact}
+  - Loop: Resize back to wide Settings -> video-leveling-paused
+- `frames/video-preference-readback-paused.svg` {#video-preference-readback-paused}
+  - Loop: Return to Playback options -> video-track-options-paused
+- `frames/video-track-versions-paused.svg` {#video-track-versions-paused}
+  - Branch: Link another recording -> video-link-review-paused
+  - Loop: Return to shared Tags -> video-track-details-paused
+- `frames/video-link-review-paused.svg` {#video-link-review-paused}
+  - Branch: Confirm the link -> video-link-confirmed-paused
+  - Loop: Cancel and keep the paused Versions list -> video-track-versions-paused
+- `frames/video-link-confirmed-paused.svg` {#video-link-confirmed-paused}
+  - Branch: Return to Versions with the accepted link -> video-linked-list-paused
+- `frames/video-linked-list-paused.svg` {#video-linked-list-paused}
+  - Branch: Close Versions with the link saved -> video-linked-tags-paused
+- `frames/video-linked-tags-paused.svg` {#video-linked-tags-paused}
+  - Loop: Reopen Versions with the Encore link retained -> video-linked-list-paused
+- `frames/video-search.svg` {#video-search}
+  - Branch: Matching videos are available -> video-choose
+  - Branch: The device is offline -> video-offline
+  - Branch: No suitable video was found -> video-no-match
+  - Branch: Select Next track while lookup is pending -> video-next-occurrence
+- `frames/video-offline.svg` {#video-offline}
+  - Loop: Retry the current recording when online -> video-search
+- `frames/video-no-match.svg` {#video-no-match}
+  - Branch: Done and keep current local playback -> video-return-unsaved
 - `frames/video-choose.svg` {#video-choose}
   - Branch: Open the supported embed -> video-playing
-  - Branch: Embed is unavailable or response is stale -> video-fallback
+  - Branch: Select Studio performance -> video-choose-studio
+  - Branch: Close choices and keep local playback -> video-return-unsaved
+  - Branch: Embedding is blocked -> video-fallback
+  - Branch: Autoplay is blocked -> video-autoplay-blocked
+  - Branch: Connectivity is lost -> video-offline
+- `frames/video-choose-studio.svg` {#video-choose-studio}
+  - Branch: Play the selected Studio performance -> video-studio-playing
+  - Branch: Embedding is blocked -> video-studio-embed-blocked
+  - Branch: Autoplay is blocked -> video-studio-autoplay-blocked
+  - Branch: Connectivity is lost -> video-offline
+  - Loop: Select the Official music video -> video-choose
+  - Branch: Close choices and keep local playback -> video-return-unsaved
+- `frames/video-studio-embed-blocked.svg` {#video-studio-embed-blocked}
+  - Loop: Return to choices with Studio performance selected -> video-choose-studio
+  - Branch: Done and keep current local playback -> video-return-unsaved
+- `frames/video-studio-autoplay-blocked.svg` {#video-studio-autoplay-blocked}
+  - Loop: Return to choices with Studio performance selected -> video-choose-studio
+- `frames/video-studio-playing.svg` {#video-studio-playing}
+  - Branch: Save the Studio performance for this exact recording -> video-studio-preferred
+  - Branch: Current video ends and restores local playback -> video-return-unsaved
+  - Branch: Return without saving -> video-return-unsaved
+- `frames/video-studio-preferred.svg` {#video-studio-preferred}
+  - Branch: Back to local audio -> video-studio-return
+  - Branch: Current video ends and restores local playback -> video-studio-return
+- `frames/video-studio-return.svg` {#video-studio-return}
+  - Branch: Open the saved Studio performance -> video-studio-reopened
+  - Branch: Choose a different video -> video-replace-studio
+  - Branch: Clear the saved video preference -> video-preference-cleared
+- `frames/video-replace-studio.svg` {#video-replace-studio}
+  - Branch: Preview the selected replacement -> video-replace-studio-playing
+  - Loop: Cancel and keep the previously saved match -> video-studio-return
+- `frames/video-replace-studio-playing.svg` {#video-replace-studio-playing}
+  - Loop: Save the selected replacement -> video-preferred
+  - Loop: Close without saving and reopen the previous local state -> video-studio-return
+  - Loop: Current video ends and restores the previous local state -> video-studio-return
+- `frames/video-studio-reopened.svg` {#video-studio-reopened}
+  - Loop: Back to local audio -> video-studio-return
+  - Loop: Current video ends and restores local playback -> video-studio-return
+  - Branch: Choose a different video -> video-replace-studio
 - `frames/video-playing.svg` {#video-playing}
-  - Next: video-return
+  - Branch: Current video ends and restores local playback -> video-return-unsaved
+  - Branch: Back to local audio -> video-return-unsaved
+  - Branch: Save as preferred -> video-preferred
+- `frames/video-preferred.svg` {#video-preferred}
+  - Branch: Back to local audio -> video-return
+  - Branch: Current video ends and restores local playback -> video-return
+- `frames/video-return-unsaved.svg` {#video-return-unsaved}
+  - Loop: Open music video and check current matches -> video-search
 - `frames/video-return.svg` {#video-return}
-  - Loop: Choose a different video -> video-choose
+  - Branch: Open the saved Official music video -> video-saved-playing
+  - Branch: Clear the saved video preference -> video-preference-cleared
+  - Branch: Choose a different video -> video-replace-official
+- `frames/video-replace-official.svg` {#video-replace-official}
+  - Branch: Preview the selected replacement -> video-replace-official-playing
+  - Loop: Cancel and keep the previously saved match -> video-return
+- `frames/video-replace-official-playing.svg` {#video-replace-official-playing}
+  - Branch: Save the selected replacement -> video-studio-preferred
+  - Loop: Close without saving and reopen the previous local state -> video-return
+  - Loop: Current video ends and restores the previous local state -> video-return
+- `frames/video-saved-playing.svg` {#video-saved-playing}
+  - Loop: Back to local audio -> video-return
+  - Loop: Current video ends and restores local playback -> video-return
+  - Branch: Choose a different video -> video-replace-official
+- `frames/video-preference-cleared.svg` {#video-preference-cleared}
+  - Branch: Open shared Track Details for the active recording -> video-track-details
+- `frames/track-tags.svg` {#video-track-details}
+  - Branch: Open playback options -> video-track-options
+  - Branch: Open Versions -> video-track-versions
+  - Loop: Close Track Details -> video-preference-cleared
+- `frames/video-track-options.svg` {#video-track-options}
+  - Branch: Review the cleared preferred video -> video-preference-readback
+  - Loop: Back to shared Tags -> video-track-details
+- `frames/version-links.svg` {#video-track-versions}
+  - Loop: Back to shared Tags -> video-track-details
+- `frames/track-video-preference-cleared.svg` {#video-preference-readback}
+  - Loop: Return to the same local audio -> video-preference-cleared
 - `frames/video-fallback.svg` {#video-fallback}
   - Loop: Choose another available match -> video-choose
-
+  - Branch: Done and keep current local playback -> video-return-unsaved
+- `frames/video-autoplay-blocked.svg` {#video-autoplay-blocked}
+  - Loop: Return and explicitly play a selected match -> video-choose
+- `frames/video-next-occurrence.svg` {#video-next-occurrence}
+  - Next: video-response-stale
+- `frames/video-response-stale.svg` {#video-response-stale}

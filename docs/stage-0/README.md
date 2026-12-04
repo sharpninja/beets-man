@@ -1,6 +1,6 @@
 # Beets Man v1 implementation plan
 
-This plan covers the frozen Phase 0 checkpoint and the [follow-on implementation](#follow-on-implementation). The checkpoint at `b57bb02` remains ready for independent hostile validation (HV). Its [approved WinUI storyboards and evidence](ui-review-evidence.md) describe that candidate. The confirmed observations define the next implementation scope in the QBrain `observations` layer. The follow-on shares the existing build, review, and deployment process.
+This plan covers the frozen Phase 0 checkpoint and the [follow-on implementation](#follow-on-implementation). The checkpoint at `b57bb02` cleared both independent review gates at 99% accuracy and 98% completeness. Its [approved WinUI storyboards and evidence](ui-review-evidence.md) describe that candidate. The approved follow-on plan uses the QBrain `observations` layer and shares the existing build, review, and deployment process.
 
 - [QBrain requirements payload and proposed mappings](requirements-candidate.json)
 - [Structurizr workspace and architecture decisions](../architecture/README.md)
@@ -36,7 +36,7 @@ Run `pwsh -NoProfile -NonInteractive -File docs/design/Publish-StoryboardWirefra
 
 After changing the shared Library grid, run `pwsh -NoProfile -NonInteractive -File docs/design/Update-LibraryGrids.ps1`. It applies the grid to exported Track, Search, and Playlist states while carrying over each state's rows, selection, and cache status.
 
-The stage remains open until branch-specific coverage is accepted, the proposed architecture and versioned interfaces are locked, and the independent review and operator approval are obtained.
+Phase 0 closed against the frozen candidate after independent review verified the versioned architecture, applicable coverage and accepted design. The operator authorized moving to the next task once both scores reached 98%. The complete verdict is recorded in QBrain. [Independent verdict](https://github.com/sharpninja/beets-man/blob/codex/beets-plan-hv/docs/receipts/hv/20261204T131149-beets-man-phase-zero-exit-r02.verdict.md)
 
 Accept a criterion at the CQRS boundary when production handler evidence establishes its full behavior. A screen, dialog, or other visible behavior that the criterion explicitly requires still needs evidence from that surface. The separate desktop screen tasks continue to verify the approved Asset Review states.
 
@@ -80,7 +80,7 @@ From the Windows Nuke workspace root, execute the bundled `BeetsMan.Build.dll` w
 
 Start Tasks 1 and 2 after plan approval. Task 2 is P0 and has an external adapter prerequisite. Tasks 4 and 5 can proceed against independent fixtures while the native adapter is pending. Task 6 can proceed after Tasks 1 and 5 for its UI and extension work. Workspace cutover and the integrated release require the applicable earlier tasks. Use the [follow-on requirement inventory](follow-on-requirements.json) for exact FR, TR, TEST, and acceptance criterion IDs. Test names below are planned until their receipts are recorded.
 
-Select the QBrain `observations` layer for follow-on requirements. The conflicting Phase 0 FR, TR, and TEST families end at `layer-1`, which remains the workspace default for the pending Phase 0 review. `FR-LIBRARY-001` continues to require browsing and offline playback behavior. The native catalog and shared grid replace the LiteDB read-projection and cache implementation checks in the follow-on layer. [Inherited regression scope](../plans/PLAN-BEETSMAN-001.migration.md#inherited-regression-scope)
+Select the QBrain `observations` layer for follow-on requirements. The superseded Phase 0 requirement records end at `layer-1`. `FR-LIBRARY-001` continues to require browsing and offline playback behavior. The native catalog and shared grid replace the LiteDB read-projection and cache implementation checks in the follow-on layer. [Inherited regression scope](../plans/PLAN-BEETSMAN-001.migration.md#inherited-regression-scope)
 
 | Phase 0 requirement | Follow-on requirement | Product change |
 | --- | --- | --- |

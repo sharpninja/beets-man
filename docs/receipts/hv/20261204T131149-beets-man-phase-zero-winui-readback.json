@@ -1,0 +1,34 @@
+{
+  "referenceFindings": "Round 2 independently noticed that comparison references selected the legacy files. This readback records the same roles in the approved WinUI files.",
+  "approvedManifestSha256": "E69839C0EE9DC774788F618450B101F1348C338A6D65B2BBD9474D9706EA5E61",
+  "approvalTurn": "req-20261204T070407Z-prompt-b9a3",
+  "approvalSha256": "B746FE89E3E5344E9BDD47F76E6821B309E2B35CF85E584E9A7E7D13D29DE304",
+  "frozenCommit": "b57bb022da88806f4f9b5a433540e0eabcb9a8ff",
+  "frames": [
+    {
+      "legacyPath": "docs/design/frames/STB02/01-library-open.svg",
+      "approvedPath": "docs/design/winui/frames/STB02/01-library-open.svg",
+      "sha256": "1F128E9C7B246CA414DD6FAFBA15515156A3B0F7ECB46255E2E8A6A6215BA334"
+    },
+    {
+      "legacyPath": "docs/design/frames/STB07/01-settings-categories.svg",
+      "approvedPath": "docs/design/winui/frames/STB07/01-settings-categories.svg",
+      "sha256": "DEFA000D5C31E48718C2DF225D6FCDFAF962AB59760E47F59891F8C778897AAD"
+    },
+    {
+      "legacyPath": "docs/design/frames/STB07/06-notifications-settings.svg",
+      "approvedPath": "docs/design/winui/frames/STB07/06-notifications-settings.svg",
+      "sha256": "BFF14EC7171C9000EA9CC68BEC76ACBCD7604FEFE3189043C1631BD577D66402"
+    },
+    {
+      "legacyPath": "docs/design/frames/STB07/07-reset-preview.svg",
+      "approvedPath": "docs/design/winui/frames/STB07/07-reset-preview.svg",
+      "sha256": "5B9033D6F5073CA11D42EC292A42A22AE835199D3D8FBB27D90312EA129C47F6"
+    },
+    {
+      "legacyPath": "docs/design/frames/STB09/01-first-desktop-registered.svg",
+      "approvedPath": "docs/design/winui/frames/STB09/01-first-desktop-registered.svg",
+      "sha256": "BD313F2B563FF788240C722C096236E9B100C3B4F942F650D1855435C8888937"
+    }
+  ]
+}

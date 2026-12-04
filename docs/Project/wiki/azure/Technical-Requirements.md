@@ -47,9 +47,9 @@ Scope: layer-1+
 ## TR-LIBRARY-ARCH-001
 
 **Browse the music catalog architecture** — Indexed LiteDB read projections and path mapping under the configured local root
-**Covered by:** FR: FR-LIBRARY-001; TEST: TEST-LIBRARY-001, TEST-LIBRARY-002
+**Covered by:** FR: FR-LIBRARY-001; TEST: TEST-LIBRARY-001, TEST-LIBRARY-002, TEST-MUSICGRID-001, TEST-NATIVELIBRARY-001
 **Status:** pending
-Scope: layer-1+
+Scope: layer-1..layer-1
 
 ## TR-LIBRARY-ARCH-002
 
@@ -86,7 +86,7 @@ Scope: observations+
 ## TR-MUSICGRID-ARCH-001
 
 **Browse and act on music in one continuous grid architecture** — One Avalonia music-grid control binds the result and commands for Library, Search, playlists, and all Queue surfaces. A stable result identity supports virtual range reads and complete-result selection. The grid has no page cursor or page action.
-**Covered by:** FR: FR-MUSICGRID-001; TEST: TEST-MUSICGRID-001
+**Covered by:** FR: FR-LIBRARY-001, FR-MUSICGRID-001; TEST: TEST-LIBRARY-001, TEST-LIBRARY-002, TEST-MUSICGRID-001, TEST-NATIVELIBRARY-001
 **Status:** pending
 Scope: observations+
 **Acceptance Criteria:**
@@ -104,7 +104,7 @@ Scope: observations+
 ## TR-NATIVELIBRARY-ARCH-001
 
 **Open and manage a native beets library architecture** — A shared typed beets port uses a supported API and native commands. The native database owns track, album, artist, and tag state. LiteDB holds only app state and references. Startup validates native configuration before activation and ordinary writes honor it.
-**Covered by:** FR: FR-NATIVELIBRARY-001; TEST: TEST-NATIVELIBRARY-001
+**Covered by:** FR: FR-LIBRARY-001, FR-NATIVELIBRARY-001; TEST: TEST-LIBRARY-001, TEST-LIBRARY-002, TEST-MUSICGRID-001, TEST-NATIVELIBRARY-001
 **Status:** pending
 Scope: observations+
 **Acceptance Criteria:**
@@ -168,8 +168,8 @@ Scope: layer-1+
 **Status:** pending
 Scope: layer-1+
 **Acceptance Criteria:**
-- [ ] Resolve a validated desktop-local whitespace preference through the typed preference CQRS contracts and existing local preference repository. Bind the accepted value to shared Avalonia spacing resources before mounting the configured desktop and on successful Toolkit Apply or Reset. Use effective font size and padding for grid minimums, preserving wrapping and usable control and resize targets. Preserve existing preference records and host defaults.
-- [ ] The Avalonia Settings workspace uses reusable adaptive navigation, settings cards and one-level expanders for existing subordinate options. Keyboard focus, automation names, theme, whitespace and logical busy feedback work in both sizes. Bind the existing CommunityToolkit.Mvvm commands and CQRS contracts, keeping current settings persistence and local versus shared behavior.
+- [x] Resolve a validated desktop-local whitespace preference through the typed preference CQRS contracts and existing local preference repository. Bind the accepted value to shared Avalonia spacing resources before mounting the configured desktop and on successful Toolkit Apply or Reset. Use effective font size and padding for grid minimums, preserving wrapping and usable control and resize targets. Preserve existing preference records and host defaults. (evidence: Frozen Phase 0 b57bb02 passed. Independent findings T51,U01,T5A in docs/receipts/hv/20261204T123826-beets-man-phase-zero-exit-r01.verdict.md and docs/receipts/hv/20261204T131149-beets-man-phase-zero-exit-r02.verdict.md. Full verdict in QBrain req-20261204T184530Z-prompt-ab6e.)
+- [x] The Avalonia Settings workspace uses reusable adaptive navigation, settings cards and one-level expanders for existing subordinate options. Keyboard focus, automation names, theme, whitespace and logical busy feedback work in both sizes. Bind the existing CommunityToolkit.Mvvm commands and CQRS contracts, keeping current settings persistence and local versus shared behavior. (evidence: Frozen Phase 0 b57bb02 passed. Independent findings F03C,T5A in docs/receipts/hv/20261204T123826-beets-man-phase-zero-exit-r01.verdict.md and docs/receipts/hv/20261204T131149-beets-man-phase-zero-exit-r02.verdict.md. Full verdict in QBrain req-20261204T184530Z-prompt-ab6e.)
 
 ## TR-STARTUP-DESKTOP-001
 

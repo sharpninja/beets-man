@@ -842,7 +842,7 @@
     "symbol": "desktopApply",
     "role": "Desktop",
     "collection": "native_apply_journal",
-    "documentShape": "_id: (LibraryId, AgreementId, OriginInstanceId, OperationId). All IDs: Guid. TargetKind and StableEntityId identify the owning record. ApprovedIntentDigest: SHA-256. ExpectedRevision: Int64?. State: Prepared, Applied or Conflict. VerifiedOutcome: versioned outcome and readback digest.",
+    "documentShape": "_id: (LibraryId, AgreementId, OriginInstanceId, OperationId). All IDs: Guid. TargetKind and StableEntityId identify the owning record. ApprovedIntentVersion: Int32. ApprovedIntent: immutable typed BSON with local catalog binding, scoped record IDs, expected revision or before values, intended accepted fields, and exact approved file effects and readback predicates. ApprovedIntentDigest: SHA-256 of canonical intent. State: Prepared, Applied or Conflict. VerifiedOutcome: versioned outcome and readback digest.",
     "status": "planned",
     "relationships": [
       {
@@ -1012,7 +1012,7 @@
     "symbol": "hostNativeApply",
     "role": "Host",
     "collection": "native_apply_journal",
-    "documentShape": "_id: (LibraryId, AgreementId, OriginInstanceId, OperationId). All IDs: Guid. StableEntityId: Guid. ApprovedIntentDigest: SHA-256. ExpectedRevision: Int64?. State: Prepared, Applied or Conflict. VerifiedOutcome: native record and applicable file verification.",
+    "documentShape": "_id: (LibraryId, AgreementId, OriginInstanceId, OperationId). All IDs: Guid. TargetKind and StableEntityId identify the owning record. ApprovedIntentVersion: Int32. ApprovedIntent: immutable typed BSON with host catalog binding, scoped record IDs, expected revision or before values, intended accepted fields, and exact approved file effects and readback predicates. ApprovedIntentDigest: SHA-256 of canonical intent. State: Prepared, Applied or Conflict. VerifiedOutcome: native record and applicable file verification.",
     "status": "planned",
     "relationships": [
       {

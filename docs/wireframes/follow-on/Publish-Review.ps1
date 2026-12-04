@@ -263,7 +263,7 @@ function Get-ReviewFrame($State,$Transport) {
     $parts += "<circle cx='$($progressWidth + 392)' cy='723' r='6' class='accent'/>"
     $parts += @(Get-TextElement 383 747 $elapsed 'small muted')
     $parts += @(Get-TextElement 769 747 $duration 'small muted')
-    $parts += if ($State.Kind -eq 'Video') {
+    $parts += if ($State.Kind -eq 'Video' -or $State.Playing) {
         "<path d='M355 714h4v18h-4zM364 714h4v18h-4z' fill='#314965'/>"
     } else {
         "<path d='M353 713v20l16-10z' fill='#314965'/>"

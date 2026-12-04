@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-04T08:01:27.4383891-06:00",
+  "checkedAt": "2026-12-04T08:24:38.5731165-06:00",
   "command": [
     "docker",
     "run",
@@ -20,7 +20,7 @@
   "exitCode": 0,
   "stdout": null,
   "stderr": null,
-  "modelDigest": "D9BCBBB588BF6AF9C04D52F813727F7586517ACD2690FD8BD23BC75A413461E3",
+  "modelDigest": "BC188140B775C93CA8797FCE8C1948DF267F5002E18A1560FAEF93ED97AB3AFE",
   "inputs": [
     {
       "path": "docs/architecture/follow-on.dsl",
@@ -29,8 +29,8 @@
     },
     {
       "path": "docs/architecture/follow-on-litedb-entities.dsl",
-      "gitBlob": "68cc5fa5ce3a9a92ba3f1c9307b1fc0d6748ffd7",
-      "sha256": "88DC0F8822D7BF318A4482EC8DEE7147C18C292109015FAA7D9338CC9A72949E"
+      "gitBlob": "137fe1b5a393f0e4498580ca676ef8b12d524b9c",
+      "sha256": "82FD71F0EA2AD3CA6AB39CE5AAEB61E6905A25F39CEF986AA1558D533D3F5BC7"
     },
     {
       "path": "docs/architecture/follow-on-litedb-views.dsl",
@@ -39,8 +39,8 @@
     },
     {
       "path": "docs/architecture/follow-on-litedb-inventory.json",
-      "gitBlob": "3c38bdec48c7d99c35c49e62d706cecb5f7c6fc6",
-      "sha256": "6A7685FF0CDA11605A65AA553D011076727FDA25AD19004F010FCEF99929ADB5"
+      "gitBlob": "63106d19b72e40de956bd3851d05ca9a4dc9672e",
+      "sha256": "F8AB1D5FE87D0F0ECB2660935B9DAFC84F96FF7A7031D2D3E5C2636E8D22F47C"
     }
   ],
   "views": [
@@ -66,7 +66,7 @@
     },
     {
       "path": "FollowOnDesktopReplicaEntities.svg",
-      "sha256": "A90ED799A684688764362868EE904208B9A44A041EF99401333A826CDCB3B92A"
+      "sha256": "13369B888535F4AC9EC74A25F692AFFCA543D61384BD8DB2694C87F4C64B8618"
     },
     {
       "path": "FollowOnHostMediaEntities.svg",
@@ -74,7 +74,7 @@
     },
     {
       "path": "FollowOnHostRecordEntities.svg",
-      "sha256": "911ED720EB6B6A18B9FA5E4BA834298577FC37828909E7D962D70C6FE06C7483"
+      "sha256": "847CCC5CDC161EFBB86F8BD219779641872ECA4FF22796840962543963D70C3A"
     },
     {
       "path": "NativeReplicaApply.svg",

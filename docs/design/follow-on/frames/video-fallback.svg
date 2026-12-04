@@ -55,11 +55,11 @@
 <text x='891' y='211' class='section'>Now playing</text>
 <text x='891' y='245' class='label'>Night Drive</text>
 <text x='891' y='269' class='small muted'>Aster and the Coast</text>
-<text x='891' y='317' class='small key'>Video unavailable</text>
+<text x='891' y='317' class='small key'>The selected video blocks embedding</text>
 <rect x='276' y='545' width='161' height='34' rx='6' class='accent'/>
 <text x='291' y='567' class='white label'>Try another match</text>
 <rect x='449' y='545' width='92' height='34' rx='6' class='field'/>
-<text x='464' y='567' class='label'>Dismiss</text>
+<text x='464' y='567' class='label'>Done</text>
 <rect x='269' y='634' width='879' height='38' rx='6' class='warning'/>
-<text x='282' y='658' class='small'>This video could not play here. Local audio continues.</text>
+<text x='282' y='658' class='small'>Embedding is blocked for this video. Night Drive continues playing.</text>
 </svg>

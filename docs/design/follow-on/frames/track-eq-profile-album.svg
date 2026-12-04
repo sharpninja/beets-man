@@ -87,6 +87,8 @@
 <text x='548' y='340' class='small'>Night Drive · Unchanged</text>
 <rect x='316' y='548' width='283' height='34' rx='6' class='accent'/>
 <text x='331' y='570' class='white label'>Open First Light playback options</text>
+<rect x='611' y='548' width='176' height='34' rx='6' class='field'/>
+<text x='626' y='570' class='label'>Clear album profile</text>
 <rect x='316' y='497' width='666' height='38' rx='6' class='success'/>
 <text x='329' y='521' class='small'>Album profile saved.</text>
 </svg>

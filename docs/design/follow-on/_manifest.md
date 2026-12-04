@@ -116,7 +116,15 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Branch: Select one album folder instead -> native-import-single
   - Branch: Inspect native fields -> native-inspect
 - `frames/native-settings.svg` {#native-settings}
+  - Branch: Review an import option override -> native-settings-override
   - Loop: Return to Library -> native-browse
+- `frames/native-settings-override.svg` {#native-settings-override}
+  - Branch: Apply the reviewed override -> native-settings-overridden
+  - Loop: Keep the inherited values -> native-settings
+- `frames/native-settings-overridden.svg` {#native-settings-overridden}
+  - Branch: Resize to the compact Settings layout -> native-settings-overridden-compact
+- `frames/native-settings-overridden-compact.svg` {#native-settings-overridden-compact}
+  - Loop: Resize back to wide Settings -> native-settings-overridden
 - `frames/native-query.svg` {#native-query}
   - Next: native-bulk-review
 - `frames/native-bulk-review.svg` {#native-bulk-review}
@@ -150,8 +158,13 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
 - `frames/native-bulk-refresh-cancelled.svg` {#native-bulk-refresh-cancelled}
 - `frames/native-bulk-applied.svg` {#native-bulk-applied}
 - `frames/native-organize.svg` {#native-organize}
+  - Branch: Resolve the exact copy collision -> native-copy-collision
   - Branch: Review audio deletion separately -> native-delete-review
   - Loop: Return to bulk review -> native-bulk-review
+- `frames/native-copy-collision.svg` {#native-copy-collision}
+  - Branch: Apply the reviewed keep-both copy -> native-copy-result
+  - Loop: Return to the original organization review -> native-organize
+- `frames/native-copy-result.svg` {#native-copy-result}
 - `frames/native-delete-review.svg` {#native-delete-review}
   - Branch: Confirm file and catalog deletion -> native-delete-result
   - Loop: Cancel deletion -> native-organize
@@ -247,13 +260,13 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
 ### Sequence: Rip or convert audio and optionally import it into beets {#obs-media}
 
 - `frames/media-jobs.svg` {#media-jobs}
-  - Branch: Rip the audio CD -> media-cd
+  - Branch: Rip the audio CD with a complete match -> media-cd
+  - Branch: Rip the audio CD with a partial match -> media-match
   - Branch: Convert local audio -> media-audio
   - Branch: Extract a video audio stream -> media-video
   - Branch: Configure metadata sources -> media-provider
 - `frames/media-cd.svg` {#media-cd}
   - Branch: Accept the disc tags -> media-encoding
-  - Branch: The match is partial -> media-match
 - `frames/media-provider-unsupported.svg` {#media-provider-unsupported}
   - Branch: Look up the disc with MusicBrainz -> media-cd
   - Branch: Enter disc tags manually -> media-manual-tags
@@ -274,11 +287,34 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Loop: Cancel and retain verified output -> media-extraction-ready
 - `frames/media-native-result.svg` {#media-native-result}
 - `frames/media-match.svg` {#media-match}
-  - Loop: Review corrected CD tags -> media-cd
+  - Branch: Edit the unmatched track tags -> media-match-edit
+  - Loop: Return to media source choices -> media-jobs
+- `frames/media-match-edit.svg` {#media-match-edit}
+  - Branch: Review the corrected two-track selection -> media-match-corrected
+  - Loop: Return to the incomplete match -> media-match
+- `frames/media-match-corrected.svg` {#media-match-corrected}
+  - Branch: Accept the corrected disc metadata -> media-encoding
+  - Loop: Edit track 02 again -> media-match-edit
 - `frames/media-provider.svg` {#media-provider}
   - Branch: Resize to the compact Settings layout -> media-provider-compact
   - Branch: Choose configured provider -> media-provider-selection
+  - Branch: Select embedded-tags-only as the default -> media-provider-embedded-choice
   - Loop: Return to media source selection -> media-jobs
+- `frames/media-provider-embedded-choice.svg` {#media-provider-embedded-choice}
+  - Branch: Resize to the compact Settings layout -> media-provider-embedded-choice-compact
+  - Branch: Apply embedded-tags-only as the default -> media-provider-embedded-applied
+  - Loop: Cancel the default change -> media-provider
+- `frames/media-provider-embedded-choice-compact.svg` {#media-provider-embedded-choice-compact}
+  - Loop: Resize back to wide Settings -> media-provider-embedded-choice
+- `frames/media-provider-embedded-applied.svg` {#media-provider-embedded-applied}
+  - Branch: Resize to the compact Settings layout -> media-provider-embedded-applied-compact
+  - Branch: Open a guided import using the saved default -> media-provider-embedded-job
+- `frames/media-provider-embedded-applied-compact.svg` {#media-provider-embedded-applied-compact}
+  - Loop: Resize back to wide Settings -> media-provider-embedded-applied
+- `frames/media-provider-embedded-job.svg` {#media-provider-embedded-job}
+  - Branch: Import the reviewed album using file tags -> media-provider-embedded-result
+  - Loop: Return to the saved default -> media-provider-embedded-applied
+- `frames/native-import-embedded-result.svg` {#media-provider-embedded-result}
 - `frames/media-provider-compact.svg` {#media-provider-compact}
   - Loop: Resize back to wide Settings -> media-provider
 - `frames/media-provider-selection.svg` {#media-provider-selection}
@@ -413,11 +449,31 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
 - `frames/track-eq-profile-saved.svg` {#track-eq-profile-saved}
   - Branch: Assign to the exact track -> track-eq-profile-track
   - Branch: Assign to the Open Water album -> track-eq-profile-album
+  - Branch: Choose a genre for the saved profile -> track-genre-profile-select
+- `frames/track-genre-profile-select.svg` {#track-genre-profile-select}
+  - Branch: Resize to the compact Settings layout -> track-genre-profile-select-compact
+  - Branch: Apply the selected genre profile -> track-genre-profile-saved
+  - Loop: Return to the saved profile -> track-eq-profile-saved
+- `frames/track-genre-profile-select-compact.svg` {#track-genre-profile-select-compact}
+  - Loop: Resize back to wide Settings -> track-genre-profile-select
+- `frames/track-genre-profile-saved.svg` {#track-genre-profile-saved}
+  - Branch: Resize to the compact Settings layout -> track-genre-profile-saved-compact
+  - Next: track-genre-profile-readback
+- `frames/track-genre-profile-saved-compact.svg` {#track-genre-profile-saved-compact}
+  - Loop: Resize back to wide Settings -> track-genre-profile-saved
+- `frames/track-genre-profile-readback.svg` {#track-genre-profile-readback}
+  - Branch: Resize to the compact Settings layout -> track-genre-profile-readback-compact
+- `frames/track-genre-profile-readback-compact.svg` {#track-genre-profile-readback-compact}
+  - Loop: Resize back to wide Settings -> track-genre-profile-readback
 - `frames/track-eq-profile-track.svg` {#track-eq-profile-track}
   - Next: track-eq-profile-track-reopened
 - `frames/track-eq-profile-track-reopened.svg` {#track-eq-profile-track-reopened}
 - `frames/track-eq-profile-album.svg` {#track-eq-profile-album}
   - Next: track-eq-profile-album-reopened
+  - Branch: Clear the Open Water album assignment -> track-eq-album-cleared
+- `frames/track-eq-album-cleared.svg` {#track-eq-album-cleared}
+  - Next: track-eq-album-clear-readback
+- `frames/track-eq-album-clear-readback.svg` {#track-eq-album-clear-readback}
 - `frames/track-eq-profile-album-reopened.svg` {#track-eq-profile-album-reopened}
 - `frames/track-eq-cleared.svg` {#track-eq-cleared}
   - Next: track-eq-reopened
@@ -456,12 +512,19 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
 - `frames/track-genre-clear-reopened.svg` {#track-genre-clear-reopened}
 - `frames/track-device.svg` {#track-device}
   - Branch: Resize to the compact Settings layout -> track-device-compact
-  - Branch: Verify bypass on a supported endpoint -> track-device-active
+  - Branch: Select Studio DAC and verify capability -> track-device-supported
   - Loop: Return to playback options -> track-overrides
+- `frames/track-device-supported.svg` {#track-device-supported}
+  - Branch: Choose bypass for this app stream -> track-device-active
+  - Branch: Resize to the compact Settings layout -> track-device-supported-compact
+  - Loop: Return to playback options -> track-overrides
+- `frames/track-device-supported-compact.svg` {#track-device-supported-compact}
+  - Loop: Resize back to wide Settings -> track-device-supported
 - `frames/track-device-compact.svg` {#track-device-compact}
   - Loop: Resize back to wide Settings -> track-device
 - `frames/track-device-active.svg` {#track-device-active}
   - Branch: Resize to the compact Settings layout -> track-device-active-compact
+  - Loop: Restore system processing for this stream -> track-device-supported
   - Loop: Return to playback options -> track-overrides
 - `frames/track-device-active-compact.svg` {#track-device-active-compact}
   - Loop: Resize back to wide Settings -> track-device-active
@@ -487,7 +550,12 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Branch: Link another recording -> version-link-review
   - Branch: Set the selected live recording as preferred -> version-preferred
 - `frames/version-album-context.svg` {#version-album-context}
-  - Next: version-album-playing
+  - Branch: The Open Water recording is available -> version-album-playing
+  - Branch: The Open Water recording is unavailable -> version-album-missing
+- `frames/version-album-missing.svg` {#version-album-missing}
+  - Branch: Play the eligible Sessions alternative -> version-album-fallback
+  - Loop: Review playback options -> version-album-context
+- `frames/version-album-fallback.svg` {#version-album-fallback}
 - `frames/version-album-playing.svg` {#version-album-playing}
 - `frames/version-link-review.svg` {#version-link-review}
   - Next: version-linked
@@ -536,6 +604,10 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Branch: Play physical CD -> queue-disc
 - `frames/queue-album.svg` {#queue-album}
   - Next: queue-full-hidden
+  - Branch: Track 01 ends and playback skips unchecked track 02 -> queue-album-skipped
+- `frames/queue-album-skipped.svg` {#queue-album-skipped}
+  - Branch: Recheck track 02 while Cold Pier continues -> queue-album-rechecked
+- `frames/queue-album-rechecked.svg` {#queue-album-rechecked}
 - `frames/queue-playlist.svg` {#queue-playlist}
   - Branch: Show full-screen Now Playing -> queue-playlist-full
   - Branch: Uncheck Night Drive at position 3 -> queue-playlist-checked
@@ -646,10 +718,19 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
 ### Sequence: Watch a matching video for the current recording {#obs-video}
 
 - `frames/video-opt-in.svg` {#video-opt-in}
-  - Next: video-choose
+  - Next: video-search
+- `frames/video-search.svg` {#video-search}
+  - Branch: Matching videos are available -> video-choose
+  - Branch: The device is offline -> video-offline
+  - Branch: No suitable video was found -> video-no-match
+- `frames/video-offline.svg` {#video-offline}
+  - Loop: Retry the current recording when online -> video-search
+- `frames/video-no-match.svg` {#video-no-match}
 - `frames/video-choose.svg` {#video-choose}
   - Branch: Open the supported embed -> video-playing
-  - Branch: Embed is unavailable -> video-fallback
+  - Branch: Embedding is blocked -> video-fallback
+  - Branch: Autoplay is blocked -> video-autoplay-blocked
+  - Branch: Connectivity is lost -> video-offline
   - Branch: Switch to the next queue occurrence before video lookup completes -> video-next-occurrence
 - `frames/video-playing.svg` {#video-playing}
   - Branch: Back to local audio -> video-return-unsaved
@@ -667,6 +748,8 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Loop: Return to the same local audio -> video-preference-cleared
 - `frames/video-fallback.svg` {#video-fallback}
   - Loop: Choose another available match -> video-choose
+- `frames/video-autoplay-blocked.svg` {#video-autoplay-blocked}
+  - Loop: Return and explicitly play a selected match -> video-choose
 - `frames/video-next-occurrence.svg` {#video-next-occurrence}
   - Next: video-response-stale
 - `frames/video-response-stale.svg` {#video-response-stale}

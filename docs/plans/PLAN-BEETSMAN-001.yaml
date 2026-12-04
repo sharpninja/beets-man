@@ -121,7 +121,7 @@ kind: BdpImplementationPlan
 metadata:
   planId: PLAN-BEETSMAN-001
   title: Beets Man v1 implementation, observation follow-on, and lab release
-  revision: hv-candidate-draft-007
+  revision: hv-candidate-draft-008
   workspaceId: /home/sharpninja/github/beets-man
   planFile: docs/plans/PLAN-BEETSMAN-001.yaml
   umbrellaTodoId: PLAN-BEETSMAN-001
@@ -300,7 +300,7 @@ authority:
         - "20034"
         - "20035"
   architectureBaseline:
-    revision: D9BCBBB588BF6AF9C04D52F813727F7586517ACD2690FD8BD23BC75A413461E3
+    revision: BC188140B775C93CA8797FCE8C1948DF267F5002E18A1560FAEF93ED97AB3AFE
     documentRefs:
       - https://github.com/sharpninja/beets-man/blob/b57bb022da88806f4f9b5a433540e0eabcb9a8ff/docs/architecture/README.md
       - docs/architecture/follow-on-design.md
@@ -314,7 +314,7 @@ authority:
       - https://github.com/sharpninja/beets-man/blob/b57bb022da88806f4f9b5a433540e0eabcb9a8ff/docs/architecture/ui-commands.md
       - docs/architecture/follow-on-design.md
   uiDesign:
-    revision: F0C1060AAB05C550EDBD96B6EC234013A7B9DA8697139A4422BE7E9E198E18CF
+    revision: 8EBB8F2D4EF6A41746E62FA4A6B3F8AA0A3E6663A0AF3D773594E30215198BEA
     useCases:
       catalogRef: https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/use-cases/README.md#follow-on-use-cases
       ids:
@@ -363,12 +363,19 @@ authority:
         - docs/design/follow-on/frames/media-imported.svg
         - docs/design/follow-on/frames/media-jobs.svg
         - docs/design/follow-on/frames/media-manual-tags.svg
+        - docs/design/follow-on/frames/media-match-corrected.svg
+        - docs/design/follow-on/frames/media-match-edit.svg
         - docs/design/follow-on/frames/media-match.svg
         - docs/design/follow-on/frames/media-native-result.svg
         - docs/design/follow-on/frames/media-native-review.svg
         - docs/design/follow-on/frames/media-provider-applied-compact.svg
         - docs/design/follow-on/frames/media-provider-applied.svg
         - docs/design/follow-on/frames/media-provider-compact.svg
+        - docs/design/follow-on/frames/media-provider-embedded-applied-compact.svg
+        - docs/design/follow-on/frames/media-provider-embedded-applied.svg
+        - docs/design/follow-on/frames/media-provider-embedded-choice-compact.svg
+        - docs/design/follow-on/frames/media-provider-embedded-choice.svg
+        - docs/design/follow-on/frames/media-provider-embedded-job.svg
         - docs/design/follow-on/frames/media-provider-selection.svg
         - docs/design/follow-on/frames/media-provider-unsupported.svg
         - docs/design/follow-on/frames/media-provider.svg
@@ -387,6 +394,8 @@ authority:
         - docs/design/follow-on/frames/native-bulk-review.svg
         - docs/design/follow-on/frames/native-catalog-repair.svg
         - docs/design/follow-on/frames/native-catalog-selected.svg
+        - docs/design/follow-on/frames/native-copy-collision.svg
+        - docs/design/follow-on/frames/native-copy-result.svg
         - docs/design/follow-on/frames/native-delete-result.svg
         - docs/design/follow-on/frames/native-delete-review.svg
         - docs/design/follow-on/frames/native-import-configured-result.svg
@@ -416,9 +425,14 @@ authority:
         - docs/design/follow-on/frames/native-read-tags-result.svg
         - docs/design/follow-on/frames/native-read-tags-review.svg
         - docs/design/follow-on/frames/native-repair.svg
+        - docs/design/follow-on/frames/native-settings-overridden-compact.svg
+        - docs/design/follow-on/frames/native-settings-overridden.svg
+        - docs/design/follow-on/frames/native-settings-override.svg
         - docs/design/follow-on/frames/native-settings.svg
         - docs/design/follow-on/frames/native-splash.svg
         - docs/design/follow-on/frames/native-stale.svg
+        - docs/design/follow-on/frames/queue-album-rechecked.svg
+        - docs/design/follow-on/frames/queue-album-skipped.svg
         - docs/design/follow-on/frames/queue-album.svg
         - docs/design/follow-on/frames/queue-disc-changed-full-shown.svg
         - docs/design/follow-on/frames/queue-disc-changed-visualizer-shown.svg
@@ -480,7 +494,11 @@ authority:
         - docs/design/follow-on/frames/track-device-active-compact.svg
         - docs/design/follow-on/frames/track-device-active.svg
         - docs/design/follow-on/frames/track-device-compact.svg
+        - docs/design/follow-on/frames/track-device-supported-compact.svg
+        - docs/design/follow-on/frames/track-device-supported.svg
         - docs/design/follow-on/frames/track-device.svg
+        - docs/design/follow-on/frames/track-eq-album-clear-readback.svg
+        - docs/design/follow-on/frames/track-eq-album-cleared.svg
         - docs/design/follow-on/frames/track-eq-cleared.svg
         - docs/design/follow-on/frames/track-eq-profile-album-reopened.svg
         - docs/design/follow-on/frames/track-eq-profile-album.svg
@@ -498,6 +516,12 @@ authority:
         - docs/design/follow-on/frames/track-genre-off-reopened-compact.svg
         - docs/design/follow-on/frames/track-genre-off-reopened.svg
         - docs/design/follow-on/frames/track-genre-off.svg
+        - docs/design/follow-on/frames/track-genre-profile-readback-compact.svg
+        - docs/design/follow-on/frames/track-genre-profile-readback.svg
+        - docs/design/follow-on/frames/track-genre-profile-saved-compact.svg
+        - docs/design/follow-on/frames/track-genre-profile-saved.svg
+        - docs/design/follow-on/frames/track-genre-profile-select-compact.svg
+        - docs/design/follow-on/frames/track-genre-profile-select.svg
         - docs/design/follow-on/frames/track-genre-reopened.svg
         - docs/design/follow-on/frames/track-genre-reordered-compact.svg
         - docs/design/follow-on/frames/track-genre-reordered.svg
@@ -529,6 +553,8 @@ authority:
         - docs/design/follow-on/frames/track-video-preference-cleared.svg
         - docs/design/follow-on/frames/track-video-preference.svg
         - docs/design/follow-on/frames/version-album-context.svg
+        - docs/design/follow-on/frames/version-album-fallback.svg
+        - docs/design/follow-on/frames/version-album-missing.svg
         - docs/design/follow-on/frames/version-album-playing.svg
         - docs/design/follow-on/frames/version-concert-auto.svg
         - docs/design/follow-on/frames/version-explicit.svg
@@ -547,9 +573,12 @@ authority:
         - docs/design/follow-on/frames/version-preferred.svg
         - docs/design/follow-on/frames/version-studio-choice.svg
         - docs/design/follow-on/frames/version-studio.svg
+        - docs/design/follow-on/frames/video-autoplay-blocked.svg
         - docs/design/follow-on/frames/video-choose.svg
         - docs/design/follow-on/frames/video-fallback.svg
         - docs/design/follow-on/frames/video-next-occurrence.svg
+        - docs/design/follow-on/frames/video-no-match.svg
+        - docs/design/follow-on/frames/video-offline.svg
         - docs/design/follow-on/frames/video-opt-in.svg
         - docs/design/follow-on/frames/video-playing.svg
         - docs/design/follow-on/frames/video-preference-cleared.svg
@@ -557,6 +586,7 @@ authority:
         - docs/design/follow-on/frames/video-response-stale.svg
         - docs/design/follow-on/frames/video-return-unsaved.svg
         - docs/design/follow-on/frames/video-return.svg
+        - docs/design/follow-on/frames/video-search.svg
     storyboards:
       format: AssetReview _manifest.md
       manifestRef: docs/design/follow-on/_manifest.md
@@ -575,7 +605,7 @@ authority:
   c4Model:
     tool: Structurizr DSL
     workspaceDslRef: docs/architecture/follow-on.dsl
-    modelRevision: D9BCBBB588BF6AF9C04D52F813727F7586517ACD2690FD8BD23BC75A413461E3
+    modelRevision: BC188140B775C93CA8797FCE8C1948DF267F5002E18A1560FAEF93ED97AB3AFE
     toolVersion: structurizr/structurizr:2026.09.19-noble
     viewKeys:
       systemContext:
@@ -2188,13 +2218,13 @@ artifactDependencies:
       artifactId: ART-BEETSMAN-C4-001
       sourceRef: docs/architecture/follow-on.dsl
       sourceKind: baseline
-      baselineRevisionOrDigest: D9BCBBB588BF6AF9C04D52F813727F7586517ACD2690FD8BD23BC75A413461E3
+      baselineRevisionOrDigest: BC188140B775C93CA8797FCE8C1948DF267F5002E18A1560FAEF93ED97AB3AFE
       supersedesVersionId: phase0.c4
     - artifactVersionId: follow-on.contracts
       artifactId: ART-BEETSMAN-CONTRACTS-001
       sourceRef: docs/architecture/follow-on-design.md
       sourceKind: baseline
-      baselineRevisionOrDigest: 9588185AE907C4C4607F574F7925EF07F3D30B3E659A57EE837D5C79400A9B56
+      baselineRevisionOrDigest: 64379590D33A3FB98A3331383E46CA1175E584369540DB8A6234B1D6120480F9
       supersedesVersionId:
     - artifactVersionId: follow-on.usecases
       artifactId: ART-BEETSMAN-USECASES-001
@@ -2212,7 +2242,7 @@ artifactDependencies:
       artifactId: ART-BEETSMAN-WIREFRAMES-001
       sourceRef: docs/design/follow-on/frames
       sourceKind: baseline
-      baselineRevisionOrDigest: F0C1060AAB05C550EDBD96B6EC234013A7B9DA8697139A4422BE7E9E198E18CF
+      baselineRevisionOrDigest: 8EBB8F2D4EF6A41746E62FA4A6B3F8AA0A3E6663A0AF3D773594E30215198BEA
       supersedesVersionId: phase0.wireframes
     - artifactVersionId: phase0.storyboards
       artifactId: ART-BEETSMAN-STORYBOARD-001
@@ -2224,7 +2254,7 @@ artifactDependencies:
       artifactId: ART-BEETSMAN-STORYBOARD-001
       sourceRef: docs/design/follow-on/_manifest.md
       sourceKind: baseline
-      baselineRevisionOrDigest: F0C1060AAB05C550EDBD96B6EC234013A7B9DA8697139A4422BE7E9E198E18CF
+      baselineRevisionOrDigest: 8EBB8F2D4EF6A41746E62FA4A6B3F8AA0A3E6663A0AF3D773594E30215198BEA
       supersedesVersionId: phase0.storyboards
     - artifactVersionId: follow-on.grid
       artifactId: ART-BEETSMAN-GRID-001
@@ -2290,7 +2320,7 @@ artifactDependencies:
       artifactId: ART-BEETSMAN-METADATA-CONTRACT-001
       sourceRef: docs/architecture/follow-on-design.md#media-jobs-metadata-and-distribution
       sourceKind: baseline
-      baselineRevisionOrDigest: 9588185AE907C4C4607F574F7925EF07F3D30B3E659A57EE837D5C79400A9B56
+      baselineRevisionOrDigest: 64379590D33A3FB98A3331383E46CA1175E584369540DB8A6234B1D6120480F9
       supersedesVersionId:
     - artifactVersionId: follow-on.metadata-provider
       artifactId: ART-BEETSMAN-METADATA-PROVIDER-001

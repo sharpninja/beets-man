@@ -34,5 +34,19 @@
   "namedEq": "Save a named curve before assignment. The exact track and album paths reopen their respective accepted scopes, with an existing track override preserved when assigning an album.",
   "genreToggle": "Off preserves the saved order and explicit Night Drive override. Reopening Off bypasses the genre mapping, and turning it back on restores the same order.",
   "versionTransport": "Preferred live and Concert playback show the verified 4:12 file. The original studio file selected by fallback, exact-file choice or Studio mode shows 3:46.",
-  "occurrenceModel": "The model stores manual checks per EntryId with a legacy checked default and exposes scoped Item and optional Album lookups for all four owner shapes."
+  "occurrenceModel": "The model stores manual checks per EntryId with a legacy checked default and exposes scoped Item and optional Album lookups for all four owner shapes.",
+  "playlistSourceSort": "The draft keeps the selected original order and displays the Title ascending source cue without enabling a new destination sort.",
+  "openWaterPath": "The file-to-catalog review and complete bulk preview identify the same First Light file. The Open Water list retains eleven exact paths and the full selection retains nineteen.",
+  "journalIntent": "Both native journals store the immutable versioned operation body and its canonical digest before writing, with scope, preconditions, intended values and file effects for recovery.",
+  "albumsNavigation": "Albums remains selected after the earlier navigation result and shows album groups with shared track rows.",
+  "nativeOverride": "Review and apply Copy to In place on the same catalog, preserving the unrelated artwork default. Cancel returns to the inherited value.",
+  "copyCollision": "Keep both resolves the exact file collision and verifies the new destination, original source and unchanged catalog path. The deletion branch still has its own confirmation.",
+  "embeddedDefault": "Apply the embedded-only default, use the same accepted preference in the exact selected album import, and show zero lookups.",
+  "partialDisc": "The same disc keeps Track 01 and explicitly reviews Track 02 title and compilation artist before shared encoding.",
+  "outputChoice": "The exact track exposes Output, the unsupported endpoint stays enabled, and the compatible endpoint reports bypass only after the listener chooses it.",
+  "albumEqClear": "Clear the reviewed album assignment. First Light reopens with the default profile while the Night Drive override remains.",
+  "genreProfileSelection": "Choose the already saved Late listening profile, assign it to Alternative Rock and read back the choice and its effective unassigned profile.",
+  "albumFileFallback": "Disclose missing Open Water before the eligible Sessions preference plays for the same occurrence. The context is retained.",
+  "videoReasons": "Offline, empty results, blocked embedding and blocked autoplay retain Night Drive with an applicable reason and recovery action.",
+  "queueAdvance": "Playback advances from 01 to 03 while 02 remains unchecked and in place. Rechecking 02 preserves all positions and Cold Pier playback."
 }

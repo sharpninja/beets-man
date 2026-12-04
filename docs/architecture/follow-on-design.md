@@ -25,7 +25,7 @@ The beets database owns tracks, albums, their computed artists and catalog metad
 | Native library binding | App profile and library identity, native catalog, configuration and music root, adapter compatibility, and migration decision. |
 | Native entity mapping | Shared library and stable entity ID, destination native entity key, and the information required to detect replacement or stale mappings. |
 | Replica agreement | Library and peer identities, exact approved terms, revocation and scope version. |
-| Outbox and apply journal | Agreement, origin, operation ID, target identity, reviewed base revision, intent digest, state, and durable readback. |
+| Outbox and apply journal | Agreement, origin, operation ID, scoped target identity, complete reviewed intent, verified digest, apply state, and durable readback. |
 | Receipt and checkpoint | Per-peer accepted operation outcome and position, recorded once native application has been verified. |
 | Batch and conflicts | Pending local changes, exact review identity, competing revisions, and accepted resolution intent. |
 | App preferences and playback | Playlist and queue occurrences, favorites and history where app-owned, gain, timing, EQ, preferred versions and videos, and queue mode state. |
@@ -60,6 +60,8 @@ Verify the adapter on independent preexisting libraries in both labs. Its API-me
 ### Apply and recovery
 
 Before requesting a mutation, retain exact approved intent in the journal. Use native beets and verify required file effects for native records. Use the app-owned listener repository for playlists, favorites and history, and verify the accepted occurrence order or value from that store. Persist the verified outcome and checkpoint before acknowledging either kind. Use the same rule for Direct Sync and the registered host's publication coordinator. After interruption, read the owning state to distinguish an unapplied, applied, or competing change and reuse the same operation identity. Compare external beets changes against the last accepted revision or observed field state before committing an exact preview.
+
+Both native apply journals write a versioned immutable intent document before requesting the external effect. Include the approved catalog binding, exact item or album IDs, preconditions, intended accepted values, and any approved file identity, path, effect and readback predicate. Store its canonical digest with the document and verify it on recovery. Compare the recovered intent with owning-store readback to classify the effect before publishing an outcome. Reuse the operation ID for a safe retry when the precondition still holds. If readback cannot distinguish an already applied effect from competing work, retain the intent and record a conflict for review.
 
 Each LiteDB repository transaction commits its related app-owned records, receipts, and applicable revision or delivery state together. Native beets and file effects have their own commit and readback boundary. The apply journal and verified outcome link those effects by the original operation ID so a crash between stores is recoverable before an acknowledgement.
 

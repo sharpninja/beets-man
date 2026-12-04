@@ -84,5 +84,7 @@
   "pausedTagAndLayout": "Paused tag-save reopens the accepted catalog and embedded values. The wide and compact Playback settings preserve the same Play control, recording and position.",
   "pausedAlternateVideo": "Either paused video choice can be played, saved and reopened. Canceling a replacement retains its exact previous match and paused local return point.",
   "cancelVideoFeedback": "Shared local return feedback describes the actual playing state. Canceling a chooser does not imply that local playback stopped or restarted.",
-  "queueExplicitStart": "Opening or restoring the manual queue is stopped. Rechecking the first occurrence restores eligibility and keeps Play visible. The separate Play checked action starts playback."
+  "queueExplicitStart": "Opening or restoring the manual queue is stopped. Rechecking the first occurrence restores eligibility and keeps Play visible. The separate Play checked action starts playback.",
+  "pendingVideoLookup": "Next track retires an in-flight lookup before a chooser exists. The late result leaves Grey Streets as the current local recording at its retained position.",
+  "pausedVideoFailures": "Offline and no-match lookup, and blocked embedding and autoplay for either match, retain the same paused local occurrence and position. Returning to choices retains the selected match."
 }

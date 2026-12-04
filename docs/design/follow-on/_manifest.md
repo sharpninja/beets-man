@@ -842,14 +842,39 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Loop: Resume Night Drive before enabling -> video-opt-in
 - `frames/video-search-paused.svg` {#video-search-paused}
   - Branch: Show available video matches -> video-choose-paused
+  - Branch: The connection is offline -> video-offline-paused
+  - Branch: No suitable match is available -> video-no-match-paused
+- `frames/video-offline-paused.svg` {#video-offline-paused}
+  - Loop: Retry the paused lookup when online -> video-search-paused
+  - Branch: Keep the paused local recording -> video-return-paused
+- `frames/video-no-match-paused.svg` {#video-no-match-paused}
+  - Branch: Keep the paused local recording -> video-return-paused
 - `frames/video-choose-paused.svg` {#video-choose-paused}
   - Branch: Play the selected video from the paused occurrence -> video-playing-from-paused
   - Branch: Select the Studio performance while paused -> video-choose-studio-paused
+  - Branch: Embedding is blocked for the selected match -> video-embed-blocked-official-paused
+  - Branch: Autoplay is blocked for the selected match -> video-autoplay-blocked-official-paused
+  - Branch: The connection is lost -> video-offline-paused
   - Branch: Close choices and keep local playback paused -> video-return-paused
+- `frames/video-embed-blocked-official-paused.svg` {#video-embed-blocked-official-paused}
+  - Loop: Return to the same paused video selection -> video-choose-paused
+  - Branch: Keep the paused local recording -> video-return-paused
+- `frames/video-autoplay-blocked-official-paused.svg` {#video-autoplay-blocked-official-paused}
+  - Loop: Return to the same paused video selection -> video-choose-paused
+  - Branch: Keep the paused local recording -> video-return-paused
 - `frames/video-choose-studio-paused.svg` {#video-choose-studio-paused}
   - Branch: Play the selected Studio performance -> video-studio-playing-paused
   - Loop: Select the Official music video -> video-choose-paused
+  - Branch: Embedding is blocked for the selected match -> video-embed-blocked-studio-paused
+  - Branch: Autoplay is blocked for the selected match -> video-autoplay-blocked-studio-paused
+  - Branch: The connection is lost -> video-offline-paused
   - Branch: Close choices and keep local playback paused -> video-return-paused
+- `frames/video-embed-blocked-studio-paused.svg` {#video-embed-blocked-studio-paused}
+  - Loop: Return to the same paused video selection -> video-choose-studio-paused
+  - Branch: Keep the paused local recording -> video-return-paused
+- `frames/video-autoplay-blocked-studio-paused.svg` {#video-autoplay-blocked-studio-paused}
+  - Loop: Return to the same paused video selection -> video-choose-studio-paused
+  - Branch: Keep the paused local recording -> video-return-paused
 - `frames/video-studio-playing-paused.svg` {#video-studio-playing-paused}
   - Branch: Save this Studio match -> video-studio-preferred-paused
   - Branch: Close to the paused local recording -> video-return-paused
@@ -936,6 +961,7 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Branch: Matching videos are available -> video-choose
   - Branch: The device is offline -> video-offline
   - Branch: No suitable video was found -> video-no-match
+  - Branch: Select Next track while lookup is pending -> video-next-occurrence
 - `frames/video-offline.svg` {#video-offline}
   - Loop: Retry the current recording when online -> video-search
 - `frames/video-no-match.svg` {#video-no-match}
@@ -946,7 +972,6 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Branch: Embedding is blocked -> video-fallback
   - Branch: Autoplay is blocked -> video-autoplay-blocked
   - Branch: Connectivity is lost -> video-offline
-  - Branch: Switch to the next queue occurrence before video lookup completes -> video-next-occurrence
 - `frames/video-choose-studio.svg` {#video-choose-studio}
   - Branch: Play the selected Studio performance -> video-studio-playing
   - Loop: Select the Official music video -> video-choose

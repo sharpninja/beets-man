@@ -121,7 +121,7 @@ kind: BdpImplementationPlan
 metadata:
   planId: PLAN-BEETSMAN-001
   title: Beets Man v1 implementation, observation follow-on, and lab release
-  revision: hv-candidate-draft-013
+  revision: hv-candidate-draft-014
   workspaceId: /home/sharpninja/github/beets-man
   planFile: docs/plans/PLAN-BEETSMAN-001.yaml
   umbrellaTodoId: PLAN-BEETSMAN-001
@@ -314,7 +314,7 @@ authority:
       - https://github.com/sharpninja/beets-man/blob/b57bb022da88806f4f9b5a433540e0eabcb9a8ff/docs/architecture/ui-commands.md
       - docs/architecture/follow-on-design.md
   uiDesign:
-    revision: 762C6E315DCF34B12A56280CED191303E89AEC2E4ECAB3057723F3BE1DA8C5AA
+    revision: BEA1E6A4913F5D35408F7AD103D03F6F756FD6A49D0859CE6C3D3E5A0C1DE183
     useCases:
       catalogRef: https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/use-cases/README.md#follow-on-use-cases
       ids:
@@ -619,11 +619,15 @@ authority:
         - docs/design/follow-on/frames/version-preferred.svg
         - docs/design/follow-on/frames/version-studio-choice.svg
         - docs/design/follow-on/frames/version-studio.svg
+        - docs/design/follow-on/frames/video-autoplay-blocked-official-paused.svg
+        - docs/design/follow-on/frames/video-autoplay-blocked-studio-paused.svg
         - docs/design/follow-on/frames/video-autoplay-blocked.svg
         - docs/design/follow-on/frames/video-choose-paused.svg
         - docs/design/follow-on/frames/video-choose-studio-paused.svg
         - docs/design/follow-on/frames/video-choose-studio.svg
         - docs/design/follow-on/frames/video-choose.svg
+        - docs/design/follow-on/frames/video-embed-blocked-official-paused.svg
+        - docs/design/follow-on/frames/video-embed-blocked-studio-paused.svg
         - docs/design/follow-on/frames/video-fallback.svg
         - docs/design/follow-on/frames/video-leveling-paused-compact.svg
         - docs/design/follow-on/frames/video-leveling-paused.svg
@@ -632,7 +636,9 @@ authority:
         - docs/design/follow-on/frames/video-linked-list-paused.svg
         - docs/design/follow-on/frames/video-linked-tags-paused.svg
         - docs/design/follow-on/frames/video-next-occurrence.svg
+        - docs/design/follow-on/frames/video-no-match-paused.svg
         - docs/design/follow-on/frames/video-no-match.svg
+        - docs/design/follow-on/frames/video-offline-paused.svg
         - docs/design/follow-on/frames/video-offline.svg
         - docs/design/follow-on/frames/video-opt-in-paused.svg
         - docs/design/follow-on/frames/video-opt-in.svg
@@ -2363,6 +2369,14 @@ delivery:
             - docs/design/follow-on/frames/video-studio-return.svg
             - docs/design/follow-on/frames/video-studio-return-paused.svg
             - docs/design/follow-on/frames/video-replace-paused-studio-playing.svg
+            - docs/design/follow-on/frames/video-next-occurrence.svg
+            - docs/design/follow-on/frames/video-response-stale.svg
+            - docs/design/follow-on/frames/video-offline-paused.svg
+            - docs/design/follow-on/frames/video-no-match-paused.svg
+            - docs/design/follow-on/frames/video-embed-blocked-official-paused.svg
+            - docs/design/follow-on/frames/video-embed-blocked-studio-paused.svg
+            - docs/design/follow-on/frames/video-autoplay-blocked-official-paused.svg
+            - docs/design/follow-on/frames/video-autoplay-blocked-studio-paused.svg
         - requirementId: TR-PLAYQUEUE-ARCH-001
           criterionId: ac-contract
           testRequirementIds:
@@ -2581,7 +2595,7 @@ artifactDependencies:
       artifactId: ART-BEETSMAN-WIREFRAMES-001
       sourceRef: docs/design/follow-on/frames
       sourceKind: baseline
-      baselineRevisionOrDigest: 762C6E315DCF34B12A56280CED191303E89AEC2E4ECAB3057723F3BE1DA8C5AA
+      baselineRevisionOrDigest: BEA1E6A4913F5D35408F7AD103D03F6F756FD6A49D0859CE6C3D3E5A0C1DE183
       supersedesVersionId: phase0.wireframes
     - artifactVersionId: phase0.storyboards
       artifactId: ART-BEETSMAN-STORYBOARD-001
@@ -2593,7 +2607,7 @@ artifactDependencies:
       artifactId: ART-BEETSMAN-STORYBOARD-001
       sourceRef: docs/design/follow-on/_manifest.md
       sourceKind: baseline
-      baselineRevisionOrDigest: 762C6E315DCF34B12A56280CED191303E89AEC2E4ECAB3057723F3BE1DA8C5AA
+      baselineRevisionOrDigest: BEA1E6A4913F5D35408F7AD103D03F6F756FD6A49D0859CE6C3D3E5A0C1DE183
       supersedesVersionId: phase0.storyboards
     - artifactVersionId: follow-on.grid
       artifactId: ART-BEETSMAN-GRID-001
@@ -3636,7 +3650,7 @@ gates:
       - Use the exact combined package to check the chosen source through CD, guided import and Track Details, embedded-only no-network operation, and verified-output handoff to regular native import.
       - Retain the applicable Windows and Linux native playback qualification in TEST-PLAYER-002. Use the scope and evidence disposition in Inherited regression scope.
       - After the six slice outputs are combined, bind TEST-RECORDS-002 against the full desktop and host mapper inventories and each target C4 relationship. Capture a distinct receipt from Task 2 native mapper projection parity.
-      - 'Extend TEST-PLUGINS-002 to the new video contribution on both native hosts: real worker IPC with valid and invalid descriptors, termination during an active embed, one current local audio resume, diagnostics, and recovery startup.'
+      - Extend TEST-PLUGINS-002 to the new video contribution on both native hosts. Exercise real worker IPC with valid and invalid descriptors, diagnostics and recovery startup. Terminate during an active embed after playing and paused local input. Restore the same occurrence and position once. Require one resume for playing input and zero play or resume commands for paused input.
       - Verify approved legacy reference migration and accepted app rating readback joined to the native identity in the combined desktop and registered-host routes. Exercise reload, stale and conflicting mappings, standalone locality, batch revert and post-approval peer publication, and unchanged media.
       - Retain inherited TEST-SETTINGS-002 for the affected shortcuts, Library override, provider, audio output and genre cards. Exercise the Library override Apply and Cancel paths with resize and persisted values. Execute equivalent adaptive, whitespace, keyboard, theme and accepted-state checks on both native systems using the same package.
       - Qualify optional occurrence album context through desktop and registered-host playlist publication and playback checkpoint restore, including missing legacy context and two eligible same-mode recording alternatives.

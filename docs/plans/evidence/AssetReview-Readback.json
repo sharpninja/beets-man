@@ -1,10 +1,10 @@
 {
   "endpoint": "http://127.0.0.1:38563/api/assets",
-  "aggregateSha256": "762C6E315DCF34B12A56280CED191303E89AEC2E4ECAB3057723F3BE1DA8C5AA",
-  "svgCount": 343,
+  "aggregateSha256": "BEA1E6A4913F5D35408F7AD103D03F6F756FD6A49D0859CE6C3D3E5A0C1DE183",
+  "svgCount": 349,
   "sequenceCount": 10,
-  "entryAndNodeCount": 362.0,
-  "transitionCount": 624.0,
+  "entryAndNodeCount": 368.0,
+  "transitionCount": 643.0,
   "verifiedCellTexts": 2438,
   "sequences": [
     {
@@ -4346,12 +4346,36 @@
             "path": "frames/video-search-paused.svg"
           },
           {
+            "id": "video-offline-paused",
+            "path": "frames/video-offline-paused.svg"
+          },
+          {
+            "id": "video-no-match-paused",
+            "path": "frames/video-no-match-paused.svg"
+          },
+          {
             "id": "video-choose-paused",
             "path": "frames/video-choose-paused.svg"
           },
           {
+            "id": "video-embed-blocked-official-paused",
+            "path": "frames/video-embed-blocked-official-paused.svg"
+          },
+          {
+            "id": "video-autoplay-blocked-official-paused",
+            "path": "frames/video-autoplay-blocked-official-paused.svg"
+          },
+          {
             "id": "video-choose-studio-paused",
             "path": "frames/video-choose-studio-paused.svg"
+          },
+          {
+            "id": "video-embed-blocked-studio-paused",
+            "path": "frames/video-embed-blocked-studio-paused.svg"
+          },
+          {
+            "id": "video-autoplay-blocked-studio-paused",
+            "path": "frames/video-autoplay-blocked-studio-paused.svg"
           },
           {
             "id": "video-studio-playing-paused",
@@ -4602,6 +4626,36 @@
             "label": "Show available video matches"
           },
           {
+            "fromFrameId": "video-search-paused",
+            "toFrameId": "video-offline-paused",
+            "kind": "branch",
+            "label": "The connection is offline"
+          },
+          {
+            "fromFrameId": "video-search-paused",
+            "toFrameId": "video-no-match-paused",
+            "kind": "branch",
+            "label": "No suitable match is available"
+          },
+          {
+            "fromFrameId": "video-offline-paused",
+            "toFrameId": "video-search-paused",
+            "kind": "loop",
+            "label": "Retry the paused lookup when online"
+          },
+          {
+            "fromFrameId": "video-offline-paused",
+            "toFrameId": "video-return-paused",
+            "kind": "branch",
+            "label": "Keep the paused local recording"
+          },
+          {
+            "fromFrameId": "video-no-match-paused",
+            "toFrameId": "video-return-paused",
+            "kind": "branch",
+            "label": "Keep the paused local recording"
+          },
+          {
             "fromFrameId": "video-choose-paused",
             "toFrameId": "video-playing-from-paused",
             "kind": "branch",
@@ -4615,9 +4669,51 @@
           },
           {
             "fromFrameId": "video-choose-paused",
+            "toFrameId": "video-embed-blocked-official-paused",
+            "kind": "branch",
+            "label": "Embedding is blocked for the selected match"
+          },
+          {
+            "fromFrameId": "video-choose-paused",
+            "toFrameId": "video-autoplay-blocked-official-paused",
+            "kind": "branch",
+            "label": "Autoplay is blocked for the selected match"
+          },
+          {
+            "fromFrameId": "video-choose-paused",
+            "toFrameId": "video-offline-paused",
+            "kind": "branch",
+            "label": "The connection is lost"
+          },
+          {
+            "fromFrameId": "video-choose-paused",
             "toFrameId": "video-return-paused",
             "kind": "branch",
             "label": "Close choices and keep local playback paused"
+          },
+          {
+            "fromFrameId": "video-embed-blocked-official-paused",
+            "toFrameId": "video-choose-paused",
+            "kind": "loop",
+            "label": "Return to the same paused video selection"
+          },
+          {
+            "fromFrameId": "video-embed-blocked-official-paused",
+            "toFrameId": "video-return-paused",
+            "kind": "branch",
+            "label": "Keep the paused local recording"
+          },
+          {
+            "fromFrameId": "video-autoplay-blocked-official-paused",
+            "toFrameId": "video-choose-paused",
+            "kind": "loop",
+            "label": "Return to the same paused video selection"
+          },
+          {
+            "fromFrameId": "video-autoplay-blocked-official-paused",
+            "toFrameId": "video-return-paused",
+            "kind": "branch",
+            "label": "Keep the paused local recording"
           },
           {
             "fromFrameId": "video-choose-studio-paused",
@@ -4633,9 +4729,51 @@
           },
           {
             "fromFrameId": "video-choose-studio-paused",
+            "toFrameId": "video-embed-blocked-studio-paused",
+            "kind": "branch",
+            "label": "Embedding is blocked for the selected match"
+          },
+          {
+            "fromFrameId": "video-choose-studio-paused",
+            "toFrameId": "video-autoplay-blocked-studio-paused",
+            "kind": "branch",
+            "label": "Autoplay is blocked for the selected match"
+          },
+          {
+            "fromFrameId": "video-choose-studio-paused",
+            "toFrameId": "video-offline-paused",
+            "kind": "branch",
+            "label": "The connection is lost"
+          },
+          {
+            "fromFrameId": "video-choose-studio-paused",
             "toFrameId": "video-return-paused",
             "kind": "branch",
             "label": "Close choices and keep local playback paused"
+          },
+          {
+            "fromFrameId": "video-embed-blocked-studio-paused",
+            "toFrameId": "video-choose-studio-paused",
+            "kind": "loop",
+            "label": "Return to the same paused video selection"
+          },
+          {
+            "fromFrameId": "video-embed-blocked-studio-paused",
+            "toFrameId": "video-return-paused",
+            "kind": "branch",
+            "label": "Keep the paused local recording"
+          },
+          {
+            "fromFrameId": "video-autoplay-blocked-studio-paused",
+            "toFrameId": "video-choose-studio-paused",
+            "kind": "loop",
+            "label": "Return to the same paused video selection"
+          },
+          {
+            "fromFrameId": "video-autoplay-blocked-studio-paused",
+            "toFrameId": "video-return-paused",
+            "kind": "branch",
+            "label": "Keep the paused local recording"
           },
           {
             "fromFrameId": "video-studio-playing-paused",
@@ -4986,6 +5124,12 @@
             "label": "No suitable video was found"
           },
           {
+            "fromFrameId": "video-search",
+            "toFrameId": "video-next-occurrence",
+            "kind": "branch",
+            "label": "Select Next track while lookup is pending"
+          },
+          {
             "fromFrameId": "video-offline",
             "toFrameId": "video-search",
             "kind": "loop",
@@ -5026,12 +5170,6 @@
             "toFrameId": "video-offline",
             "kind": "branch",
             "label": "Connectivity is lost"
-          },
-          {
-            "fromFrameId": "video-choose",
-            "toFrameId": "video-next-occurrence",
-            "kind": "branch",
-            "label": "Switch to the next queue occurrence before video lookup completes"
           },
           {
             "fromFrameId": "video-choose-studio",
@@ -5323,7 +5461,7 @@
   "files": [
     {
       "path": "_manifest.md",
-      "sha256": "3215663A19606974C9F729A562579F725F6D8A31AF8F4284F86EFE3420742A1C"
+      "sha256": "6A5D7C66F4099EAB70DB59F9B9FC0A63E52EFF0004A0D757D1A557E028AAB225"
     },
     {
       "path": "frames/ffmpeg-bundle.svg",
@@ -6482,6 +6620,14 @@
       "sha256": "D651D7B9F171DEB47F9DF92020AFEF81ECF5494E2A143CA7A0F913940B8AFE25"
     },
     {
+      "path": "frames/video-autoplay-blocked-official-paused.svg",
+      "sha256": "5496A24E921F2F93A7FC5E4FF304CB4BAFACACE153CD4B2C85369D2931DBA378"
+    },
+    {
+      "path": "frames/video-autoplay-blocked-studio-paused.svg",
+      "sha256": "8CF3CA3D4408B2E8B03EE3F48EF3FAF74C3D7180029361FFD8C1E9354A5B6328"
+    },
+    {
       "path": "frames/video-autoplay-blocked.svg",
       "sha256": "C10C64A87B825149046F25EB7418CD73D221E6B2366C51C93EB3E7938F4A30ED"
     },
@@ -6500,6 +6646,14 @@
     {
       "path": "frames/video-choose.svg",
       "sha256": "95F29F78ECD52AB990CA1435133C45A8DE672B49FDCA0DA0E7BBE0711FB63EED"
+    },
+    {
+      "path": "frames/video-embed-blocked-official-paused.svg",
+      "sha256": "000902C4502F163C5BF2C3F602241D9BCA451615AE911FDF74E7D2B145C7641B"
+    },
+    {
+      "path": "frames/video-embed-blocked-studio-paused.svg",
+      "sha256": "15172F5FEB2BE3A7D01858192FF3B265CA071918511172D1C9475B6C1A701928"
     },
     {
       "path": "frames/video-fallback.svg",
@@ -6534,8 +6688,16 @@
       "sha256": "E4C49D47B988E7B518B5ACA87141ABD3788BDBF960FFE34E74203C5C7D6C1E2F"
     },
     {
+      "path": "frames/video-no-match-paused.svg",
+      "sha256": "0662D88DFEE0D8EBFE7C68994F310620F2AA524F5AFD827AF677BB1F03AF1A43"
+    },
+    {
       "path": "frames/video-no-match.svg",
       "sha256": "F2EC21E389BAB4B480B80DF95357239CCC83C61919D1271A6AA7D5BD1A52FF2D"
+    },
+    {
+      "path": "frames/video-offline-paused.svg",
+      "sha256": "BAC3D4B8F1AD4D1EA508206C5180C655744E339D59CFF8892A572323BAE9BDA5"
     },
     {
       "path": "frames/video-offline.svg",
@@ -6699,7 +6861,7 @@
     },
     {
       "path": "traceability.md",
-      "sha256": "DB7CB59680AB224B63280FFBD8CDC76ED0F6DC634CA14551F35C1B130E3066A0"
+      "sha256": "D2BB520E6E9D2B0EF3154C9291E047A4547B772F6282B1C1D17184AADF0800A6"
     }
   ]
 }

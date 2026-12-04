@@ -17,13 +17,14 @@ internal sealed partial class LibraryView
     {
         AddHandler(KeyDownEvent, async (_, args) =>
         {
-            if (navigation.State is not { } initial || TopLevel.GetTopLevel(this) is not { } window ||
+            if (shortcuts.IsKeyboardCaptured || navigation.State is not { } initial || TopLevel.GetTopLevel(this) is not { } window ||
                 IsTextEntry(window, args) || ShortcutKeys.FromEvent(args) is not { } gesture)
                 return;
             var scopes = ScopeFor(initial);
             var binding = await shortcuts.ResolveAsync(scopes, gesture, CancellationToken.None);
             if (binding is not { } match || match.Gesture != gesture || !scopes.Contains(match.Scope) ||
-                TopLevel.GetTopLevel(this) != window || navigation.State?.Revision != initial.Revision || IsTextEntry(window, args))
+                TopLevel.GetTopLevel(this) != window || navigation.State?.Revision != initial.Revision ||
+                shortcuts.IsKeyboardCaptured || IsTextEntry(window, args))
                 return;
             args.Handled = true;
             await (match.ActionId switch
@@ -33,7 +34,8 @@ internal sealed partial class LibraryView
                 ShortcutCatalog.SkipPrevious => ExecuteAsync(playback.PreviousCommand),
                 ShortcutCatalog.Stop => ExecuteAsync(playback.StopCommand),
                 ShortcutCatalog.ToggleAutoFade => ExecuteAsync(playback.ToggleAutoFadeCommand, playback.State?.Output?.AutoFadeEnabled != true),
-                ShortcutCatalog.SearchLibrary => FocusShortcutSearchAsync(navigation),
+                ShortcutCatalog.SearchLibrary => OpenLibraryFromShortcutAsync(navigation, focusSearch: true),
+                ShortcutCatalog.OpenLibrary => OpenLibraryFromShortcutAsync(navigation, focusSearch: false),
                 ShortcutCatalog.CloseDialog when !initial.Overlays.IsDefaultOrEmpty =>
                     ExecuteAsync(navigation.CancelDialogCommand, initial.Overlays[^1].OverlayId),
                 _ => Task.CompletedTask
@@ -58,7 +60,7 @@ internal sealed partial class LibraryView
 
     /// <summary>Reveals and focuses the Library search field for a resolved Search library gesture.</summary>
     /// <remarks>2026-11-26: Use the same Library route as visible navigation for FR-SETTINGS-001#ac-shortcuts.</remarks>
-    private async Task FocusShortcutSearchAsync(ShellViewModel navigation)
+    private async Task OpenLibraryFromShortcutAsync(ShellViewModel navigation, bool focusSearch)
     {
         if (navigation.State?.Mode != PresentationMode.Normal)
             await ExecuteAsync(navigation.ChangePresentationCommand, new ModeSelection(PresentationMode.Normal));
@@ -67,7 +69,8 @@ internal sealed partial class LibraryView
         if (navigation.State is { Mode: PresentationMode.Normal, Route.Workspace: Workspace.Library })
         {
             showLibrary?.Invoke();
-            search.Focus();
+            if (focusSearch)
+                search.Focus();
         }
     }
 

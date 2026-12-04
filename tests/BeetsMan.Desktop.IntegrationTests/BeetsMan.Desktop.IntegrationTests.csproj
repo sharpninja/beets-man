@@ -7,6 +7,10 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
+    <!-- 2026-12-04: Bind the pinned TEST-DESKTOPNAV-001 assertions without changing their mock sources. -->
+    <Compile Include="../BeetsMan.Desktop.Tests/DesktopNavigationContractMockTests.cs" Link="Contracts/DesktopNavigationContractMockTests.cs" />
+    <Compile Include="../BeetsMan.Desktop.Tests/MusicGridContractMockTests.cs" Link="Contracts/MusicGridContractMockTests.cs" />
+    <Compile Include="../BeetsMan.Desktop.Tests/ShortcutCaptureContractMockTests.cs" Link="Contracts/ShortcutCaptureContractMockTests.cs" />
     <!-- 2026-11-29: Bind the same TEST-PEERSYNC-001 assertions to real TLS control traffic. -->
     <Compile Include="../Shared/DirectPeerControlAssertions.cs" Link="DirectPeerControlAssertions.cs" />
     <Compile Include="../Shared/DirectPeerPairingAssertions.cs" Link="DirectPeerPairingAssertions.cs" />

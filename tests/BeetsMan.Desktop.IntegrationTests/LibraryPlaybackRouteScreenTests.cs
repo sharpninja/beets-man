@@ -59,8 +59,7 @@ public sealed class LibraryPlaybackRouteScreenTests
             var initial = new ShellState(Guid.NewGuid(), 0, new(Workspace.Library), PresentationMode.Normal,
                 PresentationMode.Normal, Guid.NewGuid(), []);
             var port = new RoutePort(initial, outcome == "failed");
-            var dispatcher = new RequestDispatcher.Builder()
-                .RegisterQuery<BrowseCatalog, CatalogPage>(port)
+            var dispatcher = ContinuousTestCatalog.Register(new RequestDispatcher.Builder(), port)
                 .RegisterCommand<EnqueueTracks, PlaybackState>(port)
                 .RegisterCommand<NavigateWorkspace, ShellState>(port).Build();
             var services = new PresentationServices(dispatcher, new AvaloniaUiScheduler());

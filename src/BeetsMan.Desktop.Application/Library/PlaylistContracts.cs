@@ -35,7 +35,10 @@ public abstract record PlaylistDraftSource
 /// <summary>Specifies an ordered edit of the draft.</summary>
 public abstract record PlaylistDraftEdit
 {
-    public sealed record Append(ImmutableArray<Guid> OrderedTrackIds) : PlaylistDraftEdit;
+    public sealed record Append(ImmutableArray<Guid> OrderedTrackIds) : PlaylistDraftEdit
+    {
+        public ImmutableArray<MusicGridRowKey> SourceRows { get; init; } = [];
+    }
     public sealed record Reorder(ImmutableArray<Guid> OrderedEntryIds) : PlaylistDraftEdit;
     public sealed record Remove(ImmutableArray<Guid> EntryIds) : PlaylistDraftEdit;
 }

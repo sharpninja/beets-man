@@ -1,5 +1,3 @@
-using Avalonia.Controls;
-using Avalonia.Data;
 using BeetsMan.Desktop.Application.Library;
 
 namespace BeetsMan.Desktop.Views;
@@ -11,14 +9,7 @@ internal sealed partial class LibraryView
     private void AddColumn(string title, string path, Func<LibraryDetail, string> text, CatalogSortKey sort,
         double width, bool isFixed = false, double textEms = 0)
     {
-        var column = new WrappingMusicColumn
-        {
-            Header = title,
-            Binding = new Binding(path),
-            Width = new DataGridLength(width, isFixed ? DataGridLengthUnitType.Pixel : DataGridLengthUnitType.Star)
-        };
+        var column = details.AddTextColumn(title, path, text, width, isFixed, textEms);
         detailColumns.Add(column, (title, sort));
-        columnLayout.Add(column, text, textEms);
-        details.Columns.Add(column);
     }
 }

@@ -88,8 +88,7 @@ public sealed class PlaylistDragScreenTests
         await session.Dispatch(async () =>
         {
             var ports = new DraftPort();
-            var router = new RequestDispatcher.Builder()
-                .RegisterQuery<BrowseCatalog, CatalogPage>(ports)
+            var router = ContinuousTestCatalog.Register(new RequestDispatcher.Builder(), ports)
                 .RegisterCommand<CreatePlaylistDraft, PlaylistDraft>(ports)
                 .RegisterCommand<EditPlaylistDraft, PlaylistDraft>(ports).Build();
             var services = new PresentationServices(router, new AvaloniaUiScheduler());
@@ -108,7 +107,8 @@ public sealed class PlaylistDragScreenTests
                     Assert.True(result.Succeeded, result.Message);
                 }
                 await Click("Library.Tracks");
-                await library.BrowseCommand.ExecutionTask!.WaitAsync(token);
+                await Assert.IsAssignableFrom<Task>(fixture == "production" ? library.OpenMusicGridCommand.ExecutionTask :
+                    library.BrowseCommand.ExecutionTask).WaitAsync(token);
                 await Click("SCR10.C01");
                 await draft.NewCommand.ExecutionTask!.WaitAsync(token);
 
@@ -156,7 +156,7 @@ public sealed class PlaylistDragScreenTests
         var view = new LibraryView(library, draft);
         T Find<T>(string id) where T : Control => Assert.Single(view.GetVisualDescendants().OfType<T>(),
             control => AutomationProperties.GetAutomationId(control) == id);
-        ListBox Editor() => Find<ListBox>("Library.Playlist.Order");
+        DataGrid Editor() => Find<DataGrid>("Library.Playlist.Order");
         IEnumerable<LibraryView.PlaylistLine> Rows() => Editor().ItemsSource!.Cast<LibraryView.PlaylistLine>();
         static DragDropEffects RouteDrag(Control target, DataTransfer data, RoutedEvent<DragEventArgs> action)
         {
@@ -200,7 +200,8 @@ public sealed class PlaylistDragScreenTests
             return async index =>
             {
                 view.UpdateLayout();
-                var target = Assert.IsType<ListBoxItem>(Editor().ContainerFromIndex(index));
+                var row = Rows().ElementAt(index);
+                var target = Assert.Single(Editor().GetVisualDescendants().OfType<DataGridRow>(), candidate => ReferenceEquals(candidate.DataContext, row));
                 using var data = create();
                 var result = RouteDrag(target, data, DragDrop.DropEvent);
                 if (result != DragDropEffects.None)

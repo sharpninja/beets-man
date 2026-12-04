@@ -18,19 +18,29 @@ internal sealed class MusicGridColumnLayout<TRow>
     // Match the Avalonia DataGrid header's native resize region in device-independent units.
     private const double DividerRegion = 5;
     private readonly DataGrid grid;
+    private readonly bool ownsResize;
     private readonly Dictionary<DataGridColumn, ColumnSettings> settings = [];
     private readonly Dictionary<DataGridColumn, HeaderMeasurement> measuredHeaders = [];
     private readonly ConditionalWeakTable<DataGridColumnHeader, DataGridColumnHeader> spacedHeaders = new();
     private DataGridColumnHeadersPresenter? headers;
+    private CancellationTokenSource? fitRequest;
+    private ColumnResize? resizing;
+    internal Func<CancellationToken, IAsyncEnumerable<TRow>>? ReadFitRows { get; set; }
+    internal int FitRowCount { get; set; }
 
     /// <summary>Attaches minimum-width updates and the double-click divider gesture to a grid.</summary>
     /// <remarks>2026-11-27: Keep ordinary header clicks and drag sizing on Avalonia's existing paths for FR-LIBRARY-003#ac-fit-and-wrap.</remarks>
-    internal MusicGridColumnLayout(DataGrid grid)
+    internal MusicGridColumnLayout(DataGrid grid, bool ownsResize = false)
     {
         this.grid = grid;
+        this.ownsResize = ownsResize;
         grid.TemplateApplied += (_, args) => headers = args.NameScope.Find("PART_ColumnHeadersPresenter") as DataGridColumnHeadersPresenter;
         grid.LayoutUpdated += (_, _) => UpdateMinimums();
-        grid.AddHandler(InputElement.PointerPressedEvent, FitDivider, RoutingStrategies.Tunnel);
+        grid.AddHandler(InputElement.PointerPressedEvent, PressDivider, RoutingStrategies.Tunnel);
+        grid.AddHandler(InputElement.PointerMovedEvent, MoveDivider, RoutingStrategies.Tunnel);
+        grid.AddHandler(InputElement.PointerReleasedEvent, ReleaseDivider, RoutingStrategies.Tunnel);
+        grid.PointerCaptureLost += (_, _) => resizing = null;
+        grid.DetachedFromVisualTree += (_, _) => fitRequest?.Cancel();
     }
 
     /// <summary>Registers the displayed text and any minimum needed by the cell template.</summary>
@@ -42,6 +52,7 @@ internal sealed class MusicGridColumnLayout<TRow>
     /// <remarks>2026-11-27: Scope sizing to the current visible category for FR-LIBRARY-003#ac-fit-and-wrap.</remarks>
     internal void Clear()
     {
+        fitRequest?.Cancel();
         settings.Clear();
         measuredHeaders.Clear();
     }
@@ -70,11 +81,11 @@ internal sealed class MusicGridColumnLayout<TRow>
         }
     }
 
-    /// <summary>Consumes the second left press at a divider and leaves header bodies and row gestures alone.</summary>
+    /// <summary>Owns divider gestures and leaves header bodies and row gestures alone.</summary>
     /// <remarks>2026-11-27: Choose the same column on either side of the divider for FR-LIBRARY-003#ac-fit-and-wrap.</remarks>
-    private void FitDivider(object? sender, PointerPressedEventArgs args)
+    private async void PressDivider(object? sender, PointerPressedEventArgs args)
     {
-        if (args.ClickCount != 2 || (args.Source as Visual)?.FindAncestorOfType<DataGridColumnHeader>(includeSelf: true) is not { } header ||
+        if ((args.Source as Visual)?.FindAncestorOfType<DataGridColumnHeader>(includeSelf: true) is not { } header ||
             !args.GetCurrentPoint(header).Properties.IsLeftButtonPressed || FindColumn(header) is not { } hit)
             return;
 
@@ -87,19 +98,61 @@ internal sealed class MusicGridColumnLayout<TRow>
                 .MaxBy(candidate => candidate.DisplayIndex);
         if (column is null || !grid.CanUserResizeColumns || !column.CanUserResize || !settings.TryGetValue(column, out var options))
             return;
+        if (args.ClickCount != 2 && !ownsResize)
+            return;
 
         args.Handled = true;
-        FitColumn(column, options);
+        fitRequest?.Cancel();
+        if (args.ClickCount != 2)
+        {
+            resizing = new(args.Pointer, column, args.GetPosition(grid).X, column.ActualWidth);
+            args.Pointer.Capture(grid);
+            return;
+        }
+
+        using var request = new CancellationTokenSource();
+        fitRequest = request;
+        try { await FitColumnAsync(column, options, request.Token); }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        finally
+        {
+            if (ReferenceEquals(fitRequest, request))
+                fitRequest = null;
+        }
+    }
+
+    private void MoveDivider(object? sender, PointerEventArgs args)
+    {
+        if (resizing is not { } active || !ReferenceEquals(active.Pointer, args.Pointer) || !grid.Columns.Contains(active.Column))
+            return;
+        var delta = args.GetPosition(grid).X - active.Start;
+        if (Math.Abs(delta) >= 1 || active.Moved)
+        {
+            resizing = active with { Moved = true };
+            var maximum = Maximum(active.Column);
+            SetWidth(active.Column, Math.Clamp(active.Width + delta, Math.Min(active.Column.MinWidth, maximum), maximum));
+        }
+        args.Handled = true;
+    }
+
+    private void ReleaseDivider(object? sender, PointerReleasedEventArgs args)
+    {
+        if (resizing?.Pointer != args.Pointer)
+            return;
+        resizing = null;
+        args.Pointer.Capture(null);
+        args.Handled = true;
     }
 
     /// <summary>Fits one column and retains the actual widths of its neighboring columns.</summary>
     /// <remarks>2026-11-27: Use loaded data for virtualized rows and preserve neighboring widths for FR-LIBRARY-003#ac-fit-and-wrap.</remarks>
-    private void FitColumn(DataGridColumn column, ColumnSettings options)
+    private async Task FitColumnAsync(DataGridColumn column, ColumnSettings options, CancellationToken token)
     {
+        var source = grid.ItemsSource;
         var maximum = Maximum(column);
         var minimum = Math.Min(column.MinWidth, maximum);
         var width = Math.Max(minimum, options.TemplateWidth);
-        if (options.Text is { } getText && grid.ItemsSource is { } items)
+        if (options.Text is { } getText && source is not null)
         {
             var textCells = grid.GetVisualDescendants().OfType<TextBlock>().Where(text => text.Tag is WrappingMusicColumn).ToArray();
             var sample = textCells.FirstOrDefault(text => ReferenceEquals(text.Tag, column)) ?? textCells.FirstOrDefault();
@@ -113,11 +166,32 @@ internal sealed class MusicGridColumnLayout<TRow>
                 sample?.FontWeight ?? grid.FontWeight, sample?.FontStretch ?? grid.FontStretch);
             var size = sample?.FontSize ?? grid.FontSize;
             var direction = sample?.FlowDirection ?? grid.FlowDirection;
-            foreach (var row in items.OfType<TRow>())
-                width = Math.Max(width, TextWidth(getText(row), face, size, direction) + padding);
+            if (ReadFitRows is { } read)
+            {
+                var measured = 0;
+                await foreach (var row in read(token).WithCancellation(token))
+                {
+                    width = Math.Max(width, TextWidth(getText(row), face, size, direction) + padding);
+                    measured++;
+                }
+                if (measured != FitRowCount)
+                    return;
+            }
+            else
+            {
+                foreach (var row in source.OfType<TRow>())
+                    width = Math.Max(width, TextWidth(getText(row), face, size, direction) + padding);
+            }
         }
+        if (token.IsCancellationRequested || !ReferenceEquals(source, grid.ItemsSource) || !grid.Columns.Contains(column))
+            return;
         var fitted = Math.Clamp(Math.Ceiling(width), minimum, maximum);
-        if (Math.Abs(fitted - column.ActualWidth) < 0.5)
+        SetWidth(column, fitted);
+    }
+
+    private void SetWidth(DataGridColumn column, double width)
+    {
+        if (Math.Abs(width - column.ActualWidth) < 0.5)
             return;
 
         // Star sizing redistributes spare width. Preserve the current neighbors when fitting one explicit pixel width.
@@ -125,7 +199,7 @@ internal sealed class MusicGridColumnLayout<TRow>
             .Select(other => (Column: other, Width: other.ActualWidth)).ToArray();
         foreach (var (neighbor, actualWidth) in neighbors)
             neighbor.Width = new(actualWidth);
-        column.Width = new(fitted);
+        column.Width = new(width);
     }
 
     /// <summary>Finds the column that supplied the displayed header.</summary>
@@ -150,6 +224,7 @@ internal sealed class MusicGridColumnLayout<TRow>
     private static double Horizontal(Thickness value) => value.Left + value.Right;
 
     private sealed record ColumnSettings(Func<TRow, string>? Text, double TextEms, double TemplateWidth);
+    private sealed record ColumnResize(IPointer Pointer, DataGridColumn Column, double Start, double Width, bool Moved = false);
 
     private readonly record struct HeaderMeasurement(string Title, Typeface Font, double FontSize, FlowDirection Direction, double Padding,
         double SortSpace, double Maximum)

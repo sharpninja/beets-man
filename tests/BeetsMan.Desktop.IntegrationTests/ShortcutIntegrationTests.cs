@@ -43,7 +43,7 @@ public sealed partial class SETTINGSAcceptanceTests : IDisposable
             winner = Assert.IsType<ShortcutBinding>(model.WinningBinding).ActionId;
             Assert.NotNull(model.PendingAssignment);
             Assert.Equal(initial.Revision, model.State!.Revision);
-            Assert.Equal("Space", Assert.Single(model.State.Bindings).Gesture);
+            Assert.Equal("Space", Gesture(model.State, ShortcutCatalog.PlayPause));
 
             await model.ChooseAnotherCommand.ExecuteAsync(ShortcutScopes.Player);
             Assert.Null(model.PendingAssignment);
@@ -104,7 +104,7 @@ public sealed partial class SETTINGSAcceptanceTests : IDisposable
             restored.GlobalPlaybackKeysEnabled, denialCode, revisionBefore, revisionAfter, Gesture(restored, ShortcutCatalog.PlayPause)));
         await models.Shortcuts.ResetBindingsCommand.ExecuteAsync(null);
         var reset = Assert.IsType<ShortcutSnapshot>(models.Shortcuts.State);
-        Assert.Equal("Space", Assert.Single(reset.Bindings).Gesture);
+        Assert.Equal("Space", Gesture(reset, ShortcutCatalog.PlayPause));
         await models.Shortcuts.OpenCaptureCommand.ExecuteAsync(ShortcutScopes.Library);
         Assert.Equal("Esc", Gesture(models.Shortcuts.State!, ShortcutCatalog.SearchLibrary));
 

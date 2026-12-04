@@ -29,6 +29,7 @@
         "CompileWindowsDesktop",
         "DeployOmarchy",
         "MigrationIntegrationTests",
+        "NetworkIntegrationTests",
         "PublishAppImage",
         "PublishLinux",
         "PublishWindows",

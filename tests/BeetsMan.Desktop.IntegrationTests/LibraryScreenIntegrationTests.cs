@@ -28,22 +28,22 @@ public sealed class LibraryScreenIntegrationTests
 {
     private static readonly string[] Columns = ["#", "Title", "Length", "Rating", "Contributing artist", "Album", "Genre"];
 
-    /// <summary>Checks that resizing a Details column leaves the query alone and preserves the width across sort and paging.</summary>
-    /// <remarks>2026-11-26: Exercise real header input and the catalog cursor for FR-LIBRARY-001#ac-browse.</remarks>
+    /// <summary>Checks that resize leaves the query alone and preserves width across sort and scrolling.</summary>
+    /// <remarks>2026-12-04: Replace the frozen Phase 0 page action with a continuous offset for FR-MUSICGRID-001.</remarks>
     /// <remarks>2026-11-27: Verify a real manual resize and reject an immovable column for FR-LIBRARY-001#ac-browse and TEST-LIBRARY-002.</remarks>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
     [Trait("Category", "Integration")]
-    public async Task ColumnGesturesPreserveTheFilterAndWidthAcrossPages(bool allowResize)
+    public async Task ColumnGesturesPreserveTheFilterAndWidthAcrossRanges(bool allowResize)
     {
         var token = TestContext.Current.CancellationToken;
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(RemoteControlTestApp).Assembly);
         await session.Dispatch<bool>(async () =>
         {
-            var port = new ScriptedLibrary(pageCatalog: true);
+            var port = new ScriptedLibrary(continuousCatalog: true);
             var services = new PresentationServices(
-                new RequestDispatcher.Builder().RegisterQuery<BrowseCatalog, CatalogPage>(port).Build(), new AvaloniaUiScheduler());
+                ContinuousTestCatalog.Register(new RequestDispatcher.Builder(), port).Build(), new AvaloniaUiScheduler());
             var playback = new PlaybackPresentation(Guid.NewGuid());
             using var library = new LibraryViewModel(services, Guid.NewGuid(), playback);
             using var draft = new PlaylistDraftViewModel(services, Guid.NewGuid(), playback);
@@ -52,7 +52,7 @@ public sealed class LibraryScreenIntegrationTests
             await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, deadline) =>
             {
                 var filter = new CatalogFilter(Text: "crossing");
-                await library.BrowseCommand.ExecuteAsync(new CatalogBrowseInput(CatalogCategory.Tracks, filter, new(CatalogSortKey.TrackNumber)));
+                await library.OpenMusicGridCommand.ExecuteAsync(new(CatalogCategory.Tracks, filter, new(CatalogSortKey.TrackNumber)));
                 window.UpdateLayout();
                 var grid = Assert.Single(root.GetVisualDescendants().OfType<DataGrid>(), item => AutomationProperties.GetAutomationId(item) == "Library.Details");
                 var number = Assert.Single(grid.Columns, column => Equals(column.Header, "# ↑"));
@@ -91,24 +91,27 @@ public sealed class LibraryScreenIntegrationTests
                 window.MouseDown(point, MouseButton.Left);
                 window.MouseUp(point, MouseButton.Left);
                 await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.ApplicationIdle);
-                await Assert.IsAssignableFrom<Task>(library.BrowseCommand.ExecutionTask).WaitAsync(token);
+                await Assert.IsAssignableFrom<Task>(library.SortMusicGridCommand.ExecutionTask).WaitAsync(token);
                 var sort = new CatalogSort(CatalogSortKey.Title);
                 Assert.Equal(new BrowseCatalog(CatalogCategory.Tracks, filter, sort), port.Reads.Last());
                 Assert.Contains(grid.Columns, column => Equals(column.Header, "Title ↑"));
                 Assert.InRange(number.ActualWidth, resizedWidth - 0.5, resizedWidth + 0.5);
                 var snapshot = await client.GetSnapshotAsync(new GetSnapshotRequest(), headers, deadline, token);
-                var more = Assert.Single(snapshot.Nodes, item => item.AutomationId == "Library.NextPage" && item.IsVisible && item.IsEnabled);
-                var clicked = await client.InvokeClickAsync(new InvokeClickRequest { NodeId = more.Id }, headers, deadline, token);
-                Assert.True(clicked.Succeeded, clicked.Message);
-                await Assert.IsAssignableFrom<Task>(library.BrowseCommand.ExecutionTask).WaitAsync(token);
-                Assert.Equal(new BrowseCatalog(CatalogCategory.Tracks, filter, sort, "title-page-2"), port.Reads.Last());
-                Assert.Equal(3, port.Reads.Count);
+                Assert.DoesNotContain(snapshot.Nodes, item => item.AutomationId is "Library.NextPage" or "Library.PreviousPage" && item.IsVisible);
+                var result = Assert.IsType<MusicGridResult>(library.MusicResult);
+                Assert.Equal(137, result.Count);
+                await library.ShowMusicGridRangeCommand.ExecuteAsync(new(result.ResultId, 119, 12)).WaitAsync(token);
+                var later = Assert.IsType<MusicGridRange>(library.MusicRange);
+                Assert.Equal(result.ResultId, later.ResultId);
+                Assert.Equal(119, later.Start);
+                grid.ScrollIntoView(grid.ItemsSource!.Cast<LibraryView.LibraryDetail>().ElementAt(119), number);
+                window.UpdateLayout();
+                Assert.Equal(2, port.Reads.Count);
                 Assert.Contains(grid.Columns, column => Equals(column.Header, "Title ↑"));
                 Assert.InRange(number.ActualWidth, resizedWidth - 0.5, resizedWidth + 0.5);
-                Assert.False(Assert.Single(root.GetVisualDescendants().OfType<Button>(),
-                    button => AutomationProperties.GetAutomationId(button) == "Library.NextPage").IsVisible);
+                RemoteControlIntegrationTests.CaptureEvidence(window, "stb03-details-sorted-later-range.png");
+                grid.ScrollIntoView(grid.ItemsSource!.Cast<LibraryView.LibraryDetail>().First(), number);
                 AssertRatingStarsReachable(window, RatingStars());
-                RemoteControlIntegrationTests.CaptureEvidence(window, "stb03-details-sorted-next-page.png");
                 window.Width = 1080;
                 await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.ApplicationIdle);
                 AssertRatingStarsReachable(window, RatingStars());
@@ -117,7 +120,7 @@ public sealed class LibraryScreenIntegrationTests
                     AssertHeadingFits(header);
                 var scroll = Assert.Single(grid.GetVisualDescendants().OfType<ScrollBar>(), item => item.Name == "PART_HorizontalScrollbar");
                 Assert.True(scroll.Maximum > 0, "The narrow grid must expose the remaining columns through horizontal scrolling.");
-                Assert.Equal(3, port.Reads.Count);
+                Assert.Equal(2, port.Reads.Count);
                 RemoteControlIntegrationTests.CaptureEvidence(window, "stb03-details-narrow-rating.png");
 
                 Button[] RatingStars() => grid.GetVisualDescendants().OfType<Button>()
@@ -177,7 +180,7 @@ public sealed class LibraryScreenIntegrationTests
     /// <summary>Proves the header-space check accepts a readable heading and detects clipping at the column minimum.</summary>
     /// <remarks>2026-11-27: Verify the typography-based minimum for FR-LIBRARY-001#ac-browse.</remarks>
     [Theory]
-    [InlineData(205, true)]
+    [InlineData(310, true)]
     [InlineData(50, false)]
     [Trait("Category", "Integration")]
     public async Task HeaderSpaceProbeDetectsClippedLabel(int minimum, bool fits)
@@ -186,8 +189,8 @@ public sealed class LibraryScreenIntegrationTests
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(RemoteControlTestApp).Assembly);
         await session.Dispatch<bool>(async () =>
         {
-            var grid = new DataGrid { AutoGenerateColumns = false };
-            grid.Columns.Add(new DataGridTextColumn { Header = "Contributing artist", Width = new(0), MinWidth = minimum });
+            var grid = new DataGrid { AutoGenerateColumns = false, ItemsSource = new[] { "Fixture row" } };
+            grid.Columns.Add(new DataGridTextColumn { Header = "Contributing artist", Width = new(minimum), MinWidth = minimum });
             var window = new Window { Width = 500, Height = 160, Content = grid };
             await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, (_, _, _) =>
             {
@@ -216,7 +219,8 @@ public sealed class LibraryScreenIntegrationTests
             FontWeight = header.FontWeight, FontStyle = header.FontStyle, FontStretch = header.FontStretch
         };
         label.Measure(Size.Infinity);
-        Assert.True(presenter.Bounds.Width + 0.5 >= label.DesiredSize.Width, $"The {label.Text} heading needs its full label width.");
+        Assert.True(presenter.Bounds.Width + 0.5 >= label.DesiredSize.Width,
+            $"The {label.Text} heading needs its full label width ({presenter.Bounds.Width:F1} available, {label.DesiredSize.Width:F1} needed).");
     }
 
     /// <summary>Measures each category's column at its minimum and verifies that font size and padding raise every track column's floor.</summary>
@@ -297,8 +301,7 @@ public sealed class LibraryScreenIntegrationTests
         await session.Dispatch(async () =>
         {
             var ports = new ScriptedLibrary();
-            var router = new RequestDispatcher.Builder()
-                .RegisterQuery<BrowseCatalog, CatalogPage>(ports)
+            var router = ContinuousTestCatalog.Register(new RequestDispatcher.Builder(), ports)
                 .RegisterCommand<CreatePlaylistDraft, PlaylistDraft>(ports)
                 .RegisterCommand<EditPlaylistDraft, PlaylistDraft>(ports)
                 .RegisterCommand<SavePlaylist, PlaylistSavedReceipt>(ports).Build();
@@ -336,7 +339,8 @@ public sealed class LibraryScreenIntegrationTests
             Assert.True(result.Succeeded, result.Message);
         }
         await Click("Library.Tracks");
-        await library.BrowseCommand.ExecutionTask!.WaitAsync(token);
+        await Assert.IsAssignableFrom<Task>(view.Root is LibraryView ? library.OpenMusicGridCommand.ExecutionTask :
+            library.BrowseCommand.ExecutionTask).WaitAsync(token);
         Assert.True(view.ReadColumns().SequenceEqual(Columns), "Default Details columns must be in the approved order.");
         Assert.Equal(new BrowseCatalog(CatalogCategory.Tracks, new(), new(CatalogSortKey.TrackNumber)), Assert.Single(ports.Reads));
         Assert.Equal(["Harbor Lights", "Night Crossing"], view.ReadTracks());
@@ -373,7 +377,7 @@ public sealed class LibraryScreenIntegrationTests
         return new(view,
             () => Details().Columns.Select(column => Assert.IsType<string>(column.Header).TrimEnd(' ', '↑', '↓')),
             () => Details().ItemsSource!.Cast<LibraryView.LibraryDetail>().Select(row => row.Title),
-            () => Find<ListBox>("Library.Playlist.Order").ItemsSource!.Cast<LibraryView.PlaylistLine>().Select(row => row.Title),
+            () => Find<DataGrid>("Library.Playlist.Order").ItemsSource!.Cast<LibraryView.PlaylistLine>().Select(row => row.Title),
             selected =>
             {
                 var grid = Details();
@@ -411,7 +415,7 @@ public sealed class LibraryScreenIntegrationTests
 
     /// <summary>Provides known catalog rows and independent typed playlist outcomes.</summary>
     /// <remarks>2026-11-26: Pin the playlist draft, order and saved version independently of the view for FR-LIBRARY-001#ac-browse.</remarks>
-    private sealed class ScriptedLibrary(bool pageCatalog = false) : IQueryHandler<BrowseCatalog, CatalogPage>,
+    private sealed class ScriptedLibrary(bool continuousCatalog = false) : IQueryHandler<BrowseCatalog, CatalogPage>,
         ICommandHandler<CreatePlaylistDraft, PlaylistDraft>, ICommandHandler<EditPlaylistDraft, PlaylistDraft>,
         ICommandHandler<SavePlaylist, PlaylistSavedReceipt>
     {
@@ -432,8 +436,13 @@ public sealed class LibraryScreenIntegrationTests
         public Task<Outcome<CatalogPage>> HandleAsync(BrowseCatalog query, RequestContext context, CancellationToken token)
         {
             Reads.Add(query);
-            var next = pageCatalog && query.Page is null ? query.Sort.Key == CatalogSortKey.Title ? "title-page-2" : "track-page-2" : null;
-            return Success(new CatalogPage(query.Category, query.Filter, query.Sort, 1, Tracks, next));
+            var rows = continuousCatalog ? Tracks.AddRange(Enumerable.Range(3, 135).Select(number =>
+            {
+                var id = new Guid(number, 0, 0, new byte[8]);
+                return new CatalogRow(id, $"Track {number:D3}", [id], "Lena Vale", TrackNumber: number,
+                    Availability: TrackAvailability.Downloaded) { TrackRevision = 1 };
+            })) : Tracks;
+            return Success(new CatalogPage(query.Category, query.Filter, query.Sort, 1, rows));
         }
 
         public Task<Outcome<PlaylistDraft>> HandleAsync(CreatePlaylistDraft command, CommandContext context, CancellationToken token)

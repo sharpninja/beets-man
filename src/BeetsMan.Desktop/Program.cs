@@ -190,8 +190,8 @@ internal sealed class DesktopApp(DesktopLifetimeFaults faults, BootstrapSettings
                 state.SnapshotRequired || state.Cursor <= lastReplicaCursor)
                 return;
             lastReplicaCursor = state.Cursor;
-            if (presentation.Library.LoadSavedPlaylistsCommand.CanExecute(null))
-                presentation.Library.LoadSavedPlaylistsCommand.Execute(null);
+            if (presentation.Library.LoadMusicPlaylistsCommand.CanExecute(null))
+                presentation.Library.LoadMusicPlaylistsCommand.Execute(null);
         }
         view.AttachedToVisualTree += (_, _) => presentation.Replica.PropertyChanged += ReplicaChanged;
         view.DetachedFromVisualTree += (_, _) => presentation.Replica.PropertyChanged -= ReplicaChanged;

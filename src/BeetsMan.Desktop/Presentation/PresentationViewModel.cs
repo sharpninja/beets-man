@@ -1,6 +1,8 @@
 using BeetsMan.Desktop.Application.Dispatch;
+using BeetsMan.Desktop.Application.Library;
 using BeetsMan.Desktop.Bootstrap;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Microsoft.Extensions.Logging;
 
 namespace BeetsMan.Desktop.Presentation;
 
@@ -112,8 +114,9 @@ public abstract class PresentationViewModel : ObservableObject, IDisposable
     /// <remarks>2026-11-25: Refresh batch state without dismissing an uncertain commit for FR-LIBRARY-002#ac-batch-commit.</remarks>
     /// <remarks>2026-11-26: Confirm whether the result was applied for FR-FILESYNC-001#ac-arrival.</remarks>
     protected Task<bool> ReadAsync<TResult>(IQuery<TResult> request, string slot, Action<TResult> apply,
-        CancellationToken token, Predicate<TResult>? accepts = null, bool preserveFailure = false) =>
-        ReadAttemptAsync(request, slot, apply, token, accepts, preserveFailure);
+        CancellationToken token, Predicate<TResult>? accepts = null, bool preserveFailure = false, bool logNavigationFailure = false,
+        Action<Outcome<TResult>>? observe = null) =>
+        ReadAttemptAsync(request, slot, apply, token, accepts, preserveFailure, logNavigationFailure, observe);
 
     /// <summary>Dispatches a scoped write, optionally reusing the identity of an earlier uncertain attempt.</summary>
     /// <remarks>2026-11-24: Preserve transfer retry identity for FR-FILESYNC-001#ac-safety.</remarks>
@@ -157,7 +160,7 @@ public abstract class PresentationViewModel : ObservableObject, IDisposable
     /// <summary>Applies a query only while its slot and owner remain current and reports whether it was accepted.</summary>
     /// <remarks>2026-11-26: Confirm destination projection for FR-FILESYNC-001#ac-arrival without changing scoped failure feedback.</remarks>
     private async Task<bool> ReadAttemptAsync<TResult>(IQuery<TResult> request, string slot, Action<TResult> apply,
-        CancellationToken token, Predicate<TResult>? accepts, bool preserveFailure)
+        CancellationToken token, Predicate<TResult>? accepts, bool preserveFailure, bool logNavigationFailure, Action<Outcome<TResult>>? observe)
     {
         if (!active || token.IsCancellationRequested)
             return false;
@@ -167,14 +170,20 @@ public abstract class PresentationViewModel : ObservableObject, IDisposable
         latestQueries[slot] = stamp.Sequence;
 
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token, token);
+        Exception? navigationError = null;
         var result = await ObserveDispatchAsync(
-            ct => Services.Dispatcher.QueryAsync(request, context, ct), linked.Token, context.CorrelationId, retryable: true).ConfigureAwait(false);
+            ct => Services.Dispatcher.QueryAsync(request, context, ct), linked.Token, context.CorrelationId, retryable: true,
+            logNavigationFailure ? error => navigationError = error : null).ConfigureAwait(false);
 
         var applied = false;
         await PostAsync(stamp.Scope, () =>
         {
-            if (latestQueries.GetValueOrDefault(slot) != stamp.Sequence)
+            if (latestQueries.GetValueOrDefault(slot) != stamp.Sequence ||
+                (logNavigationFailure || observe is not null) && linked.IsCancellationRequested)
                 return;
+            observe?.Invoke(result);
+            if (logNavigationFailure && result is Outcome<TResult>.DependencyFailure failure)
+                LogNavigationFailure(request, context.CorrelationId, failure.Code, navigationError);
             if (preserveFailure)
             {
                 if (result is Outcome<TResult>.Success { Value: var value } && accepts?.Invoke(value) != false)
@@ -182,7 +191,9 @@ public abstract class PresentationViewModel : ObservableObject, IDisposable
                 return;
             }
             ApplyOutcome(result, stamp, ApplyCurrent, accepts, retryInvalid: false, ct =>
-                IsCurrent(stamp, slot) ? ReadAttemptAsync(request, slot, apply, ct, accepts, preserveFailure: false) : Task.CompletedTask);
+                IsCurrent(stamp, slot)
+                    ? ReadAttemptAsync(request, slot, apply, ct, accepts, preserveFailure: false, logNavigationFailure, observe)
+                    : Task.CompletedTask);
         }).ConfigureAwait(false);
         return applied;
 
@@ -243,7 +254,8 @@ public abstract class PresentationViewModel : ObservableObject, IDisposable
     /// <summary>Logs unexpected dispatch failures and converts them into scoped feedback.</summary>
     /// <remarks>2026-11-26: Let reads retry and preserve uncertain write state for FR-DISPATCH-001#ac-responsive.</remarks>
     private async Task<Outcome<TResult>> ObserveDispatchAsync<TResult>(
-        Func<CancellationToken, Task<Outcome<TResult>>> dispatch, CancellationToken token, Guid correlationId, bool retryable)
+        Func<CancellationToken, Task<Outcome<TResult>>> dispatch, CancellationToken token, Guid correlationId, bool retryable,
+        Action<Exception>? deferFailure = null)
     {
         try
         {
@@ -255,9 +267,26 @@ public abstract class PresentationViewModel : ObservableObject, IDisposable
         }
         catch (Exception error) when (DesktopFaults.IsRecoverable(error))
         {
-            DesktopFaults.Report(Services.Logger, DesktopFaults.Request, error, correlationId);
+            if (deferFailure is null)
+                DesktopFaults.Report(Services.Logger, DesktopFaults.Request, error, correlationId);
+            else
+                deferFailure(error);
             return new Outcome<TResult>.DependencyFailure("unexpected-ui-request-failed", retryable);
         }
+    }
+
+    /// <summary>Records the failure accepted by the current Workspace navigation.</summary>
+    /// <remarks>2026-12-04: Share the dispatcher acceptance fence between scoped feedback and ILogger for FR-DESKTOPNAV-001.</remarks>
+    private void LogNavigationFailure<TResult>(IQuery<TResult> request, Guid correlationId, string code, Exception? error)
+    {
+        if (error is not null)
+        {
+            DesktopFaults.Report(Services.Logger, DesktopFaults.Request, error, correlationId);
+            return;
+        }
+        var destination = request is OpenMusicGrid grid ? grid.Category.ToString() : request.GetType().Name;
+        Services.Logger.LogWarning("Workspace navigation to {Destination} failed with {FailureCode}, correlation {CorrelationId}",
+            destination, code, correlationId);
     }
 
     private void ApplyOutcome<TResult>(Outcome<TResult> result, RequestStamp stamp, Action<TResult> apply,

@@ -27,7 +27,8 @@ internal sealed class ShortcutsView : UserControl
     private static readonly ShortcutRow[] Rows =
     [
         new(ShortcutCatalog.PlayPause, ShortcutScopes.Player, "Play or pause", "Player.PlayPause"),
-        new(ShortcutCatalog.SearchLibrary, ShortcutScopes.Library, "Search library", "Library.Search"),
+        new(ShortcutCatalog.OpenLibrary, ShortcutScopes.Player, "Open Library", "Player.OpenLibrary"),
+        new(ShortcutCatalog.SearchLibrary, ShortcutScopes.Library, "Focus search", "Library.Search"),
         new(ShortcutCatalog.CloseDialog, ShortcutScopes.Dialog, "Close dialog", "Dialog.Close"),
         new(ShortcutCatalog.ToggleAutoFade, ShortcutScopes.Player, "Toggle auto-fade", "Player.ToggleAutoFade"),
         new(ShortcutCatalog.SkipNext, ShortcutScopes.Player, "Next track", "Player.Next"),
@@ -45,10 +46,11 @@ internal sealed class ShortcutsView : UserControl
     private readonly TextBlock systemGesture = Message();
     private readonly TextBlock feedback = Message();
     private readonly TextBlock capturePrompt = Message();
+    private readonly TextBlock capturedValue = Message();
     private readonly TextBlock proposed = Message();
     private readonly TextBlock conflictSummary = Named(Message(), "Shortcuts.Conflict.Summary");
     private readonly TextBox capture = Named(new TextBox { IsReadOnly = true }, "Shortcuts.Capture");
-    private readonly Button reassign;
+    private readonly Button saveCapture;
     private readonly Button reset;
     private readonly Button cancel;
     private readonly Button chooseAnother;
@@ -69,7 +71,9 @@ internal sealed class ShortcutsView : UserControl
         AutomationProperties.SetName(scope, "Shortcut scope");
         AutomationProperties.SetName(system, "System playback keys");
         AutomationProperties.SetName(capture, "Listening for a shortcut");
-        reassign = LibraryView.IconButton("Reassign", "SCR32.C01", KeyGlyph, model.BeginCaptureCommand);
+        saveCapture = Named(new Button { Content = "Save" }, "Shortcuts.Capture.Save");
+        saveCapture.Click += async (_, _) => await SaveCaptureAsync();
+        var cancelCapture = Named(new Button { Content = "Cancel", Command = model.CancelCaptureCommand }, "Shortcuts.Capture.Cancel");
         reset = LibraryView.IconButton("Reset shortcut defaults", "SCR32.C02", SettingsView.ResetGlyph, model.ResetBindingsCommand);
         cancel = LibraryView.IconButton("Cancel", "SCR33.C02", CliPlaybackPanel.CloseGlyph, shell.CancelDialogCommand);
         chooseAnother = LibraryView.IconButton("Choose another", "SCR33.C01", KeyGlyph, null);
@@ -102,16 +106,22 @@ internal sealed class ShortcutsView : UserControl
                 model.CancelCaptureCommand.Execute(null);
                 Project();
             };
-            bindingRows.Add(new(item, button, gesture, status));
-            table.Children.Add(button);
+            var assign = Named(new Button { Content = "Assign", IsVisible = false, Command = model.BeginCaptureCommand,
+                CommandParameter = item.Target, VerticalAlignment = VerticalAlignment.Center }, id + ".Assign");
+            AutomationProperties.SetName(assign, "Assign " + item.Label);
+            Grid.SetColumn(assign, 1);
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { button, assign } }.WithSpacing(columnGap: 8);
+            bindingRows.Add(new(item, row, button, assign, gesture, status));
+            table.Children.Add(row);
         }
         systemRow = Cells(Message("Play or pause"), systemGesture, Message("System"), systemBindingStatus);
         table.Children.Add(systemRow);
-        var actions = new WrapPanel { Children = { scope, reset, reassign } }.WithSpacing(itemGap: 8, lineGap: 6);
+        var actions = new WrapPanel { Children = { scope, reset } }.WithSpacing(itemGap: 8, lineGap: 6);
         var toolbar = WorkspaceChrome.SettingCard("Shortcut bindings", "Shortcuts.BindingsCard", actions);
         capturePane = new StackPanel
         {
-            IsVisible = false, Children = { Heading("Listening for a shortcut", 14), capturePrompt, capture }
+            IsVisible = false, Children = { Heading("Listening for a shortcut", 14), capturePrompt, capture, capturedValue,
+                Actions(cancelCapture, saveCapture) }
         }.WithSpacing(gap: 5);
         Content = new StackPanel
         {
@@ -136,7 +146,7 @@ internal sealed class ShortcutsView : UserControl
             }
         };
         system.Click += async (_, _) => await ChangeSystemKeysAsync();
-        capture.AddHandler(KeyDownEvent, async (_, args) => await CaptureAsync(args), RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(KeyDownEvent, (_, args) => CaptureKey(args), RoutingStrategies.Tunnel, handledEventsToo: true);
         AttachedToVisualTree += (_, _) =>
         {
             model.PropertyChanged += ModelChanged;
@@ -177,15 +187,23 @@ internal sealed class ShortcutsView : UserControl
         current.Overlays[^1] is { Intent: OverlayIntent.ShortcutConflict } overlay && overlay.OwnerId == model.Scope.OwnerId
             ? overlay : null;
 
-    /// <summary>Consumes the captured key before normal input handling and opens SCR33 on a revision-bound collision.</summary>
-    private async Task CaptureAsync(KeyEventArgs args)
+    /// <summary>Consumes captured gestures while keeping the capture controls reachable by Tab.</summary>
+    private void CaptureKey(KeyEventArgs args)
     {
-        if (!capturePane.IsVisible)
+        if (!capturePane.IsVisible || args.Key == Key.Tab && args.KeyModifiers is KeyModifiers.None or KeyModifiers.Shift ||
+            args.Source is Button && args.KeyModifiers == KeyModifiers.None && args.Key is Key.Enter or Key.Space)
             return;
         args.Handled = true;
         if (ShortcutKeys.FromEvent(args) is not { } gesture || !model.CaptureGestureCommand.CanExecute(gesture))
             return;
-        await model.CaptureGestureCommand.ExecuteAsync(gesture);
+        model.CaptureGestureCommand.Execute(gesture);
+    }
+
+    private async Task SaveCaptureAsync()
+    {
+        if (!active || !model.SaveCapturedCommand.CanExecute(null))
+            return;
+        await model.SaveCapturedCommand.ExecuteAsync(null);
         if (active && model.WinningBinding is not null && CurrentConflict is null)
             await shell.OpenOverlayAsync(model.Scope.OwnerId, new OverlayIntent.ShortcutConflict(), CancellationToken.None);
     }
@@ -235,15 +253,16 @@ internal sealed class ShortcutsView : UserControl
         var loaded = state?.Scope == scopeId;
         foreach (var row in bindingRows)
         {
-            row.Button.IsVisible = scopeId == ShortcutScopes.All || row.Row.Scope == scopeId;
+            row.Control.IsVisible = scopeId == ShortcutScopes.All || row.Row.Scope == scopeId;
             row.Button.IsEnabled = loaded && !model.IsWriting;
             var binding = state?.Bindings.FirstOrDefault(item => item.ActionId == row.Row.Action && item.Scope == row.Row.Scope);
             row.Gesture.Text = binding?.Gesture ?? "Unassigned";
             row.Status.Text = binding is null ? null : "Assigned";
             row.Button.Classes.Set("accent", selected == row.Row);
+            row.Assign.IsVisible = selected == row.Row;
+            row.Assign.IsEnabled = loaded && !model.IsWriting;
+            AutomationProperties.SetAutomationId(row.Assign, row.Assign.IsVisible ? "SCR32.C01" : $"Shortcuts.{row.Row.Id}.Assign");
         }
-        reassign.CommandParameter = selected?.Target;
-        reassign.IsEnabled = loaded && selected is not null && !model.IsWriting;
         reset.IsEnabled = loaded && !model.IsWriting;
         scope.IsEnabled = !model.IsWriting;
         system.IsEnabled = loaded && !model.IsWriting;
@@ -269,6 +288,9 @@ internal sealed class ShortcutsView : UserControl
         var openingCapture = !capturePane.IsVisible;
         capturePane.IsVisible = active && model.CaptureTarget is not null && model.PendingAssignment is null;
         capture.IsVisible = capturePane.IsVisible;
+        saveCapture.IsEnabled = model.CaptureDraft is not null && !model.IsWriting;
+        capturedValue.Text = model.CaptureDraft?.Binding.Gesture;
+        capturedValue.IsVisible = !string.IsNullOrEmpty(capturedValue.Text);
         if (capturePane.IsVisible && model.CaptureTarget is { } target)
         {
             capturePrompt.Text = "Press a key combination for " + Label(target.ActionId) + ".";
@@ -338,5 +360,5 @@ internal sealed class ShortcutsView : UserControl
     {
         internal ShortcutTarget Target => new(Action, Scope);
     }
-    private sealed record BindingRow(ShortcutRow Row, Button Button, TextBlock Gesture, TextBlock Status);
+    private sealed record BindingRow(ShortcutRow Row, Control Control, Button Button, Button Assign, TextBlock Gesture, TextBlock Status);
 }

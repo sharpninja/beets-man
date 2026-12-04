@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using BeetsMan.Desktop.Application.Dispatch;
+using BeetsMan.Desktop.Application.Library;
 
 namespace BeetsMan.Desktop.Application.MediaSync;
 
@@ -170,7 +171,11 @@ public abstract record DeviceExportEdit { public sealed record Remove(ImmutableA
 public sealed record GetDeviceExportPlan(Guid DeviceId, Guid? PlanId = null, string? ProfileId = null, long? ProfileRevision = null) : IQuery<DeviceExportPlan>;
 
 /// <summary>Stages ordered tracks for the identified scope.</summary>
-public sealed record StageTracksForDevice(ImmutableArray<Guid> OrderedTrackIds, Guid DeviceId, string ProfileId, long ProfileRevision, Guid? PlanId, long? ExpectedPlanRevision) : ICommand<DeviceExportPlan>;
+public sealed record StageTracksForDevice(ImmutableArray<Guid> OrderedTrackIds, Guid DeviceId, string ProfileId, long ProfileRevision,
+    Guid? PlanId, long? ExpectedPlanRevision) : ICommand<DeviceExportPlan>
+{
+    public ImmutableArray<MusicGridRowKey> SourceRows { get; init; } = [];
+}
 
 /// <summary>Stages a full ordered playlist and the audio missing from its device destinations.</summary>
 public sealed record StagePlaylistForDevice(Guid PlaylistId, Guid DeviceId, string ProfileId, long ProfileRevision, Guid? PlanId, long? ExpectedPlanRevision) : ICommand<DeviceExportPlan>;

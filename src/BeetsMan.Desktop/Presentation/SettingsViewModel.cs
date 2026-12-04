@@ -263,6 +263,10 @@ public sealed partial class ShortcutsViewModel(PresentationServices services, Gu
     [ObservableProperty] private ShortcutBinding? winningBinding;
     [ObservableProperty] private bool requestedSystemPlaybackKeys;
     [ObservableProperty] private ShortcutTarget? captureTarget;
+    [ObservableProperty] private ShortcutAssignment? captureDraft;
+    [ObservableProperty] private bool isKeyboardCaptured;
+    private long captureGeneration;
+    private long? captureRevision;
 
     /// <summary>Reads the editor scope independently of opening a capture.</summary>
     /// <remarks>2026-11-26: Project the SCR32 binding table for FR-SETTINGS-001#ac-shortcuts.</remarks>
@@ -278,19 +282,38 @@ public sealed partial class ShortcutsViewModel(PresentationServices services, Gu
             snapshot.Scope != ShortcutScopes.All && snapshot.Scope != target.Scope)
             return;
         CaptureTarget = null;
-        await StartCaptureAsync(snapshot.Scope, token);
-        if (!token.IsCancellationRequested && Failure is null && State?.Scope == snapshot.Scope)
+        CaptureDraft = null;
+        captureRevision = null;
+        var generation = ++captureGeneration;
+        IsKeyboardCaptured = true;
+        DiscardQuery("shortcut-input");
+        var loaded = await StartCaptureAsync(snapshot.Scope, token);
+        if (generation != captureGeneration)
+            return;
+        if (loaded && !token.IsCancellationRequested && State is { } current && current.Scope == snapshot.Scope)
+        {
+            captureRevision = current.Revision;
             CaptureTarget = target;
+        }
+        else
+            EndKeyboardCapture();
     }
 
-    /// <summary>Resolves a captured key against the action and revision presented by the editor.</summary>
-    /// <remarks>2026-11-26: Keep SCR33 conflicts and accepted assignments under FR-SETTINGS-001#ac-shortcuts.</remarks>
+    /// <summary>Records the captured key as an unsaved draft for the selected row.</summary>
+    /// <remarks>2026-12-04: Keep accepted mappings active until explicit Save under FR-DESKTOPNAV-001#ac-capture-owns-keys.</remarks>
     [RelayCommand]
-    private Task CaptureGestureAsync(string gesture, CancellationToken token) =>
-        CanWrite && PendingAssignment is null && CaptureTarget is { } target && State is { } snapshot &&
-        ShortcutCatalog.NormalizeGesture(gesture) is { } normalized
-            ? AssignCapturedAsync(new(new(target.ActionId, target.Scope, normalized), snapshot.Revision), token)
-            : Task.CompletedTask;
+    private void CaptureGesture(string gesture)
+    {
+        if (IsKeyboardCaptured && CanWrite && PendingAssignment is null &&
+            CaptureTarget is { } target && captureRevision is { } revision && ShortcutCatalog.NormalizeGesture(gesture) is { } normalized)
+            CaptureDraft = new(new(target.ActionId, target.Scope, normalized), revision);
+    }
+
+    /// <summary>Saves the captured gesture at the revision read for the selected editor row.</summary>
+    /// <remarks>2026-12-04: Route explicit Save and leave accepted state intact on rejection for FR-DESKTOPNAV-001.</remarks>
+    [RelayCommand]
+    private Task SaveCapturedAsync(CancellationToken token) => IsKeyboardCaptured && PendingAssignment is null && CaptureDraft is { } draft
+        ? AssignCapturedAsync(draft, token) : Task.CompletedTask;
 
     /// <summary>Discards pending capture without writing a shortcut override.</summary>
     /// <remarks>2026-11-26: Keep the winning shortcut active when leaving the STB17 conflict.</remarks>
@@ -298,7 +321,7 @@ public sealed partial class ShortcutsViewModel(PresentationServices services, Gu
     private void CancelCapture()
     {
         BeginCaptureCommand.Cancel();
-        CaptureTarget = null;
+        EndKeyboardCapture();
         PendingAssignment = null;
         WinningBinding = null;
         ClearFailure();
@@ -326,13 +349,23 @@ public sealed partial class ShortcutsViewModel(PresentationServices services, Gu
                 ? result with { Scope = ShortcutScopes.All, Bindings =
                     [.. current.Bindings.Where(item => item.Scope != binding.Scope), .. result.Bindings] }
                 : result;
-            CaptureTarget = null;
+            EndKeyboardCapture();
             PendingAssignment = null;
-        }, token, result => PendingAssignment == assignment && result.Scope == binding.Scope && Accepts(result), afterResult: () =>
-            PendingAssignment == assignment && Failure?.Issues.Any(issue => issue.Code == "shortcut-gesture-in-use") == true
-                ? ReadAsync(new GetShortcutBindings(binding.Scope, binding.Gesture), "shortcut-conflict",
-                    result => WinningBinding = result.WinningBinding, token, _ => PendingAssignment == assignment, preserveFailure: true)
-                : Task.CompletedTask);
+        }, token, result => PendingAssignment == assignment && result.Scope == binding.Scope && Accepts(result),
+            afterResult: () => RecoverCaptureAsync(assignment, token));
+    }
+
+    private Task RecoverCaptureAsync(ShortcutAssignment assignment, CancellationToken token)
+    {
+        if (!ReferenceEquals(PendingAssignment, assignment) || token.IsCancellationRequested || Failure is null)
+            return Task.CompletedTask;
+        if (Failure.Issues.Any(issue => issue.Code == "shortcut-gesture-in-use"))
+            return ReadAsync(new GetShortcutBindings(assignment.Binding.Scope, assignment.Binding.Gesture), "shortcut-conflict",
+                result => WinningBinding = result.WinningBinding, token, _ => ReferenceEquals(PendingAssignment, assignment),
+                preserveFailure: true);
+
+        PendingAssignment = null;
+        return Task.CompletedTask;
     }
 
     [RelayCommand]
@@ -350,7 +383,7 @@ public sealed partial class ShortcutsViewModel(PresentationServices services, Gu
             result => State = result, token, Accepts, blocksInteraction: true);
     }
 
-    private Task StartCaptureAsync(string scope, CancellationToken token)
+    private Task<bool> StartCaptureAsync(string scope, CancellationToken token)
     {
         PendingAssignment = null;
         WinningBinding = null;
@@ -366,17 +399,29 @@ public sealed partial class ShortcutsViewModel(PresentationServices services, Gu
                 RegisteredSystemBindings = incoming.RegisteredSystemBindings };
     });
 
-    private Task LoadScopeAsync(string scope, CancellationToken token) => ReadAsync(new GetShortcutBindings(scope), "bindings",
+    private Task<bool> LoadScopeAsync(string scope, CancellationToken token) => ReadAsync(new GetShortcutBindings(scope), "bindings",
         result => State = result, token, result => result.Scope == scope && Accepts(result));
 
     /// <summary>Resolves an in-app key against the current bindings without changing editor feedback.</summary>
     /// <remarks>2026-11-26: Apply contextual precedence for FR-SETTINGS-001#ac-shortcuts with system registration independent.</remarks>
     internal async Task<ShortcutBinding?> ResolveAsync(ImmutableArray<string> scopes, string gesture, CancellationToken token)
     {
+        if (IsKeyboardCaptured)
+            return null;
+        var generation = captureGeneration;
         ShortcutBinding? chosen = null;
         await ReadAsync(new ResolveContextualShortcut(scopes, gesture), "shortcut-input",
-            result => chosen = result.Binding, token, preserveFailure: true);
-        return chosen;
+            result => chosen = result.Binding, token, _ => !IsKeyboardCaptured && generation == captureGeneration, preserveFailure: true);
+        return !IsKeyboardCaptured && generation == captureGeneration ? chosen : null;
+    }
+
+    private void EndKeyboardCapture()
+    {
+        captureGeneration++;
+        captureRevision = null;
+        CaptureTarget = null;
+        CaptureDraft = null;
+        IsKeyboardCaptured = false;
     }
 
     private bool Accepts(ShortcutSnapshot incoming) => State is not { } current ||

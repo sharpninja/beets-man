@@ -14,6 +14,7 @@ using BeetsMan.Desktop.Application.Configuration;
 using BeetsMan.Desktop.Application.Library;
 using BeetsMan.Desktop.Application.PresentationState;
 using BeetsMan.Desktop.Presentation;
+using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace BeetsMan.Desktop.Views;
 
@@ -50,18 +51,15 @@ internal sealed partial class LibraryView : UserControl
     private readonly TextBlock draftStatus = new() { TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel savedNamesPanel = new StackPanel().WithSpacing(gap: 3);
     private readonly TextBox search = new() { PlaceholderText = "Search the library", MinWidth = 160 };
-    private readonly MusicGroupingPicker grouping;
     private readonly TextBox playlistName = new() { PlaceholderText = "Playlist name" };
-    private readonly ListBox draftRows = new() { MinHeight = 100 };
+    private readonly MusicGridControl<PlaylistLine> draftRows = new() { MinHeight = 100 };
     private readonly Dictionary<DataGridColumn, (string Title, CatalogSortKey Sort)> detailColumns = [];
     private readonly Dictionary<Workspace, Button> primaryNavigation = [];
     private readonly Dictionary<CatalogCategory, Button> catalogNavigation = [];
+    private readonly Dictionary<CatalogGrouping, Button> groupNavigation = [];
     private Button? queueNavigation;
-    private readonly MusicGridColumnLayout<LibraryDetail> columnLayout;
-    private readonly DataGrid details = new()
+    private readonly MusicGridControl<LibraryDetail> details = new()
     {
-        AutoGenerateColumns = false, IsReadOnly = true, SelectionMode = DataGridSelectionMode.Extended,
-        CanUserSortColumns = true, CanUserResizeColumns = true,
         GridLinesVisibility = DataGridGridLinesVisibility.All, HeadersVisibility = DataGridHeadersVisibility.Column
     };
     private readonly Button play;
@@ -69,13 +67,15 @@ internal sealed partial class LibraryView : UserControl
     private readonly Button openArtist;
     private readonly Button openAlbum;
     private readonly Button add;
-    private readonly Button more;
+    private readonly Button retryCatalog;
     private readonly Button? requestAudio;
     private readonly Grid playlistEditor;
     private Border? arrivalDraftDialog;
     private bool replacingRows;
+    private bool selectedWholeGroup;
     private bool projectingName;
     private CatalogCategory? displayedCategory;
+    private MusicGridResult? displayedResult;
     private Action? showLibrary;
     private Action? showQueue;
     private Action? showPlaylist;
@@ -115,8 +115,6 @@ internal sealed partial class LibraryView : UserControl
                     await directSync.ReviewMissingAudioAsync(track);
             };
         }
-        grouping = new("Library.GroupBy", () => library.Page?.Sort.Grouping ?? CatalogGrouping.None,
-            choice => library.GroupCatalogCommand.ExecuteAsync(choice)) { IsVisible = false };
         playlistSaveError = shell is not null && actionError is not null ? new(draft, shell, actionError, playlistName) : null;
         guidedImport = shell is not null && importHost is not null ? new GuidedImportPanel(importHost, shell, hostName, tagEditor) : null;
         maintenance = shell is not null && importHost is not null ? new LibraryMaintenancePanel(importHost, library, shell) : null;
@@ -128,8 +126,8 @@ internal sealed partial class LibraryView : UserControl
         batchControls = batch is null ? null : new LibraryBatchControls(batch, track => tracks.GetValueOrDefault(track));
         play = IconButton("Play selected", "Library.PlaySelection", PlaybackBar.PlayIcon, nowPlaying is null ? library.PlaySelectionCommand : null);
         enqueue = IconButton("Add to queue", "Library.AddToQueue", "M 1,1 H 12 V 2 H 1 Z M 1,4 H 12 V 5 H 1 Z M 1,7 H 6 V 8 H 1 Z M 9,7 H 11 V 9 H 13 V 11 H 11 V 13 H 9 V 11 H 7 V 9 H 9 Z", library.AddToQueueCommand);
-        openArtist = IconButton("Open artist", "SCR06.C01", "M 8,0 A 3,3 0 1 1 8,6 A 3,3 0 0 1 8,0 Z M 1,15 V 12 A 7,5 0 0 1 15,12 V 15 Z", library.OpenArtistCommand);
-        openAlbum = IconButton("Open album", "SCR07.C01", "M 1,3 H 7 L 9,5 H 15 V 14 H 1 Z M 3,1 H 8 L 10,3 H 15 V 4 H 10 L 8,2 H 3 Z", library.OpenAlbumCommand);
+        openArtist = IconButton("Open artist", "SCR06.C01", "M 8,0 A 3,3 0 1 1 8,6 A 3,3 0 0 1 8,0 Z M 1,15 V 12 A 7,5 0 0 1 15,12 V 15 Z", library.OpenMusicArtistCommand);
+        openAlbum = IconButton("Open album", "SCR07.C01", "M 1,3 H 7 L 9,5 H 15 V 14 H 1 Z M 3,1 H 8 L 10,3 H 15 V 4 H 10 L 8,2 H 3 Z", library.OpenMusicAlbumCommand);
         if (nowPlaying is not null && player is not null && shell is not null)
             BindSelectedPlayback(shell, player);
         add = IconButton("Add selected", "Library.Playlist.AddSelected", "M 5,1 H 7 V 5 H 11 V 7 H 7 V 11 H 5 V 7 H 1 V 5 H 5 Z", draft.AddSelectedCommand);
@@ -140,8 +138,10 @@ internal sealed partial class LibraryView : UserControl
                 showLibrary?.Invoke();
                 showPlaylist?.Invoke();
             }
-            compactQueue = new QueueView(queue, draft, id => tracks.GetValueOrDefault(id), compact: true, RevealDraft).WithSpacing(margin: new Thickness(15));
-            mainQueue = new QueueView(queue, draft, id => tracks.GetValueOrDefault(id), compact: false, RevealDraft) { IsVisible = false }.WithSpacing(margin: new Thickness(18));
+            compactQueue = new QueueView(queue, draft, id => tracks.GetValueOrDefault(id), compact: true, RevealDraft, library)
+                .WithSpacing(margin: new Thickness(15));
+            mainQueue = new QueueView(queue, draft, id => tracks.GetValueOrDefault(id), compact: false, RevealDraft, library) { IsVisible = false }
+                .WithSpacing(margin: new Thickness(18));
             loadSavedIntoQueue = IconButton("Load saved playlist into queue", "Library.Queue.LoadSaved",
                 "M 1,1 H 12 V 2 H 1 Z M 1,4 H 12 V 5 H 1 Z M 1,7 H 7 V 8 H 1 Z M 8,7 L 13,10 L 8,13 Z", null);
             loadSavedIntoQueue.IsVisible = false;
@@ -155,14 +155,13 @@ internal sealed partial class LibraryView : UserControl
             };
             queue.LoadPlaylistCommand.CanExecuteChanged += (_, _) => loadSavedIntoQueue.IsEnabled = queue.LoadPlaylistCommand.CanExecute(loadSavedIntoQueue.CommandParameter);
         }
-        more = ButtonFor("Next page", "Library.NextPage", library.BrowseCommand);
-        more.IsVisible = false;
         AutomationProperties.SetAutomationId(details, "Library.Details");
-        columnLayout = new(details);
-        details.LoadingRowGroup += (_, args) =>
+        retryCatalog = ButtonFor("Retry", "Library.RetryCatalog", null);
+        retryCatalog.IsVisible = false;
+        retryCatalog.Click += async (_, _) =>
         {
-            args.RowGroupHeader.IsPropertyNameVisible = false;
-            args.RowGroupHeader.IsItemCountVisible = false;
+            if (library.Failure?.Retry is { } retry)
+                await retry(CancellationToken.None);
         };
         AutomationProperties.SetAutomationId(playlistName, "Library.Playlist.Name");
         AutomationProperties.SetName(playlistName, "Playlist name");
@@ -183,14 +182,14 @@ internal sealed partial class LibraryView : UserControl
                 Descending = page.Sort.Key == column.Sort && !page.Sort.Descending,
                 PreservePlaylistOccurrences = page is { Category: CatalogCategory.Tracks, Filter.PlaylistId: not null }
             };
-            await library.BrowseCommand.ExecuteAsync(new CatalogBrowseInput(page.Category, page.Filter, sort));
+            await library.SortMusicGridCommand.ExecuteAsync(sort);
         };
-        details.DoubleTapped += (_, args) =>
-        {
-            if (args.Source is Visual source && source.FindAncestorOfType<RatingCell>(includeSelf: true) is null &&
-                source.FindAncestorOfType<DataGridRow>(includeSelf: true) is not null)
-                OpenSelection();
-        };
+        details.BindActivation(OpenSelectionAsync, IsRatingInput);
+        draftRows.AddTextColumn("Title", nameof(PlaylistLine.Title), row => row.Title, 2, textEms: 9.5);
+        draftRows.AddRatingColumn(library, row => row.Metadata, row => row.Entry.EntryId, "Library.Draft.Rating",
+            $"{nameof(PlaylistLine.Metadata)}.{nameof(CatalogRow.Rating)}");
+        draftRows.BindActivation(row => library.PlayTrackCommand.CanExecute(row.Entry.TrackId)
+            ? library.PlayMusicOccurrenceCommand.ExecuteAsync(new(row.Entry.TrackId, row.Entry.EntryId)) : Task.CompletedTask, IsRatingInput);
         BindPlaylistDrag();
         playlistName.TextChanged += (_, _) =>
         {
@@ -199,10 +198,9 @@ internal sealed partial class LibraryView : UserControl
         };
 
         var section = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto,Auto") }.WithSpacing(rowGap: 12, margin: new Thickness(18));
-        Place(section, new StackPanel { Children = { heading, catalogStatus, CreateRatingReload() } }.WithSpacing(gap: 4), 0);
+        Place(section, new StackPanel { Children = { heading, catalogStatus, CreateRatingReload(), retryCatalog } }.WithSpacing(gap: 4), 0);
         Place(section, Toolbar(), 1);
         Place(section, details, 2);
-        Place(section, more, 3);
         if (maintenance is not null)
             Place(section, maintenance.Status, 4);
         playlistEditor = BuildPlaylistEditor();
@@ -411,9 +409,9 @@ internal sealed partial class LibraryView : UserControl
     /// <summary>Loads the normal Library overview on the first activation of this view.</summary>
     /// <remarks>2026-11-26: Reuse the STB03 catalog query for FR-LIBRARY-001#ac-browse.</remarks>
     internal Task OpenAsync() => Task.WhenAll(
-        library.Page is null ? library.BrowseCommand.ExecuteAsync(new(CatalogCategory.Library, new(), DefaultSort)) : Task.CompletedTask,
-        library.SavedPlaylists is null && library.LoadSavedPlaylistsCommand.CanExecute(null)
-            ? library.LoadSavedPlaylistsCommand.ExecuteAsync(null) : Task.CompletedTask);
+        library.RequestedMusicView is null ? library.OpenMusicGridCommand.ExecuteAsync(new MusicGridBrowseInput(CatalogCategory.Library, new(), DefaultSort)) : Task.CompletedTask,
+        library.SavedPlaylists is null && library.LoadMusicPlaylistsCommand.CanExecute(null)
+            ? library.LoadMusicPlaylistsCommand.ExecuteAsync(null) : Task.CompletedTask);
 
     /// <summary>Switches between the editable draft and the device list without replacing either owner.</summary>
     /// <remarks>2026-11-26: Project Android arrival into the existing Sync pane for FR-FILESYNC-001#ac-arrival.</remarks>
@@ -613,9 +611,22 @@ internal sealed partial class LibraryView : UserControl
             ("Tracks", CatalogCategory.Tracks), ("Search", CatalogCategory.Search), ("Playlists", CatalogCategory.Playlists)
         })
         {
-            var nav = WorkspaceChrome.NavigationItem(item.Name, $"Library.{item.Category}", library.BrowseCommand);
+            var nav = WorkspaceChrome.NavigationItem(item.Name, $"Library.{item.Category}", library.OpenMusicGridCommand);
             catalogNavigation.Add(item.Category, nav);
-            nav.CommandParameter = new CatalogBrowseInput(item.Category, new(), DefaultSort);
+            nav.CommandParameter = new MusicGridBrowseInput(item.Category, new(), DefaultSort);
+            nav.Click += async (_, _) =>
+            {
+                await LeaveSyncDirectory();
+                showLibrary?.Invoke();
+            };
+            list.Children.Add(nav);
+        }
+        foreach (var (label, group) in new[] { ("By artist", CatalogGrouping.Artist), ("By album", CatalogGrouping.Album),
+            ("Genres", CatalogGrouping.Genre), ("Years", CatalogGrouping.Year) })
+        {
+            var nav = WorkspaceChrome.NavigationItem(label, $"Library.Group.{group}", library.NavigateLibraryGroupCommand);
+            groupNavigation.Add(group, nav);
+            nav.CommandParameter = group;
             nav.Click += async (_, _) =>
             {
                 await LeaveSyncDirectory();
@@ -682,9 +693,12 @@ internal sealed partial class LibraryView : UserControl
         };
         foreach (var (destination, button) in primaryNavigation)
             WorkspaceChrome.Select(button, destination == active);
-        var category = library.Page?.Category ?? CatalogCategory.Library;
+        var category = library.RequestedMusicView?.Category ?? library.Page?.Category ?? CatalogCategory.Library;
+        var grouping = library.RequestedMusicView?.Sort.Grouping ?? CatalogGrouping.None;
         foreach (var (destination, button) in catalogNavigation)
-            WorkspaceChrome.Select(button, active == Workspace.Library && !queueVisible && destination == category);
+            WorkspaceChrome.Select(button, active == Workspace.Library && !queueVisible && destination == category && grouping == CatalogGrouping.None);
+        foreach (var (group, button) in groupNavigation)
+            WorkspaceChrome.Select(button, active == Workspace.Library && !queueVisible && group == grouping);
         if (queueNavigation is not null)
             WorkspaceChrome.Select(queueNavigation, queueVisible);
     }
@@ -698,19 +712,19 @@ internal sealed partial class LibraryView : UserControl
     {
         AutomationProperties.SetAutomationId(search, "Library.SearchText");
         AutomationProperties.SetName(search, "Search the library");
-        var searchButton = IconButton("Search", "Library.SubmitSearch", "F0 M 10,5 A 5,5 0 1 1 0,5 A 5,5 0 1 1 10,5 Z M 8,5 A 3,3 0 1 1 2,5 A 3,3 0 1 1 8,5 Z M 8,9 L 9,8 L 13,12 L 12,13 Z", library.SearchCommand);
+        var searchButton = IconButton("Search", "Library.SubmitSearch", "F0 M 10,5 A 5,5 0 1 1 0,5 A 5,5 0 1 1 10,5 Z M 8,5 A 3,3 0 1 1 2,5 A 3,3 0 1 1 8,5 Z M 8,9 L 9,8 L 13,12 L 12,13 Z", library.SearchMusicCommand);
         search.TextChanged += (_, _) => searchButton.CommandParameter = search.Text;
         search.KeyDown += (_, args) =>
         {
             if (args.Key == Key.Enter)
             {
-                library.SearchCommand.Execute(search.Text);
+                library.SearchMusicCommand.Execute(search.Text);
                 args.Handled = true;
             }
         };
         var toolbar = new WrapPanel
         {
-            Orientation = Orientation.Horizontal, Children = { search, searchButton, openArtist, openAlbum, play, enqueue, grouping }
+            Orientation = Orientation.Horizontal, Children = { search, searchButton, openArtist, openAlbum, play, enqueue }
         }.WithSpacing(itemGap: 8, lineGap: 8);
         if (loadSavedIntoQueue is not null)
             toolbar.Children.Add(loadSavedIntoQueue);
@@ -750,7 +764,7 @@ internal sealed partial class LibraryView : UserControl
     private void PresentCatalog()
     {
         var page = library.Page;
-        var category = page?.Category ?? CatalogCategory.Library;
+        var category = library.RequestedMusicView?.Category ?? page?.Category ?? CatalogCategory.Library;
         ProjectNavigation();
         if (displayedCategory != category)
         {
@@ -761,14 +775,12 @@ internal sealed partial class LibraryView : UserControl
         foreach (var (column, (title, key)) in detailColumns)
             column.Header = page?.Sort is { } sort && sort.Key == key
                 ? title + (sort.Descending ? " ↓" : " ↑") : title;
-        heading.Text = page?.Filter.PlaylistId is { } playlistId
+        heading.Text = (library.RequestedMusicView?.Filter ?? page?.Filter)?.PlaylistId is { } playlistId
             ? visibleSaved.FirstOrDefault(item => item.Version.PlaylistId == playlistId)?.Name ?? "Playlist"
             : category == CatalogCategory.Library ? "Library" : category.ToString();
         PresentCatalogStatus();
         var selection = visualSelection;
-        var group = page?.Sort.Grouping ?? CatalogGrouping.None;
-        grouping.IsVisible = library.GroupCatalogCommand.CanExecute(group);
-        grouping.Show(group);
+        ImmutableArray<MusicGridRowKey> restore = [];
         replacingRows = true;
         try
         {
@@ -776,26 +788,44 @@ internal sealed partial class LibraryView : UserControl
             if (category is not (CatalogCategory.Playlists or CatalogCategory.Artists or CatalogCategory.Albums))
                 foreach (var row in rows)
                     tracks[row.Catalog.Id] = row.Catalog;
-            if (group == CatalogGrouping.None)
-                details.ItemsSource = rows;
+            if (library.MusicResult is { } virtualResult && library.MusicRange is { } range)
+            {
+                if (!selectedWholeGroup && displayedResult is { } previous && previous.ResultId != virtualResult.ResultId &&
+                    previous.Category == virtualResult.Category && previous.Filter == virtualResult.Filter)
+                    restore = [.. details.OrderedSelection().Where(row => row.IsLoaded)
+                        .Select(row => new MusicGridRowKey(row.Catalog.Id, row.Catalog.PlaylistEntryId))];
+                if (displayedResult?.ResultId != virtualResult.ResultId)
+                    selectedWholeGroup = false;
+                displayedResult = virtualResult;
+                details.ShowVirtual(virtualResult, range, static (index, _) => new(index), UpdateGridRow, library.ReadMusicRangeAsync, library.MusicGridLogger);
+                if (!restore.IsDefaultOrEmpty)
+                {
+                    var matches = restore.ToHashSet();
+                    var initial = range.Rows.Where(row => matches.Contains(row.Key)).ToImmutableArray();
+                    if (initial.Length == restore.Length)
+                    {
+                        details.UpdateLayout();
+                        details.SelectResolvedRows(new(virtualResult.ResultId, initial));
+                        restore = [];
+                    }
+                }
+            }
             else
             {
-                var grouped = new DataGridCollectionView(rows);
-                grouped.GroupDescriptions.Add(new MusicGridGroups<LibraryDetail>(group, rows, row => row.Catalog));
-                details.ItemsSource = grouped;
-                details.UpdateLayout();
+                displayedResult = null;
+                details.ClearVirtual();
+                details.ItemsSource = rows;
+                var selected = rows.Where(row => selection.Contains(row.SelectionId)).ToArray();
+                details.SelectedItem = selected.FirstOrDefault();
+                foreach (var row in selected)
+                    if (!details.SelectedItems.Contains(row))
+                        details.SelectedItems.Add(row);
             }
-            var selected = rows.Where(row => selection.Contains(row.SelectionId)).ToArray();
-            details.SelectedItem = selected.FirstOrDefault();
-            foreach (var row in selected)
-                if (!details.SelectedItems.Contains(row))
-                    details.SelectedItems.Add(row);
         }
         finally { replacingRows = false; }
-        more.IsVisible = page?.NextPage is not null;
-        if (page?.NextPage is { } next)
-            more.CommandParameter = new CatalogBrowseInput(page.Category, page.Filter, page.Sort, next);
         UpdateSelection();
+        if (!restore.IsDefaultOrEmpty && details.ResultId is { } resultId)
+            _ = RestoreGridSelectionAsync(resultId, restore);
         playbackBar?.RefreshMetadata();
         presentations?.RefreshMetadata();
         nowPlaying?.RefreshMetadata();
@@ -805,15 +835,32 @@ internal sealed partial class LibraryView : UserControl
         PresentDraft();
     }
 
+    private async Task RestoreGridSelectionAsync(Guid resultId, ImmutableArray<MusicGridRowKey> keys)
+    {
+        if (await library.ResolveMusicSelectionAsync(new(resultId, keys, []), CancellationToken.None, preserveFailure: true)
+            is not { } selection || !IsCurrentMusicResult(resultId) || details.SelectedItems.Count > 0)
+            return;
+        replacingRows = true;
+        try { details.SelectResolvedRows(selection); }
+        finally { replacingRows = false; }
+        UpdateSelection();
+    }
+
+    private void UpdateGridRow(LibraryDetail item, MusicGridRow row)
+    {
+        item.Apply(row.Record);
+        if (item.Offset >= 0 && library.MusicResult?.Category is CatalogCategory.Library or CatalogCategory.Tracks or CatalogCategory.Search)
+            tracks[row.Key.CatalogId] = row.Record;
+    }
+
     /// <summary>Displays the approved default track columns and the grouping-specific columns.</summary>
     /// <remarks>2026-11-27: Keep Album artist readable with the compact queue open for FR-LIBRARY-001#ac-browse.</remarks>
     /// <remarks>2026-11-27: Reserve room for the track number, length and contributing artist headings for FR-LIBRARY-001#ac-browse.</remarks>
     /// <remarks>2026-11-27: Measure every header's minimum from its effective typography and padding for FR-LIBRARY-001#ac-browse.</remarks>
     private void SetColumns(CatalogCategory category)
     {
-        details.Columns.Clear();
+        details.ClearColumns();
         detailColumns.Clear();
-        columnLayout.Clear();
         if (category == CatalogCategory.Artists)
             AddColumn("Artist", nameof(LibraryDetail.Title), row => row.Title, CatalogSortKey.Title, 270, isFixed: true);
         else if (category == CatalogCategory.Albums)
@@ -840,8 +887,9 @@ internal sealed partial class LibraryView : UserControl
     /// <remarks>2026-11-27: Pass the ordered selected track rows to the STB18 review for FR-BEETS-001#ac-edit.</remarks>
     private void UpdateSelection()
     {
-        var selected = details.SelectedItems.Cast<LibraryDetail>().ToHashSet();
-        var ordered = details.ItemsSource?.Cast<LibraryDetail>().Where(selected.Contains).ToArray() ?? [];
+        var ordered = details.OrderedSelection();
+        if (ordered.Any(row => !row.IsLoaded) || library.RequestedMusicView is not null && !library.HasActionableMusicResult)
+            ordered = [];
         visualSelection = ordered.Select(row => row.SelectionId).ToHashSet();
         library.SelectedIds = [.. ordered.Select(row => row.Catalog.Id)];
         ImmutableArray<Guid> tracks = [.. ordered.SelectMany(row => row.Catalog.TrackIds)];
@@ -860,6 +908,7 @@ internal sealed partial class LibraryView : UserControl
     private CatalogRow? SelectedMissingAudio()
     {
         if (directSync is null || details.SelectedItems.Count != 1 || details.SelectedItem is not LibraryDetail item ||
+            library.RequestedMusicView is not null && !library.HasActionableMusicResult ||
             library.Page?.Category is not (CatalogCategory.Library or CatalogCategory.Tracks or CatalogCategory.Search) || item.Catalog.TrackIds.Length != 1)
             return null;
         var id = item.Catalog.TrackIds[0];
@@ -873,28 +922,31 @@ internal sealed partial class LibraryView : UserControl
             requestAudio.IsEnabled = requestAudio.IsVisible = SelectedMissingAudio() is not null;
     }
 
-    private void SelectionChanged(object? sender, SelectionChangedEventArgs args)
+    private async void SelectionChanged(object? sender, SelectionChangedEventArgs args)
     {
-        if (!replacingRows)
+        if (replacingRows)
+            return;
+        selectedWholeGroup = false;
+        var ordered = details.OrderedSelection();
+        UpdateSelection();
+        if (details.ResultId is { } result && ordered.Any(row => !row.IsLoaded) &&
+            await ResolveSelectedRowsAsync(result, ordered, CancellationToken.None) is not null &&
+            IsCurrentMusicResult(result) && ordered.SequenceEqual(details.OrderedSelection()))
             UpdateSelection();
     }
 
-    private void OpenSelection()
+    private Task OpenSelectionAsync(LibraryDetail row)
     {
-        if (details.SelectedItem is not LibraryDetail row)
-            return;
-        switch (library.Page?.Category)
+        if (!row.IsLoaded || library.RequestedMusicView is not null && !library.HasActionableMusicResult)
+            return Task.CompletedTask;
+        return library.Page?.Category switch
         {
-            case CatalogCategory.Artists:
-                library.OpenArtistCommand.Execute(row.Catalog.Id);
-                break;
-            case CatalogCategory.Albums:
-                library.OpenAlbumCommand.Execute(row.Catalog.Id);
-                break;
-            default:
-                library.PlaySelectionCommand.Execute(row.Catalog.TrackIds);
-                break;
-        }
+            CatalogCategory.Artists => library.OpenMusicArtistCommand.ExecuteAsync(row.Catalog.Id),
+            CatalogCategory.Albums => library.OpenMusicAlbumCommand.ExecuteAsync(row.Catalog.Id),
+            CatalogCategory.Library or CatalogCategory.Tracks or CatalogCategory.Search =>
+                library.PlayMusicOccurrenceCommand.ExecuteAsync(new(row.Catalog.Id, row.Catalog.PlaylistEntryId)),
+            _ => library.PlaySelectionCommand.ExecuteAsync(row.Catalog.TrackIds)
+        };
     }
 
     /// <summary>Keeps the saved playlist version and editable ordering visible in the Library.</summary>
@@ -911,8 +963,11 @@ internal sealed partial class LibraryView : UserControl
                     playlistName.Text = draft.Name;
             }
             finally { projectingName = false; }
-            draftRows.ItemsSource = current.Entries.Select(entry => new PlaylistLine(entry,
-                tracks.GetValueOrDefault(entry.TrackId)?.Title ?? "Track unavailable")).ToArray();
+            draftRows.ItemsSource = current.Entries.Select(entry =>
+            {
+                var metadata = tracks.GetValueOrDefault(entry.TrackId);
+                return new PlaylistLine(entry, metadata?.Title ?? "Track unavailable", metadata);
+            }).ToArray();
             if (draft.Saved is { } saved && current.BasePlaylist?.PlaylistId == saved.PlaylistId)
                 savedReceipts[saved.PlaylistId] = (new(saved.PlaylistId, saved.Revision), current.Name, saved.FeedRevision);
         }
@@ -945,8 +1000,8 @@ internal sealed partial class LibraryView : UserControl
                 var button = new SavedPlaylistButton(item.Version, item.Name)
                 {
                     IsEnabled = item.IsReady,
-                    Command = library.BrowseCommand,
-                    CommandParameter = new CatalogBrowseInput(CatalogCategory.Tracks, new(PlaylistId: item.Version.PlaylistId), new(CatalogSortKey.PlaylistOrder))
+                    Command = library.OpenMusicGridCommand,
+                    CommandParameter = new MusicGridBrowseInput(CatalogCategory.Tracks, new(PlaylistId: item.Version.PlaylistId), new(CatalogSortKey.PlaylistOrder))
                 };
                 button.Click += (_, _) => showLibrary?.Invoke();
                 if (item.IsReady)
@@ -974,12 +1029,6 @@ internal sealed partial class LibraryView : UserControl
             loadSavedIntoQueue.IsVisible = version is not null;
         }
         savedControls.Children.Clear();
-        if (library.SavedPlaylists?.NextPage is { } next)
-        {
-            var moreSaved = ButtonFor("More playlists", "Library.SavedPlaylists.NextPage", library.LoadSavedPlaylistsCommand);
-            moreSaved.CommandParameter = next;
-            savedControls.Children.Add(moreSaved);
-        }
         PresentDraftStatus();
     }
 
@@ -992,13 +1041,16 @@ internal sealed partial class LibraryView : UserControl
             : library.Page is null ? "Loading the library…" : library.IsCatalogOffline ? "Cached catalog" : "Music library";
         ratingReload.CommandParameter = library.StaleRatingTrack ?? Guid.Empty;
         ratingReload.IsVisible = library.StaleRatingTrack is not null;
+        retryCatalog.IsVisible = library.StaleRatingTrack is null && library.Failure?.CanRetry == true;
     }
 
     /// <summary>Responds only in the affected part of the Library when a projection changes.</summary>
     /// <remarks>2026-11-27: Keep existing rows and selection on background connectivity changes for FR-LIBRARY-001#ac-offline.</remarks>
     private void LibraryChanged(object? sender, PropertyChangedEventArgs args)
     {
-        if (args.PropertyName == nameof(LibraryViewModel.Page))
+        if (args.PropertyName == nameof(PresentationViewModel.Scope))
+            tracks.Clear();
+        if (args.PropertyName is nameof(LibraryViewModel.Page) or nameof(LibraryViewModel.RequestedMusicView))
             PresentCatalog();
         if (args.PropertyName is nameof(LibraryViewModel.IsCatalogOffline) or nameof(PresentationViewModel.Failure))
             PresentCatalogStatus();
@@ -1006,6 +1058,8 @@ internal sealed partial class LibraryView : UserControl
             PresentSavedPlaylists();
         if (args.PropertyName == nameof(LibraryViewModel.Availability))
             ProjectMissingAudioAction();
+        if (args.PropertyName == nameof(LibraryViewModel.HasActionableMusicResult))
+            UpdateSelection();
     }
 
     private void DraftChanged(object? sender, PropertyChangedEventArgs args)
@@ -1069,8 +1123,13 @@ internal sealed partial class LibraryView : UserControl
     }
 
     /// <summary>Formats song metadata for the common track grid.</summary>
-    internal sealed record LibraryDetail(CatalogRow Catalog)
+    internal sealed class LibraryDetail : ObservableObject
     {
+        public LibraryDetail(CatalogRow catalog) => Catalog = catalog;
+        internal LibraryDetail(int offset) : this(new CatalogRow(Guid.Empty, string.Empty, [])) => Offset = offset;
+        public CatalogRow Catalog { get; private set; }
+        internal int Offset { get; } = -1;
+        internal bool IsLoaded => Catalog.Id != Guid.Empty;
         public string Number => Catalog.TrackNumber?.ToString(CultureInfo.CurrentCulture) ?? string.Empty;
         public string Title => Catalog.Title;
         public string Length => Catalog.Duration is { } length ? $"{(int)length.TotalMinutes}:{length.Seconds:00}" : string.Empty;
@@ -1078,13 +1137,21 @@ internal sealed partial class LibraryView : UserControl
         public string Album => Catalog.Album ?? string.Empty;
         public string Genre => Catalog.Genre ?? string.Empty;
         internal Guid SelectionId => Catalog.PlaylistEntryId ?? Catalog.Id;
+
+        internal void Apply(CatalogRow row)
+        {
+            Catalog = row;
+            OnPropertyChanged(string.Empty);
+        }
     }
 
     /// <summary>Keeps the distinct playlist occurrence attached to its displayed track title.</summary>
-    internal sealed record PlaylistLine(PlaylistEntry Entry, string Title)
+    internal sealed record PlaylistLine(PlaylistEntry Entry, string Title, CatalogRow? Metadata = null)
     {
         public override string ToString() => Title;
     }
+
+    internal static bool IsRatingInput(Visual source) => source.FindAncestorOfType<MusicRatingCell>(includeSelf: true) is not null;
 
     /// <summary>Identifies a visible playlist and whether its revision is available to use.</summary>
     /// <remarks>2026-11-27: Track the cached readiness of FR-LIBRARY-001#ac-browse actions.</remarks>

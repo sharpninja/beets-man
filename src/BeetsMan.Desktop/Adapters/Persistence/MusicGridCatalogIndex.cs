@@ -101,7 +101,7 @@ internal sealed class MusicGridCatalogIndex
         foreach (var offset in positions)
         {
             token.ThrowIfCancellationRequested();
-            selection.Add(Materialize(snapshot.Rows[offset], availability));
+            selection.Add(Materialize(snapshot.Rows[offset], availability) with { Offset = offset });
         }
         return new Outcome<MusicGridSelection>.Success(new(snapshot.Id, selection.MoveToImmutable()));
     }
@@ -122,7 +122,7 @@ internal sealed class MusicGridCatalogIndex
         for (var offset = start; offset < start + length; offset++)
         {
             token.ThrowIfCancellationRequested();
-            rows.Add(Materialize(snapshot.Rows[offset], availability));
+            rows.Add(Materialize(snapshot.Rows[offset], availability) with { Offset = offset });
         }
         return new(snapshot.Id, start, rows.MoveToImmutable());
     }

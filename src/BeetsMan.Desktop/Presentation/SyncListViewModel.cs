@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using BeetsMan.Desktop.Application.Library;
 using BeetsMan.Desktop.Application.MediaSync;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -55,6 +56,14 @@ public sealed partial class SyncListViewModel(PresentationServices services, Gui
     [RelayCommand(CanExecute = nameof(CanAddTracks))]
     private Task DropTracksAsync(ImmutableArray<Guid> tracks, CancellationToken token) => StageTracksAsync(tracks, token);
 
+    /// <summary>Stages a resolved personal-catalog selection on the active device plan.</summary>
+    /// <remarks>2026-12-04: Share exact grid occurrences with the Sync destination for FR-MUSICGRID-001.</remarks>
+    [RelayCommand(CanExecute = nameof(CanDropMusicSelection))]
+    private Task DropMusicSelectionAsync(MusicGridTrackSelection? selection, CancellationToken token) =>
+        selection is not null && CanDropMusicSelection(selection)
+            ? StageTracksAsync(selection.OrderedTrackIds, token, selection.SourceRows)
+            : Task.CompletedTask;
+
     [RelayCommand(CanExecute = nameof(CanDropPlaylist))]
     private Task DropSavedPlaylistAsync(Guid playlistId, CancellationToken token) => CanDropPlaylist(playlistId)
         ? WriteAsync(new StagePlaylistForDevice(playlistId, Target.DeviceId, Target.ProfileId, Target.ProfileRevision,
@@ -85,17 +94,19 @@ public sealed partial class SyncListViewModel(PresentationServices services, Gui
     protected override void OnWriteAvailabilityChanged()
     {
         AddSelectedCommand.NotifyCanExecuteChanged(); DropTracksCommand.NotifyCanExecuteChanged();
+        DropMusicSelectionCommand.NotifyCanExecuteChanged();
         DropSavedPlaylistCommand.NotifyCanExecuteChanged(); RemoveStagedEntryCommand.NotifyCanExecuteChanged();
     }
 
     private bool HasTarget => Target.DeviceId != Guid.Empty && Target.ProfileRevision > 0 && !string.IsNullOrWhiteSpace(Target.ProfileId);
     private bool CanAddTracks(ImmutableArray<Guid> tracks) => CanWrite && Plan is not null && !tracks.IsDefaultOrEmpty;
+    private bool CanDropMusicSelection(MusicGridTrackSelection? selection) => selection is not null && CanAddTracks(selection.OrderedTrackIds);
     private bool CanDropPlaylist(Guid playlistId) => CanWrite && Plan is not null && playlistId != Guid.Empty;
     private bool CanRemove(ImmutableArray<Guid> entries) => CanWrite && Plan is { PlanId: not null, PlanRevision: not null } && !entries.IsDefaultOrEmpty;
 
-    private Task StageTracksAsync(ImmutableArray<Guid> tracks, CancellationToken token) => CanAddTracks(tracks)
+    private Task StageTracksAsync(ImmutableArray<Guid> tracks, CancellationToken token, ImmutableArray<MusicGridRowKey> sourceRows = default) => CanAddTracks(tracks)
         ? WriteAsync(new StageTracksForDevice(tracks, Target.DeviceId, Target.ProfileId, Target.ProfileRevision,
-            Plan?.PlanId, Plan?.PlanRevision), Apply, token, Accepts) : Task.CompletedTask;
+            Plan?.PlanId, Plan?.PlanRevision) { SourceRows = sourceRows.IsDefault ? [] : sourceRows }, Apply, token, Accepts) : Task.CompletedTask;
 
     private bool Accepts(DeviceExportPlan incoming) => incoming.DeviceId == Target.DeviceId && incoming.ProfileId == Target.ProfileId &&
         incoming.ProfileRevision == Target.ProfileRevision && (incoming.PlanId is null) == (incoming.PlanRevision is null) &&

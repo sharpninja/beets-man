@@ -76,9 +76,10 @@ public sealed partial class LibraryViewModel(PresentationServices services, Guid
 
         var sort = CurrentSort;
         var wasOffline = IsCatalogOffline;
+        var sharedGridOpen = RequestedMusicView is not null;
         selectedCatalog = target;
         Activate(Scope.OwnerId);
-        SetProperty(ref page, null, nameof(Page));
+        ResetMusicGrid();
         SetProperty(ref savedPlaylists, null, nameof(SavedPlaylists));
         SetProperty(ref availability, null, nameof(Availability));
         SetProperty(ref favorites, ImmutableDictionary<Guid, FavoriteState>.Empty, nameof(Favorites));
@@ -92,7 +93,10 @@ public sealed partial class LibraryViewModel(PresentationServices services, Guid
             OnPropertyChanged(nameof(IsCatalogOffline));
         GroupCatalogCommand.NotifyCanExecuteChanged();
         OnWriteAvailabilityChanged();
-        return Task.WhenAll(LoadAsync(CatalogCategory.Tracks, new(), sort, null, token), LoadSavedPlaylistsAsync(null, token));
+        var tracks = sharedGridOpen
+            ? NavigateMusicGridAsync(new(CatalogCategory.Tracks, new(), sort), token)
+            : LoadAsync(CatalogCategory.Tracks, new(), sort, null, token);
+        return Task.WhenAll(tracks, sharedGridOpen ? LoadMusicPlaylistsAsync(token) : LoadSavedPlaylistsAsync(null, token));
     }
 
     [RelayCommand]
@@ -188,6 +192,12 @@ public sealed partial class LibraryViewModel(PresentationServices services, Guid
     [RelayCommand(CanExecute = nameof(CanEnqueueOne))]
     private Task PlayTrackAsync(Guid trackId, CancellationToken token) => EnqueueAsync([trackId], EnqueueMode.PlayNow, token);
 
+    /// <summary>Plays the activated row's recording while carrying the specific source occurrence.</summary>
+    /// <remarks>2026-12-04: Preserve saved and draft occurrence identity for FR-MUSICGRID-001#ac-shared-control.</remarks>
+    [RelayCommand]
+    private Task PlayMusicOccurrenceAsync(MusicGridRowKey row, CancellationToken token) =>
+        EnqueueAsync([row.CatalogId], EnqueueMode.PlayNow, token, sourceOccurrence: row);
+
     [RelayCommand(CanExecute = nameof(CanEnqueueOne))]
     private Task PlaySearchResultAsync(Guid trackId, CancellationToken token) => EnqueueAsync([trackId], EnqueueMode.PlayNow, token);
 
@@ -219,8 +229,9 @@ public sealed partial class LibraryViewModel(PresentationServices services, Guid
     {
         if (id == Guid.Empty)
             return false;
-        var status = Availability?.Tracks.GetValueOrDefault(id) ??
-            Page?.Rows.FirstOrDefault(row => row.Id == id)?.Availability ?? TrackAvailability.Unknown;
+        var status = Availability?.Tracks.TryGetValue(id, out var known) == true ? known :
+            Page?.Rows.FirstOrDefault(row => row.Id == id)?.Availability ??
+            MusicSelection?.Rows.FirstOrDefault(row => row.Key.CatalogId == id)?.Record.Availability ?? TrackAvailability.Unknown;
         return status == TrackAvailability.Downloaded || status == TrackAvailability.Unknown && !IsCatalogOffline;
     }
 
@@ -230,8 +241,9 @@ public sealed partial class LibraryViewModel(PresentationServices services, Guid
 
     /// <summary>Refreshes displayed rows after visiting Direct Sync while retaining the accepted browse criteria.</summary>
     /// <remarks>2026-11-30: Show newly verified local media on return for FR-PEERSYNC-001#ac-missing-audio.</remarks>
-    internal Task RefreshAfterDirectSyncAsync(CancellationToken token) => page is { } current
-        ? LoadAsync(current.Category, current.Filter, current.Sort, null, token, preserveFailure: true) : Task.CompletedTask;
+    internal Task RefreshAfterDirectSyncAsync(CancellationToken token) => RequestedMusicView is { } currentView
+        ? NavigateMusicGridAsync(currentView, token, preserveFailure: true)
+        : page is { } current ? LoadAsync(current.Category, current.Filter, current.Sort, null, token, preserveFailure: true) : Task.CompletedTask;
 
     /// <summary>Refreshes the current track browse when the host job's revision is available locally.</summary>
     /// <remarks>2026-11-27: Keep the accepted filter, grouping and sort when projecting STB18 for FR-BEETS-001#ac-edit and ac-recover.</remarks>
@@ -241,6 +253,8 @@ public sealed partial class LibraryViewModel(PresentationServices services, Guid
             return Task.FromResult(false);
         if (current.Revision >= revision)
             return Task.FromResult(true);
+        if (RequestedMusicView is { } view)
+            return NavigateMusicGridAsync(view, token, minimumRevision: revision, preserveFailure: true);
         return ReadAsync(new BrowseCatalog(current.Category, current.Filter, current.Sort), "maintenance-catalog", ApplyCatalog, token,
             result => ReferenceEquals(page, current) && result.Category == current.Category && result.Filter == current.Filter &&
                 result.Sort == current.Sort && result.Revision >= revision, preserveFailure: true);
@@ -264,11 +278,12 @@ public sealed partial class LibraryViewModel(PresentationServices services, Guid
 
     /// <summary>Applies the acknowledged queue snapshot before continuing a selection action.</summary>
     /// <remarks>2026-11-27: Supply the initiating view with its accepted Play result for FR-DISPATCH-001#ac-update.</remarks>
-    private Task EnqueueAsync(ImmutableArray<Guid> tracks, EnqueueMode mode, CancellationToken token, Action<PlaybackState>? accepted = null)
+    private Task EnqueueAsync(ImmutableArray<Guid> tracks, EnqueueMode mode, CancellationToken token, Action<PlaybackState>? accepted = null,
+        MusicGridRowKey? sourceOccurrence = null)
     {
         if (!CanEnqueueMany(tracks))
             return Task.CompletedTask;
-        return WriteAsync(new EnqueueTracks(playback.SessionId, [.. tracks.Where(IsPlayable)], mode), result =>
+        return WriteAsync(new EnqueueTracks(playback.SessionId, [.. tracks.Where(IsPlayable)], mode) { SourceOccurrence = sourceOccurrence }, result =>
         {
             playback.Apply(result);
             accepted?.Invoke(result);

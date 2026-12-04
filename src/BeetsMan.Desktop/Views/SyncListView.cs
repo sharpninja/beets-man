@@ -4,6 +4,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
+using BeetsMan.Desktop.Application.Library;
 using BeetsMan.Desktop.Application.MediaSync;
 using BeetsMan.Desktop.Presentation;
 
@@ -55,7 +56,7 @@ internal sealed class SyncListView : UserControl
         var plan = model.Plan;
         files.ItemsSource = plan is { Entries.IsDefaultOrEmpty: false } ? plan.Entries.Select(entry => new StagedFileLine(entry)).ToArray() : [];
         guidance.Text = model.Failure is { } failure ? failure.Issues.FirstOrDefault()?.Code ?? failure.Code ?? "The playlist could not be staged." :
-            plan is null ? "Choose a device and player before adding a playlist." : "Drop saved playlists here.";
+            plan is null ? "Choose a device and player before adding tracks or a playlist." : "Drop tracks or saved playlists here.";
     }
 
     private void ModelChanged(object? sender, PropertyChangedEventArgs args)
@@ -66,7 +67,8 @@ internal sealed class SyncListView : UserControl
 
     private void DragOver(object? sender, DragEventArgs args)
     {
-        args.DragEffects = TryGetPlaylist(args.DataTransfer, out _) ? DragDropEffects.Copy : DragDropEffects.None;
+        args.DragEffects = TryGetPlaylist(args.DataTransfer, out _) || GetMusicSelection(args.DataTransfer) is not null
+            ? DragDropEffects.Copy : DragDropEffects.None;
         dropZone.BorderBrush = args.DragEffects == DragDropEffects.Copy ? Brushes.SeaGreen : Brushes.LightGray;
         args.Handled = true;
     }
@@ -83,12 +85,21 @@ internal sealed class SyncListView : UserControl
             model.DropSavedPlaylistCommand.Execute(playlist);
             args.DragEffects = DragDropEffects.Copy;
         }
+        else if (GetMusicSelection(args.DataTransfer) is { } selection)
+        {
+            model.DropMusicSelectionCommand.Execute(selection);
+            args.DragEffects = DragDropEffects.Copy;
+        }
         args.Handled = true;
     }
 
     private bool TryGetPlaylist(IDataTransfer data, out Guid playlist) =>
         Guid.TryParse(data.TryGetValue(PlaylistDrag.Format), out playlist) && IsEffectivelyEnabled &&
         model.DropSavedPlaylistCommand.CanExecute(playlist);
+
+    private MusicGridTrackSelection? GetMusicSelection(IDataTransfer data) =>
+        IsEffectivelyEnabled && data.TryGetValue(CatalogTrackDrag.Format) is { IsCurrent: true, IsPersonalCatalog: true } drag &&
+        model.DropMusicSelectionCommand.CanExecute(drag.Selection) ? drag.Selection : null;
 
     /// <summary>Keeps the exact relative file identity and playlist format available for visible review.</summary>
     internal sealed record StagedFileLine(ExportEntry Entry)

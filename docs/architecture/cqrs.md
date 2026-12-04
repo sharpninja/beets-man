@@ -120,7 +120,7 @@ Handlers use the typed [LiteDB repository ports and write unit of work](persiste
 | --- | --- |
 | `OpenMusicGrid` carries the surface identity, category, filter, sort and grouping. | `MusicGridResult` returns a result identity, the accepted query and catalog revision, the complete row count and ordered group boundaries, and the initial `MusicGridRange`. |
 | `ReadMusicGridRange` carries the surface and result identities, absolute start and count. | `MusicGridRange` returns rows at that offset under the same result identity. A retired identity or changed catalog revision returns a typed conflict. |
-| `ResolveMusicGridSelection` carries the current surface and result identities plus individual row keys or group IDs. | `MusicGridSelection` returns the union in result display order. It retains distinct occurrences of the same recording and includes group members outside the viewport. |
+| `ResolveMusicGridSelection` carries the current surface and result identities plus individual row keys or group IDs. | `MusicGridSelection` returns the union in result display order with absolute offsets. It retains distinct occurrences of the same recording and includes group members outside the viewport. |
 
 The desktop index scopes each result to its originating surface and catalog. Shared reads still pass through the selected agreement's authorization and revision checks. Grouping changes the display order. The playback and playlist owners retain their stored order. The index keeps session state in memory and reads persistent music records through the existing desktop catalog repository.
 

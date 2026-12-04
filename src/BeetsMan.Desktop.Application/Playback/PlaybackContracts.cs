@@ -112,7 +112,10 @@ public sealed record AdvancePlayback(Guid SessionId) : ICommand<PlaybackState>;
 public sealed record SavePlaybackForRestart(Guid SessionId) : ICommand<PlaybackState>;
 
 /// <summary>Adds ordered tracks to a playback session.</summary>
-public sealed record EnqueueTracks(Guid SessionId, ImmutableArray<Guid> OrderedTrackIds, EnqueueMode Mode) : ICommand<PlaybackState>;
+public sealed record EnqueueTracks(Guid SessionId, ImmutableArray<Guid> OrderedTrackIds, EnqueueMode Mode) : ICommand<PlaybackState>
+{
+    public MusicGridRowKey? SourceOccurrence { get; init; }
+}
 
 /// <summary>Controls the active track or the named deck.</summary>
 public sealed record Transport(Guid SessionId, TransportAction Action, DeckId? DeckId = null) : ICommand<PlaybackState>;

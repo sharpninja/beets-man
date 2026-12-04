@@ -18,7 +18,7 @@ using static BeetsMan.Desktop.Tests.GridGroupingScreenAssertions;
 
 namespace BeetsMan.Desktop.IntegrationTests;
 
-/// <summary>Drives Group by in both real grids using the action-only RemoteControl fixture.</summary>
+/// <summary>Drives Library grouping navigation and Queue grouping using the action-only RemoteControl fixture.</summary>
 /// <remarks>2026-11-27: Bind STB03 and STB04 to TEST-LIBRARY-005 and FR-LIBRARY-003#ac-music-grouping.</remarks>
 [Collection(RemoteControlTestApp.CollectionName)]
 [Trait("Category", "Integration")]
@@ -37,17 +37,17 @@ public sealed class GridGroupingScreenTests
         new(TrackIds[3], "Harbor Lights", [TrackIds[3]], " lena vale ", "northern lines", "ROCK") { Year = 2018, PlaylistEntryId = EntryIds[3] }
     ];
 
-    /// <summary>Follows grouping choices and the Year cursor with a filtered, repeated saved playlist.</summary>
+    /// <summary>Follows Library grouping navigation with a complete filtered, repeated saved playlist.</summary>
     /// <remarks>2026-11-27: Keep both selected occurrences and controls visible for TEST-LIBRARY-005.</remarks>
     [Fact]
-    public async Task LibraryGroupingRetainsFilterSortAndOccurrenceOnTheNextPage()
+    public async Task LibraryGroupingRetainsTheFilterSortAndOccurrencesInOneResult()
     {
         var stop = TestContext.Current.CancellationToken;
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(RemoteControlTestApp).Assembly);
         await session.Dispatch(async () =>
         {
             var port = new GroupingCatalog();
-            var dispatcher = new RequestDispatcher.Builder().RegisterQuery<BrowseCatalog, CatalogPage>(port).Build();
+            var dispatcher = ContinuousTestCatalog.Register(new RequestDispatcher.Builder(), port).Build();
             var services = new PresentationServices(dispatcher, new AvaloniaUiScheduler());
             var playback = new PlaybackPresentation(Guid.NewGuid());
             using var library = new LibraryViewModel(services, Guid.NewGuid(), playback);
@@ -58,45 +58,28 @@ public sealed class GridGroupingScreenTests
             {
                 var filter = new CatalogFilter("r", PlaylistId: SavedPlaylistId);
                 var sort = new CatalogSort(CatalogSortKey.PlaylistOrder);
-                await library.BrowseCommand.ExecuteAsync(new(CatalogCategory.Tracks, filter, sort));
+                await library.OpenMusicGridCommand.ExecuteAsync(new(CatalogCategory.Tracks, filter, sort));
                 var grid = FindGrid(root, "Library.Details");
                 window.UpdateLayout();
                 var both = grid.ItemsSource!.Cast<LibraryView.LibraryDetail>().Where(row => row.Catalog.Id == TrackIds[2]);
                 foreach (var row in both)
                     grid.SelectedItems.Add(row);
-                await SetPickerAsync(client, headers, deadline, "Library.GroupBy", "IsDropDownOpen", "true", stop);
-                RemoteControlIntegrationTests.CaptureEvidence(window, "stb03-library-group-menu.png");
-                await SetPickerAsync(client, headers, deadline, "Library.GroupBy", "IsDropDownOpen", "false", stop);
-
                 foreach (var choice in GroupChoices)
                 {
-                    await SetPickerAsync(client, headers, deadline, "Library.GroupBy", "SelectedIndex", ChoiceIndex(choice), stop);
-                    await Assert.IsAssignableFrom<Task>(library.GroupCatalogCommand.ExecutionTask).WaitAsync(stop);
+                    await ClickAsync(client, headers, deadline, $"Library.Group.{choice}", stop);
+                    await Assert.IsAssignableFrom<Task>(library.NavigateLibraryGroupCommand.ExecutionTask).WaitAsync(stop);
                     Assert.Equal(new BrowseCatalog(CatalogCategory.Tracks, filter, sort with { Grouping = choice }), port.Last);
                     window.UpdateLayout();
                     var expected = Expected(choice);
-                    if (choice == CatalogGrouping.Year)
-                        expected = expected with { Headings = expected.Headings[..^1], Positions = expected.Positions[..^1] };
                     Assert.Equal(expected.Headings, Headings(grid));
                     Assert.Equal(expected.Positions, grid.ItemsSource!.Cast<LibraryView.LibraryDetail>().Select(row => EntryPosition(row.SelectionId)));
                     Assert.Equal([EntryIds[2], EntryIds[3]], grid.SelectedItems.Cast<LibraryView.LibraryDetail>().Select(row => row.SelectionId));
                     RemoteControlIntegrationTests.CaptureEvidence(window, $"stb03-library-group-{choice.ToString().ToLowerInvariant()}.png");
                 }
 
-                await ClickAsync(client, headers, deadline, "Library.NextPage", stop);
-                await Assert.IsAssignableFrom<Task>(library.BrowseCommand.ExecutionTask).WaitAsync(stop);
-                Assert.Equal(new BrowseCatalog(CatalogCategory.Tracks, filter, sort with { Grouping = CatalogGrouping.Year }, "year-next"), port.Last);
-                window.UpdateLayout();
-                Assert.Equal(["Unknown"], Headings(grid));
-                Assert.Equal(EntryIds[1], Assert.Single(grid.ItemsSource!.Cast<LibraryView.LibraryDetail>()).SelectionId);
-                RemoteControlIntegrationTests.CaptureEvidence(window, "stb03-library-group-later.png");
-
-                await SetPickerAsync(client, headers, deadline, "Library.GroupBy", "SelectedIndex", "0", stop);
-                await Assert.IsAssignableFrom<Task>(library.GroupCatalogCommand.ExecutionTask).WaitAsync(stop);
-                Assert.Equal(new BrowseCatalog(CatalogCategory.Tracks, filter, sort), port.Last);
-                Assert.Empty(Headings(grid));
-                RemoteControlIntegrationTests.CaptureEvidence(window, "stb03-library-group-none.png");
-            }, stop, EditablePickerProperties);
+                var snapshot = await client.GetSnapshotAsync(new GetSnapshotRequest(), headers, deadline, stop);
+                Assert.DoesNotContain(snapshot.Nodes, node => node.IsVisible && node.AutomationId is "Library.GroupBy" or "Library.NextPage");
+            }, stop);
             return true;
         }, stop);
     }
@@ -197,7 +180,7 @@ public sealed class GridGroupingScreenTests
     private static int EntryPosition(Guid id) => Array.IndexOf(EntryIds, id) + 1;
     private static Guid Id(int key, short kind) => new(key, kind, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 
-    /// <summary>Supplies the approved ordering and cursor independently of the UI implementation.</summary>
+    /// <summary>Supplies the approved full ordering independently of the UI implementation.</summary>
     private sealed class GroupingCatalog : IQueryHandler<BrowseCatalog, CatalogPage>
     {
         internal BrowseCatalog? Last { get; private set; }
@@ -208,10 +191,8 @@ public sealed class GridGroupingScreenTests
                 return Task.FromResult<Outcome<CatalogPage>>(new Outcome<CatalogPage>.Success(new(query.Category, query.Filter, query.Sort, 3, [])));
             Last = query;
             var all = Expected(query.Sort.Grouping).Positions;
-            var order = query.Page is not null ? [2] : query.Sort.Grouping == CatalogGrouping.Year ? all[..^1] : all;
-            var rows = order.Select(index => FixtureRows[index - 1]).ToImmutableArray();
-            var next = query.Sort.Grouping == CatalogGrouping.Year && query.Page is null ? "year-next" : null;
-            return Task.FromResult<Outcome<CatalogPage>>(new Outcome<CatalogPage>.Success(new(query.Category, query.Filter, query.Sort, 3, rows, next)));
+            var rows = all.Select(index => FixtureRows[index - 1]).ToImmutableArray();
+            return Task.FromResult<Outcome<CatalogPage>>(new Outcome<CatalogPage>.Success(new(query.Category, query.Filter, query.Sort, 3, rows)));
         }
     }
 }

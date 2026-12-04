@@ -155,7 +155,11 @@ public sealed class TrackRatingIntegrationTests
         internal RequestDispatcher Compose(LiteDbDesktopPlaylistStore store)
         {
             var batch = new LibraryBatchHandlers(Scope, store, new StandaloneLibraryBatchPublisher(store));
-            var routes = batch.Register(new RequestDispatcher.Builder()).RegisterQuery<BrowseCatalog, CatalogPage>(Catalog(store));
+            var catalog = Catalog(store);
+            var routes = batch.Register(new RequestDispatcher.Builder()).RegisterQuery<BrowseCatalog, CatalogPage>(catalog)
+                .RegisterQuery<OpenMusicGrid, MusicGridResult>(catalog)
+                .RegisterQuery<ReadMusicGridRange, MusicGridRange>(catalog)
+                .RegisterQuery<ResolveMusicGridSelection, MusicGridSelection>(catalog);
             new TrackRatingHandlers(Scope, store, store, batch).Register(routes);
             return routes.Build();
         }

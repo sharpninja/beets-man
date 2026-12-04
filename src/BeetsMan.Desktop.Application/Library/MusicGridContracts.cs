@@ -9,7 +9,10 @@ public sealed record MusicGridRowKey(Guid CatalogId, Guid? OccurrenceId = null);
 
 /// <summary>Projects one music record at its position in the complete result.</summary>
 /// <remarks>2026-12-04: Use stable keys for selection, drag and activation for TEST-MUSICGRID-001.</remarks>
-public sealed record MusicGridRow(MusicGridRowKey Key, CatalogRow Record);
+public sealed record MusicGridRow(MusicGridRowKey Key, CatalogRow Record)
+{
+    public int Offset { get; init; } = -1;
+}
 
 /// <summary>Identifies a group's complete range in the current result.</summary>
 /// <remarks>2026-12-04: Keep group membership independent of the viewport for FR-MUSICGRID-001#ac-select-drag-group.</remarks>
@@ -27,6 +30,9 @@ public sealed record MusicGridResult(Guid ResultId, Guid SurfaceId, CatalogCateg
 /// <summary>Contains the complete ordered music rows used by a grid action.</summary>
 /// <remarks>2026-12-04: Preserve exact occurrence identities from source selection through the destination for FR-MUSICGRID-001#ac-select-drag-group.</remarks>
 public sealed record MusicGridSelection(Guid ResultId, ImmutableArray<MusicGridRow> Rows);
+
+/// <summary>Preserves the exact source occurrences and their flattened recordings for a destination command.</summary>
+public sealed record MusicGridTrackSelection(ImmutableArray<MusicGridRowKey> SourceRows, ImmutableArray<Guid> OrderedTrackIds);
 
 /// <summary>Opens the current ordered music result for an independent grid surface.</summary>
 /// <remarks>2026-12-04: Scope the result to the caller and exact catalog query for TR-MUSICGRID-ARCH-001#ac-contract.</remarks>

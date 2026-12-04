@@ -56,7 +56,7 @@ public sealed class GridFitWrapScreenTests
         await session.Dispatch(async () =>
         {
             var port = new GridPorts(Guid.NewGuid());
-            var bus = new RequestDispatcher.Builder().RegisterQuery<BrowseCatalog, CatalogPage>(port)
+            var bus = ContinuousTestCatalog.Register(new RequestDispatcher.Builder(), port)
                 .RegisterCommand<EnqueueTracks, PlaybackState>(port).RegisterCommand<PlayQueueEntry, PlaybackState>(port).Build();
             var services = new PresentationServices(bus, new AvaloniaUiScheduler());
             var playback = new PlaybackPresentation(port.State.SessionId);
@@ -70,11 +70,11 @@ public sealed class GridFitWrapScreenTests
                 compact: area == "compact", () => { });
             var gridId = isLibrary ? "Library.Details" : "Queue.Order";
             var headerTitle = isLibrary ? "Title" : "Track";
-            var window = new Window { Width = 1250, Height = 530, Content = view };
+            var window = new Window { Width = 1920, Height = 530, Content = view };
             await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (remote, headers, deadline) =>
             {
                 if (isLibrary)
-                    await library.BrowseCommand.ExecuteAsync(new(CatalogCategory.Tracks, new("track"), new(CatalogSortKey.TrackNumber)));
+                    await library.OpenMusicGridCommand.ExecuteAsync(new(CatalogCategory.Tracks, new("track"), new(CatalogSortKey.TrackNumber)));
                 window.UpdateLayout();
 
                 var snapshot = await remote.GetSnapshotAsync(new GetSnapshotRequest(), headers, deadline, token);
@@ -123,6 +123,15 @@ public sealed class GridFitWrapScreenTests
 
                 var shortHeight = GetRow(RequireTitle("Track 1")).Bounds.Height;
                 edge = Divider();
+                var headerRegion = Assert.Single(grid.GetVisualDescendants().OfType<DataGridColumnHeadersPresenter>());
+                if (window.TranslatePoint(edge, headerRegion) is { } local && local.X >= headerRegion.Bounds.Width)
+                {
+                    var horizontal = Assert.Single(grid.GetVisualDescendants().OfType<ScrollBar>(),
+                        bar => bar.Orientation == Orientation.Horizontal && bar.IsEffectivelyVisible);
+                    horizontal.Value = Math.Min(horizontal.Maximum, horizontal.Value + local.X - headerRegion.Bounds.Width + 12);
+                    await ObserveLayoutAsync();
+                    edge = Divider();
+                }
                 var intended = new Point(edge.X - (title.ActualWidth - title.MinWidth + 30), edge.Y);
                 window.MouseDown(edge, MouseButton.Left);
                 window.MouseMove(intended, RawInputModifiers.LeftMouseButton);
@@ -202,7 +211,7 @@ public sealed class GridFitWrapScreenTests
                     // The fit-to-offscreen case above already checks the longest row. Use the wrapping
                     // title here so a single drag can reach the minimum inside the narrow window.
                     port.UseNarrowRows = true;
-                    await library.BrowseCommand.ExecuteAsync(new(CatalogCategory.Tracks, new("track"), new(CatalogSortKey.TrackNumber)));
+                    await library.OpenMusicGridCommand.ExecuteAsync(new(CatalogCategory.Tracks, new("track"), new(CatalogSortKey.TrackNumber)));
                     await ObserveLayoutAsync();
                     var fittedReference = MeasureUnwrapped(RequireTitle(WrapTitle), WrapTitle);
                     var edge = Divider();
@@ -225,6 +234,8 @@ public sealed class GridFitWrapScreenTests
                     await ObserveLayoutAsync();
                     var dragged = title.ActualWidth;
                     Assert.InRange(dragged, title.MinWidth - 0.5, title.MinWidth + 1);
+                    grid.ScrollIntoView(row, title);
+                    await ObserveLayoutAsync();
                     var wrappedLines = RequireTitle(WrapTitle).TextLayout.TextLines.Count;
                     var font = Header().FontSize;
                     var ratingColumn = Assert.Single(grid.Columns, column => Equals(column.Header, "Rating"));
@@ -244,7 +255,7 @@ public sealed class GridFitWrapScreenTests
                     var localMiddle = header.TranslatePoint(middle, headerRegion)!.Value;
                     Assert.InRange(localMiddle.X, 2, headerRegion.Bounds.Width - 2);
                     Tap(header.TranslatePoint(middle, window)!.Value);
-                    await Assert.IsAssignableFrom<Task>(library.BrowseCommand.ExecutionTask).WaitAsync(token);
+                    await Assert.IsAssignableFrom<Task>(library.SortMusicGridCommand.ExecutionTask).WaitAsync(token);
                     Assert.Equal(CatalogSortKey.Title, library.Page!.Sort.Key);
                     WhitespaceAssertions.VerifyNarrowGrid(new(scroll.ViewportSize, window.ClientSize.Width, font, baseFont,
                         scroll.Maximum, fitted, fittedReference, dragged, title.MinWidth, port.Reads - beforeSort, port.Activations,

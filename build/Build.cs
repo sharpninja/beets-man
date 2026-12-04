@@ -233,6 +233,15 @@ internal sealed class Build : NukeBuild
         RunTests(HostIntegrationProject, null, "integration");
     });
 
+    // 2026-12-04: Reserve multicast and listener checks for the prepared lane under FR-UNATTENDED-001.
+    private Target NetworkIntegrationTests => _ => _.Executes(() =>
+    {
+        if (!NetworkTestsEnabled())
+            throw new InvalidOperationException("Prepare the lab network outside the test runner and set BEETSMAN_TEST_NETWORK=1 to run the LAN checks.");
+
+        RunTests(IntegrationProject, null, "network", networkOnly: true);
+    });
+
     private Target TestGroups => _ => _.Executes(() =>
     {
         if (testGroupSelection.Length == 0)
@@ -252,7 +261,7 @@ internal sealed class Build : NukeBuild
         return (project, names);
     }
 
-    private void RunTests(string testProject, string[]? classes, string lane)
+    private void RunTests(string testProject, string[]? classes, string lane, bool networkOnly = false)
     {
         var runId = testRunId ?? DateTime.Now.ToString("yyyyMMddTHHmmss", System.Globalization.CultureInfo.InvariantCulture);
         if (runId.Length == 0 || runId.Any(character => !char.IsAsciiLetterOrDigit(character) && character is not '-' and not '_'))
@@ -271,6 +280,14 @@ internal sealed class Build : NukeBuild
         // 2026-11-30: TEST-PEERSYNC-001 requires a coordinated TestGroups run on both peers.
         if (classes is null)
             platformFilter += "&Category!=CrossMachine";
+        if (networkOnly)
+        {
+            if (!HasLanInterface())
+                throw new InvalidOperationException("The opt-in LAN lane requires an active non-loopback IPv4 interface that supports multicast.");
+            platformFilter += "&Category=NetworkIntegration";
+        }
+        else
+            platformFilter += "&Category!=NetworkIntegration";
         var filter = classes is null ? platformFilter :
             $"({string.Join('|', classes.Select(name => $"FullyQualifiedName~.{name}."))})&{platformFilter}";
         DotNetTest(settings =>
@@ -294,6 +311,15 @@ internal sealed class Build : NukeBuild
         if (classes?.Any(name => !testedClasses.Contains(name)) == true)
             throw new InvalidOperationException("At least one requested test class did not execute.");
     }
+
+    private static bool NetworkTestsEnabled() =>
+        string.Equals(Environment.GetEnvironmentVariable("BEETSMAN_TEST_NETWORK"), "1", StringComparison.Ordinal);
+
+    private static bool HasLanInterface() => System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces().Any(network =>
+        network.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up && network.SupportsMulticast &&
+        network.NetworkInterfaceType != System.Net.NetworkInformation.NetworkInterfaceType.Loopback &&
+        network.GetIPProperties().UnicastAddresses.Any(address => address.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork &&
+            !System.Net.IPAddress.IsLoopback(address.Address)));
 
     private AbsolutePath TestProjectFile(string name) => RootDirectory / "tests" / name / $"{name}.csproj";
 }

@@ -8,7 +8,10 @@ public sealed record GetTrackRating(Guid TrackId) : IQuery<TrackRatingState>;
 
 /// <summary>Sets one through five stars, or clears the selection with a null rating.</summary>
 /// <remarks>2026-11-27: Require the displayed track revision for FR-LIBRARY-003#ac-track-rating and TEST-LIBRARY-005.</remarks>
-public sealed record SetTrackRating(Guid TrackId, long ExpectedTrackRevision, int? Rating) : ICommand<TrackRatingState>;
+public sealed record SetTrackRating(Guid TrackId, long ExpectedTrackRevision, int? Rating) : ICommand<TrackRatingState>
+{
+    public Guid? SourceOccurrenceId { get; init; }
+}
 
 /// <summary>Describes the accepted rating and its track revision, with an optional private stage receipt.</summary>
 /// <remarks>2026-11-27: Distinguish direct acceptance and local staging for FR-LIBRARY-003#ac-rating-batch and TEST-LIBRARY-005.</remarks>

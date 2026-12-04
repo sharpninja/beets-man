@@ -266,15 +266,15 @@ internal static class FluentSettingsInteractionDriver
             var row = Find<Button>(rowId);
             var gesture = Assert.Single(row.GetVisualDescendants().OfType<TextBlock>(),
                 item => AutomationProperties.GetAutomationId(item) == rowId + ".Gesture").Text;
-            var reassign = Find<Button>(reassignId);
             // Route activation cancels capture. Filtering the same table clears any prior row selection.
             await SelectIndex("Shortcuts.Scope", 1);
             await model.LoadBindingsCommand.ExecutionTask!.WaitAsync(token);
             await Settle();
-            var initiallyEnabled = reassign.IsEffectivelyEnabled;
+            var initiallyEnabled = window.GetVisualDescendants().OfType<Button>().Any(button =>
+                AutomationProperties.GetAutomationId(button) == reassignId && button.IsEffectivelyVisible && button.IsEffectivelyEnabled);
             await Reveal(row);
             await Click(rowId);
-            await Reveal(reassign);
+            await Reveal(Find<Button>(reassignId));
             await Click(reassignId);
             await model.BeginCaptureCommand.ExecutionTask!.WaitAsync(token);
             await Settle();

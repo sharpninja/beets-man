@@ -92,6 +92,14 @@ public sealed partial class PlaylistDraftViewModel(PresentationServices services
     private Task DropTracksAsync(ImmutableArray<Guid> tracks, CancellationToken token) => CanAddTracks(tracks)
         ? EditAsync(new PlaylistDraftEdit.Append(tracks), token) : Task.CompletedTask;
 
+    /// <summary>Appends the resolved recordings in order and retains the source occurrence keys on the command.</summary>
+    /// <remarks>2026-12-04: Keep all matching group occurrences at the playlist boundary for FR-MUSICGRID-001.</remarks>
+    [RelayCommand(CanExecute = nameof(CanDropMusicSelection))]
+    private Task DropMusicSelectionAsync(MusicGridTrackSelection? selection, CancellationToken token) =>
+        selection is not null && CanDropMusicSelection(selection)
+            ? EditAsync(new PlaylistDraftEdit.Append(selection.OrderedTrackIds) { SourceRows = selection.SourceRows }, token)
+            : Task.CompletedTask;
+
     [RelayCommand(CanExecute = nameof(CanEditEntries))]
     private Task ReorderAsync(ImmutableArray<Guid> entries, CancellationToken token) => EditAsync(new PlaylistDraftEdit.Reorder(entries), token);
 
@@ -137,7 +145,8 @@ public sealed partial class PlaylistDraftViewModel(PresentationServices services
     protected override void OnWriteAvailabilityChanged()
     {
         NewCommand.NotifyCanExecuteChanged(); CreateFromQueueCommand.NotifyCanExecuteChanged(); EditSavedPlaylistCommand.NotifyCanExecuteChanged();
-        AddSelectedCommand.NotifyCanExecuteChanged(); DropTracksCommand.NotifyCanExecuteChanged(); ReorderCommand.NotifyCanExecuteChanged();
+        AddSelectedCommand.NotifyCanExecuteChanged(); DropTracksCommand.NotifyCanExecuteChanged();
+        DropMusicSelectionCommand.NotifyCanExecuteChanged(); ReorderCommand.NotifyCanExecuteChanged();
         RemoveTracksCommand.NotifyCanExecuteChanged(); SaveCommand.NotifyCanExecuteChanged();
     }
 
@@ -146,6 +155,8 @@ public sealed partial class PlaylistDraftViewModel(PresentationServices services
     private bool CanSave() => CanWrite && draft is not null;
     private bool CanEditEntries(ImmutableArray<Guid> ids) => CanSave() && !ids.IsDefaultOrEmpty;
     private bool CanAddTracks(ImmutableArray<Guid> ids) => draftCatalog == libraryCatalog && CanEditEntries(ids);
+    private bool CanDropMusicSelection(MusicGridTrackSelection? selection) =>
+        selection is not null && CanAddTracks(selection.OrderedTrackIds);
     private bool IsCurrentRevision(PlaylistDraft next) => draft?.DraftId != next.DraftId || next.Revision >= draft.Revision;
 
     private Task CreateAsync(PlaylistDraftSource source, CancellationToken token) =>

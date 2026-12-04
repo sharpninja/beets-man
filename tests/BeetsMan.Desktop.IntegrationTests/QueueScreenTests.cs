@@ -52,8 +52,7 @@ public sealed class QueueScreenTests
         await session.Dispatch(async () =>
         {
             var port = new QueuePort();
-            var router = new RequestDispatcher.Builder()
-                .RegisterQuery<BrowseCatalog, CatalogPage>(port)
+            var router = ContinuousTestCatalog.Register(new RequestDispatcher.Builder(), port)
                 .RegisterCommand<LoadPlaylistQueue, PlaybackState>(port)
                 .RegisterCommand<SetQueueAutoSave, PlaybackState>(port)
                 .RegisterCommand<EditQueue, PlaybackState>(port)
@@ -167,7 +166,7 @@ public sealed class QueueScreenTests
         {
             await view.OpenAsync();
             await click($"Library.SavedPlaylist.{Version.PlaylistId:N}");
-            await Assert.IsAssignableFrom<Task>(library.BrowseCommand.ExecutionTask);
+            await Assert.IsAssignableFrom<Task>(library.OpenMusicGridCommand.ExecutionTask);
             await click("Library.Queue.LoadSaved");
         }, () => Find<TextBlock>(ActiveQueue(), "Queue.Caption").Text!, () => Toggle().IsEffectivelyVisible,
             () => Toggle().IsChecked == true, () => ActiveQueue().Cursor?.ToString() == nameof(StandardCursorType.Wait),
@@ -184,7 +183,7 @@ public sealed class QueueScreenTests
                 await Assert.IsAssignableFrom<Task>(queue.ReorderCommand.ExecutionTask);
             }, () => Grid().SelectedItems.Add(Rows().ElementAt(1)), () =>
             {
-                var order = Find<ListBox>(view, "Library.Playlist.Order");
+                var order = Find<DataGrid>(view, "Library.Playlist.Order");
                 Assert.True(order.IsEffectivelyVisible);
                 return order.ItemsSource!.Cast<LibraryView.PlaylistLine>().Select(row => row.Entry.TrackId);
             });

@@ -61,7 +61,9 @@ public sealed partial class LibraryViewModel
             return;
         var staged = Ratings.Where(item => item.Value.Stage?.Version.BatchId == previous).Select(item => item.Key);
         SetProperty(ref ratings, Ratings.RemoveRange(staged), nameof(Ratings));
-        if (Page is { } current)
+        if (RequestedMusicView is { } view)
+            _ = NavigateMusicGridAsync(view, CancellationToken.None);
+        else if (Page is { } current)
             _ = LoadAsync(current.Category, current.Filter, current.Sort, null, CancellationToken.None);
     }
 
@@ -79,9 +81,13 @@ public sealed partial class LibraryViewModel
         edit is { TrackId: var id, ExpectedTrackRevision: > 0 } && FindVisibleTrack(id) is { } row &&
         EffectiveRating(row).TrackRevision == edit.ExpectedTrackRevision;
 
-    private CatalogRow? FindVisibleTrack(Guid id) =>
-        Page is { Category: CatalogCategory.Library or CatalogCategory.Tracks or CatalogCategory.Search } current
-            ? current.Rows.FirstOrDefault(row => row.Id == id) : null;
+    private CatalogRow? FindVisibleTrack(Guid id)
+    {
+        if (RequestedMusicView is null)
+            return Page is { Category: CatalogCategory.Library or CatalogCategory.Tracks or CatalogCategory.Search } current
+                ? current.Rows.FirstOrDefault(row => row.Id == id) : null;
+        return HasActionableMusicResult ? musicRowsByTrack.GetValueOrDefault(id) ?? musicRatingMetadata.GetValueOrDefault(id) : null;
+    }
 
     private void ApplyRating(TrackRatingState state) => SetProperty(ref ratings, Ratings.SetItem(state.TrackId, state), nameof(Ratings));
 

@@ -68,8 +68,7 @@ public sealed class LibraryMaintenanceScreenMockTests
             var port = new MaintenancePort(route);
             var windowId = Guid.NewGuid();
             var initial = new ShellState(windowId, 0, new(Workspace.Library), PresentationMode.Normal, PresentationMode.Normal, Guid.NewGuid(), []);
-            var routes = new ShellHandlers(initial, null).Register(new RequestDispatcher.Builder()
-                .RegisterQuery<BrowseCatalog, CatalogPage>(port)
+            var routes = new ShellHandlers(initial, null).Register(ContinuousTestCatalog.Register(new RequestDispatcher.Builder(), port)
                 .RegisterQuery<GetHostLibraryState, HostLibraryState>(port)
                 .RegisterQuery<ListLibraryJobs, LibraryJobsPage>(port)
                 .RegisterQuery<GetOrganizePlan, OrganizePlan>(port)

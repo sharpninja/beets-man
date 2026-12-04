@@ -32,15 +32,23 @@ internal static class NativeDrag
     }
 
     /// <summary>Captures the source on press and allocates transfer data only if the pointer starts a drag.</summary>
-    internal static void Attach(Control control, Func<PointerPressedEventArgs, Func<DataTransfer>?> capture, DragDropEffects effects)
+    internal static void Attach(Control control, Func<PointerPressedEventArgs, Func<DataTransfer>?> capture, DragDropEffects effects) =>
+        AttachAsync(control, args => capture(args) is { } create ? _ => Task.FromResult<DataTransfer?>(create()) : null, effects);
+
+    /// <summary>Waits for an authorized payload while the initiating gesture remains current.</summary>
+    /// <remarks>2026-12-04: Resolve complete group drags without starting a stale native transfer for FR-MUSICGRID-001.</remarks>
+    internal static void AttachAsync(Control control, Func<PointerPressedEventArgs, Func<CancellationToken, Task<DataTransfer?>>?> capture,
+        DragDropEffects effects)
     {
         PointerPressedEventArgs? start = null;
-        Func<DataTransfer>? payload = null;
+        Func<CancellationToken, Task<DataTransfer?>>? payload = null;
+        CancellationTokenSource? resolving = null;
         Point origin = default;
         control.AddHandler(InputElement.PointerPressedEvent, (_, args) =>
         {
             if (!args.GetCurrentPoint(control).Properties.IsLeftButtonPressed)
                 return;
+            resolving?.Cancel();
             start = args;
             payload = capture(args);
             origin = args.GetPosition(control);
@@ -51,6 +59,7 @@ internal static class NativeDrag
             {
                 start = null;
                 payload = null;
+                resolving?.Cancel();
             }
         }, RoutingStrategies.Tunnel, handledEventsToo: true);
         control.AddHandler(InputElement.PointerMovedEvent, async (_, args) =>
@@ -61,11 +70,39 @@ internal static class NativeDrag
             var distance = args.GetPosition(control) - origin;
             if (Math.Abs(distance.X) < 5 && Math.Abs(distance.Y) < 5)
                 return;
-            start = null;
             payload = null;
             args.Handled = true;
-            args.Pointer.Capture(null);
-            await DragDrop.DoDragDropAsync(press, create(), effects);
+            using var loading = new CancellationTokenSource();
+            resolving = loading;
+            try
+            {
+                args.Pointer.Capture(control);
+                var transfer = await create(loading.Token);
+                if (transfer is null || loading.IsCancellationRequested || !ReferenceEquals(start, press))
+                {
+                    (transfer as IDisposable)?.Dispose();
+                    return;
+                }
+                start = null;
+                args.Pointer.Capture(null);
+                await DragDrop.DoDragDropAsync(press, transfer, effects);
+            }
+            catch (OperationCanceledException) when (loading.IsCancellationRequested) { }
+            finally
+            {
+                if (ReferenceEquals(resolving, loading))
+                {
+                    resolving = null;
+                    if (ReferenceEquals(args.Pointer.Captured, control))
+                        args.Pointer.Capture(null);
+                }
+            }
         }, RoutingStrategies.Tunnel, handledEventsToo: true);
+        control.DetachedFromVisualTree += (_, _) =>
+        {
+            start = null;
+            payload = null;
+            resolving?.Cancel();
+        };
     }
 }

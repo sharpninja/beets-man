@@ -96,8 +96,8 @@ public sealed class ShortcutHandlers(IShortcutStore store, ISystemPlaybackShortc
             return Task.FromResult(Invalid<ShortcutSnapshot>("invalid-shortcut-assignment"));
         return EditAsync(command.Scope, command.ExpectedRevision, current =>
         {
-            var collision = Effective(current).FirstOrDefault(binding => binding.Scope == command.Scope &&
-                binding.Gesture == gesture && binding.ActionId != command.ActionId);
+            var collision = Effective(current).FirstOrDefault(binding => binding.Gesture == gesture &&
+                binding.ActionId != command.ActionId && SharesGestureContext(binding, command.Scope, command.ActionId));
             if (collision is not null)
                 return new Outcome<ImmutableArray<ShortcutBinding>>.Invalid([new("shortcut-gesture-in-use", collision.ActionId)]);
             var assigned = new ShortcutBinding(command.ActionId, command.Scope, gesture);
@@ -214,7 +214,9 @@ public sealed class ShortcutHandlers(IShortcutStore store, ISystemPlaybackShortc
     {
         var bindings = Effective(current).Where(binding => scope == ShortcutScopes.All || binding.Scope == scope).ToImmutableArray();
         var system = ReadSystem();
-        var winning = gesture is null ? null : bindings.FirstOrDefault(binding => binding.Gesture == gesture);
+        var winning = gesture is null ? null : bindings.FirstOrDefault(binding => binding.Gesture == gesture) ??
+            Effective(current).FirstOrDefault(binding => binding.Gesture == gesture &&
+                SharesGestureContext(binding, scope, ShortcutCatalog.OpenLibrary));
         return new Outcome<ShortcutSnapshot>.Success(new(scope, current.Revision, bindings, !system.Actual.IsEmpty,
             winning, system.Revision, system.Actual));
     }
@@ -231,10 +233,16 @@ public sealed class ShortcutHandlers(IShortcutStore store, ISystemPlaybackShortc
     }
 
     private static IEnumerable<ShortcutBinding> Effective(StoredShortcuts current) => ShortcutCatalog.Defaults
-        .Where(builtIn => !current.Overrides.Any(binding => string.Equals(binding.Scope, builtIn.Scope, StringComparison.Ordinal) &&
-            (string.Equals(binding.ActionId, builtIn.ActionId, StringComparison.Ordinal) ||
-                string.Equals(binding.Gesture, builtIn.Gesture, StringComparison.Ordinal))))
+        .Where(builtIn => !current.Overrides.Any(binding =>
+            binding.Scope == builtIn.Scope && binding.ActionId == builtIn.ActionId ||
+            binding.Gesture == builtIn.Gesture && SharesGestureContext(binding, builtIn.Scope, builtIn.ActionId)))
         .Concat(current.Overrides).OrderBy(binding => binding.Scope, StringComparer.Ordinal).ThenBy(binding => binding.ActionId, StringComparer.Ordinal);
+
+    // The Library workspace resolves Library and Player bindings together. Preserve the existing
+    // winner if the new Open Library default or its reassignment overlaps either active scope.
+    private static bool SharesGestureContext(ShortcutBinding binding, string scope, string action) =>
+        binding.Scope == scope || (binding.ActionId == ShortcutCatalog.OpenLibrary || action == ShortcutCatalog.OpenLibrary) &&
+        binding.Scope is ShortcutScopes.Library or ShortcutScopes.Player && scope is ShortcutScopes.Library or ShortcutScopes.Player;
 
     private static bool IsEditorScope(string? scope) => scope == ShortcutScopes.All || ShortcutScopes.IsContext(scope);
 

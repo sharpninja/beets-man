@@ -69,7 +69,7 @@ public sealed class SearchResultScreenTests
         await session.Dispatch<bool>(async () =>
         {
             var port = new HeldSearchResponses();
-            var services = new PresentationServices(new RequestDispatcher.Builder().RegisterQuery<BrowseCatalog, CatalogPage>(port).Build(),
+            var services = new PresentationServices(ContinuousTestCatalog.Register(new RequestDispatcher.Builder(), port).Build(),
                 new AvaloniaUiScheduler());
             var initial = new ShellState(Guid.NewGuid(), 0, new(Workspace.Library), PresentationMode.Normal, PresentationMode.Normal, Guid.NewGuid(), []);
             var playback = new PlaybackPresentation(initial.PlaybackSessionId);
@@ -97,7 +97,7 @@ public sealed class SearchResultScreenTests
                     }
 
                     await Click("Library.Search");
-                    await library.BrowseCommand.ExecutionTask!.WaitAsync(token);
+                    await library.OpenMusicGridCommand.ExecutionTask!.WaitAsync(token);
                     var input = Assert.Single(window.GetVisualDescendants().OfType<TextBox>(),
                         control => AutomationProperties.GetAutomationId(control) == "Library.SearchText");
                     var grid = Assert.Single(window.GetVisualDescendants().OfType<DataGrid>(),
@@ -109,7 +109,7 @@ public sealed class SearchResultScreenTests
                         await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
                         await Click("Library.SubmitSearch");
                         await requestSeen.WaitAsync(TimeSpan.FromSeconds(5), token);
-                        var execution = Assert.IsAssignableFrom<Task>(library.SearchCommand.ExecutionTask);
+                        var execution = Assert.IsAssignableFrom<Task>(library.SearchMusicCommand.ExecutionTask);
                         Assert.False(execution.IsCompleted);
                         return execution;
                     }

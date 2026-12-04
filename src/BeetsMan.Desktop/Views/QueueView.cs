@@ -4,7 +4,6 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Collections;
 using Avalonia.Controls;
-using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -31,9 +30,7 @@ internal sealed class QueueView : UserControl
     private readonly MusicGroupingPicker grouping;
     private readonly List<QueueRow> queueRows = [];
     private readonly DataGridCollectionView sortedRows;
-    private readonly MusicGridColumnLayout<QueueRow> columnLayout;
-    private readonly DataGrid rows = new() { AutoGenerateColumns = false, IsReadOnly = true, SelectionMode = DataGridSelectionMode.Extended,
-        CanUserSortColumns = true, CanUserResizeColumns = true };
+    private readonly MusicGridControl<QueueRow> rows = new();
     private readonly Button remove;
     private readonly Button save;
     private ImmutableArray<QueueEntry> displayed;
@@ -46,7 +43,7 @@ internal sealed class QueueView : UserControl
     /// <remarks>2026-11-27: Share the local Group by choice between both queue layouts for FR-LIBRARY-003#ac-music-grouping.</remarks>
     /// <remarks>2026-11-27: Fit and wrap columns in both Queue layouts for FR-LIBRARY-003#ac-fit-and-wrap.</remarks>
     internal QueueView(QueueViewModel model, PlaylistDraftViewModel draft, Func<Guid, CatalogRow?> metadata, bool compact,
-        Action revealDraft)
+        Action revealDraft, LibraryViewModel? ratings = null)
     {
         this.model = model;
         this.draft = draft;
@@ -57,13 +54,7 @@ internal sealed class QueueView : UserControl
             return Task.CompletedTask;
         });
         sortedRows = new(queueRows);
-        columnLayout = new(rows);
         rows.ItemsSource = sortedRows;
-        rows.LoadingRowGroup += (_, args) =>
-        {
-            args.RowGroupHeader.IsPropertyNameVisible = false;
-            args.RowGroupHeader.IsItemCountVisible = false;
-        };
         AutomationProperties.SetAutomationId(this, compact ? "Library.Queue.Pane" : "Queue.Workspace");
         AutomationProperties.SetAutomationId(caption, "Queue.Caption");
         AutomationProperties.SetAutomationId(status, "Queue.SaveStatus");
@@ -92,6 +83,9 @@ internal sealed class QueueView : UserControl
             AddColumn("Album", nameof(QueueRow.Album), row => row.Album, 1, textEms: 7);
             AddColumn("Length", nameof(QueueRow.Length), row => row.Length, 92, fixedWidth: true, sortPath: nameof(QueueRow.Duration));
         }
+        if (ratings is not null)
+            rows.AddRatingColumn(ratings, row => ratings.IsPersonalMusicCatalog ? row.Metadata : null, row => row.Entry.EntryId,
+                compact ? "Library.Queue.Rating" : "Queue.Rating", $"{nameof(QueueRow.Metadata)}.{nameof(CatalogRow.Rating)}");
         rows.SelectionChanged += (_, _) =>
         {
             if (replacingRows)
@@ -99,13 +93,8 @@ internal sealed class QueueView : UserControl
             var selected = rows.SelectedItems.Cast<QueueRow>().Select(row => row.Entry.EntryId).ToHashSet();
             model.SelectedEntryIds = [.. displayed.Where(entry => selected.Contains(entry.EntryId)).Select(entry => entry.EntryId)];
         };
-        rows.DoubleTapped += async (_, args) =>
-        {
-            if (FindRow(args.Source)?.DataContext is not QueueRow row || !model.PlayEntryCommand.CanExecute(row.Entry.EntryId))
-                return;
-            args.Handled = true;
-            await model.PlayEntryCommand.ExecuteAsync(row.Entry.EntryId);
-        };
+        rows.BindActivation(row => model.PlayEntryCommand.CanExecute(row.Entry.EntryId)
+            ? model.PlayEntryCommand.ExecuteAsync(row.Entry.EntryId) : Task.CompletedTask, LibraryView.IsRatingInput);
         BindReorder();
 
         var panel = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto,Auto") }.WithSpacing(rowGap: 8);
@@ -277,25 +266,15 @@ internal sealed class QueueView : UserControl
     /// <summary>Creates a sortable text column that also measures all loaded queue occurrences when fitted.</summary>
     /// <remarks>2026-11-27: Share the layout rules with Details for FR-LIBRARY-003#ac-fit-and-wrap.</remarks>
     private void AddColumn(string title, string property, Func<QueueRow, string> text, double width, bool fixedWidth = false,
-        string? sortPath = null, double textEms = 0)
-    {
-        var column = new WrappingMusicColumn
-        {
-            Header = title,
-            Binding = new Binding(property),
-            SortMemberPath = sortPath ?? property,
-            Width = new DataGridLength(width, fixedWidth ? DataGridLengthUnitType.Pixel : DataGridLengthUnitType.Star)
-        };
-        columnLayout.Add(column, text, textEms);
-        rows.Columns.Add(column);
-    }
+        string? sortPath = null, double textEms = 0) => rows.AddTextColumn(title, property, text, width, fixedWidth, textEms, sortPath);
 
-    private static DataGridRow? FindRow(object? source) => (source as Visual)?.FindAncestorOfType<DataGridRow>(includeSelf: true);
+    private static DataGridRow? FindRow(object? source) => MusicGridControl<QueueRow>.FindRow(source);
 
     /// <summary>Moves queue occurrences only while the captured queue and playlist revisions remain current.</summary>
     private void BindReorder()
     {
-        NativeDrag.Attach(rows, args => IsInQueueOrder() && FindRow(args.Source)?.DataContext is QueueRow row
+        NativeDrag.Attach(rows, args => IsInQueueOrder() && (args.Source is not Visual visual || !LibraryView.IsRatingInput(visual)) &&
+            FindRow(args.Source)?.DataContext is QueueRow row
             ? CaptureEntry(row) : null, DragDropEffects.Move);
         DragDrop.SetAllowDrop(rows, true);
         ImmutableArray<Guid> Order(DragEventArgs args)

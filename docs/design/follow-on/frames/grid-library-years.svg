@@ -70,7 +70,7 @@
 <path d='M1043,244 v38' class='line'/>
 <rect x='271' y='282' width='876' height='45' rx='0' class='selected'/>
 <text x='282' y='305' class='label key'>▾  2024   1 track</text>
-<text x='281' y='350' class='small'>1</text>
+<text x='281' y='350' class='small'>11</text>
 <text x='321' y='350' class='small'>First Light</text>
 <text x='650' y='350' class='small'>4:10</text>
 <text x='711' y='350' class='small'>★★★☆☆</text>
@@ -81,7 +81,7 @@
 <path d='M270,371 h878' class='line'/>
 <rect x='271' y='372' width='876' height='45' rx='0' class='selected'/>
 <text x='282' y='395' class='label key'>▾  2025   1 track</text>
-<text x='281' y='440' class='small'>2</text>
+<text x='281' y='440' class='small'>4</text>
 <text x='321' y='440' class='small'>Grey Streets</text>
 <text x='650' y='440' class='small'>4:12</text>
 <text x='711' y='440' class='small'>★★★☆☆</text>
@@ -91,7 +91,7 @@
 <path d='M270,461 h878' class='line'/>
 <rect x='271' y='462' width='876' height='45' rx='0' class='selected'/>
 <text x='282' y='485' class='label key'>▾  Unknown   1 track</text>
-<text x='281' y='530' class='small'>3</text>
+<text x='281' y='530' class='small'></text>
 <text x='321' y='530' class='small'>Northbound</text>
 <text x='650' y='530' class='small'>3:10</text>
 <text x='711' y='530' class='small'>☆☆☆☆☆</text>

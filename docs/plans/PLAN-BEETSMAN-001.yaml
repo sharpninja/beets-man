@@ -121,7 +121,7 @@ kind: BdpImplementationPlan
 metadata:
   planId: PLAN-BEETSMAN-001
   title: Beets Man v1 implementation, observation follow-on, and lab release
-  revision: hv-candidate-draft-010
+  revision: hv-candidate-draft-011
   workspaceId: /home/sharpninja/github/beets-man
   planFile: docs/plans/PLAN-BEETSMAN-001.yaml
   umbrellaTodoId: PLAN-BEETSMAN-001
@@ -314,7 +314,7 @@ authority:
       - https://github.com/sharpninja/beets-man/blob/b57bb022da88806f4f9b5a433540e0eabcb9a8ff/docs/architecture/ui-commands.md
       - docs/architecture/follow-on-design.md
   uiDesign:
-    revision: CD5EB202699A5F9C14DD3B005E98A55396607FEAF2615D8FF5A7EE35047C3164
+    revision: 4CFCCE8A83967ED8C3EF70BE4AD3A79BD838C337401E42E19E170198F6FA83AB
     useCases:
       catalogRef: https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/use-cases/README.md#follow-on-use-cases
       ids:
@@ -347,6 +347,7 @@ authority:
         - docs/design/follow-on/frames/grid-playlist.svg
         - docs/design/follow-on/frames/grid-queue-genre.svg
         - docs/design/follow-on/frames/grid-queue.svg
+        - docs/design/follow-on/frames/grid-rating-refreshed.svg
         - docs/design/follow-on/frames/grid-rating-review.svg
         - docs/design/follow-on/frames/grid-rating-stale.svg
         - docs/design/follow-on/frames/grid-rating.svg
@@ -363,6 +364,10 @@ authority:
         - docs/design/follow-on/frames/media-extraction-ready.svg
         - docs/design/follow-on/frames/media-file-only.svg
         - docs/design/follow-on/frames/media-imported.svg
+        - docs/design/follow-on/frames/media-interrupted-complete.svg
+        - docs/design/follow-on/frames/media-interrupted-native.svg
+        - docs/design/follow-on/frames/media-interrupted-output.svg
+        - docs/design/follow-on/frames/media-interrupted.svg
         - docs/design/follow-on/frames/media-jobs.svg
         - docs/design/follow-on/frames/media-manual-tags.svg
         - docs/design/follow-on/frames/media-match-corrected.svg
@@ -410,6 +415,8 @@ authority:
         - docs/design/follow-on/frames/native-copy-result.svg
         - docs/design/follow-on/frames/native-delete-result.svg
         - docs/design/follow-on/frames/native-delete-review.svg
+        - docs/design/follow-on/frames/native-import-archive-result.svg
+        - docs/design/follow-on/frames/native-import-archive-review.svg
         - docs/design/follow-on/frames/native-import-configured-result.svg
         - docs/design/follow-on/frames/native-import-configured-review.svg
         - docs/design/follow-on/frames/native-import-configured.svg
@@ -617,6 +624,10 @@ authority:
         - docs/design/follow-on/frames/video-playing.svg
         - docs/design/follow-on/frames/video-preference-cleared.svg
         - docs/design/follow-on/frames/video-preferred.svg
+        - docs/design/follow-on/frames/video-replace-official-playing.svg
+        - docs/design/follow-on/frames/video-replace-official.svg
+        - docs/design/follow-on/frames/video-replace-studio-playing.svg
+        - docs/design/follow-on/frames/video-replace-studio.svg
         - docs/design/follow-on/frames/video-response-stale.svg
         - docs/design/follow-on/frames/video-return-unsaved.svg
         - docs/design/follow-on/frames/video-return.svg
@@ -626,6 +637,7 @@ authority:
         - docs/design/follow-on/frames/video-studio-preferred.svg
         - docs/design/follow-on/frames/video-studio-reopened.svg
         - docs/design/follow-on/frames/video-studio-return.svg
+        - docs/design/follow-on/frames/video-track-options.svg
     storyboards:
       format: AssetReview _manifest.md
       manifestRef: docs/design/follow-on/_manifest.md
@@ -908,6 +920,8 @@ delivery:
             - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L90-L101
             - docs/plans/PLAN-BEETSMAN-001.migration.md#native-rating-and-reference-cutover
             - artifact:follow-on.packages@validation-exit
+            - docs/design/follow-on/frames/grid-rating-stale.svg
+            - docs/design/follow-on/frames/grid-rating-refreshed.svg
         - requirementId: FR-MUSICGRID-001
           criterionId: ac-rating-batch
           testRequirementIds:
@@ -1108,6 +1122,7 @@ delivery:
         functional:
           - FR-NATIVELIBRARY-001
           - FR-LIBRARYREPLICA-001
+          - FR-LIBRARY-001
         technical:
           - TR-LIBRARYREPLICA-ARCH-001
           - TR-NATIVELIBRARY-ARCH-001
@@ -1118,6 +1133,7 @@ delivery:
           - TEST-NATIVELIBRARY-001
           - TEST-RECORDS-002
           - TEST-SETTINGS-002
+          - TEST-LIBRARY-001
         useCases:
           - "20029"
           - "20030"
@@ -1426,6 +1442,29 @@ delivery:
             - docs/design/follow-on/frames/native-settings-override-compact.svg
             - docs/design/follow-on/frames/native-settings-overridden.svg
             - docs/design/follow-on/frames/native-settings-overridden-compact.svg
+        - requirementId: FR-LIBRARY-001
+          criterionId: ac-browse
+          testRequirementIds:
+            - TEST-LIBRARY-001
+          unitTestRefs:
+            - planned:xunit-contract/NativeLibraryBrowseMatchesRetainedContract
+          separateValidationRefs:
+            - docs/plans/PLAN-BEETSMAN-001.migration.md#retained-library-acceptance
+            - existing:integration/LIBRARYAcceptanceTests.Browse_MatchesContract
+            - artifact:follow-on.packages@validation-exit
+            - docs/design/follow-on/frames/native-browse.svg
+        - requirementId: FR-LIBRARY-001
+          criterionId: ac-offline
+          testRequirementIds:
+            - TEST-LIBRARY-001
+          unitTestRefs:
+            - planned:xunit-contract/NativeLibraryOfflineMatchesRetainedContract
+          separateValidationRefs:
+            - docs/plans/PLAN-BEETSMAN-001.migration.md#retained-library-acceptance
+            - existing:integration/LIBRARYAcceptanceTests.Offline_MatchesContract
+            - artifact:follow-on.packages@validation-exit
+            - docs/design/follow-on/frames/replica-local.svg
+            - docs/design/follow-on/frames/replica-pending.svg
       gateIds:
         - slice-entry
         - mocks-validated
@@ -1486,6 +1525,8 @@ delivery:
             - planned:xunit-contract/NativeImportModesAndRetagging
           separateValidationRefs:
             - https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/stage-0/README.md#L116-L123
+            - docs/design/follow-on/frames/native-import-archive-review.svg
+            - docs/design/follow-on/frames/native-import-archive-result.svg
         - requirementId: FR-NATIVELIBRARY-001
           criterionId: ac-native-update-write
           testRequirementIds:
@@ -1609,6 +1650,10 @@ delivery:
             - docs/design/follow-on/frames/media-release-reissue-output.svg
             - docs/design/follow-on/frames/media-release-reissue-import.svg
             - docs/design/follow-on/frames/media-release-reissue-result.svg
+            - docs/design/follow-on/frames/media-interrupted.svg
+            - docs/design/follow-on/frames/media-interrupted-output.svg
+            - docs/design/follow-on/frames/media-interrupted-native.svg
+            - docs/design/follow-on/frames/media-interrupted-complete.svg
         - requirementId: FR-MEDIAWORKFLOW-001
           criterionId: ac-runtime-capabilities
           testRequirementIds:
@@ -1797,6 +1842,7 @@ delivery:
             - docs/design/follow-on/frames/track-tags.svg
             - docs/design/follow-on/frames/track-overrides.svg
             - docs/design/follow-on/frames/version-links.svg
+            - docs/design/follow-on/frames/video-track-options.svg
         - requirementId: FR-PLAYBACKPROFILE-001
           criterionId: ac-loudness
           testRequirementIds:
@@ -2207,6 +2253,11 @@ delivery:
             - docs/design/follow-on/frames/video-studio-preferred.svg
             - docs/design/follow-on/frames/video-studio-return.svg
             - docs/design/follow-on/frames/video-studio-reopened.svg
+            - docs/design/follow-on/frames/video-track-options.svg
+            - docs/design/follow-on/frames/video-replace-official.svg
+            - docs/design/follow-on/frames/video-replace-official-playing.svg
+            - docs/design/follow-on/frames/video-replace-studio.svg
+            - docs/design/follow-on/frames/video-replace-studio-playing.svg
         - requirementId: FR-MUSICVIDEO-001
           criterionId: ac-single-source-fallback
           testRequirementIds:
@@ -2226,6 +2277,10 @@ delivery:
             - docs/design/follow-on/frames/video-autoplay-blocked.svg
             - docs/design/follow-on/frames/video-preference-cleared.svg
             - docs/design/follow-on/frames/track-video-preference-cleared.svg
+            - docs/design/follow-on/frames/video-opt-in.svg
+            - docs/design/follow-on/frames/video-preferred.svg
+            - docs/design/follow-on/frames/video-studio-preferred.svg
+            - docs/design/follow-on/frames/video-track-options.svg
         - requirementId: TR-PLAYQUEUE-ARCH-001
           criterionId: ac-contract
           testRequirementIds:
@@ -2444,7 +2499,7 @@ artifactDependencies:
       artifactId: ART-BEETSMAN-WIREFRAMES-001
       sourceRef: docs/design/follow-on/frames
       sourceKind: baseline
-      baselineRevisionOrDigest: CD5EB202699A5F9C14DD3B005E98A55396607FEAF2615D8FF5A7EE35047C3164
+      baselineRevisionOrDigest: 4CFCCE8A83967ED8C3EF70BE4AD3A79BD838C337401E42E19E170198F6FA83AB
       supersedesVersionId: phase0.wireframes
     - artifactVersionId: phase0.storyboards
       artifactId: ART-BEETSMAN-STORYBOARD-001
@@ -2456,7 +2511,7 @@ artifactDependencies:
       artifactId: ART-BEETSMAN-STORYBOARD-001
       sourceRef: docs/design/follow-on/_manifest.md
       sourceKind: baseline
-      baselineRevisionOrDigest: CD5EB202699A5F9C14DD3B005E98A55396607FEAF2615D8FF5A7EE35047C3164
+      baselineRevisionOrDigest: 4CFCCE8A83967ED8C3EF70BE4AD3A79BD838C337401E42E19E170198F6FA83AB
       supersedesVersionId: phase0.storyboards
     - artifactVersionId: follow-on.grid
       artifactId: ART-BEETSMAN-GRID-001
@@ -3491,6 +3546,7 @@ gates:
       - docs/plans/PLAN-BEETSMAN-001.migration.md#adaptive-settings-verification
       - docs/architecture/follow-on-design.md#playback-policy-and-the-shared-queue
       - docs/plans/PLAN-BEETSMAN-001.migration.md#visible-workflow-verification
+      - docs/plans/PLAN-BEETSMAN-001.migration.md#retained-library-acceptance
     evidenceRef:
     pass:
       - All applicable slice gates have passed; run planned integration and human checks separately from unit coverage.
@@ -3504,6 +3560,7 @@ gates:
       - Qualify optional occurrence album context through desktop and registered-host playlist publication and playback checkpoint restore, including missing legacy context and two eligible same-mode recording alternatives.
       - Reopen ordered genre mappings and the accepted loudness target in the combined candidate. Verify priority changes, clears, disabled bypass, persisted target revision and recomputed per-track gain.
       - Verify the scoped Library, replica, media, playback and video workflow cases in the binding ledger on the exact integrated package.
+      - Verify both retained FR-LIBRARY-001 criteria with the Task 2 native catalog and playback fixtures on the exact combined packages.
   - id: release-exit
     level: release
     kind: stage-exit

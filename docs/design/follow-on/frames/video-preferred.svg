@@ -61,6 +61,10 @@
 <g data-video-details='true'>
 <text x='891' y='317' class='small key'>Preferred video saved for Night Drive</text>
 </g>
+<g data-video-details='true'>
+<text x='891' y='347' class='small key'>Audio source</text>
+<text x='891' y='368' class='small'>Video audio · Local paused</text>
+</g>
 <rect x='276' y='545' width='176' height='34' rx='6' class='accent'/>
 <text x='291' y='567' class='white label'>Back to local audio</text>
 </svg>

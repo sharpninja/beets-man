@@ -72,7 +72,7 @@
 <path d='M1043,244 v38' class='line'/>
 <rect x='271' y='282' width='876' height='45' rx='0' class='selected'/>
 <text x='282' y='305' class='label key'>▾  Open Water   10 tracks</text>
-<text x='281' y='350' class='small'>1</text>
+<text x='281' y='350' class='small'>11</text>
 <text x='321' y='350' class='small'>First Light</text>
 <text x='650' y='350' class='small'>4:10</text>
 <text x='711' y='350' class='small'>★★★☆☆</text>
@@ -83,7 +83,7 @@
 <path d='M270,371 h878' class='line'/>
 <rect x='271' y='372' width='876' height='45' rx='0' class='selected'/>
 <text x='282' y='395' class='label key'>▾  Singletons   38 tracks</text>
-<text x='281' y='440' class='small'>2</text>
+<text x='281' y='440' class='small'></text>
 <text x='321' y='440' class='small'>Northbound</text>
 <text x='650' y='440' class='small'>3:10</text>
 <text x='711' y='440' class='small'>☆☆☆☆☆</text>

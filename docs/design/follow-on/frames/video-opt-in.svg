@@ -41,7 +41,7 @@
 <circle cx='496' cy='723' r='6' class='accent'/>
 <text x='383' y='747' class='small muted'>0:58</text>
 <text x='769' y='747' class='small muted'>3:46</text>
-<path d='M353 713v20l16-10z' fill='#314965'/>
+<path d='M355 714h4v18h-4zM364 714h4v18h-4z' fill='#314965'/>
 <path d='M245 106h922' class='line'/>
 <text x='268' y='151' class='title'>Video visualization</text>
 <rect x='264' y='204' width='887' height='44' rx='6' class='surface'/>
@@ -52,7 +52,7 @@
 <rect x='264' y='252' width='887' height='44' rx='6' class='surface'/>
 <text x='272' y='279' class='label'>Current playback</text>
 <rect x='493' y='255' width='654' height='35' rx='6' class='field'/>
-<text x='504' y='278' class='small'>Local audio</text>
+<text x='504' y='278' class='small'>Night Drive · Occurrence 2 · 0:58 / 3:46</text>
 <rect x='264' y='300' width='887' height='44' rx='6' class='surface'/>
 <text x='272' y='327' class='label'>Use preferred match</text>
 <rect x='493' y='303' width='654' height='35' rx='6' class='field'/>

@@ -58,4 +58,8 @@
 <g data-video-details='true'>
 <text x='891' y='317' class='small key'>Checking video matches for this recording</text>
 </g>
+<g data-video-details='true'>
+<text x='891' y='347' class='small key'>Current queue occurrence</text>
+<text x='891' y='368' class='small'>2</text>
+</g>
 </svg>

@@ -215,6 +215,23 @@ function Get-StartupSurface($State) {
 
 function Get-ReviewFrame($State,$Transport) {
     $frameId = ConvertTo-SvgText $State.Id
+    if ($State.Template) {
+        $source = $inputData.Storyboards.Frames | Where-Object { $_.Id -ceq $State.Template -and !$_.Template -and !$_.Reuse }
+        if (!$source -or $source.Kind -cne $State.Kind) { throw "No matching frame template for $frameId." }
+        $fields = @($source.Fields | ForEach-Object { ($_ -split '\|',2)[0] })
+        $overrides = $State.FieldOverrides ?? @{}
+        foreach ($field in $overrides.Keys) {
+            if ($field -cnotin $fields) { throw "Unknown field $field in template for $frameId." }
+        }
+        $frame = $source.Clone()
+        foreach ($key in $State.Keys) { $frame[$key] = $State[$key] }
+        $frame.Fields = @(foreach ($entry in $source.Fields) {
+            $label = ($entry -split '\|',2)[0]
+            if ($overrides.ContainsKey($label)) { "$label|$($overrides[$label])" }
+            else { $entry }
+        })
+        $State = $frame
+    }
     $compact = $State.Kind -ceq 'CompactSettings'
     if ($compact) {
         $sourceId = $State.LayoutFrom

@@ -1,0 +1,285 @@
+{
+  "candidate_commit": "c2b543ecdb0ea4d5d5a41b38f0cb4597d4dbd4ea",
+  "review_model": "gpt-6.2-astra",
+  "review_effort": "xhigh",
+  "profile_loaded": false,
+  "OverallVerdict": "DISAGREE",
+  "accuracy": 96,
+  "completeness": 94,
+  "counts": {
+    "substantive_evidence_groups": {
+      "PASS": 12,
+      "FAIL": 10,
+      "UNKNOWN": 0
+    },
+    "round_8_rechecks": {
+      "PASS": 8,
+      "FAIL": 1,
+      "UNKNOWN": 0,
+      "open": [
+        "R8-09"
+      ]
+    },
+    "stages": {
+      "AGREE": 1,
+      "DISAGREE": 2
+    },
+    "tasks": {
+      "AGREE": 2,
+      "DISAGREE": 5
+    }
+  },
+  "stages": {
+    "c4-model-exit": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "findings": []
+    },
+    "ui-artifacts-exit": {
+      "verdict": "DISAGREE",
+      "accuracy": 96,
+      "completeness": 94,
+      "findings": [
+        "R9-01",
+        "R9-02",
+        "R9-03",
+        "R9-04",
+        "R9-05",
+        "R9-06",
+        "R9-07",
+        "R9-08",
+        "R9-09"
+      ]
+    },
+    "plan-ready": {
+      "verdict": "DISAGREE",
+      "accuracy": 96,
+      "completeness": 94,
+      "findings": [
+        "R9-01",
+        "R9-02",
+        "R9-03",
+        "R9-04",
+        "R9-05",
+        "R9-06",
+        "R9-07",
+        "R9-08",
+        "R9-09",
+        "R9-10"
+      ]
+    }
+  },
+  "tasks": {
+    "SLICE-BEETSMAN-001": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "findings": []
+    },
+    "SLICE-BEETSMAN-002": {
+      "verdict": "DISAGREE",
+      "accuracy": 96,
+      "completeness": 94,
+      "findings": [
+        "R9-01",
+        "R9-02"
+      ]
+    },
+    "SLICE-BEETSMAN-003": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "findings": []
+    },
+    "SLICE-BEETSMAN-004": {
+      "verdict": "DISAGREE",
+      "accuracy": 98,
+      "completeness": 96,
+      "findings": [
+        "R9-03"
+      ]
+    },
+    "SLICE-BEETSMAN-005": {
+      "verdict": "DISAGREE",
+      "accuracy": 98,
+      "completeness": 96,
+      "findings": [
+        "R9-04"
+      ]
+    },
+    "SLICE-BEETSMAN-006": {
+      "verdict": "DISAGREE",
+      "accuracy": 98,
+      "completeness": 96,
+      "findings": [
+        "R9-05",
+        "R9-06"
+      ]
+    },
+    "SLICE-BEETSMAN-007": {
+      "verdict": "DISAGREE",
+      "accuracy": 96,
+      "completeness": 93,
+      "findings": [
+        "R9-05",
+        "R9-06",
+        "R9-07",
+        "R9-08",
+        "R9-09"
+      ]
+    }
+  },
+  "findings": [
+    {
+      "id": "R9-01",
+      "status": "FAIL",
+      "claim": "The inherited # column displays the native recording's track number.",
+      "source": [
+        "src/BeetsMan.Desktop/Views/LibraryView.cs:828",
+        "src/BeetsMan.Desktop/Views/LibraryView.cs:1074",
+        "docs/design/follow-on/frames/grid-playlist.svg:71",
+        "docs/design/follow-on/frames/grid-playlist.svg:88"
+      ],
+      "remediation": "Use catalog TrackNumber and bind repeated, reordered and unnumbered recordings."
+    },
+    {
+      "id": "R9-02",
+      "status": "FAIL",
+      "claim": "Refresh after a rejected rating visibly reads the newer accepted value.",
+      "source": [
+        "docs/design/follow-on/_manifest.md:46",
+        "docs/design/follow-on/frames/grid-rating-stale.svg",
+        "docs/stage-0/README.md:101"
+      ],
+      "remediation": "Show a distinguishable competing accepted rating on both repeats and make any write retry explicit."
+    },
+    {
+      "id": "R9-03",
+      "status": "FAIL",
+      "claim": "The failed archive can be retried and supported archive intake has an end-to-end result.",
+      "source": [
+        "docs/design/follow-on/frames/native-import-result.svg:52",
+        "docs/design/follow-on/_manifest.md:248",
+        "docs/stage-0/README.md:121"
+      ],
+      "remediation": "Retry only the repaired archive, show its imported members, and retain prior batch outcomes."
+    },
+    {
+      "id": "R9-04",
+      "status": "FAIL",
+      "claim": "Interruption after media work begins visibly accounts for outputs and recovery.",
+      "source": [
+        "docs/stage-0/README.md:131",
+        "docs/architecture/follow-on-design.md:70",
+        "docs/design/follow-on/frames/media-error.svg",
+        "docs/design/follow-on/frames/media-video-error.svg"
+      ],
+      "remediation": "Show one interrupted job with exact output disposition, preserved source and verified-only import."
+    },
+    {
+      "id": "R9-05",
+      "status": "FAIL",
+      "claim": "A cleared video preference remains cleared throughout shared Track Details.",
+      "source": [
+        "docs/design/follow-on/_manifest.md:861",
+        "docs/design/follow-on/frames/track-overrides.svg:96"
+      ],
+      "remediation": "Render the current cleared value in playback options and assert every readback for both prior choices."
+    },
+    {
+      "id": "R9-06",
+      "prior": "R8-09",
+      "status": "FAIL",
+      "claim": "Enabling video search and browsing after clear preserve the incoming local transport.",
+      "source": [
+        "docs/design/follow-on/frames/video-opt-in.svg:44",
+        "docs/design/follow-on/frames/video-search.svg:47",
+        "docs/design/follow-on/frames/track-tags.svg:47",
+        "docs/design/follow-on/frames/version-links.svg:47"
+      ],
+      "remediation": "Carry transport state, occurrence and elapsed position through both routes and assert no playback command."
+    },
+    {
+      "id": "R9-07",
+      "status": "FAIL",
+      "claim": "Canceling a video replacement preserves direct reopen of the previous saved match.",
+      "source": [
+        "docs/design/follow-on/_manifest.md:826",
+        "docs/design/follow-on/_manifest.md:852",
+        "docs/design/follow-on/frames/video-return-unsaved.svg:59"
+      ],
+      "remediation": "Return to the prior saved or unsaved state and verify the exact previous match ID after cancel."
+    },
+    {
+      "id": "R9-08",
+      "status": "FAIL",
+      "claim": "The active Official embed still discloses audio ownership immediately after save.",
+      "source": [
+        "docs/design/follow-on/frames/video-playing.svg:62",
+        "docs/design/follow-on/frames/video-preferred.svg:62",
+        "docs/plans/PLAN-BEETSMAN-001.migration.md:159"
+      ],
+      "remediation": "Retain and assert the audio-source field beside the save confirmation for both matches."
+    },
+    {
+      "id": "R9-09",
+      "status": "FAIL",
+      "claim": "Natural video end visibly restores the current local occurrence once.",
+      "source": [
+        "docs/stage-0/README.md:157",
+        "docs/design/follow-on/_manifest.md:835",
+        "docs/design/follow-on/_manifest.md:847"
+      ],
+      "remediation": "Add a natural-ended transition to local return and reject an ended callback for a retired occurrence."
+    },
+    {
+      "id": "R9-10",
+      "status": "FAIL",
+      "claim": "Both retained Library criteria have explicit follow-on pre-code and production acceptance bindings.",
+      "source": [
+        "docs/plans/PLAN-BEETSMAN-001.migration.md:99",
+        "docs/plans/PLAN-BEETSMAN-001.yaml:3432",
+        "tests/BeetsMan.Desktop.IntegrationTests/CatalogIntegrationTests.cs:115",
+        "tests/BeetsMan.Desktop.IntegrationTests/CatalogIntegrationTests.cs:135"
+      ],
+      "remediation": "Trace ac-browse and ac-offline to the owning harness, intended negative, same-case production binding and retained native integration checks."
+    }
+  ],
+  "infrastructure": {
+    "host": "PAYTON-LEGION2",
+    "runtime_verified": true,
+    "thread_id": "01a241c2-0a18-7990-8963-1594fed9b642",
+    "native_turn_id": "01a241c2-0ea7-7f31-a393-8ca1f25f85aa",
+    "plugin": "mcpserver-codex-plugin 1.122.0",
+    "global_profile_files_read": 1,
+    "global_memories_read": 12,
+    "global_memories_total": 12,
+    "global_memory_reload_request": "req-20261204T161315Z-dfa3",
+    "resolved_marker": "C:\\Users\\kingd\\AGENTS-README-FIRST.yaml",
+    "resolved_marker_signature_valid": true,
+    "resolved_marker_workspace": "kingd",
+    "exact_beets_man_marker_available": false,
+    "beets_man_workspace_memories": null,
+    "dedicated_reviewer_session_written": false,
+    "trusted_linux_full_response_persistence": "pending requestor",
+    "response_stream_progress_percent_observed": [
+      0,
+      5,
+      40,
+      76,
+      82,
+      94
+    ],
+    "current_ui_sha256": "CD5EB202699A5F9C14DD3B005E98A55396607FEAF2615D8FF5A7EE35047C3164",
+    "inherited_ui_approval": "verified for in-scope corrections",
+    "implementation_authorization": "pending",
+    "implementation_approval_record_ref": null,
+    "fresh_phase_zero_exit": false,
+    "review_read_only": true,
+    "final_worktree_changes": 0
+  },
+  "reviewerThreadId": "01a241c2-0a18-7990-8963-1594fed9b642",
+  "responseSha256": "70C24B7C6104E06C1D037A38BC9CE51B25BF08999A8FF5C2E70D51757ED9330C",
+  "verdictSha256": "305CA6BC09430044760B2B93FCED9313666A28033BF164526ABD9B7EEBD16C14"
+}

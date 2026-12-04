@@ -44,7 +44,9 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Branch: Back to playlist -> grid-playlist-rated
 - `frames/grid-playlist-rated.svg` {#grid-playlist-rated}
 - `frames/grid-rating-stale.svg` {#grid-rating-stale}
-  - Loop: Refresh accepted rating -> grid-rating
+  - Branch: Refresh the accepted rating -> grid-rating-refreshed
+- `frames/grid-rating-refreshed.svg` {#grid-rating-refreshed}
+  - Loop: Retry the 5-star rating against the refreshed revision -> grid-rating
 - `frames/grid-rating-review.svg` {#grid-rating-review}
   - Loop: Revert the staged value -> grid-playlist
   - Next: grid-rating
@@ -246,7 +248,12 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Loop: Return to the selected album folder -> native-import-single
 - `frames/native-import-embedded-result.svg` {#native-import-embedded-result}
 - `frames/native-import-result.svg` {#native-import-result}
+  - Branch: Retry only the repaired archive -> native-import-archive-review
   - Next: native-after-import
+- `frames/native-import-archive-review.svg` {#native-import-archive-review}
+  - Branch: Import the two reviewed archive members -> native-import-archive-result
+  - Loop: Cancel and retain the earlier batch results -> native-import-result
+- `frames/native-import-archive-result.svg` {#native-import-archive-result}
 - `frames/native-after-import.svg` {#native-after-import}
   - Loop: View the completed import details -> native-import-result
 - `frames/native-inspect.svg` {#native-inspect}
@@ -422,6 +429,15 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
 - `frames/media-encoding.svg` {#media-encoding}
   - Branch: Run and verify output -> media-imported
   - Branch: Encoder becomes unavailable -> media-error
+  - Branch: Drive disconnects during track 02 -> media-interrupted
+- `frames/media-interrupted.svg` {#media-interrupted}
+  - Branch: Publish only the verified first track -> media-interrupted-output
+- `frames/media-interrupted-output.svg` {#media-interrupted-output}
+  - Branch: Review only the verified file for native import -> media-interrupted-native
+- `frames/media-interrupted-native.svg` {#media-interrupted-native}
+  - Branch: Import the verified Night Drive file -> media-interrupted-complete
+  - Loop: Cancel and retain the verified file -> media-interrupted-output
+- `frames/media-interrupted-complete.svg` {#media-interrupted-complete}
 - `frames/media-file-only.svg` {#media-file-only}
   - Next: media-saved
 - `frames/media-saved.svg` {#media-saved}
@@ -834,37 +850,57 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Branch: Close choices and keep local playback -> video-return-unsaved
 - `frames/video-studio-playing.svg` {#video-studio-playing}
   - Branch: Save the Studio performance for this exact recording -> video-studio-preferred
+  - Branch: Current video ends and restores local playback -> video-return-unsaved
   - Branch: Return without saving -> video-return-unsaved
 - `frames/video-studio-preferred.svg` {#video-studio-preferred}
-  - Next: video-studio-return
+  - Branch: Back to local audio -> video-studio-return
+  - Branch: Current video ends and restores local playback -> video-studio-return
 - `frames/video-studio-return.svg` {#video-studio-return}
   - Branch: Open the saved Studio performance -> video-studio-reopened
-  - Loop: Choose a different video -> video-choose
+  - Branch: Choose a different video -> video-replace-studio
   - Branch: Clear the saved video preference -> video-preference-cleared
+- `frames/video-replace-studio.svg` {#video-replace-studio}
+  - Branch: Preview the selected replacement -> video-replace-studio-playing
+  - Loop: Cancel and keep the previously saved match -> video-studio-return
+- `frames/video-replace-studio-playing.svg` {#video-replace-studio-playing}
+  - Loop: Save the selected replacement -> video-preferred
+  - Loop: Close without saving and reopen the previous local state -> video-studio-return
+  - Loop: Current video ends and restores the previous local state -> video-studio-return
 - `frames/video-studio-reopened.svg` {#video-studio-reopened}
   - Loop: Back to local audio -> video-studio-return
-  - Loop: Choose a different video -> video-choose
+  - Loop: Current video ends and restores local playback -> video-studio-return
+  - Branch: Choose a different video -> video-replace-studio
 - `frames/video-playing.svg` {#video-playing}
+  - Branch: Current video ends and restores local playback -> video-return-unsaved
   - Branch: Back to local audio -> video-return-unsaved
   - Branch: Save as preferred -> video-preferred
 - `frames/video-preferred.svg` {#video-preferred}
-  - Next: video-return
+  - Branch: Back to local audio -> video-return
+  - Branch: Current video ends and restores local playback -> video-return
 - `frames/video-return-unsaved.svg` {#video-return-unsaved}
   - Loop: Choose a different video -> video-choose
 - `frames/video-return.svg` {#video-return}
   - Branch: Open the saved Official music video -> video-saved-playing
   - Branch: Clear the saved video preference -> video-preference-cleared
-  - Loop: Choose a different video -> video-choose
+  - Branch: Choose a different video -> video-replace-official
+- `frames/video-replace-official.svg` {#video-replace-official}
+  - Branch: Preview the selected replacement -> video-replace-official-playing
+  - Loop: Cancel and keep the previously saved match -> video-return
+- `frames/video-replace-official-playing.svg` {#video-replace-official-playing}
+  - Branch: Save the selected replacement -> video-studio-preferred
+  - Loop: Close without saving and reopen the previous local state -> video-return
+  - Loop: Current video ends and restores the previous local state -> video-return
 - `frames/video-saved-playing.svg` {#video-saved-playing}
   - Loop: Back to local audio -> video-return
-  - Loop: Choose a different video -> video-choose
+  - Loop: Current video ends and restores local playback -> video-return
+  - Branch: Choose a different video -> video-replace-official
 - `frames/video-preference-cleared.svg` {#video-preference-cleared}
   - Branch: Open shared Track Details for the active recording -> video-track-details
 - `frames/track-tags.svg` {#video-track-details}
   - Branch: Open playback options -> video-track-options
   - Branch: Open Versions -> video-track-versions
   - Loop: Close Track Details -> video-preference-cleared
-- `frames/track-overrides.svg` {#video-track-options}
+- `frames/video-track-options.svg` {#video-track-options}
   - Branch: Review the cleared preferred video -> video-preference-readback
   - Loop: Back to shared Tags -> video-track-details
 - `frames/version-links.svg` {#video-track-versions}

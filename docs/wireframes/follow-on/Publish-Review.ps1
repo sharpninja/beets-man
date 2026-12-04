@@ -1,6 +1,11 @@
 ﻿<#
 .SYNOPSIS
 Publishes the follow-on Asset Review catalog from reusable SVG components and authored states.
+.NOTES
+2026-12-04, TR-SETTINGS-ARCH-001#ac-fluent-settings-components: Render adaptive Settings from the shared accepted form state.
+2026-12-04, FR-PLAYQUEUE-001#ac-fullscreen-queue and FR-TRACKVERSION-001#ac-verified-modes: Show the correct recording and Play or Pause across shared transport layouts.
+2026-12-04, FR-MUSICVIDEO-001#ac-video-choice and FR-MUSICVIDEO-001#ac-single-source-fallback: Render each selected video, its audio source and the cleared preference from the authored state.
+2026-12-04, FR-PLAYBACKPROFILE-001#ac-track-details and FR-TRACKVERSION-001#ac-confirmed-versions: Retain the workflow's transport through dialog and layout changes. Reuse screen layouts across workflows with different playback states.
 #>
 [CmdletBinding(SupportsShouldProcess)]
 param()
@@ -139,7 +144,12 @@ function Get-CompactSettingsSurface($State,$Transport) {
     $actionsY = 143 + $State.Fields.Count * 65
     Get-ActionBar $State.Actions 36 $actionsY
     Get-StatusElement $State 35 ($actionsY + 43) 630
-    "<path d='M22 630h656' class='line'/><path d='M180 643v18l15-9z' fill='#314965'/>"
+    "<path d='M22 630h656' class='line'/>"
+    if ($State.Playing ?? $Transport.Playing ?? $false) {
+        "<path d='M180 643h4v18h-4zM189 643h4v18h-4z' fill='#314965' data-transport-action='Pause'/>"
+    } else {
+        "<path d='M180 643v18l15-9z' fill='#314965' data-transport-action='Play'/>"
+    }
     Get-TextElement 24 650 ($State.Track ?? $Transport.Track ?? 'Night Drive') 'label'
     Get-TextElement 24 670 ($State.Artist ?? $Transport.Artist ?? 'Aster and the Coast') 'small muted'
     $elapsed = $State.Elapsed ?? $Transport.Elapsed ?? '0:58'
@@ -218,14 +228,14 @@ function Get-ReviewFrame($State,$Transport) {
     if ($State.Template) {
         $source = $inputData.Storyboards.Frames | Where-Object { $_.Id -ceq $State.Template -and !$_.Template -and !$_.Reuse }
         if (!$source -or $source.Kind -cne $State.Kind) { throw "No matching frame template for $frameId." }
-        $fields = @($source.Fields | ForEach-Object { ($_ -split '\|',2)[0] })
+        $frame = $source.Clone()
+        foreach ($key in $State.Keys) { $frame[$key] = $State[$key] }
+        $fields = @($frame.Fields | ForEach-Object { ($_ -split '\|',2)[0] })
         $overrides = $State.FieldOverrides ?? @{}
         foreach ($field in $overrides.Keys) {
             if ($field -cnotin $fields) { throw "Unknown field $field in template for $frameId." }
         }
-        $frame = $source.Clone()
-        foreach ($key in $State.Keys) { $frame[$key] = $State[$key] }
-        $frame.Fields = @(foreach ($entry in $source.Fields) {
+        $frame.Fields = @(foreach ($entry in $frame.Fields) {
             $label = ($entry -split '\|',2)[0]
             if ($overrides.ContainsKey($label)) { "$label|$($overrides[$label])" }
             else { $entry }
@@ -269,7 +279,7 @@ function Get-ReviewFrame($State,$Transport) {
             $parts += @(Get-MusicGrid $State 680 171 461)
         }
         $parts += "<use href='#fullscreen-transport'/>"
-        $parts += if ($State.Playing) {
+        $parts += if ($State.Playing ?? $Transport.Playing ?? $false) {
             "<path d='M374 695h4v20h-4zM383 695h4v20h-4z' class='light' data-transport-action='Pause'/>"
         } else {
             "<path d='M374 695v20l16-10z' class='light' data-transport-action='Play'/>"
@@ -299,7 +309,7 @@ function Get-ReviewFrame($State,$Transport) {
     $parts += "<circle cx='$($progressWidth + 392)' cy='723' r='6' class='accent'/>"
     $parts += @(Get-TextElement 383 747 $elapsed 'small muted')
     $parts += @(Get-TextElement 769 747 $duration 'small muted')
-    $parts += if ($State.Kind -eq 'Video' -or $State.Playing) {
+    $parts += if ($State.Playing ?? $Transport.Playing ?? $false) {
         "<path d='M355 714h4v18h-4zM364 714h4v18h-4z' fill='#314965'/>"
     } else {
         "<path d='M353 713v20l16-10z' fill='#314965'/>"

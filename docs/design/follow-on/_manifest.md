@@ -419,13 +419,13 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
   - Branch: Apply this reviewed album -> media-provider-guided-result
   - Loop: Return to the proposed match -> media-provider-guided
 - `frames/native-import-configured-result.svg` {#media-provider-guided-result}
-- `frames/track-provider-configured.svg` {#media-provider-track}
+- `frames/media-provider-track.svg` {#media-provider-track}
   - Next: media-provider-track-draft
-- `frames/track-provider-configured-draft.svg` {#media-provider-track-draft}
+- `frames/media-provider-track-draft.svg` {#media-provider-track-draft}
   - Branch: Save the reviewed tags -> media-provider-track-saved
-- `frames/track-tags-saved.svg` {#media-provider-track-saved}
+- `frames/media-provider-track-saved.svg` {#media-provider-track-saved}
   - Next: media-provider-track-reopened
-- `frames/track-tags-reopened.svg` {#media-provider-track-reopened}
+- `frames/media-provider-track-reopened.svg` {#media-provider-track-reopened}
 - `frames/media-encoding.svg` {#media-encoding}
   - Branch: Run and verify output -> media-imported
   - Branch: Encoder becomes unavailable -> media-error
@@ -829,6 +829,49 @@ Follow-on workflows for the observations requirement layer. Select a choice or a
 
 - `frames/video-opt-in.svg` {#video-opt-in}
   - Next: video-search
+  - Branch: Pause Night Drive before enabling the extension -> video-opt-in-paused
+- `frames/video-opt-in-paused.svg` {#video-opt-in-paused}
+  - Next: video-search-paused
+  - Loop: Resume Night Drive before enabling -> video-opt-in
+- `frames/video-search-paused.svg` {#video-search-paused}
+  - Branch: Show available video matches -> video-choose-paused
+- `frames/video-choose-paused.svg` {#video-choose-paused}
+  - Branch: Play the selected video from the paused occurrence -> video-playing-from-paused
+  - Branch: Close choices and keep local playback paused -> video-return-paused
+- `frames/video-playing-from-paused.svg` {#video-playing-from-paused}
+  - Branch: Save the preferred video for the paused recording -> video-preferred-from-paused
+  - Branch: Close and restore the paused occurrence -> video-return-paused
+  - Branch: Current video ends and restores the paused local state -> video-return-paused
+- `frames/video-preferred-from-paused.svg` {#video-preferred-from-paused}
+  - Branch: Close to the paused recording with the new preference -> video-return-paused-saved
+  - Branch: Current video ends and restores the paused local state -> video-return-paused-saved
+- `frames/video-return-paused-saved.svg` {#video-return-paused-saved}
+  - Branch: Open the saved exact match -> video-reopened-from-paused
+  - Branch: Clear the saved choice without resuming music -> video-preference-cleared-paused
+- `frames/video-saved-playing.svg` {#video-reopened-from-paused}
+  - Loop: Close to the same paused occurrence -> video-return-paused-saved
+  - Loop: Current video ends and restores the paused local state -> video-return-paused-saved
+- `frames/video-preference-cleared-paused.svg` {#video-preference-cleared-paused}
+  - Branch: Open Track Details for the paused recording -> video-track-details-paused
+- `frames/video-return-paused.svg` {#video-return-paused}
+  - Loop: Open the video choices again -> video-choose-paused
+  - Branch: Open Track Details for the paused recording -> video-track-details-paused
+- `frames/video-track-details-paused.svg` {#video-track-details-paused}
+  - Branch: Open Playback options -> video-track-options-paused
+  - Branch: Open Versions -> video-track-versions-paused
+- `frames/video-track-options-paused.svg` {#video-track-options-paused}
+  - Branch: Open the cleared video preference -> video-preference-readback-paused
+  - Loop: Return to Tags -> video-track-details-paused
+- `frames/video-preference-readback-paused.svg` {#video-preference-readback-paused}
+  - Loop: Return to Playback options -> video-track-options-paused
+- `frames/video-track-versions-paused.svg` {#video-track-versions-paused}
+  - Branch: Link another recording -> video-link-review-paused
+  - Loop: Return to shared Tags -> video-track-details-paused
+- `frames/video-link-review-paused.svg` {#video-link-review-paused}
+  - Branch: Confirm the link -> video-link-confirmed-paused
+  - Loop: Cancel and keep the paused Versions list -> video-track-versions-paused
+- `frames/video-link-confirmed-paused.svg` {#video-link-confirmed-paused}
+  - Loop: Return to the same paused Versions list -> video-track-versions-paused
 - `frames/video-search.svg` {#video-search}
   - Branch: Matching videos are available -> video-choose
   - Branch: The device is offline -> video-offline

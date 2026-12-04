@@ -121,7 +121,7 @@ kind: BdpImplementationPlan
 metadata:
   planId: PLAN-BEETSMAN-001
   title: Beets Man v1 implementation, observation follow-on, and lab release
-  revision: hv-candidate-draft-011
+  revision: hv-candidate-draft-012
   workspaceId: /home/sharpninja/github/beets-man
   planFile: docs/plans/PLAN-BEETSMAN-001.yaml
   umbrellaTodoId: PLAN-BEETSMAN-001
@@ -314,7 +314,7 @@ authority:
       - https://github.com/sharpninja/beets-man/blob/b57bb022da88806f4f9b5a433540e0eabcb9a8ff/docs/architecture/ui-commands.md
       - docs/architecture/follow-on-design.md
   uiDesign:
-    revision: 4CFCCE8A83967ED8C3EF70BE4AD3A79BD838C337401E42E19E170198F6FA83AB
+    revision: 8ED5E1230E23A403A804D6BFF5844D5F1E8AC6783143D7C09B5C3E25CFFCF398
     useCases:
       catalogRef: https://github.com/sharpninja/beets-man/blob/12b6a8c9bf030e364d28acd155b5b2f04453d705/docs/use-cases/README.md#follow-on-use-cases
       ids:
@@ -384,6 +384,10 @@ authority:
         - docs/design/follow-on/frames/media-provider-embedded-choice.svg
         - docs/design/follow-on/frames/media-provider-embedded-job.svg
         - docs/design/follow-on/frames/media-provider-selection.svg
+        - docs/design/follow-on/frames/media-provider-track-draft.svg
+        - docs/design/follow-on/frames/media-provider-track-reopened.svg
+        - docs/design/follow-on/frames/media-provider-track-saved.svg
+        - docs/design/follow-on/frames/media-provider-track.svg
         - docs/design/follow-on/frames/media-provider-unsupported.svg
         - docs/design/follow-on/frames/media-provider.svg
         - docs/design/follow-on/frames/media-release-choose.svg
@@ -614,30 +618,44 @@ authority:
         - docs/design/follow-on/frames/version-studio-choice.svg
         - docs/design/follow-on/frames/version-studio.svg
         - docs/design/follow-on/frames/video-autoplay-blocked.svg
+        - docs/design/follow-on/frames/video-choose-paused.svg
         - docs/design/follow-on/frames/video-choose-studio.svg
         - docs/design/follow-on/frames/video-choose.svg
         - docs/design/follow-on/frames/video-fallback.svg
+        - docs/design/follow-on/frames/video-link-confirmed-paused.svg
+        - docs/design/follow-on/frames/video-link-review-paused.svg
         - docs/design/follow-on/frames/video-next-occurrence.svg
         - docs/design/follow-on/frames/video-no-match.svg
         - docs/design/follow-on/frames/video-offline.svg
+        - docs/design/follow-on/frames/video-opt-in-paused.svg
         - docs/design/follow-on/frames/video-opt-in.svg
+        - docs/design/follow-on/frames/video-playing-from-paused.svg
         - docs/design/follow-on/frames/video-playing.svg
+        - docs/design/follow-on/frames/video-preference-cleared-paused.svg
         - docs/design/follow-on/frames/video-preference-cleared.svg
+        - docs/design/follow-on/frames/video-preference-readback-paused.svg
+        - docs/design/follow-on/frames/video-preferred-from-paused.svg
         - docs/design/follow-on/frames/video-preferred.svg
         - docs/design/follow-on/frames/video-replace-official-playing.svg
         - docs/design/follow-on/frames/video-replace-official.svg
         - docs/design/follow-on/frames/video-replace-studio-playing.svg
         - docs/design/follow-on/frames/video-replace-studio.svg
         - docs/design/follow-on/frames/video-response-stale.svg
+        - docs/design/follow-on/frames/video-return-paused-saved.svg
+        - docs/design/follow-on/frames/video-return-paused.svg
         - docs/design/follow-on/frames/video-return-unsaved.svg
         - docs/design/follow-on/frames/video-return.svg
         - docs/design/follow-on/frames/video-saved-playing.svg
+        - docs/design/follow-on/frames/video-search-paused.svg
         - docs/design/follow-on/frames/video-search.svg
         - docs/design/follow-on/frames/video-studio-playing.svg
         - docs/design/follow-on/frames/video-studio-preferred.svg
         - docs/design/follow-on/frames/video-studio-reopened.svg
         - docs/design/follow-on/frames/video-studio-return.svg
+        - docs/design/follow-on/frames/video-track-details-paused.svg
+        - docs/design/follow-on/frames/video-track-options-paused.svg
         - docs/design/follow-on/frames/video-track-options.svg
+        - docs/design/follow-on/frames/video-track-versions-paused.svg
     storyboards:
       format: AssetReview _manifest.md
       manifestRef: docs/design/follow-on/_manifest.md
@@ -1843,6 +1861,13 @@ delivery:
             - docs/design/follow-on/frames/track-overrides.svg
             - docs/design/follow-on/frames/version-links.svg
             - docs/design/follow-on/frames/video-track-options.svg
+            - docs/design/follow-on/frames/version-link-review.svg
+            - docs/design/follow-on/frames/version-linked.svg
+            - docs/design/follow-on/frames/video-track-details-paused.svg
+            - docs/design/follow-on/frames/video-track-options-paused.svg
+            - docs/design/follow-on/frames/video-track-versions-paused.svg
+            - docs/design/follow-on/frames/video-link-review-paused.svg
+            - docs/design/follow-on/frames/video-link-confirmed-paused.svg
         - requirementId: FR-PLAYBACKPROFILE-001
           criterionId: ac-loudness
           testRequirementIds:
@@ -2281,6 +2306,14 @@ delivery:
             - docs/design/follow-on/frames/video-preferred.svg
             - docs/design/follow-on/frames/video-studio-preferred.svg
             - docs/design/follow-on/frames/video-track-options.svg
+            - docs/design/follow-on/frames/video-opt-in-paused.svg
+            - docs/design/follow-on/frames/video-search-paused.svg
+            - docs/design/follow-on/frames/video-choose-paused.svg
+            - docs/design/follow-on/frames/video-playing-from-paused.svg
+            - docs/design/follow-on/frames/video-return-paused.svg
+            - docs/design/follow-on/frames/video-return-paused-saved.svg
+            - docs/design/follow-on/frames/video-preference-cleared-paused.svg
+            - docs/design/follow-on/frames/video-preference-readback-paused.svg
         - requirementId: TR-PLAYQUEUE-ARCH-001
           criterionId: ac-contract
           testRequirementIds:
@@ -2499,7 +2532,7 @@ artifactDependencies:
       artifactId: ART-BEETSMAN-WIREFRAMES-001
       sourceRef: docs/design/follow-on/frames
       sourceKind: baseline
-      baselineRevisionOrDigest: 4CFCCE8A83967ED8C3EF70BE4AD3A79BD838C337401E42E19E170198F6FA83AB
+      baselineRevisionOrDigest: 8ED5E1230E23A403A804D6BFF5844D5F1E8AC6783143D7C09B5C3E25CFFCF398
       supersedesVersionId: phase0.wireframes
     - artifactVersionId: phase0.storyboards
       artifactId: ART-BEETSMAN-STORYBOARD-001
@@ -2511,7 +2544,7 @@ artifactDependencies:
       artifactId: ART-BEETSMAN-STORYBOARD-001
       sourceRef: docs/design/follow-on/_manifest.md
       sourceKind: baseline
-      baselineRevisionOrDigest: 4CFCCE8A83967ED8C3EF70BE4AD3A79BD838C337401E42E19E170198F6FA83AB
+      baselineRevisionOrDigest: 8ED5E1230E23A403A804D6BFF5844D5F1E8AC6783143D7C09B5C3E25CFFCF398
       supersedesVersionId: phase0.storyboards
     - artifactVersionId: follow-on.grid
       artifactId: ART-BEETSMAN-GRID-001

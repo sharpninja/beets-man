@@ -60,7 +60,8 @@
 <text x='352' y='425' class='label'>Look up track</text>
 <rect x='35' y='446' width='630' height='38' rx='6' class='success'/>
 <text x='48' y='470' class='small'>Configured provider is the active metadata source.</text>
-<path d='M22 630h656' class='line'/><path d='M180 643v18l15-9z' fill='#314965'/>
+<path d='M22 630h656' class='line'/>
+<path d='M180 643v18l15-9z' fill='#314965' data-transport-action='Play'/>
 <text x='24' y='650' class='label'>Night Drive</text>
 <text x='24' y='670' class='small muted'>Aster and the Coast</text>
 <rect x='212' y='650' width='350' height='4' rx='2' class='field'/>

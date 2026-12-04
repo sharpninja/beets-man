@@ -1,11 +1,11 @@
 {
   "endpoint": "http://127.0.0.1:38563/api/assets",
-  "aggregateSha256": "4CFCCE8A83967ED8C3EF70BE4AD3A79BD838C337401E42E19E170198F6FA83AB",
-  "svgCount": 308,
+  "aggregateSha256": "8ED5E1230E23A403A804D6BFF5844D5F1E8AC6783143D7C09B5C3E25CFFCF398",
+  "svgCount": 326,
   "sequenceCount": 10,
-  "entryAndNodeCount": 329.0,
-  "transitionCount": 554.0,
-  "verifiedCellTexts": 2294,
+  "entryAndNodeCount": 344.0,
+  "transitionCount": 582.0,
+  "verifiedCellTexts": 2390,
   "sequences": [
     {
       "id": "obs-music-grid",
@@ -1775,19 +1775,19 @@
           },
           {
             "id": "media-provider-track",
-            "path": "frames/track-provider-configured.svg"
+            "path": "frames/media-provider-track.svg"
           },
           {
             "id": "media-provider-track-draft",
-            "path": "frames/track-provider-configured-draft.svg"
+            "path": "frames/media-provider-track-draft.svg"
           },
           {
             "id": "media-provider-track-saved",
-            "path": "frames/track-tags-saved.svg"
+            "path": "frames/media-provider-track-saved.svg"
           },
           {
             "id": "media-provider-track-reopened",
-            "path": "frames/track-tags-reopened.svg"
+            "path": "frames/media-provider-track-reopened.svg"
           },
           {
             "id": "media-encoding",
@@ -4300,6 +4300,66 @@
             "path": "frames/video-opt-in.svg"
           },
           {
+            "id": "video-opt-in-paused",
+            "path": "frames/video-opt-in-paused.svg"
+          },
+          {
+            "id": "video-search-paused",
+            "path": "frames/video-search-paused.svg"
+          },
+          {
+            "id": "video-choose-paused",
+            "path": "frames/video-choose-paused.svg"
+          },
+          {
+            "id": "video-playing-from-paused",
+            "path": "frames/video-playing-from-paused.svg"
+          },
+          {
+            "id": "video-preferred-from-paused",
+            "path": "frames/video-preferred-from-paused.svg"
+          },
+          {
+            "id": "video-return-paused-saved",
+            "path": "frames/video-return-paused-saved.svg"
+          },
+          {
+            "id": "video-reopened-from-paused",
+            "path": "frames/video-saved-playing.svg"
+          },
+          {
+            "id": "video-preference-cleared-paused",
+            "path": "frames/video-preference-cleared-paused.svg"
+          },
+          {
+            "id": "video-return-paused",
+            "path": "frames/video-return-paused.svg"
+          },
+          {
+            "id": "video-track-details-paused",
+            "path": "frames/video-track-details-paused.svg"
+          },
+          {
+            "id": "video-track-options-paused",
+            "path": "frames/video-track-options-paused.svg"
+          },
+          {
+            "id": "video-preference-readback-paused",
+            "path": "frames/video-preference-readback-paused.svg"
+          },
+          {
+            "id": "video-track-versions-paused",
+            "path": "frames/video-track-versions-paused.svg"
+          },
+          {
+            "id": "video-link-review-paused",
+            "path": "frames/video-link-review-paused.svg"
+          },
+          {
+            "id": "video-link-confirmed-paused",
+            "path": "frames/video-link-confirmed-paused.svg"
+          },
+          {
             "id": "video-search",
             "path": "frames/video-search.svg"
           },
@@ -4414,6 +4474,174 @@
             "toFrameId": "video-search",
             "kind": "next",
             "label": null
+          },
+          {
+            "fromFrameId": "video-opt-in",
+            "toFrameId": "video-opt-in-paused",
+            "kind": "branch",
+            "label": "Pause Night Drive before enabling the extension"
+          },
+          {
+            "fromFrameId": "video-opt-in-paused",
+            "toFrameId": "video-search-paused",
+            "kind": "next",
+            "label": null
+          },
+          {
+            "fromFrameId": "video-opt-in-paused",
+            "toFrameId": "video-opt-in",
+            "kind": "loop",
+            "label": "Resume Night Drive before enabling"
+          },
+          {
+            "fromFrameId": "video-search-paused",
+            "toFrameId": "video-choose-paused",
+            "kind": "branch",
+            "label": "Show available video matches"
+          },
+          {
+            "fromFrameId": "video-choose-paused",
+            "toFrameId": "video-playing-from-paused",
+            "kind": "branch",
+            "label": "Play the selected video from the paused occurrence"
+          },
+          {
+            "fromFrameId": "video-choose-paused",
+            "toFrameId": "video-return-paused",
+            "kind": "branch",
+            "label": "Close choices and keep local playback paused"
+          },
+          {
+            "fromFrameId": "video-playing-from-paused",
+            "toFrameId": "video-preferred-from-paused",
+            "kind": "branch",
+            "label": "Save the preferred video for the paused recording"
+          },
+          {
+            "fromFrameId": "video-playing-from-paused",
+            "toFrameId": "video-return-paused",
+            "kind": "branch",
+            "label": "Close and restore the paused occurrence"
+          },
+          {
+            "fromFrameId": "video-playing-from-paused",
+            "toFrameId": "video-return-paused",
+            "kind": "branch",
+            "label": "Current video ends and restores the paused local state"
+          },
+          {
+            "fromFrameId": "video-preferred-from-paused",
+            "toFrameId": "video-return-paused-saved",
+            "kind": "branch",
+            "label": "Close to the paused recording with the new preference"
+          },
+          {
+            "fromFrameId": "video-preferred-from-paused",
+            "toFrameId": "video-return-paused-saved",
+            "kind": "branch",
+            "label": "Current video ends and restores the paused local state"
+          },
+          {
+            "fromFrameId": "video-return-paused-saved",
+            "toFrameId": "video-reopened-from-paused",
+            "kind": "branch",
+            "label": "Open the saved exact match"
+          },
+          {
+            "fromFrameId": "video-return-paused-saved",
+            "toFrameId": "video-preference-cleared-paused",
+            "kind": "branch",
+            "label": "Clear the saved choice without resuming music"
+          },
+          {
+            "fromFrameId": "video-reopened-from-paused",
+            "toFrameId": "video-return-paused-saved",
+            "kind": "loop",
+            "label": "Close to the same paused occurrence"
+          },
+          {
+            "fromFrameId": "video-reopened-from-paused",
+            "toFrameId": "video-return-paused-saved",
+            "kind": "loop",
+            "label": "Current video ends and restores the paused local state"
+          },
+          {
+            "fromFrameId": "video-preference-cleared-paused",
+            "toFrameId": "video-track-details-paused",
+            "kind": "branch",
+            "label": "Open Track Details for the paused recording"
+          },
+          {
+            "fromFrameId": "video-return-paused",
+            "toFrameId": "video-choose-paused",
+            "kind": "loop",
+            "label": "Open the video choices again"
+          },
+          {
+            "fromFrameId": "video-return-paused",
+            "toFrameId": "video-track-details-paused",
+            "kind": "branch",
+            "label": "Open Track Details for the paused recording"
+          },
+          {
+            "fromFrameId": "video-track-details-paused",
+            "toFrameId": "video-track-options-paused",
+            "kind": "branch",
+            "label": "Open Playback options"
+          },
+          {
+            "fromFrameId": "video-track-details-paused",
+            "toFrameId": "video-track-versions-paused",
+            "kind": "branch",
+            "label": "Open Versions"
+          },
+          {
+            "fromFrameId": "video-track-options-paused",
+            "toFrameId": "video-preference-readback-paused",
+            "kind": "branch",
+            "label": "Open the cleared video preference"
+          },
+          {
+            "fromFrameId": "video-track-options-paused",
+            "toFrameId": "video-track-details-paused",
+            "kind": "loop",
+            "label": "Return to Tags"
+          },
+          {
+            "fromFrameId": "video-preference-readback-paused",
+            "toFrameId": "video-track-options-paused",
+            "kind": "loop",
+            "label": "Return to Playback options"
+          },
+          {
+            "fromFrameId": "video-track-versions-paused",
+            "toFrameId": "video-link-review-paused",
+            "kind": "branch",
+            "label": "Link another recording"
+          },
+          {
+            "fromFrameId": "video-track-versions-paused",
+            "toFrameId": "video-track-details-paused",
+            "kind": "loop",
+            "label": "Return to shared Tags"
+          },
+          {
+            "fromFrameId": "video-link-review-paused",
+            "toFrameId": "video-link-confirmed-paused",
+            "kind": "branch",
+            "label": "Confirm the link"
+          },
+          {
+            "fromFrameId": "video-link-review-paused",
+            "toFrameId": "video-track-versions-paused",
+            "kind": "loop",
+            "label": "Cancel and keep the paused Versions list"
+          },
+          {
+            "fromFrameId": "video-link-confirmed-paused",
+            "toFrameId": "video-track-versions-paused",
+            "kind": "loop",
+            "label": "Return to the same paused Versions list"
           },
           {
             "fromFrameId": "video-search",
@@ -4771,7 +4999,7 @@
   "files": [
     {
       "path": "_manifest.md",
-      "sha256": "34626272B4544C7EC0B7A49179A5ADE1D80C5B870E00046E7A307BABF72B4B9D"
+      "sha256": "6F087EE85F5539349CF8F9DA1CA63A2AA717216AED49ACF107DCC75B2C2E134C"
     },
     {
       "path": "frames/ffmpeg-bundle.svg",
@@ -4955,7 +5183,7 @@
     },
     {
       "path": "frames/media-provider-applied-compact.svg",
-      "sha256": "DC5ED745E2D7F095D510C0D488A17AF2A1A50AF8D307C8760D82C3A377F2128B"
+      "sha256": "136CD8D974ACF74387B06F05B9E738663D24CCCB040BFA5AD438B808CCD47354"
     },
     {
       "path": "frames/media-provider-applied.svg",
@@ -4963,11 +5191,11 @@
     },
     {
       "path": "frames/media-provider-compact.svg",
-      "sha256": "87D9A25A1DAB401DB088485382B231D74167423F2E57E36E78203AD04D09BDCC"
+      "sha256": "25E1FAA515244016DB655320FC81BBB845CE83EF2F8BD00D150642EB3FF787CE"
     },
     {
       "path": "frames/media-provider-embedded-applied-compact.svg",
-      "sha256": "BDDCCA33CCB358F4E0FEF106406B529C939B7360E77DE5E86E2B1293A4690C6C"
+      "sha256": "92F54DCE3C3F909CE891CC4DBBE7927ADA5A7DC5FA046063AB73DAFF196BBD4C"
     },
     {
       "path": "frames/media-provider-embedded-applied.svg",
@@ -4975,7 +5203,7 @@
     },
     {
       "path": "frames/media-provider-embedded-choice-compact.svg",
-      "sha256": "9461FEE3AEC25B3F3A967F4AC74854E302BE633F03A2DFE2750B6EFC82E0E72E"
+      "sha256": "BD0D4F2D8263F4266971EFEFB3A9FB7FD241E6526918DE2C2C56EDA3C721F6D9"
     },
     {
       "path": "frames/media-provider-embedded-choice.svg",
@@ -4988,6 +5216,22 @@
     {
       "path": "frames/media-provider-selection.svg",
       "sha256": "1B179F2AFCCCF2380E6CF1A0BB9AFDFDEBCD89B3DD9B31D7CD9F70CE2EC34B3F"
+    },
+    {
+      "path": "frames/media-provider-track-draft.svg",
+      "sha256": "861D1294FED34823D35643A4FAD6022B3E92589599A0FB9ED60F1B76194E4021"
+    },
+    {
+      "path": "frames/media-provider-track-reopened.svg",
+      "sha256": "EF35CABCA9EA3CACF1A08BC32EC94EFF07FBA871D918A5A6DDA5C90E2F4646FE"
+    },
+    {
+      "path": "frames/media-provider-track-saved.svg",
+      "sha256": "4A97D17F633D70FB236058395B975A00AE8A905E00229B3DFD6CCF04B9D1ECB2"
+    },
+    {
+      "path": "frames/media-provider-track.svg",
+      "sha256": "919A6FE4225A033F9380E0B83876846C76A12C8DA3C4F84531BD93C8A177F3EC"
     },
     {
       "path": "frames/media-provider-unsupported.svg",
@@ -5275,11 +5519,11 @@
     },
     {
       "path": "frames/native-settings-compact.svg",
-      "sha256": "228F2658A5363C4D720899A923748332A97F1E99F40B435FADF35490E4CF39B7"
+      "sha256": "D9883FE06AD8ABABA03205D59FDB0C32FBD9041C965F9BE61C48CE9A350D056C"
     },
     {
       "path": "frames/native-settings-overridden-compact.svg",
-      "sha256": "8FB17F161ADBD66E023E03219E4258CE540F763237E62A55E73E0F0EC4FD2C43"
+      "sha256": "5A6A12D6B58EE82E1A208A4073D22CEF5B337CA4C2E0111B9E948C8E6134DE8B"
     },
     {
       "path": "frames/native-settings-overridden.svg",
@@ -5287,7 +5531,7 @@
     },
     {
       "path": "frames/native-settings-override-compact.svg",
-      "sha256": "ADC5492A6E09A5BA09DDA565E8C49E19D9CC6EB5B86D75070C04B93C53F65555"
+      "sha256": "F462AC4D1DF4ACB63850DBAB2BA339FDBF4E2DA704045D6E31C8BB42B51E75F0"
     },
     {
       "path": "frames/native-settings-override.svg",
@@ -5523,7 +5767,7 @@
     },
     {
       "path": "frames/shortcuts-list-compact.svg",
-      "sha256": "B24AA51D287CB2FA2CB47F6ECA8E19648D001DA3F99D025143E83DB738021141"
+      "sha256": "993636FE727E89A9AEF9E026830B341E301A14DBBF85E3D2ACC428BB268F9BD1"
     },
     {
       "path": "frames/shortcuts-list.svg",
@@ -5547,167 +5791,167 @@
     },
     {
       "path": "frames/track-crossfade-cleared.svg",
-      "sha256": "4489F27C37DF7E2036A0D8A4E8975271850D6C2194495D15A5B688805C8B21D2"
+      "sha256": "6969240A615FA8982F1B9FD1D57874B7E44A7D93D11D6ABF469BDDECDA20978B"
     },
     {
       "path": "frames/track-crossfade-reopened.svg",
-      "sha256": "70F117825798BEE67A7CCC426EA0D7A1136715E582C96B720F29CF3C4B6C0443"
+      "sha256": "1BA3CF83272B1DA1D4DDC1A60759473D17E5ABFE2A1C7C16598E59CB4BE5F8B5"
     },
     {
       "path": "frames/track-device-active-closed.svg",
-      "sha256": "67713C5FE52D310025A690F613966D16B9243C6738AF548EE853E9A6D71213CC"
+      "sha256": "2835EDD8BA3382D94264DB5BA7251780023053D0D9BDA7AC90DA3D0364620830"
     },
     {
       "path": "frames/track-device-active-compact.svg",
-      "sha256": "7321A72B5648DB41B2C304A014CBF0770ABB9DCD4A22F994811C4A057575D267"
+      "sha256": "DA671FCA22DD3301166650BD703055897BC597E5B6AADA4BA4C8CD8F655693AC"
     },
     {
       "path": "frames/track-device-active.svg",
-      "sha256": "3A433E1102A23A2D29820A6EE4CD3EB9A80DB899D1D23B3B11D901D8CAF4F428"
+      "sha256": "9EC25107A4C63F84E0E1330C17DDDAFE25F845D7B8AEA4FEDF2348CCF004E331"
     },
     {
       "path": "frames/track-device-compact.svg",
-      "sha256": "4BCD6A4ACBB66F8262C6D56F33C646D702D194A0C82020C871E1079BED1AF082"
+      "sha256": "A228F481773BB278E16BEF48DF130C18EF5B5DDA883170305D29B9ABCE4A8568"
     },
     {
       "path": "frames/track-device-supported-closed.svg",
-      "sha256": "055585042E7BD0722ED68429E1485AC06F96944060EC2A25B572A5AF5D600768"
+      "sha256": "DEE48B0E9DE76A0A5AEEBD6A4DB1E1E85ECDA3E02C140D1A30D1920C0C65C6D7"
     },
     {
       "path": "frames/track-device-supported-compact.svg",
-      "sha256": "713AAD8DFAF15706C33CFA1EE517E6F3F8D827C103E23E0622A089B531B71CBC"
+      "sha256": "567FE58B3D48B22A32F8434B6F5EE14EF425CE5A54191BEE5F22CD9C26465F9D"
     },
     {
       "path": "frames/track-device-supported.svg",
-      "sha256": "36FD7EB5D861444C59151B4008A233B34364A08E5E75C148D0161B1FC4AA6AEF"
+      "sha256": "6BBEFF06FB6A8608EFCA967083481FF5E73D559D9E04D80D8DB23C4643E01561"
     },
     {
       "path": "frames/track-device.svg",
-      "sha256": "75C18E452E9132EF7270829AB00CE431D87039C705E4A316884EF262A42CF7DC"
+      "sha256": "50E0AE9D01E9ED5F8F70FD70C1E6DB13D7C5BBF7AA0CB1ED5B97E438160D1102"
     },
     {
       "path": "frames/track-eq-album-clear-readback.svg",
-      "sha256": "E2FE78042C3E59E6AC2C77801F35448E63626AA887120660B69459AAF8A428B2"
+      "sha256": "8F745B3B388E56AC044D7111B9F3834A6D9C0AA98C16EB7A114C504A4E440307"
     },
     {
       "path": "frames/track-eq-album-cleared.svg",
-      "sha256": "624905449F245C6A8CE202B8A6BED785E65B6A1E78687788987706DAEF616DFB"
+      "sha256": "0FBF79C27E53B048FD88C2CAEFEF0BAAC63F9DD2308C76FFE905E812079F9496"
     },
     {
       "path": "frames/track-eq-cleared.svg",
-      "sha256": "FB45D06270ECC39C955F9AD0365AA1BAF33FADE735F98AE0B800E4F4D0D72560"
+      "sha256": "9FD4A6DFE3A97B5BCB2BCB19497A2C721914C00D17776C53D64729FF27DD169F"
     },
     {
       "path": "frames/track-eq-profile-album-reopened.svg",
-      "sha256": "5D5368E5077BB7DBB74D582D8472DBD926E8772E25D6A50BF129DEB58DA09987"
+      "sha256": "405C7D27D70B07680A2CF02F0A4C650DC2B3F4033497FC25FFC3514B84435580"
     },
     {
       "path": "frames/track-eq-profile-album.svg",
-      "sha256": "3EEA3255FAFE8E0311B248F0722FA0CB4FD4D36C1E9F08C42DEB7095147ABBA4"
+      "sha256": "7C48F1590ED5C678F858B98BC96491A1ED68A5A83C2630CA9B4E89BA6365EE72"
     },
     {
       "path": "frames/track-eq-profile-draft.svg",
-      "sha256": "442740199C347DB58E782CDF680639B68475D1E1F54BE0D00A375DCDD82065A6"
+      "sha256": "3FD63980F7EE2EFA7E28AD61402EBDAD7DF3955444E5C48DED0228A9086F3C6C"
     },
     {
       "path": "frames/track-eq-profile-saved.svg",
-      "sha256": "FEDEC2A6506A9669D2854B67A284F498268A303BEF7A3DCF4E64FB079ED93EE7"
+      "sha256": "C77DE56340CA5781D3E3B77F60AEEDB09D2856C647B077D2B978E4A043B60872"
     },
     {
       "path": "frames/track-eq-profile-track-reopened.svg",
-      "sha256": "E366F3AC86EC3A32C62A3667767FCDCCAFE0B672E2D4E7BBCCA994E3A5FAA7B5"
+      "sha256": "CFE6FF4136CC80DF51CE48C5BBE4B2C611609FF1743ABC6BA7236F6B622D5F69"
     },
     {
       "path": "frames/track-eq-profile-track.svg",
-      "sha256": "32D9F259B33A8307E756C1F0160BE077A5BE635CC65FEF5B37EE3382D3B795E8"
+      "sha256": "4F07AD0BA50E4345372D92106BB7453C797BB62DDB2D90A0EE2D8DB231E1F345"
     },
     {
       "path": "frames/track-eq-profiles.svg",
-      "sha256": "590630E3F6D1CB9C7CBCD1AFD60CCFD2CB39DA11E95C79B572DDB9BE744D65DB"
+      "sha256": "61F49023570015F7E11F7D6953031D0DD144CA2774C5BC66BACD0012EAF7123F"
     },
     {
       "path": "frames/track-eq-reopened.svg",
-      "sha256": "797D54403162FD6D1E5E24489EEBD367BC19B58246F1A8650A0F6FDDA4570B5C"
+      "sha256": "A32DD2D0840C27D7492574541648F002F75D1610FD1FA93C21E7AA99828A0C9E"
     },
     {
       "path": "frames/track-eq.svg",
-      "sha256": "8D1518F2F131A605716C9D20C7235756C9EE77E3B821A4D01B9355CBB05668D6"
+      "sha256": "2A544A9FC9E17E82734994000A61889422D21113171724C347716C93928DDC4E"
     },
     {
       "path": "frames/track-genre-clear-reopened.svg",
-      "sha256": "89C988C991F52FB733322895826569D2E44DCABF08D9413B0928291D964CC5E1"
+      "sha256": "19DADC5D5C4E312F39D5D8175C1DAE4C50072602F0B7D4276672B2EDC0FFF9B5"
     },
     {
       "path": "frames/track-genre-cleared.svg",
-      "sha256": "6FB2269674516B93B2F114AFAB6D07D38525F2ECC4E18A963EF4B4BDD1B0AB68"
+      "sha256": "465F9E4E265DDC700EB514D08234FA76A58B576C2F8D4F65B81C90FA6B1143BD"
     },
     {
       "path": "frames/track-genre-compact.svg",
-      "sha256": "951DBF6D6764C609172F9370F7FA080700F07E6C7FC4EBE7238774A4382DEB50"
+      "sha256": "3B3FA2583CDAC5FD07F43E36A51D1DD264E443BF5FF94FD1D28C1D6B78831E85"
     },
     {
       "path": "frames/track-genre-off-compact.svg",
-      "sha256": "13B5F0536D0EACC9F26BFD7EBABA2D870317AF146948763149528D78FF465D5F"
+      "sha256": "BA709205862A221E4473BB9A2185B2115E79B2C73371D52A7A077FD085DEFE78"
     },
     {
       "path": "frames/track-genre-off-reopened-compact.svg",
-      "sha256": "3853257DC250B3AF964276B67736EC0318EF5C3FD378B4F7B72C2812A1B1BA60"
+      "sha256": "B714417D4D2428BDD21D6875AA7DE555D9FA6A0E27587E36A080E95D4F853AE8"
     },
     {
       "path": "frames/track-genre-off-reopened.svg",
-      "sha256": "BA83A26F68D653E1051C90DF7DD6345E465E3D0DA2B64E1731715568FCF9F8FD"
+      "sha256": "1C01BB0AB34CF0764B42C54296F9AC3BFC02C148429E303ACBCEE912414F46BC"
     },
     {
       "path": "frames/track-genre-off.svg",
-      "sha256": "817CB67CB998A17418A4378442C9CAC081A538CD08C1812CB4B263C9F6005872"
+      "sha256": "E52D9476AC88D6B8421717D68281151038AEA12218D73069D5350115AD468730"
     },
     {
       "path": "frames/track-genre-profile-readback-compact.svg",
-      "sha256": "32389E4A0427674A1921F8A0EB69D0AA8FE3A26274EFB1C796893CD79A924F5A"
+      "sha256": "57BE48927412A08165E101B38D331AC497E7274379DB1FDC9173D078DCF3E733"
     },
     {
       "path": "frames/track-genre-profile-readback.svg",
-      "sha256": "21B572E11935DE0355DEF72B1595B26013333F22E574E0CA6F636DC633BE3609"
+      "sha256": "E15F6BD9DFB627848EA07C7AC9CFFD773C7B0A9069750C5880D3D13EFAF9FAAC"
     },
     {
       "path": "frames/track-genre-profile-saved-compact.svg",
-      "sha256": "184DE4557336ED0A1B11260883E80CB0188D4FBF4EC4064122D9EC509501A685"
+      "sha256": "FDE112546112CC076A65CA88B4793E20D174651059C2452492C87F5AFEBC93B8"
     },
     {
       "path": "frames/track-genre-profile-saved.svg",
-      "sha256": "F77D163D69FC0DD3E4921FE5A1D42ACF85DDD7A990FE1BBB2419B0BC17E6ACFB"
+      "sha256": "6B40A5D3285CDA925ABE23869D4E76D65E003A340D824DF0F98A754D8B1E3A24"
     },
     {
       "path": "frames/track-genre-profile-select-compact.svg",
-      "sha256": "F6B858D0E6AD167235B5BD6FDAC45A8989320CDDD5D2726457ECBA720FDB96F8"
+      "sha256": "6E4FB3921C61B061FBDDD5079F1B094E0CF51F0CEFB2D30D69B7422994E340A2"
     },
     {
       "path": "frames/track-genre-profile-select.svg",
-      "sha256": "5A05CE3133AF26B5293580E7FCF2D3F959C07F4745B3E82932834CDD00937906"
+      "sha256": "5A03B11988E8B45C98DBBDDB83A057AEA4E2D1A795BE637F0355DDB987E8413D"
     },
     {
       "path": "frames/track-genre-reopened.svg",
-      "sha256": "8F37FC43A7357E2D8012ACED95C8CF63592BDD47A0BF499D01D71E04B01D72B0"
+      "sha256": "AEAEBBAD1BE91E348E3BC81B80B659953019F290BEAFD51C065E1FCFBD3AB68A"
     },
     {
       "path": "frames/track-genre-reordered-compact.svg",
-      "sha256": "0EE3F641A3488292041F1FFAB769E6092C75D511523DC1A559F262713C80EFDB"
+      "sha256": "31DB3863092220688745763586B9AABDE7F3081D907E015DB2DE6A0F2F53FD44"
     },
     {
       "path": "frames/track-genre-reordered.svg",
-      "sha256": "A8DF954EFE12E4B6EF51C517AF6D32AC57DC79E2FDFF08372A02812A5182F8C1"
+      "sha256": "4CE2FD197EC2B30253CB0D8AB9A5D72F7004B81A6AEE09817B0C52EFF0D7B606"
     },
     {
       "path": "frames/track-genre.svg",
-      "sha256": "BB2E1F7980A96FF26B2FD2A53F1CF3D5BCAF4AB1DBF4DC0C68C3D50C1B30485D"
+      "sha256": "5DE509918A6B0B9AD2877B35BE3B84370441410ECF65D79C2E12308D3ED73069"
     },
     {
       "path": "frames/track-leveling-draft-compact.svg",
-      "sha256": "170E224A6F6708ABEE13FA45518391D103245F840542D83229E136D1907315A2"
+      "sha256": "45DCE32D38A24BAE930AD399EBE37D70015F82D89D1D3C05119A6BF9A4B82E3C"
     },
     {
       "path": "frames/track-leveling-draft.svg",
-      "sha256": "95B0706A6277E817E2031EC36FA04CB0290F68229E288832EC2BA45D2C69718C"
+      "sha256": "327C3E41C60350CC84ECBFF8A5DBB36633B272A63EC15947C8FF6EDDB18D41B7"
     },
     {
       "path": "frames/track-leveling-limited.svg",
@@ -5715,31 +5959,31 @@
     },
     {
       "path": "frames/track-leveling-off-compact.svg",
-      "sha256": "E5620D3EEEF361A3ADC91A7ADAE6C90B8990B4366DB0F8ABA7786741841CEE6A"
+      "sha256": "596BD9ED6C47FA7CC996DAA96C15C7DE95046FFC1C97E9D3F6088E233A5C7ADD"
     },
     {
       "path": "frames/track-leveling-off.svg",
-      "sha256": "D479BBD03CAF11A21F880D9075B570CCB7B788C339F2CA66DA5F91DA06181245"
+      "sha256": "8CED6CBC61515BB6081660B50A3B541E94574DAEDD1FCA4ED17E1737449382DD"
     },
     {
       "path": "frames/track-leveling-readback.svg",
-      "sha256": "CB7CC93E67C7FFB8D35DF8BE62E2BECBD89FD1D0B31DCC481248747A913CF71F"
+      "sha256": "04A55FF2BDD86AA057E717A0B628634C95C87B56CCCABC534B7CC918A7FB1CFA"
     },
     {
       "path": "frames/track-leveling-saved-compact.svg",
-      "sha256": "D8B3E642DABCC1C32F6CC543EE7394803539196585B59FE476F0B446383B4BFB"
+      "sha256": "43C0126A84122F24C73B3C65FAE19A100CD62EB535B8E53EA21BC9290885938F"
     },
     {
       "path": "frames/track-leveling-saved.svg",
-      "sha256": "55169F9670F9517D23F1E5483753636459B7C3F9976D94CD5B885B7BB4CAD326"
+      "sha256": "4593210F566962CB96698AEDDBEC0AC5050A9B0F03B4C417D55A10F6AC25263B"
     },
     {
       "path": "frames/track-leveling-settings-compact.svg",
-      "sha256": "19F585224AE3B4200B857B38511FB519DCF14605CCF9EA853D87263E7AA12C1E"
+      "sha256": "7EA733015275435BA68EC25058A407A51B0DE4A5F7403C53CFEC5119018DF66F"
     },
     {
       "path": "frames/track-leveling-settings.svg",
-      "sha256": "224030B39AD085361646ED2B22EA7DBAF832E224FE660ACB3D29F3008769C0EA"
+      "sha256": "FB36559DBB41137F8309F84930AD630E515DD8F184D5712B68C3CD4E863B7B0E"
     },
     {
       "path": "frames/track-library-entry.svg",
@@ -5755,55 +5999,55 @@
     },
     {
       "path": "frames/track-partial-reviewed.svg",
-      "sha256": "1F81516A4DF118409EE5569FFCC26AFD4A71B37EE85C3C963D66DAF5A93C4809"
+      "sha256": "FD94CE9AEC5A36B1F7D9F0ABEDA3DC6F7E66AA705DB65B9A1D7866E5EAD4BDA4"
     },
     {
       "path": "frames/track-partial.svg",
-      "sha256": "7595E652916A2640106BE97B5A587FE922A3DDFAF5352631C24FE6C527619482"
+      "sha256": "E23DCA133FD9E2751877C68B1AF59B6B0B10FD1EC918C2A6C598743147DC8989"
     },
     {
       "path": "frames/track-playback-saved.svg",
-      "sha256": "97ADE7EB2E10DE537512712BB7629E607A89CA433AF0CC5BDB9766E250FEEDB0"
+      "sha256": "44E9CA9EA29CA28C4C3C913D02B417283E22E58C87345F7ED4B434801ECD1C75"
     },
     {
       "path": "frames/track-provider-configured-draft.svg",
-      "sha256": "9D07584CC3BAE18479F70F62F5A204FE54D40D1DC0A0EBF29B22F4AF669FB955"
+      "sha256": "9C8DBCD4AD31D572C99BB6DD0D55FC375836034D7EF073CF210D37B3EE37DF1B"
     },
     {
       "path": "frames/track-provider-configured.svg",
-      "sha256": "5EA491AB577EBD7E5AE9DBD31BAF659EFA91DFA211F483D43E18D1351740A315"
+      "sha256": "AE2A17C9146E93CF93CDC4B1586A9A5CF20C30D8BC8BB0E0E3E5E8C8E8A42FB4"
     },
     {
       "path": "frames/track-provider-draft.svg",
-      "sha256": "E0C693095AC192BEADEE599290D6230041A11C2878C031F83DDFDBF40BC98EA4"
+      "sha256": "193C03F2E8C3D760A94DE9CA0B4F19A94323A03D8BF9816AAC89E29BFA9CB556"
     },
     {
       "path": "frames/track-provider-embedded.svg",
-      "sha256": "44E7F3E7E99F112A232A1984616FCD2D4794285760B47FC735637390BD47942E"
+      "sha256": "4C7A8B0D7E006B9AF95195550FBC0F9E0052DC33D20660B30E52455F17F26007"
     },
     {
       "path": "frames/track-provider-match.svg",
-      "sha256": "ABEA2852901D4D0E5882A30C4B52F01C39B3DB58C9D2120C3F2334E377033D94"
+      "sha256": "66199EB4F49C37DD84F484352C39D9992D561CF089304BC309C707A48EBAD15C"
     },
     {
       "path": "frames/track-provider.svg",
-      "sha256": "2C2AC12FE7F4AE51050506636E71185C78CA07A11C9B1AB9BF1E9E7FA3A655E3"
+      "sha256": "02055B9BE58ECA07C012485FB63BD93DAEDA8D66BDCB5CBD0E3BDF605F99AF0D"
     },
     {
       "path": "frames/track-saved-options-reopened.svg",
-      "sha256": "4F2DBD675BA25F9463F0FBE3D4CE498EDF197902BFEE9B78DF575A4B74CE89E2"
+      "sha256": "508A1E4E02A1354EC9F52BD99FEFB6FEFDC9A4217732D9A5EA7381E4104796AE"
     },
     {
       "path": "frames/track-saved.svg",
-      "sha256": "F5E0E62189711A4ACEB65FBF16ACB50B793179BFBD573CD2F030F8F710D96065"
+      "sha256": "8BDACA8B4A86278E6EE1FAC171F35737FB7615A371A54FED1A70695B294BEEA9"
     },
     {
       "path": "frames/track-tags-reopened.svg",
-      "sha256": "A5559891AA08F81C516A35DD8EFECF014343B4EF4012BAF1D299F72E816ED61C"
+      "sha256": "9C0B5241C9A7C2D87D974FF5B7B6B5BCF3F4DA67FE28AAAC45CBCD2843ED4F47"
     },
     {
       "path": "frames/track-tags-saved.svg",
-      "sha256": "70343080C0B5F714E4AE3255F75F43F932792BAD489C6D32C9125545932CBD50"
+      "sha256": "B110612BD82AF1681C97EF2E8985681352C027C202C4353F8E108D79A3C14CBD"
     },
     {
       "path": "frames/track-tags.svg",
@@ -5815,11 +6059,11 @@
     },
     {
       "path": "frames/track-video-preference.svg",
-      "sha256": "91B373A63ECEED12FA96994DC5811562DF6266FA6FBB03C7C8E174878DAAC2D9"
+      "sha256": "1CBFEB535207D491A5A5ABE0E4C4008B0E84C25699D25A8DA8F57B3341CE024A"
     },
     {
       "path": "frames/version-album-context.svg",
-      "sha256": "D31CB0D72852727272A00277FB85695513FC789C534D77A01EE07139CA666188"
+      "sha256": "668BAAD4F959B134758C8AA232BD411BC19DE11D86B56D000805EC89D210027E"
     },
     {
       "path": "frames/version-album-fallback.svg",
@@ -5827,7 +6071,7 @@
     },
     {
       "path": "frames/version-album-missing.svg",
-      "sha256": "5A99B03E08F6735693C5B9672E2D9EA1F52D55A7BE8C220C1106FEE3D01AF1AA"
+      "sha256": "D1F639FC10383A09F288DA32B5919D7BADA8EC23E220A5C41EC44F66950274AA"
     },
     {
       "path": "frames/version-album-playing.svg",
@@ -5863,11 +6107,11 @@
     },
     {
       "path": "frames/version-link-review.svg",
-      "sha256": "3DBF60E753F4B89B32B37B865A3E61B9DEBB0230B83DECA7D0B007E34F2D9734"
+      "sha256": "3D302B49CB2E3D335C79A0D0671AD3302D8DB49D16A98EC277933E2A3BC63D80"
     },
     {
       "path": "frames/version-linked.svg",
-      "sha256": "061C2A666A5DEF8D28F916DB968EECD18075B5FF43BAD7F65B16C7E72FB0BCF5"
+      "sha256": "9AADC3E4BB6185F8CC3CA120D7D4327A8140254ADB972DDDABE4D3FD2CBC190A"
     },
     {
       "path": "frames/version-links.svg",
@@ -5875,7 +6119,7 @@
     },
     {
       "path": "frames/version-mode.svg",
-      "sha256": "B1D3541B1D5C2655579D3E9D8311CAC1F17A56705748A43FF49F3218AE2B9660"
+      "sha256": "DE4BED4A88E6D7F7A795F3A6B1CB0AEA5C0554DE3E56412F7438487E5305BB1F"
     },
     {
       "path": "frames/version-playing.svg",
@@ -5891,11 +6135,11 @@
     },
     {
       "path": "frames/version-preference-resolution.svg",
-      "sha256": "BFEC44600C8AEC6180107511AF9AA946B8AA467B83301CD75CEC49A54F1958E8"
+      "sha256": "7CE5DFC8E232AB06E96A5D13B5211A1A8FBD7161D2DF5AFE83A11E052E409049"
     },
     {
       "path": "frames/version-preferred.svg",
-      "sha256": "2DDE93BAC71228B17F297519AA60F215E33A421E594D02E951A16CC54BF522B3"
+      "sha256": "9FCAA450CD153298E5F9AD334F4C78AC43EF8CA7969BD41C16FE260DB396D044"
     },
     {
       "path": "frames/version-studio-choice.svg",
@@ -5910,6 +6154,10 @@
       "sha256": "C10C64A87B825149046F25EB7418CD73D221E6B2366C51C93EB3E7938F4A30ED"
     },
     {
+      "path": "frames/video-choose-paused.svg",
+      "sha256": "DC41BB93F342888EA1D44B3AF21842F9750B5019DB29980E1392B44F474BE985"
+    },
+    {
       "path": "frames/video-choose-studio.svg",
       "sha256": "06756F8BE0A08ECAF03D5ACEE5F661BCB7491D349D90959E18ADB40E04F05999"
     },
@@ -5920,6 +6168,14 @@
     {
       "path": "frames/video-fallback.svg",
       "sha256": "EA2E4DD76B050107118F101429DEE1196B6C59F026E246E97E2A8DE0B65B8692"
+    },
+    {
+      "path": "frames/video-link-confirmed-paused.svg",
+      "sha256": "66630CE93C00CBC9F6CFA24B98D0C781E61D95B0BCA247B87058DF35A975D658"
+    },
+    {
+      "path": "frames/video-link-review-paused.svg",
+      "sha256": "2E559351A3E0A2C9351308B0A4D84757BA94DDA3B5CC61FFBBE5796325E3BC40"
     },
     {
       "path": "frames/video-next-occurrence.svg",
@@ -5934,16 +6190,36 @@
       "sha256": "AD273E7A9F1427A8E94D45E27163283D92D83C69A64AC03B7A1494DB4CC40EBA"
     },
     {
+      "path": "frames/video-opt-in-paused.svg",
+      "sha256": "4BB6F979385480274497AECFD5F3F13D16E41321DB673D248B1E315E7F5C4759"
+    },
+    {
       "path": "frames/video-opt-in.svg",
       "sha256": "C99E3006154E5AB8AF8CF2A77C382868B332512FD4FF2D2FF852367A78F5CC5C"
+    },
+    {
+      "path": "frames/video-playing-from-paused.svg",
+      "sha256": "05DCABEAC505B263CC6A40943F84CDC4AA8C4609107F651D37D541AACB0FC59D"
     },
     {
       "path": "frames/video-playing.svg",
       "sha256": "5904F350371E2873F6C89875C92784D4440684BD8B0AC77B6C05D2A595584E6D"
     },
     {
+      "path": "frames/video-preference-cleared-paused.svg",
+      "sha256": "8A28DB8809494C11B70842952EED6D9016AE251C7664B19BF0828C0FF465EE70"
+    },
+    {
       "path": "frames/video-preference-cleared.svg",
       "sha256": "5D7E0FA393D235BEBC407C5C830FD45A61037F986D2C86833B657E0A1B01E603"
+    },
+    {
+      "path": "frames/video-preference-readback-paused.svg",
+      "sha256": "3394C6C316B5538F203A7FCB1F70DBEC3D69DCEE78715879E87EEB2CE6832F32"
+    },
+    {
+      "path": "frames/video-preferred-from-paused.svg",
+      "sha256": "801D5C2C755D1E597447BF62656DF5626976CFD5743000881B4F8309B4FADAB4"
     },
     {
       "path": "frames/video-preferred.svg",
@@ -5970,6 +6246,14 @@
       "sha256": "385D036CB07946C950FA00E75C4A487BFC24A04756B0DCA1C4594A5E9FCC965F"
     },
     {
+      "path": "frames/video-return-paused-saved.svg",
+      "sha256": "4EF4AD09FCDE656FCDEBAFFFBDB4A60B578E983D42254DA8C3BE8B798AE8DDD5"
+    },
+    {
+      "path": "frames/video-return-paused.svg",
+      "sha256": "98E4BCFD76EE69DE1F570E0DB780629CA52960B2D8B6B67E0D2E970BFFF44D66"
+    },
+    {
       "path": "frames/video-return-unsaved.svg",
       "sha256": "5C5DF35A762C569E8A4B136C8E8A747A2EE9DEAEF405D232F8901FA030AE6882"
     },
@@ -5980,6 +6264,10 @@
     {
       "path": "frames/video-saved-playing.svg",
       "sha256": "7D4661698545063C32A58B5639C31B00BD45D697D7BD60FC3406AD030DECE953"
+    },
+    {
+      "path": "frames/video-search-paused.svg",
+      "sha256": "961C025F97AB1A0EC56805D6E34E5B815D71489B034602237F3B3DBC4C6F826F"
     },
     {
       "path": "frames/video-search.svg",
@@ -6002,12 +6290,24 @@
       "sha256": "EE116C209EE0C34262F5FCF344B26852F0151E170F7BF474ACB360EBBC666174"
     },
     {
+      "path": "frames/video-track-details-paused.svg",
+      "sha256": "9BE9F9D3E01F18194AC46A101E528F7684344E7B82D27300636091EA5B39C5C9"
+    },
+    {
+      "path": "frames/video-track-options-paused.svg",
+      "sha256": "17A3409EF465A2E52718C4C0E7D9A9F0669093624459CDF0485543D112D49B05"
+    },
+    {
       "path": "frames/video-track-options.svg",
       "sha256": "A9222F91341D2EBB44EF838B2F0D24986AAB2D3C5069EE2EA79325A51924A3F0"
     },
     {
+      "path": "frames/video-track-versions-paused.svg",
+      "sha256": "453C50321E86A1A166F98CF65BAE73FAE63679B5DE678DF98EDCA06D1DADD62E"
+    },
+    {
       "path": "traceability.md",
-      "sha256": "160C9EEA0C29CD0B474912DC58E636DAF04916AED2918A5F55F0F802C77E823F"
+      "sha256": "C2C465ED0B9F1465B11706A7D92CC5E29737140103FFE2A39850167EF170E27E"
     }
   ]
 }

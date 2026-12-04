@@ -65,5 +65,5 @@
 <rect x='521' y='553' width='92' height='34' rx='6' class='field'/>
 <text x='536' y='575' class='label'>Back</text>
 <rect x='269' y='634' width='879' height='38' rx='6' class='warning'/>
-<text x='282' y='658' class='small'>The saved album context and global preference are retained.</text>
+<text x='282' y='658' class='small'>Playback starts only after choosing the alternative. The album context and preference are retained.</text>
 </svg>

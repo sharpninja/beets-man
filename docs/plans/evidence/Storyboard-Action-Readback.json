@@ -76,5 +76,7 @@
   "archiveRetry": "The failed archive alone is retried, and exactly the two reviewed members are imported without repeating the other three outcomes.",
   "mediaInterrupted": "The audio CD is untouched. The unfinished second file is removed. Only the explicitly published verified first file reaches native import.",
   "cancelVideoReplacement": "Cancel from the chooser or from a replacement preview retains the exact previous match for direct reopen. Clear removes either previous choice.",
-  "videoEnded": "Both accepted videos retain visible audio ownership immediately after saving. Natural end routes to the retained local playback once, with the correct saved or unsaved state."
+  "videoEnded": "Both accepted videos retain visible audio ownership immediately after saving. Natural end routes to the retained local playback once, with the correct saved or unsaved state.",
+  "detailsTransport": "Track Details and Versions preserve the active transport across tags, options, compact layouts and link review. The explicit unavailable playback attempt waits for a playable alternative. Shared media layouts preserve their stopped transport.",
+  "videoPausedInput": "Opt-in, choice, return, clear and shared Track Details keep the paused occurrence and position. Playing and ending the embed restores the same paused local recording. Link confirmation and return keep the paused transport."
 }

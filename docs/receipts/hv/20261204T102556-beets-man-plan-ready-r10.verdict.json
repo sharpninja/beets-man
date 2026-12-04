@@ -1,0 +1,205 @@
+{
+  "candidate_commit": "73e2ae0d330a0dd202478956bce9e113f8ff7d23",
+  "review_model": "gpt-6.2-astra",
+  "review_effort": "xhigh",
+  "profile_loaded": false,
+  "OverallVerdict": "DISAGREE",
+  "accuracy": 98,
+  "completeness": 97,
+  "counts": {
+    "substantive_evidence_groups": {
+      "PASS": 12,
+      "FAIL": 2,
+      "UNKNOWN": 0
+    },
+    "round_9_rechecks": {
+      "PASS": 9,
+      "FAIL": 1,
+      "UNKNOWN": 0,
+      "open": [
+        "R9-06"
+      ]
+    },
+    "stages": {
+      "AGREE": 1,
+      "DISAGREE": 2
+    },
+    "tasks": {
+      "AGREE": 5,
+      "DISAGREE": 2
+    }
+  },
+  "stages": {
+    "c4-model-exit": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "regression": "none",
+      "findings": []
+    },
+    "ui-artifacts-exit": {
+      "verdict": "DISAGREE",
+      "accuracy": 98,
+      "completeness": 97,
+      "findings": [
+        "R10-01",
+        "R10-02"
+      ]
+    },
+    "plan-ready": {
+      "verdict": "DISAGREE",
+      "accuracy": 98,
+      "completeness": 97,
+      "findings": [
+        "R10-01",
+        "R10-02"
+      ]
+    }
+  },
+  "tasks": {
+    "SLICE-BEETSMAN-001": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "review": "regression",
+      "regression": "none",
+      "findings": []
+    },
+    "SLICE-BEETSMAN-002": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "review": "full",
+      "findings": []
+    },
+    "SLICE-BEETSMAN-003": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "review": "regression plus new retained Library bindings",
+      "regression": "none",
+      "findings": []
+    },
+    "SLICE-BEETSMAN-004": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "review": "full",
+      "findings": []
+    },
+    "SLICE-BEETSMAN-005": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 99,
+      "review": "full",
+      "findings": []
+    },
+    "SLICE-BEETSMAN-006": {
+      "verdict": "DISAGREE",
+      "accuracy": 97,
+      "completeness": 96,
+      "review": "full",
+      "findings": [
+        "R10-01",
+        "R10-02"
+      ]
+    },
+    "SLICE-BEETSMAN-007": {
+      "verdict": "DISAGREE",
+      "accuracy": 99,
+      "completeness": 97,
+      "review": "full",
+      "findings": [
+        "R10-02"
+      ]
+    }
+  },
+  "findings": [
+    {
+      "id": "R10-01",
+      "status": "FAIL",
+      "type": "visible navigation regression",
+      "tasks": [
+        "SLICE-BEETSMAN-006"
+      ],
+      "criteria": [
+        "FR-TRACKVERSION-001#ac-confirmed-versions",
+        "FR-PLAYBACKPROFILE-001#ac-track-details"
+      ],
+      "claim": "Opening or canceling a recording-link review preserves the incoming transport.",
+      "observed": "The shared Versions entry displays Pause. Link another recording reaches Play for the same recording and elapsed position. Returning displays Pause again. Set preferred and related Track Details navigation also change the displayed transport.",
+      "source": [
+        "docs/design/follow-on/_manifest.md:657",
+        "docs/design/follow-on/_manifest.md:669",
+        "docs/design/follow-on/frames/version-links.svg:47",
+        "docs/design/follow-on/frames/version-link-review.svg:47",
+        "docs/design/follow-on/frames/version-preferred.svg:47",
+        "docs/design/follow-on/_manifest.md:504",
+        "docs/design/follow-on/_manifest.md:543"
+      ],
+      "remediation": "Preserve the incoming recording, position and transport in shared navigation states. Bind forward and return actions to a zero-transport-command assertion."
+    },
+    {
+      "id": "R10-02",
+      "prior": "R9-06",
+      "status": "FAIL",
+      "type": "missing required input-state coverage",
+      "tasks": [
+        "SLICE-BEETSMAN-006",
+        "SLICE-BEETSMAN-007"
+      ],
+      "criteria": [
+        "FR-MUSICVIDEO-001#ac-single-source-fallback",
+        "FR-PLAYBACKPROFILE-001#ac-track-details"
+      ],
+      "claim": "The prior two-input transport-continuity obligation is fully represented.",
+      "observed": "The active opt-in, search, clear and shared Versions paths pass. The ledger and video storyboard exercise active local playback only. An initially paused occurrence has no corresponding case.",
+      "source": [
+        "docs/receipts/hv/20261204T095230-beets-man-plan-ready-r09.verdict.md",
+        "docs/plans/PLAN-BEETSMAN-001.migration.md:163",
+        "docs/design/follow-on/frames/video-opt-in.svg",
+        "docs/design/follow-on/_manifest.md:901"
+      ],
+      "remediation": "Add the paused-input variant to the existing workflows. Preserve the occurrence, elapsed position and Play control, reject a fake that starts playback, and bind the same case to production."
+    }
+  ],
+  "infrastructure": {
+    "host": "PAYTON-LEGION2",
+    "runtime_verified": true,
+    "thread_id": "01a241e0-a10f-75c0-8aa6-79c84f87059e",
+    "native_turn_id": "01a241e0-a4ec-7703-a657-f224faaeb70f",
+    "plugin": "mcpserver-codex-plugin 1.122.0",
+    "global_profile_files_read": 1,
+    "global_memories_read": 12,
+    "global_memories_total": 12,
+    "global_memory_request": "req-20261204T162834Z-c069",
+    "resolved_marker": "C:\\Users\\kingd\\AGENTS-README-FIRST.yaml",
+    "resolved_marker_signature_valid": true,
+    "resolved_marker_workspace": "kingd",
+    "exact_beets_man_marker_available": false,
+    "beets_man_workspace_memories": null,
+    "plugin_session_status": "no-session",
+    "dedicated_reviewer_session_written": false,
+    "trusted_linux_full_response_persistence": "pending requestor",
+    "response_stream_progress_percent_observed": [
+      0,
+      15,
+      55,
+      88
+    ],
+    "initial_shell_failure": "timed out after 15000ms connecting runner pipe-in",
+    "reviewer_procedure_deviation": "Two read-only Python queries during profile discovery before encountering the PowerShell-only rule. Subsequent verification used PowerShell.",
+    "current_c4_model_sha256": "A2530385608FCA0A3F52F47EB9D8AF0597A0647EE7ED4AD02E927BCA79C3E261",
+    "current_ui_sha256": "4CFCCE8A83967ED8C3EF70BE4AD3A79BD838C337401E42E19E170198F6FA83AB",
+    "inherited_ui_approval": "verified for in-scope corrections",
+    "implementation_authorization": "pending",
+    "implementation_approval_record_ref": null,
+    "fresh_phase_zero_exit": false,
+    "fresh_product_test_run": false,
+    "review_read_only": true,
+    "final_worktree_changes": 0
+  },
+  "reviewerThreadId": "01a241e0-a10f-75c0-8aa6-79c84f87059e",
+  "responseSha256": "2009A257D86E07C9FDB5D21D9A7D7BADD6DEE6C356BD96BE36B43F453DCBD9AA",
+  "verdictSha256": "ADC729E2298081BA700AA8C871EB0C8B5163D6BD14DC36D799D4EEB5A67379D1"
+}

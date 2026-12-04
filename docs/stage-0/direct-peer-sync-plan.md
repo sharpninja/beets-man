@@ -1,5 +1,7 @@
 # Direct desktop discovery and sync
 
+This is the Phase 0 Direct Sync design and verification record. The [integrated native replica task](README.md#2-open-native-beets-libraries-and-reconcile-complete-desktop-replicas) requires each enrolled follow-on desktop to keep a complete writable native catalog, metadata, and all audio. The prior optional-audio agreement remains historical to the Phase 0 checkpoint.
+
 The operator approved the first release on 2026-11-29. Two Beets Man desktops discover each other, agree to pair, and synchronize directly without a separate host. The deployed Windows and Linux desktops form the first verification pair.
 
 ## Proposed behavior

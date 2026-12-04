@@ -15,10 +15,16 @@
   - [LiteDB repositories](LiteDB-Repositories)
   - [Direct desktop sync](Direct-Desktop-Sync)
   - [Track ratings](Track-Ratings)
-- Stage 0
-  - [Stage 0 scope and status](Stage-Zero)
+  - [Follow-on architecture and contracts](Follow-On-Architecture)
+- Implementation plan
+  - [Implementation plan and Phase 0 checkpoint](Stage-Zero)
   - [Interface and recovery decisions](Interface-and-Recovery-Decisions)
   - [Stage 0 verification receipts](Stage-Zero-Verification)
+  - [Phase 0 music grid design](Phase-Zero-Music-Grid)
+  - [Phase 0 Direct Sync design](Phase-Zero-Direct-Sync)
+  - [Phase 0 Windows-style settings](Phase-Zero-Settings-Design)
+  - [Phase 0 UI spacing](Phase-Zero-UI-Spacing)
+  - [Phase 0 desktop UI review evidence](Phase-Zero-Desktop-UI-Evidence)
 - Design review
   - [Asset Review storyboard manifest](Storyboard-Manifest)
   - [Use case index](Use-Case-Index)

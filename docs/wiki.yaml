@@ -101,7 +101,7 @@ documents:
       - github
       - azure
   - id: stage-zero
-    title: Stage 0 scope and status
+    title: Implementation plan and Phase 0 checkpoint
     source: docs/stage-0/README.md
     target: Stage-Zero.md
     platforms:
@@ -163,6 +163,48 @@ documents:
     platforms:
       - github
       - azure
+  - id: architecture-follow-on
+    title: Follow-on architecture and contracts
+    source: docs/architecture/follow-on-design.md
+    target: Follow-On-Architecture.md
+    platforms:
+      - github
+      - azure
+  - id: stage-zero-grid
+    title: Phase 0 music grid design
+    source: docs/stage-0/grid-controls-plan.md
+    target: Phase-Zero-Music-Grid.md
+    platforms:
+      - github
+      - azure
+  - id: stage-zero-direct-sync
+    title: Phase 0 Direct Sync design
+    source: docs/stage-0/direct-peer-sync-plan.md
+    target: Phase-Zero-Direct-Sync.md
+    platforms:
+      - github
+      - azure
+  - id: stage-zero-settings
+    title: Phase 0 Windows-style settings
+    source: docs/stage-0/windows-settings-layout-plan.md
+    target: Phase-Zero-Settings-Design.md
+    platforms:
+      - github
+      - azure
+  - id: stage-zero-spacing
+    title: Phase 0 UI spacing
+    source: docs/stage-0/ui-whitespace-plan.md
+    target: Phase-Zero-UI-Spacing.md
+    platforms:
+      - github
+      - azure
+  - id: stage-zero-ui-evidence
+    title: Phase 0 desktop UI review evidence
+    source: docs/stage-0/ui-review-evidence.md
+    target: Phase-Zero-Desktop-UI-Evidence.md
+    platforms:
+      - github
+      - azure
 navigation:
   - document: home
   - document: functional
@@ -183,12 +225,18 @@ navigation:
       - document: architecture-persistence
       - document: architecture-direct-sync
       - document: architecture-track-ratings
-  - title: Stage 0
+      - document: architecture-follow-on
+  - title: Implementation plan
     path: Stage-Zero
     children:
       - document: stage-zero
       - document: stage-zero-contracts
       - document: stage-zero-readback
+      - document: stage-zero-grid
+      - document: stage-zero-direct-sync
+      - document: stage-zero-settings
+      - document: stage-zero-spacing
+      - document: stage-zero-ui-evidence
   - title: Design review
     path: Design-Review
     children:

@@ -21,6 +21,15 @@ Scope: layer-1+
 **Status:** pending
 Scope: layer-1+
 
+## TR-DESKTOPNAV-ARCH-001
+
+**Capture shortcuts and navigate safely during concurrent reads architecture** — Shortcut capture owns key handling and suppresses application shortcuts. A single cancellable navigation command applies only the latest accepted request on the Avalonia dispatcher and reports recoverable failures through ILogger.
+**Covered by:** FR: FR-DESKTOPNAV-001; TEST: TEST-DESKTOPNAV-001
+**Status:** pending
+Scope: observations+
+**Acceptance Criteria:**
+- [ ] Shortcut capture owns key handling and suppresses application shortcuts. A single cancellable navigation command applies only the latest accepted request on the Avalonia dispatcher and reports recoverable failures through ILogger.
+
 ## TR-DISPATCH-ARCH-001
 
 **Execute a desktop action architecture** — Typed internal CQRS dispatcher, read projections, transaction ownership, and one Avalonia UIThread adapter
@@ -54,16 +63,70 @@ Scope: layer-1+
 **Grid presentation and revision-safe rating edits** — Use shared Avalonia column behavior. Group through deterministic paged catalog queries and a local Queue projection. Carry Year through the catalog read model. Route ratings through Toolkit and typed CQRS, library batching and the existing track replication feed. Reuse the nullable catalog rating field and preserve existing rows.
 **Covered by:** FR: FR-LIBRARY-003; TEST: TEST-LIBRARY-005
 **Status:** pending
-Scope: layer-1+
+Scope: layer-1..layer-1
+
+## TR-LIBRARYREPLICA-ARCH-001
+
+**Reconcile complete writable native beets desktop replicas architecture** — An approved beets API adapter owns metadata-only native item and album creation and replicated writes. Complete enrollment binds explicit library terms. A LiteDB apply journal and stable identity map coordinate durable native readback and checkpoints. No direct SQLite writes or new Python tooling.
+**Covered by:** FR: FR-LIBRARYREPLICA-001; TEST: TEST-LIBRARYREPLICA-001
+**Status:** pending
+Scope: observations+
+**Acceptance Criteria:**
+- [ ] An approved beets API adapter owns metadata-only native item and album creation and replicated writes. Complete enrollment binds explicit library terms. A LiteDB apply journal and stable identity map coordinate durable native readback and checkpoints. No direct SQLite writes or new Python tooling.
+
+## TR-MEDIAWORKFLOW-ARCH-001
+
+**Rip CDs, convert local media, and configure metadata sources architecture** — Disposable optical read and FFmpeg worker ports expose discovered capabilities, progress, and failure. The metadata lookup port exposes supported workflows per provider. Nuke packages the Windows MSI with verified FFmpeg setup paths.
+**Covered by:** FR: FR-MEDIAWORKFLOW-001; TEST: TEST-MEDIAWORKFLOW-001
+**Status:** pending
+Scope: observations+
+**Acceptance Criteria:**
+- [ ] Disposable optical read and FFmpeg worker ports expose discovered capabilities, progress, and failure. The metadata lookup port exposes supported workflows per provider. Nuke packages the Windows MSI with verified FFmpeg setup paths.
+
+## TR-MUSICGRID-ARCH-001
+
+**Browse and act on music in one continuous grid architecture** — One Avalonia music-grid control binds the result and commands for Library, Search, playlists, and all Queue surfaces. A stable result identity supports virtual range reads and complete-result selection. The grid has no page cursor or page action.
+**Covered by:** FR: FR-MUSICGRID-001; TEST: TEST-MUSICGRID-001
+**Status:** pending
+Scope: observations+
+**Acceptance Criteria:**
+- [ ] One Avalonia music-grid control binds the result and commands for Library, Search, playlists, and all Queue surfaces. A stable result identity supports virtual range reads and complete-result selection. The grid has no page cursor or page action.
+
+## TR-MUSICVIDEO-ARCH-001
+
+**Play a matching YouTube video in the Now Playing extension architecture** — The opt-in extension uses the supported embedded player. A selection token binds results to the active occurrence and an audio handoff allows one active source.
+**Covered by:** FR: FR-MUSICVIDEO-001; TEST: TEST-MUSICVIDEO-001
+**Status:** pending
+Scope: observations+
+**Acceptance Criteria:**
+- [ ] The opt-in extension uses the supported embedded player. A selection token binds results to the active occurrence and an audio handoff allows one active source.
+
+## TR-NATIVELIBRARY-ARCH-001
+
+**Open and manage a native beets library architecture** — A shared typed beets port uses a supported API and native commands. The native database owns track, album, artist, and tag state. LiteDB holds only app state and references. Startup validates native configuration before activation and ordinary writes honor it.
+**Covered by:** FR: FR-NATIVELIBRARY-001; TEST: TEST-NATIVELIBRARY-001
+**Status:** pending
+Scope: observations+
+**Acceptance Criteria:**
+- [ ] A shared typed beets port uses a supported API and native commands. The native database owns track, album, artist, and tag state. LiteDB holds only app state and references. Startup validates native configuration before activation and ordinary writes honor it.
 
 ## TR-PEERSYNC-ARCH-001
 
 **Direct peer identity, agreement and replication** — Provide application-owned typed CQRS handlers and a versioned direct transport. Bind TLS identities, reciprocal decisions and revocations to the exact proposal and scope. Persist separate local library bindings, verified snapshots, scoped operations, receipts, conflicts, checkpoints and audio journals in desktop-owned repositories. Admit incoming effects only under the current agreement and preserve transaction and file recovery across restarts.
 **Covered by:** FR: FR-PEERSYNC-001; TEST: TEST-PEERSYNC-001
 **Status:** pending
-Scope: layer-1+
+Scope: layer-1..layer-1
 **Acceptance Criteria:**
 - [ ] Discovery remains separate from authority. Record effects, conflict receipts and checkpoints share the local database transaction. Audio uses verified staging and a recoverable publish journal under a validated receiving root. No peer opens the other desktop database.
+
+## TR-PLAYBACKPROFILE-ARCH-001
+
+**Configure track playback and edit native metadata in Track Details architecture** — Store gain, timing, EQ and assignments by native library identity. Evaluate selected local playback settings outside the real-time callback. App-stream output capabilities and native tag writes are separate from playback-state persistence.
+**Covered by:** FR: FR-PLAYBACKPROFILE-001; TEST: TEST-PLAYBACKPROFILE-001
+**Status:** pending
+Scope: observations+
+**Acceptance Criteria:**
+- [ ] Store gain, timing, EQ and assignments by native library identity. Evaluate selected local playback settings outside the real-time callback. App-stream output capabilities and native tag writes are separate from playback-state persistence.
 
 ## TR-PLAYER-ARCH-001
 
@@ -71,6 +134,15 @@ Scope: layer-1+
 **Covered by:** FR: FR-PLAYER-001; TEST: TEST-PLAYER-001, TEST-PLAYER-002
 **Status:** pending
 Scope: layer-1+
+
+## TR-PLAYQUEUE-ARCH-001
+
+**Play checked occurrences in Album, Playlist and Queue modes architecture** — Use the shared music grid and one live queue session. Persist album and disc checks by source identity and queue checks by occurrence. Playlist checks are transient within the current load.
+**Covered by:** FR: FR-PLAYQUEUE-001; TEST: TEST-PLAYQUEUE-001
+**Status:** pending
+Scope: observations+
+**Acceptance Criteria:**
+- [ ] Use the shared music grid and one live queue session. Persist album and disc checks by source identity and queue checks by occurrence. Playlist checks are transient within the current load.
 
 ## TR-PLUGINS-ARCH-001
 
@@ -104,5 +176,23 @@ Scope: layer-1+
 **Desktop startup branding and standalone index** — Use packaged desktop icon assets, keep the startup view until the next screen is ready, and index read-only media into the standalone LiteDB projection.
 **Covered by:** FR: FR-STARTUP-001; TEST: TEST-STARTUP-001
 **Status:** pending
-Scope: layer-1+
+Scope: layer-1..layer-1
+
+## TR-TRACKVERSION-ARCH-001
+
+**Choose album-aware preferred and alternate recordings architecture** — Store only confirmed relationships and preferences against distinct native records. Resolve exact playback from occurrence context, verified classification and local availability. Preserve album membership and ordering.
+**Covered by:** FR: FR-TRACKVERSION-001; TEST: TEST-TRACKVERSION-001
+**Status:** pending
+Scope: observations+
+**Acceptance Criteria:**
+- [ ] Store only confirmed relationships and preferences against distinct native records. Resolve exact playback from occurrence context, verified classification and local availability. Preserve album membership and ordering.
+
+## TR-UNATTENDED-ARCH-001
+
+**Run default Windows unit and integration gates unattended architecture** — Nuke excludes NetworkIntegration from default lanes unless BEETSMAN_TEST_NETWORK=1. The lab prepares firewall access outside tests and runs the multicast and listener lane explicitly.
+**Covered by:** FR: FR-UNATTENDED-001; TEST: TEST-UNATTENDED-001
+**Status:** pending
+Scope: observations+
+**Acceptance Criteria:**
+- [ ] Nuke excludes NetworkIntegration from default lanes unless BEETSMAN_TEST_NETWORK=1. The lab prepares firewall access outside tests and runs the multicast and listener lane explicitly.
 

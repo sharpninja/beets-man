@@ -1,5 +1,7 @@
 # Music grid controls
 
+This is the Phase 0 grid design record. The [integrated follow-on grid task](README.md#1-shared-music-grid-and-desktop-stabilization) specifies the shared continuous-scroll control, Library navigation grouping, and full-group selection for current implementation. Its requirements supersede page-specific behavior for the follow-on.
+
 The operator approved the rating work on 2026-11-27. The later approval “I approve all UI” covers column fit, wrapping, and grouping in this plan. QBrain tracks these behaviors in `FR-LIBRARY-003`, `TR-LIBRARY-GRID-001` and `TEST-LIBRARY-005`. [UI approval and evidence](ui-review-evidence.md)
 
 ## 1. Contracts and design

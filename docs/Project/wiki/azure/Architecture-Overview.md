@@ -8,6 +8,8 @@
 
 [Direct desktop sync contracts](direct-peer-sync.md) · [Direct peer deployment](views.md#directpeerdeployment)
 
+[Follow-on target interfaces, persistence, and recovery](follow-on-design.md) · [Follow-on C4 workspace](follow-on.dsl)
+
 [Desktop LiteDB entities](views.md#desktoplitedbentities) · [Host LiteDB entities](views.md#hostlitedbentities)
 
 [Structurizr workspace](workspace.dsl) is the canonical draft for system context, containers, desktop and host component views, deployment, and dynamic flows. Reconcile this file, diagram exports, code views, and decisions in each architectural change. Use the pinned `structurizr/structurizr:2026.09.19-noble` validator and exporter. The implementation gate must validate the DSL, regenerate exports in scratch space, and compare expected view keys and exported bytes. This is a Stage 0 design, so code names below describe intended boundaries.

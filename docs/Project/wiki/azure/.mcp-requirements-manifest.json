@@ -1,7 +1,7 @@
 {
   "schema": "mcp-requirements-wiki/v1",
   "platform": "azure",
-  "generatedAtUtc": "2026-12-04T07:59:23.5190445+00:00",
+  "generatedAtUtc": "2026-12-04T08:49:24.9128342+00:00",
   "documents": [
     "Home.md",
     "Functional-Requirements.md",
@@ -25,6 +25,12 @@
     "UI-Test-Specifications.md",
     "UI-Coverage-Inventory.md",
     "Direct-Desktop-Sync.md",
-    "Track-Ratings.md"
+    "Track-Ratings.md",
+    "Follow-On-Architecture.md",
+    "Phase-Zero-Music-Grid.md",
+    "Phase-Zero-Direct-Sync.md",
+    "Phase-Zero-Settings-Design.md",
+    "Phase-Zero-UI-Spacing.md",
+    "Phase-Zero-Desktop-UI-Evidence.md"
   ]
 }

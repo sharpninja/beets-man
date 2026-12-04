@@ -1,8 +1,10 @@
 # UML use-case diagrams
 
-Each use case below is linked to its UI wireframes and Asset Review storyboard paths.
+The Phase 0 cases below link to their wireframes and Asset Review storyboards. The follow-on cases describe the next workflows.
 
 [Workspace-wide PlantUML model](overview.puml)
+
+## Phase 0 use cases
 
 | Use case | Wireframes | Storyboards |
 | --- | --- | --- |
@@ -18,3 +20,22 @@ Each use case below is linked to its UI wireframes and Asset Review storyboard p
 | [UC-FILESYNC-001 · Mirror media to PCs and Android](UC-FILESYNC-001.svg) · [PlantUML](UC-FILESYNC-001.puml) | [SCR08](../design/winui/SCR08.svg), [SCR11](../design/winui/SCR11.svg), [SCR12](../design/winui/SCR12.svg), [SCR16](../design/winui/SCR16.svg), [SCR17](../design/winui/SCR17.svg), [SCR18](../design/winui/SCR18.svg), [SCR30](../design/winui/SCR30.svg), [SCR48](../design/winui/SCR48.svg), [SCR49](../design/winui/SCR49.svg), [SCR50](../design/winui/SCR50.svg), [SCR51](../design/winui/SCR51.svg), [SCR52](../design/winui/SCR52.svg), [SCR53](../design/winui/SCR53.svg), [SCR54](../design/winui/SCR54.svg), [SCR55](../design/winui/SCR55.svg) | [STB10](../testing/ui/coverage.md#stb10-mirror-media-to-pcs-and-android), [STB20](../testing/ui/coverage.md#stb20-preview-and-recover-a-changed-android-profile), [STB21](../testing/ui/coverage.md#stb21-enter-sync-from-each-player-presentation) |
 
 See the [QBrain readback receipts](../stage-0/readback.md) for the saved graph exports.
+
+## Follow-on use cases
+
+These `observations` cases are drafts. The main and alternate flows inform the affected Asset Review storyboards in each implementation task. The unattended verification case is an operator test workflow.
+
+| QBrain use case | Functional requirement | Main path | Alternate or recovery path |
+| --- | --- | --- | --- |
+| 20026 · Browse and select music in the shared grid | `FR-MUSICGRID-001` | Open Library, Search, a playlist, or Queue. Scroll and sort the complete result. Select, open, rate, or drag the exact rows or group. | A newer navigation result supersedes an older response. A failed rating retains the accepted stars. |
+| 20027 · Assign a shortcut and switch Library views | `FR-DESKTOPNAV-001` | Choose Assign on a Settings row, capture a gesture, save, and return to Library. | Cancel or denial keeps the existing binding. Rapid navigation retains the newest requested view. |
+| 20028 · Run unattended verification and the explicit LAN lane | `FR-UNATTENDED-001` | Run the default Windows gates, then the prepared opt-in LAN lane and inspect discovery evidence. | The LAN lane reports the missing preparation to the verifier. |
+| 20029 · Open and maintain an existing beets library | `FR-NATIVELIBRARY-001` | Choose the native configuration, catalog, and audio root. Inspect existing records, then select, review, and apply a native operation. | A legacy profile opens migration review. An ambiguous match stays available for resolution. A stale write requires refreshed targets. |
+| 20030 · Enroll and reconcile complete writable libraries | `FR-LIBRARYREPLICA-001` | Discover and approve a library, activate the verified native catalog, receive audio, then edit offline and reconnect to reconcile. | A pending file remains unavailable to play. Revocation preserves accepted local changes and audio. |
+| 20031 · Rip or convert audio and optionally import it into beets | `FR-MEDIAWORKFLOW-001` | Select disc or file, output and metadata. Verify the completed files and import when enabled. | Unavailable audio, metadata, or encoding options leave the source intact and give the listener a recovery action. |
+| 20032 · Review Track Details and apply playback overrides | `FR-PLAYBACKPROFILE-001` | Open the exact recording from Library or Now Playing. Inspect tag values and inherited playback options, then save. | Partial success displays each result and preserves failed drafts. Unsupported output bypass is presented as unavailable. |
+| 20033 · Choose an alternate recording or playback mode | `FR-TRACKVERSION-001` | Link confirmed versions, set a preference or choose a recording mode, and see the exact file played. | Missing counterparts show the fallback and preserve the saved preference. |
+| 20034 · Play selected queue occurrences and show the queue full-screen | `FR-PLAYQUEUE-001` | Choose a source, check occurrences, play, and open or hide the same queue in full screen. | Playback stops when the remaining queue has no eligible checked occurrence. |
+| 20035 · Watch a matching video for the current recording | `FR-MUSICVIDEO-001` | Enable the extension, choose a match, optionally save the preference, and return to local playback. | An unavailable embed leaves local playback available. Late matches are discarded. |
+
+[Follow-on requirement and test inventory](../stage-0/follow-on-requirements.json) · [Implementation plan](../stage-0/README.md#follow-on-implementation)

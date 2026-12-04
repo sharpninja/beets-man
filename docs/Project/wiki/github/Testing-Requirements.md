@@ -52,6 +52,18 @@ Run first launch and restart against disposable directories. Inspect actual JSON
 
 
 
+## TEST-DESKTOPNAV
+
+### TEST-DESKTOPNAV-001
+
+FR-DESKTOPNAV-001#ac-discoverable-assignment -> ShortcutCaptureOwnsInput. Settings offers a visible Assign action for the selected shortcut row, brings focus into capture, and supports save and cancel.
+FR-DESKTOPNAV-001#ac-capture-owns-keys -> ShortcutCaptureOwnsInput. Ordinary and modified application shortcuts are suspended during capture and resume afterward. Cancel, conflict, or OS denial preserves accepted mappings.
+FR-DESKTOPNAV-001#ac-latest-navigation -> RapidNavigationKeepsLatestResult. Rapid navigation, late reads, and recoverable query failures keep the process running and preserve the latest requested view. Failures appear in the scoped feedback and ILogger.
+
+**Acceptance Criteria:**
+- [ ] Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.
+
+
 ## TEST-DISPATCH
 
 ### TEST-DISPATCH-001
@@ -122,6 +134,82 @@ GridFitAndWrap_MatchesContract: prove divider double-click is distinct from sort
 
 
 
+## TEST-LIBRARYREPLICA
+
+### TEST-LIBRARYREPLICA-001
+
+FR-LIBRARYREPLICA-001#ac-direct-discovery -> CompleteReplicaAgreementLifecycle. When enabled, Windows and Linux Beets Man instances on the same local link discover peers, distinguish duplicate names, update candidates after disappearance or address changes, and grant no access through discovery alone. Registered-host enrollment remains available alongside Direct Sync.
+FR-LIBRARYREPLICA-001#ac-full-replica -> CompleteReplicaWorksOfflineAndReconciles. Every enrolled desktop has a complete writable native beets catalog, metadata, and all audio in its chosen root for both registered-host and Direct Sync enrollment. Catalog and playback work locally after offline restart.
+FR-LIBRARYREPLICA-001#ac-mutual-enrollment -> CompleteReplicaAgreementLifecycle. Both parties approve the exact library, identities, and full replica terms. Approval survives restart. Refused, expired, edited, stale, replayed, or mismatched proposals cannot grant access. Earlier narrower agreements require fresh approval. Revocation stops new exchange and retries while preserving local files and private libraries.
+FR-LIBRARYREPLICA-001#ac-native-pending-track -> MetadataOnlyItemExistsInNativeBeets. An approved native beets adapter creates the native album or item when metadata arrives before audio. Playback stays unavailable until the corresponding bytes are verified.
+FR-LIBRARYREPLICA-001#ac-baseline-resume -> CompleteReplicaBaselineResumes. Verified native metadata and its starting checkpoint activate as one observable state. Interruptions resume without replacing unrelated catalogs. Audio transfer reuses matching local bytes, rejects tampered data and unsafe paths, and preserves existing or private files on failure or conflict.
+FR-LIBRARYREPLICA-001#ac-durable-reconciliation -> ReplicaRestartsWithoutDuplicateEffects. Committed catalog, ordered playlist, favorite, and listening-history edits from both desktops replay by stable origin, operation and entity identity. Acknowledgment follows durable application and readback by the owning store. Retries and restarts leave one effect. Compatible edits converge and competing versions stay reviewable until resolution converges.
+FR-LIBRARYREPLICA-001#ac-local-review -> ReplicaBatchAndDeletionRemainReviewable. Unapproved changes remain in the local batch. Revert restores staged values and approved commit makes those changes eligible for replication. Physical file removal has separate review.
+FR-LIBRARYREPLICA-001#ac-recovery-snapshot -> ReplicaRecoverySnapshotIsReadOnly. A read-only snapshot stored outside LiteDB supports setup or recovery. It is disposable and local native beets remains the writable library after enrollment.
+
+**Acceptance Criteria:**
+- [ ] Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.
+
+
+## TEST-MEDIAWORKFLOW
+
+### TEST-MEDIAWORKFLOW-001
+
+FR-MEDIAWORKFLOW-001#ac-rip-tagged-disc -> RipDiscWithReviewedCompilationTags. Windows and Linux rip physical audio CDs, identify disc metadata, and write track number, title, track artist, album, and album artist before native beets import. Partial and ambiguous matches require review and preserve compilation artists.
+FR-MEDIAWORKFLOW-001#ac-runtime-capabilities -> MediaCapabilitiesRejectInvalidSettings. The actual FFmpeg executable determines compatible formats, encoders, and quality settings. Missing or unsupported encoders are explained before starting.
+FR-MEDIAWORKFLOW-001#ac-convert-extract -> TranscodeAndExtractPreservingSourceAndTags. Local audio transcoding and selected video-audio extraction preserve source bytes and supported tags. Compatible extraction offers stream copy. The extraction import toggle defaults on and off preserves the catalog.
+FR-MEDIAWORKFLOW-001#ac-explicit-provider -> MetadataProviderIsExplicit. Settings defaults to MusicBrainz and lists configured providers with supported capabilities for CD identification, guided import and Track Details. The chosen provider is visible, and embedded-tags-only uses no network lookups.
+FR-MEDIAWORKFLOW-001#ac-wix-ffmpeg -> WixReusesOrProvisionsFfmpeg. A WiX-built Windows MSI preserves usable installed FFmpeg. Windows setup supports vetted bundled and verified download alternatives, and verifies usable encoder discovery after installation.
+
+**Acceptance Criteria:**
+- [ ] Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.
+
+
+## TEST-MUSICGRID
+
+### TEST-MUSICGRID-001
+
+FR-MUSICGRID-001#ac-continuous-scroll -> MusicGridContinuousScroll. Library, Search, playlists, and Queue present a single continuously scrollable result with no page actions. The listener can reach the last matching item beyond the old page limit.
+FR-MUSICGRID-001#ac-shared-control -> MusicGridSharedBehaviors. Library, Search, saved and editable playlists, and all Queue layouts use the same grid control for sorting, manual resizing, double-click divider fit to heading and measured values, text wrapping with taller rows, selection, activation, ratings where enabled, and drag or reorder where enabled. Minimum column width follows font and spacing.
+FR-MUSICGRID-001#ac-library-navigation-grouping -> MusicGridSharedBehaviors. Library navigation groups the complete filtered result by Artist, Album, Genre, or Year, with missing values under Unknown. The ungrouped Library view remains available. The Library toolbar has no group picker. Queue grouping is independent. Playback and saved playlist order are preserved.
+FR-MUSICGRID-001#ac-select-drag-group -> MusicGridSelectsAndDragsCompleteGroup. Clicking a group header selects all its matching members, including unrealized rows. Dragging the header carries those exact rows in display order, preserving repeated occurrences.
+FR-MUSICGRID-001#ac-rating -> MusicGridSharedBehaviors. Pointer and keyboard can set a one-to-five-star rating or clear the exact track rating. Accepted values survive restart. A failed or stale change preserves the accepted rating and exposes recovery. Ratings remain distinct from favorites and preserve media bytes.
+FR-MUSICGRID-001#ac-rating-batch -> TrackRatingBatch_MatchesContract. Batch mode stages ratings locally for review and revert. A peer sees a rating only after approved commit, and standalone changes remain local.
+
+**Acceptance Criteria:**
+- [ ] Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.
+
+
+## TEST-MUSICVIDEO
+
+### TEST-MUSICVIDEO-001
+
+FR-MUSICVIDEO-001#ac-video-choice -> YouTubeVisualizationUsesOneAudioSource. The opt-in extension offers candidate choice and a saved or cleared preferred video for each exact recording, using the supported embedded player with its controls and branding.
+FR-MUSICVIDEO-001#ac-single-source-fallback -> YouTubeVisualizationUsesOneAudioSource. Only one audio source plays. Dismissal or failure restores local playback, and unavailable and late results leave the current queue and recording unchanged. The extension does not download or import YouTube media.
+
+**Acceptance Criteria:**
+- [ ] Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.
+
+
+## TEST-NATIVELIBRARY
+
+### TEST-NATIVELIBRARY-001
+
+FR-NATIVELIBRARY-001#ac-native-readonly-open -> NativeLibraryOpensWithoutWrites. Opening an existing native library shows all preexisting albums and singleton tracks. Catalog, configuration, and media bytes stay unchanged during open, and LiteDB does not store a duplicate catalog.
+FR-NATIVELIBRARY-001#ac-effective-config -> EffectiveBeetsConfigurationControlsWrites. Local and registered-host actions use the effective beets configuration, including includes, path rules, import defaults, and applicable provider settings. A supported override is visible before a write.
+FR-NATIVELIBRARY-001#ac-legacy-selection -> LegacyProfileRequiresNativeSelection. An existing folder-index profile requires native catalog selection. Original data stays available and only uniquely matched, reviewed app references migrate.
+FR-NATIVELIBRARY-001#ac-native-query -> NativeQueriesMatchBeets. Native item and album queries support keywords, fields, ranges, exclusions, combinations, and sort. Album and filtered-result selections include every intended target.
+FR-NATIVELIBRARY-001#ac-bulk-review -> BulkReviewPinsExactTargets. Bulk review lists exact entities and paths, proposes changes and collisions, and rejects stale targets before applying.
+FR-NATIVELIBRARY-001#ac-import-retag -> NativeImportModesAndRetagging. Copy, move, in-place and existing-library retag modes expose duplicate, skipped and failed outcomes. Singleton, multi-album and supported archive intake preserve the match, keep-tags and skip workflow.
+FR-NATIVELIBRARY-001#ac-native-update-write -> NativeUpdateAndWriteRemainSeparate. Album and bulk native fields are editable where supported. Reading file tags to beets and writing beets tags to files are distinct operations. Refresh observes external native edits and missing files.
+FR-NATIVELIBRARY-001#ac-organize-remove -> NativeOrganizationAndRemovalPreview. Organization follows effective native naming rules. Move, copy and repoint and catalog removal or explicit audio deletion appear distinctly in the review.
+FR-NATIVELIBRARY-001#ac-inspection -> NativeLibraryInspection. The listener can read native statistics and field capabilities and receives actionable diagnostics for invalid configuration and native command failures.
+FR-NATIVELIBRARY-001#ac-startup-experience -> NativeSetupPreservesStartupExperience. Startup shows the Beets Man icon, branding and clickable repository link, then opens setup, repair, or the workspace. Setup actions are readable in normal, hovered and pressed states in both themes. Invalid configuration or an unavailable catalog opens recoverable repair.
+
+**Acceptance Criteria:**
+- [ ] Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.
+
+
 ## TEST-PEERSYNC
 
 ### TEST-PEERSYNC-001
@@ -135,6 +223,21 @@ DirectPeerSyncAcceptanceTests.MissingAudio_MatchesContract (FR-PEERSYNC-001#ac-m
 
 **Acceptance Criteria:**
 - [ ] Every linked FR criterion passes with discriminating mocks and production-bound checks. Native Windows and Linux peers demonstrate discovery, reciprocal approval, shared baseline, offline replay and conflict resolution, approved missing audio, recovery and revocation without a separate host.
+
+
+## TEST-PLAYBACKPROFILE
+
+### TEST-PLAYBACKPROFILE-001
+
+FR-PLAYBACKPROFILE-001#ac-track-details -> TrackDetailsPreservesScopeAndDraft. A single dialog from Library and Now Playing shows the exact recording, catalog and embedded tags, read-only fields, and supported track options. It preserves drafts on failure, reports partial save, and rejects stale writes.
+FR-PLAYBACKPROFILE-001#ac-loudness -> PlaybackProfilesPersistAndAvoidClipping. Quiet and loud tracks use measured per-track playback gain against an app-wide target after restart. Changing the target updates effective gain, prevents clipping, and preserves source and generated file bytes.
+FR-PLAYBACKPROFILE-001#ac-crossfade-offset -> CrossfadeOffsetStartsAtExpectedPosition. A saved nonnegative start offset measured from track end applies with automatic crossfade and a playable successor. Reject values longer than the track; clearing restores default timing.
+FR-PLAYBACKPROFILE-001#ac-eq-profiles -> PlaybackProfilesPersistAndAvoidClipping. Named EQ profiles and track or album assignments survive restart. Track overrides album, then mapped genre and player defaults. The active profile and source are visible.
+FR-PLAYBACKPROFILE-001#ac-genre-eq -> GenreEqPrecedenceUsesOneProfile. Built-in genre curves can be mapped or cleared, and the listener can prioritize multiple genres and disable automatic genre EQ. Exactly one profile applies, and explicit assignments keep working.
+FR-PLAYBACKPROFILE-001#ac-system-processing -> OutputProcessingReportsVerifiedCapability. The setting applies to the Beets Man playback stream. Verified backend and endpoint support is required to show bypass as active; unsupported or changed devices report their actual capability.
+
+**Acceptance Criteria:**
+- [ ] Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.
 
 
 ## TEST-PLAYER
@@ -156,6 +259,20 @@ PLAYERAcceptanceTests.RestartResume_MatchesContract (FR-PLAYER-001#ac-resume-pla
 Verify SoundFlow native output by codec, mixer and EQ response, physical output and window transitions.
 PlaybackRestartIntegrationTests.RestartResume_MatchesContract (FR-PLAYER-001#ac-resume-playback-after-restart): Restart against a disposable LiteDB playback store and the configured audio adapter. Verify opt-in playback, restore-only behavior with the toggle off, and a recoverable result if the saved track is unavailable.
 
+
+
+## TEST-PLAYQUEUE
+
+### TEST-PLAYQUEUE-001
+
+FR-PLAYQUEUE-001#ac-mode-order -> QueueModesPreserveOccurrenceAndChecks. Album follows disc and track order, Playlist follows saved occurrence order, and Queue follows manual order. Switching modes preserves saved lists and item identities.
+FR-PLAYQUEUE-001#ac-checked-occurrence -> QueueModesPreserveOccurrenceAndChecks. Each occurrence has an independent checkbox. Playback skips unchecked entries without changing order, rechecking restores eligibility, and no checked entries ends playback.
+FR-PLAYQUEUE-001#ac-check-persistence -> QueueModesPreserveOccurrenceAndChecks. Album or disc checks survive reload and restart independently per source. Each playlist starts checked, with transient edits for that load. Queue keeps its session checks.
+FR-PLAYQUEUE-001#ac-cd-album-mode -> DiscPlaybackSelectsAlbumMode. Playing a physical CD switches to Album mode and uses the disc tracks regardless of the previous mode or library versions.
+FR-PLAYQUEUE-001#ac-fullscreen-queue -> FullScreenQueueTogglePreservesPlayback. Both full-screen surfaces toggle the same live queue without leaving full screen, interrupting playback, or changing order, mode, or checks.
+
+**Acceptance Criteria:**
+- [ ] Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.
 
 
 ## TEST-PLUGINS
@@ -222,3 +339,27 @@ Propagate defaults between running desktops and exercise OS-level hotkey registr
 ### TEST-STARTUP-001
 
 Verify the repository action, setup contrast, catalog discovery, restart, and read-only audio behavior.
+
+
+
+## TEST-TRACKVERSION
+
+### TEST-TRACKVERSION-001
+
+FR-TRACKVERSION-001#ac-confirmed-versions -> VersionResolutionPreservesAlbumAndOccurrence. Alternate encodings and studio, live and karaoke recordings remain distinct native records. A user-confirmed preference survives restart and remains saved when its file is unavailable.
+FR-TRACKVERSION-001#ac-album-precedence -> VersionResolutionPreservesAlbumAndOccurrence. Explicit Play this version wins. Automatic selection prioritizes the current album file under the active mode before the globally preferred eligible version. Missing files or alternatives have visible fallback.
+FR-TRACKVERSION-001#ac-verified-modes -> VersionResolutionPreservesAlbumAndOccurrence. Concert, Studio, and Karaoke resolve only verified recording classifications. Disabling a mode restores normal selection and repeated occurrences retain their order and IDs.
+
+**Acceptance Criteria:**
+- [ ] Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.
+
+
+## TEST-UNATTENDED
+
+### TEST-UNATTENDED-001
+
+FR-UNATTENDED-001#ac-no-prompt -> UnattendedWindowsTestSelection. Default Windows unit and integration gates finish unattended without a Firewall or elevation prompt.
+FR-UNATTENDED-001#ac-explicit-lan-lane -> UnattendedWindowsTestSelection. The prepared opt-in network lane still validates discovery and listeners, and test code leaves firewall configuration unchanged.
+
+**Acceptance Criteria:**
+- [ ] Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.

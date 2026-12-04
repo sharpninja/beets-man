@@ -1,0 +1,77 @@
+# Follow-on target architecture
+
+This target applies to the `observations` requirement layer. The implementation plan defines the order and acceptance tests. The Phase 0 C4 model and its evidence describe the frozen checkpoint. The target C4 model covers the planned containers, components, and runtime flows. Names in this document are intended interfaces for implementation. [Implementation plan](https://github.com/sharpninja/beets-man/blob/master/docs/stage-0/README.md#follow-on-implementation) · [Phase 0 C4 model](https://github.com/sharpninja/beets-man/blob/b57bb022da88806f4f9b5a433540e0eabcb9a8ff/docs/architecture/workspace.dsl) · [Target C4 model](https://github.com/sharpninja/beets-man/blob/master/docs/architecture/follow-on.dsl)
+
+## Shared music grid and desktop actions
+
+One Avalonia `MusicGridControl` owns music rows, virtual scrolling, columns, wrapping, minimum width measurement, sorting gestures, grouping presentation, selection, focus, row activation, stars, and drag and reorder gestures. Library, Search, saved playlists, the playlist editor, and each Queue view supply column descriptors and supported actions through the same binding. Album and disc presentations use the same control. Administrative grids keep their own views. Sync and playlist destinations consume the same music selection contract.
+
+`OpenMusicGrid(query)` establishes a result identity, count, ordered group boundaries, and initial row range. Its query carries the library scope, selection of view, filter, sort and grouping. `ReadMusicGridRange(resultId, start, count)` loads virtualized rows of that result. `ResolveMusicGridSelection(resultId, rowOrGroupIds)` returns the ordered keys for an action across the complete result. Keys identify the native catalog entity and the occurrence when the view represents a playlist or queue. A changed query or invalidated revision replaces the result identity. Older responses and actions on stale results are rejected. The viewport projects the full result as one continuous scrollable view, and the data source has no user-facing next-page or previous-page command.
+
+Grid commands reuse the typed browse, playback, draft, Sync, and rating boundaries. Selection and drag membership are exact even when some rows have not been realized. Moving within one surface keeps focus, selected keys and relevant scroll position. Group layout cannot change the underlying queue or playlist order. A sort click, divider drag, rating action, row activation and group drag each enter only their own typed action. Ratings keep the existing nullable value, expected revision and batch semantics.
+
+The shell owns one active, cancellable Workspace navigation request. The dispatcher projects only matching completion into the control. Shortcut Capture owns both character and modified gestures until it closes, then leaves keyboard dispatch to the active application scope. Recoverable failures use the existing typed outcome and `ILogger` boundary. Nuke's Windows default lanes select no tests tagged `NetworkIntegration`; the dedicated opt-in lane takes its lab prerequisites as inputs.
+
+## Native library and complete replicas
+
+### Catalog access and state ownership
+
+`ResolveNativeLibrary` returns a local profile identity, verified native catalog and configuration paths, music root, effective redacted options and adapter capabilities. Opening an existing catalog is read-only and produces no native writes. The application uses the installed beets program for supported native operations and an approved adapter to the documented Library API for metadata-only creation and replication. Both use the same configured catalog and scope. A legacy folder-index profile requires a native selection. Preserve the original data and stage a reviewed reference-migration mapping for uniquely verified matches. Preserve unmatched app state for later resolution.
+
+The beets database owns tracks, albums, their computed artists and catalog metadata. Each enrolled replica has this writable local database and an approved local media root. An optional separate read-only snapshot supports setup or recovery. LiteDB has these app-owned records:
+
+| Record | Identity and contents |
+| --- | --- |
+| Native library binding | App profile and library identity, native catalog, configuration and music root, adapter compatibility, and migration decision. |
+| Native entity mapping | Shared library and stable entity ID, destination native entity key, and the information required to detect replacement or stale mappings. |
+| Replica agreement | Library and peer identities, exact approved terms, revocation and scope version. |
+| Outbox and apply journal | Agreement, origin, operation ID, target identity, reviewed base revision, intent digest, state, and durable readback. |
+| Receipt and checkpoint | Per-peer accepted operation outcome and position, recorded once native application has been verified. |
+| Batch and conflicts | Pending local changes, exact review identity, competing revisions, and accepted resolution intent. |
+| App preferences and playback | Playlist and queue occurrences, favorites and history where app-owned, gain, timing, EQ, preferred versions and videos, and queue mode state. |
+
+### Host and Direct Sync transport
+
+Reconcile both registered-host and direct paths into the same native adapter contract. Direct discovery uses the current local-link transport and candidate identity. Discovery contributes no authorization. Extend mutual consent and capability negotiation with a versioned complete-replica mode. The scope includes writable native metadata and all audio for the approved library. Use an isolated destination native catalog when the receiving desktop has another library. Require fresh approval for different terms or identity. Revocation disables future reads and effects under the revoked agreement, with previously accepted local files and unrelated catalogs preserved.
+
+Stage a pinned metadata baseline, apply native records, read them back, and make the verified baseline and starting checkpoint available together. Treat catalog readiness and audio completeness as separate signals. Native item and album records can be visible while audio is unavailable. Transfer every missing agreed file using identity, safe relative path, expected size and digest, with resumable progress. A resident file with matching content can be reused. A competing local file remains untouched pending review. Routine synchronization preserves media; physical removal is explicit and separately reviewed.
+
+### Approved beets API adapter boundary
+
+Before native cutover, demonstrate an operator-approved adapter on Windows and Linux that uses the documented beets Library API. `InspectCapabilities` must identify supported beets versions and the ability to read and create native album and item records whose media file is absent. `ApplyNativeChange` takes the library identity, origin and operation ID, approved operation digest, expected native values or revision, and intended native changes. `ReadNativeOutcome` returns assigned native identities and accepted values or a typed stale, unavailable, or conflict outcome. The adapter handles native transactions and exposes enough readback to resolve a lost acknowledgment without a duplicate native item.
+
+Verify the adapter on independent preexisting libraries in both labs. Its API-mediated writes are the prerequisite for metadata-only native records and replica cutover. An unapproved, unavailable, or incompatible adapter leaves the earlier checkpoint usable and the cutover blocked. Direct writes to the beets SQLite schema and new Python tooling are outside this design. [beets Library Database API](https://beets.readthedocs.io/en/stable/dev/library.html)
+
+### Apply and recovery
+
+Before requesting a native mutation, retain exact approved intent in the journal. Apply or reconcile it at the native boundary, then persist receipt and checkpoint after native readback. If interrupted, read native state to distinguish an unapplied, applied, or competing change. Reuse the same operation identity and intended values. Record conflicts rather than applying an edit to a replacement record or overwriting a competing value. This preserves idempotence across separate stores and keeps approvals attributable. Observe external beets edits through native reads, compare against the last accepted revision or observed field state, and preserve exact targets for previews and bulk actions.
+
+## Media jobs, metadata, and distribution
+
+Use a typed optical-disc port and an FFmpeg capability and job port. Disc identity, track sectors, assigned metadata, input stream, selected container and encoder, and import choice are part of the reviewed job. The FFmpeg worker uses the resolved executable and verifies its supported combinations. Use case-owned staged output and verify tags and output files before publication or an optional native import. Progress and cancellation run outside the UI dispatcher. Report partial publication explicitly and preserve source bytes. Use a common metadata-source port across optical discs, import, and Track Details, with an explicit provider and required capability for each lookup.
+
+Nuke produces the ReadyToRun app packages and a WiX MSI. Windows setup checks for a usable installed FFmpeg first and can provision a vetted bundled build or a verified download. Pin the setup payload and verify it before installing. The app independently discovers runtime encoder and container capability afterward. Linux keeps the existing ReadyToRun/AppImage build path.
+
+## Playback policy and the shared queue
+
+`GetTrackDetails` resolves one exact native track and its embedded and catalog tags, app options, inherited values and versions. Saving sends native and app changes to their owners with explicit outcomes and preconditions. Occurrence resolution consumes a native track key, album context, confirmed linked versions, active mode and local availability. Capture the resolved file or disc track in the active playback state. Expose why it was chosen and preserve the source queue entry.
+
+Resolve volume gain, crossfade offset, and the selected EQ profile before handing work to the playback path. The callback consumes bounded resolved state and does no I/O or provider lookups. An app-stream processing capability exposes supported and verified system bypass separately from app EQ. Queue state contains the active mode, source and ordered occurrences. The selected states for Album mode are scoped by native album or disc, Playlist mode checks live with the load, and manual Queue checks live with the current session. Full-screen surfaces bind to the same queue and visibility change is local presentation state.
+
+An opted-in video extension keys matches and preferences to the exact native recording and binds asynchronously to the current occurrence. A playback handoff pauses local audio before starting embedded video audio and restores the prior local playback path on dismissal or failure. A stale result has no authority to change the current source. Keep the supported embedded player's controls and branding, and use a locally available track for fallback. [YouTube IFrame Player API](https://developers.google.com/youtube/iframe_api_reference)
+
+### V1 genre EQ curves
+
+The gains below are in dB. Observation 12 derives these initial curves from VLC 3.0.21 by interpolating the published bands on a logarithmic frequency axis, holding the lowest endpoint below 60 Hz, halving the gain, and rounding to 0.5 dB. Use a neutral preamp and verify peak headroom with leveling and crossfade active. [VLC 3.0.21 equalizer presets](https://github.com/videolan/vlc/blob/3.0.21/modules/audio_filter/equalizer_presets.h)
+
+| Preset | 31.25 Hz | 62.5 Hz | 125 Hz | 250 Hz | 500 Hz | 1 kHz | 2 kHz | 4 kHz | 8 kHz | 16 kHz |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Flat | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Classical | 0 | 0 | 0 | 0 | 0 | 0 | 0 | -1.5 | -3.5 | -5 |
+| Dance | 5 | 5 | 4 | 2 | 0.5 | 0 | -2 | -3 | -3.5 | 0 |
+| Pop | -1 | -0.5 | 1.5 | 3 | 4 | 3 | 1 | -0.5 | -1 | -1 |
+| Reggae | 0 | 0 | 0 | 0 | -2 | 0 | 2 | 3 | 2 | 0 |
+| Rock | 4 | 4 | 3 | -1 | -3.5 | -1.5 | -0.5 | 3 | 5 | 5.5 |
+| Ska | -1 | -1 | -2 | -2 | -0.5 | 2 | 2.5 | 3.5 | 4.5 | 5 |
+| Soft Rock | 2 | 2 | 2 | 1.5 | 0.5 | -2 | -2.5 | -1 | 0 | 4.5 |
+| Techno | 4 | 4 | 3 | 1 | -2 | -2.5 | -1 | 1.5 | 4.5 | 4.5 |

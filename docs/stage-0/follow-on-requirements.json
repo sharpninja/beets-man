@@ -1,0 +1,1176 @@
+{
+  "schema": "beets-man-requirement-inventory/v1",
+  "layer": "observations",
+  "predecessor": "layer-1",
+  "records": [
+    {
+      "kind": "fr",
+      "id": "FR-MUSICGRID-001",
+      "title": "Browse and act on music in one continuous grid",
+      "description": "Browse and act on music in one continuous grid.",
+      "priority": "high",
+      "area": "MUSICGRID",
+      "scopeStartLayerKey": "observations",
+      "notes": "observations.md sections 2, 3, 5. Confirmed follow-on decisions are in docs/stage-0/README.md.",
+      "acceptanceCriteria": [
+        {
+          "id": "ac-continuous-scroll",
+          "text": "Library, Search, playlists, and Queue present a single continuously scrollable result with no page actions. The listener can reach the last matching item beyond the old page limit.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-shared-control",
+          "text": "Library, Search, saved and editable playlists, and all Queue layouts use the same grid control for sorting, manual resizing, double-click divider fit to heading and measured values, text wrapping with taller rows, selection, activation, ratings where enabled, and drag or reorder where enabled. Minimum column width follows font and spacing.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-library-navigation-grouping",
+          "text": "Library navigation groups the complete filtered result by Artist, Album, Genre, or Year, with missing values under Unknown. The ungrouped Library view remains available. The Library toolbar has no group picker. Queue grouping is independent. Playback and saved playlist order are preserved.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-select-drag-group",
+          "text": "Clicking a group header selects all its matching members, including unrealized rows. Dragging the header carries those exact rows in display order, preserving repeated occurrences.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-rating",
+          "text": "Pointer and keyboard can set a one-to-five-star rating or clear the exact track rating. Accepted values survive restart. A failed or stale change preserves the accepted rating and exposes recovery. Ratings remain distinct from favorites and preserve media bytes.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-rating-batch",
+          "text": "Batch mode stages ratings locally for review and revert. A peer sees a rating only after approved commit, and standalone changes remain local.",
+          "isSatisfied": false
+        }
+      ]
+    },
+    {
+      "kind": "tr",
+      "id": "TR-MUSICGRID-ARCH-001",
+      "title": "Browse and act on music in one continuous grid architecture",
+      "description": "One Avalonia music-grid control binds the result and commands for Library, Search, playlists, and all Queue surfaces. A stable result identity supports virtual range reads and complete-result selection. The grid has no page cursor or page action.",
+      "priority": "high",
+      "area": "MUSICGRID",
+      "subarea": "ARCH",
+      "scopeStartLayerKey": "observations",
+      "notes": "See docs/architecture/follow-on-design.md and target C4 model.",
+      "acceptanceCriteria": [
+        {
+          "id": "ac-contract",
+          "text": "One Avalonia music-grid control binds the result and commands for Library, Search, playlists, and all Queue surfaces. A stable result identity supports virtual range reads and complete-result selection. The grid has no page cursor or page action.",
+          "isSatisfied": false
+        }
+      ]
+    },
+    {
+      "kind": "test",
+      "id": "TEST-MUSICGRID-001",
+      "title": "Browse and act on music in one continuous grid verification",
+      "description": "FR-MUSICGRID-001#ac-continuous-scroll -> MusicGridContinuousScroll. Library, Search, playlists, and Queue present a single continuously scrollable result with no page actions. The listener can reach the last matching item beyond the old page limit.\nFR-MUSICGRID-001#ac-shared-control -> MusicGridSharedBehaviors. Library, Search, saved and editable playlists, and all Queue layouts use the same grid control for sorting, manual resizing, double-click divider fit to heading and measured values, text wrapping with taller rows, selection, activation, ratings where enabled, and drag or reorder where enabled. Minimum column width follows font and spacing.\nFR-MUSICGRID-001#ac-library-navigation-grouping -> MusicGridSharedBehaviors. Library navigation groups the complete filtered result by Artist, Album, Genre, or Year, with missing values under Unknown. The ungrouped Library view remains available. The Library toolbar has no group picker. Queue grouping is independent. Playback and saved playlist order are preserved.\nFR-MUSICGRID-001#ac-select-drag-group -> MusicGridSelectsAndDragsCompleteGroup. Clicking a group header selects all its matching members, including unrealized rows. Dragging the header carries those exact rows in display order, preserving repeated occurrences.\nFR-MUSICGRID-001#ac-rating -> MusicGridSharedBehaviors. Pointer and keyboard can set a one-to-five-star rating or clear the exact track rating. Accepted values survive restart. A failed or stale change preserves the accepted rating and exposes recovery. Ratings remain distinct from favorites and preserve media bytes.\nFR-MUSICGRID-001#ac-rating-batch -> TrackRatingBatch_MatchesContract. Batch mode stages ratings locally for review and revert. A peer sees a rating only after approved commit, and standalone changes remain local.",
+      "priority": "high",
+      "area": "MUSICGRID",
+      "scopeStartLayerKey": "observations",
+      "notes": "Planned. Prove independent green mocks and rejected negative controls, then bind the same assertions to production and run the applicable native Nuke gates.",
+      "acceptanceCriteria": [
+        {
+          "id": "ac-mock-then-bind",
+          "text": "Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.",
+          "isSatisfied": false
+        }
+      ]
+    },
+    {
+      "kind": "fr",
+      "id": "FR-DESKTOPNAV-001",
+      "title": "Capture shortcuts and navigate safely during concurrent reads",
+      "description": "Capture shortcuts and navigate safely during concurrent reads.",
+      "priority": "high",
+      "area": "DESKTOPNAV",
+      "scopeStartLayerKey": "observations",
+      "notes": "observations.md sections 1, 3. Confirmed follow-on decisions are in docs/stage-0/README.md.",
+      "acceptanceCriteria": [
+        {
+          "id": "ac-discoverable-assignment",
+          "text": "Settings offers a visible Assign action for the selected shortcut row, brings focus into capture, and supports save and cancel.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-capture-owns-keys",
+          "text": "Ordinary and modified application shortcuts are suspended during capture and resume afterward. Cancel, conflict, or OS denial preserves accepted mappings.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-latest-navigation",
+          "text": "Rapid navigation, late reads, and recoverable query failures keep the process running and preserve the latest requested view. Failures appear in the scoped feedback and ILogger.",
+          "isSatisfied": false
+        }
+      ]
+    },
+    {
+      "kind": "tr",
+      "id": "TR-DESKTOPNAV-ARCH-001",
+      "title": "Capture shortcuts and navigate safely during concurrent reads architecture",
+      "description": "Shortcut capture owns key handling and suppresses application shortcuts. A single cancellable navigation command applies only the latest accepted request on the Avalonia dispatcher and reports recoverable failures through ILogger.",
+      "priority": "high",
+      "area": "DESKTOPNAV",
+      "subarea": "ARCH",
+      "scopeStartLayerKey": "observations",
+      "notes": "See docs/architecture/follow-on-design.md and target C4 model.",
+      "acceptanceCriteria": [
+        {
+          "id": "ac-contract",
+          "text": "Shortcut capture owns key handling and suppresses application shortcuts. A single cancellable navigation command applies only the latest accepted request on the Avalonia dispatcher and reports recoverable failures through ILogger.",
+          "isSatisfied": false
+        }
+      ]
+    },
+    {
+      "kind": "test",
+      "id": "TEST-DESKTOPNAV-001",
+      "title": "Capture shortcuts and navigate safely during concurrent reads verification",
+      "description": "FR-DESKTOPNAV-001#ac-discoverable-assignment -> ShortcutCaptureOwnsInput. Settings offers a visible Assign action for the selected shortcut row, brings focus into capture, and supports save and cancel.\nFR-DESKTOPNAV-001#ac-capture-owns-keys -> ShortcutCaptureOwnsInput. Ordinary and modified application shortcuts are suspended during capture and resume afterward. Cancel, conflict, or OS denial preserves accepted mappings.\nFR-DESKTOPNAV-001#ac-latest-navigation -> RapidNavigationKeepsLatestResult. Rapid navigation, late reads, and recoverable query failures keep the process running and preserve the latest requested view. Failures appear in the scoped feedback and ILogger.",
+      "priority": "high",
+      "area": "DESKTOPNAV",
+      "scopeStartLayerKey": "observations",
+      "notes": "Planned. Prove independent green mocks and rejected negative controls, then bind the same assertions to production and run the applicable native Nuke gates.",
+      "acceptanceCriteria": [
+        {
+          "id": "ac-mock-then-bind",
+          "text": "Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.",
+          "isSatisfied": false
+        }
+      ]
+    },
+    {
+      "kind": "fr",
+      "id": "FR-UNATTENDED-001",
+      "title": "Run default Windows unit and integration gates unattended",
+      "description": "Run default Windows unit and integration gates unattended.",
+      "priority": "high",
+      "area": "UNATTENDED",
+      "scopeStartLayerKey": "observations",
+      "notes": "observations.md sections 4. Confirmed follow-on decisions are in docs/stage-0/README.md.",
+      "acceptanceCriteria": [
+        {
+          "id": "ac-no-prompt",
+          "text": "Default Windows unit and integration gates finish unattended without a Firewall or elevation prompt.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-explicit-lan-lane",
+          "text": "The prepared opt-in network lane still validates discovery and listeners, and test code leaves firewall configuration unchanged.",
+          "isSatisfied": false
+        }
+      ]
+    },
+    {
+      "kind": "tr",
+      "id": "TR-UNATTENDED-ARCH-001",
+      "title": "Run default Windows unit and integration gates unattended architecture",
+      "description": "Nuke excludes NetworkIntegration from default lanes unless BEETSMAN_TEST_NETWORK=1. The lab prepares firewall access outside tests and runs the multicast and listener lane explicitly.",
+      "priority": "high",
+      "area": "UNATTENDED",
+      "subarea": "ARCH",
+      "scopeStartLayerKey": "observations",
+      "notes": "See docs/architecture/follow-on-design.md and target C4 model.",
+      "acceptanceCriteria": [
+        {
+          "id": "ac-contract",
+          "text": "Nuke excludes NetworkIntegration from default lanes unless BEETSMAN_TEST_NETWORK=1. The lab prepares firewall access outside tests and runs the multicast and listener lane explicitly.",
+          "isSatisfied": false
+        }
+      ]
+    },
+    {
+      "kind": "test",
+      "id": "TEST-UNATTENDED-001",
+      "title": "Run default Windows unit and integration gates unattended verification",
+      "description": "FR-UNATTENDED-001#ac-no-prompt -> UnattendedWindowsTestSelection. Default Windows unit and integration gates finish unattended without a Firewall or elevation prompt.\nFR-UNATTENDED-001#ac-explicit-lan-lane -> UnattendedWindowsTestSelection. The prepared opt-in network lane still validates discovery and listeners, and test code leaves firewall configuration unchanged.",
+      "priority": "high",
+      "area": "UNATTENDED",
+      "scopeStartLayerKey": "observations",
+      "notes": "Planned. Prove independent green mocks and rejected negative controls, then bind the same assertions to production and run the applicable native Nuke gates.",
+      "acceptanceCriteria": [
+        {
+          "id": "ac-mock-then-bind",
+          "text": "Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.",
+          "isSatisfied": false
+        }
+      ]
+    },
+    {
+      "kind": "fr",
+      "id": "FR-NATIVELIBRARY-001",
+      "title": "Open and manage a native beets library",
+      "description": "Open and manage a native beets library.",
+      "priority": "critical",
+      "area": "NATIVELIBRARY",
+      "scopeStartLayerKey": "observations",
+      "notes": "observations.md sections 7, 17. Confirmed follow-on decisions are in docs/stage-0/README.md.",
+      "acceptanceCriteria": [
+        {
+          "id": "ac-native-readonly-open",
+          "text": "Opening an existing native library shows all preexisting albums and singleton tracks. Catalog, configuration, and media bytes stay unchanged during open, and LiteDB does not store a duplicate catalog.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-effective-config",
+          "text": "Local and registered-host actions use the effective beets configuration, including includes, path rules, import defaults, and applicable provider settings. A supported override is visible before a write.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-legacy-selection",
+          "text": "An existing folder-index profile requires native catalog selection. Original data stays available and only uniquely matched, reviewed app references migrate.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-native-query",
+          "text": "Native item and album queries support keywords, fields, ranges, exclusions, combinations, and sort. Album and filtered-result selections include every intended target.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-bulk-review",
+          "text": "Bulk review lists exact entities and paths, proposes changes and collisions, and rejects stale targets before applying.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-import-retag",
+          "text": "Copy, move, in-place and existing-library retag modes expose duplicate, skipped and failed outcomes. Singleton, multi-album and supported archive intake preserve the match, keep-tags and skip workflow.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-native-update-write",
+          "text": "Album and bulk native fields are editable where supported. Reading file tags to beets and writing beets tags to files are distinct operations. Refresh observes external native edits and missing files.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-organize-remove",
+          "text": "Organization follows effective native naming rules. Move, copy and repoint and catalog removal or explicit audio deletion appear distinctly in the review.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-inspection",
+          "text": "The listener can read native statistics and field capabilities and receives actionable diagnostics for invalid configuration and native command failures.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-startup-experience",
+          "text": "Startup shows the Beets Man icon, branding and clickable repository link, then opens setup, repair, or the workspace. Setup actions are readable in normal, hovered and pressed states in both themes. Invalid configuration or an unavailable catalog opens recoverable repair.",
+          "isSatisfied": false
+        }
+      ]
+    },
+    {
+      "kind": "tr",
+      "id": "TR-NATIVELIBRARY-ARCH-001",
+      "title": "Open and manage a native beets library architecture",
+      "description": "A shared typed beets port uses a supported API and native commands. The native database owns track, album, artist, and tag state. LiteDB holds only app state and references. Startup validates native configuration before activation and ordinary writes honor it.",
+      "priority": "critical",
+      "area": "NATIVELIBRARY",
+      "subarea": "ARCH",
+      "scopeStartLayerKey": "observations",
+      "notes": "See docs/architecture/follow-on-design.md and target C4 model.",
+      "acceptanceCriteria": [
+        {
+          "id": "ac-contract",
+          "text": "A shared typed beets port uses a supported API and native commands. The native database owns track, album, artist, and tag state. LiteDB holds only app state and references. Startup validates native configuration before activation and ordinary writes honor it.",
+          "isSatisfied": false
+        }
+      ]
+    },
+    {
+      "kind": "test",
+      "id": "TEST-NATIVELIBRARY-001",
+      "title": "Open and manage a native beets library verification",
+      "description": "FR-NATIVELIBRARY-001#ac-native-readonly-open -> NativeLibraryOpensWithoutWrites. Opening an existing native library shows all preexisting albums and singleton tracks. Catalog, configuration, and media bytes stay unchanged during open, and LiteDB does not store a duplicate catalog.\nFR-NATIVELIBRARY-001#ac-effective-config -> EffectiveBeetsConfigurationControlsWrites. Local and registered-host actions use the effective beets configuration, including includes, path rules, import defaults, and applicable provider settings. A supported override is visible before a write.\nFR-NATIVELIBRARY-001#ac-legacy-selection -> LegacyProfileRequiresNativeSelection. An existing folder-index profile requires native catalog selection. Original data stays available and only uniquely matched, reviewed app references migrate.\nFR-NATIVELIBRARY-001#ac-native-query -> NativeQueriesMatchBeets. Native item and album queries support keywords, fields, ranges, exclusions, combinations, and sort. Album and filtered-result selections include every intended target.\nFR-NATIVELIBRARY-001#ac-bulk-review -> BulkReviewPinsExactTargets. Bulk review lists exact entities and paths, proposes changes and collisions, and rejects stale targets before applying.\nFR-NATIVELIBRARY-001#ac-import-retag -> NativeImportModesAndRetagging. Copy, move, in-place and existing-library retag modes expose duplicate, skipped and failed outcomes. Singleton, multi-album and supported archive intake preserve the match, keep-tags and skip workflow.\nFR-NATIVELIBRARY-001#ac-native-update-write -> NativeUpdateAndWriteRemainSeparate. Album and bulk native fields are editable where supported. Reading file tags to beets and writing beets tags to files are distinct operations. Refresh observes external native edits and missing files.\nFR-NATIVELIBRARY-001#ac-organize-remove -> NativeOrganizationAndRemovalPreview. Organization follows effective native naming rules. Move, copy and repoint and catalog removal or explicit audio deletion appear distinctly in the review.\nFR-NATIVELIBRARY-001#ac-inspection -> NativeLibraryInspection. The listener can read native statistics and field capabilities and receives actionable diagnostics for invalid configuration and native command failures.\nFR-NATIVELIBRARY-001#ac-startup-experience -> NativeSetupPreservesStartupExperience. Startup shows the Beets Man icon, branding and clickable repository link, then opens setup, repair, or the workspace. Setup actions are readable in normal, hovered and pressed states in both themes. Invalid configuration or an unavailable catalog opens recoverable repair.",
+      "priority": "critical",
+      "area": "NATIVELIBRARY",
+      "scopeStartLayerKey": "observations",
+      "notes": "Planned. Prove independent green mocks and rejected negative controls, then bind the same assertions to production and run the applicable native Nuke gates.",
+      "acceptanceCriteria": [
+        {
+          "id": "ac-mock-then-bind",
+          "text": "Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.",
+          "isSatisfied": false
+        }
+      ]
+    },
+    {
+      "kind": "fr",
+      "id": "FR-LIBRARYREPLICA-001",
+      "title": "Reconcile complete writable native beets desktop replicas",
+      "description": "Reconcile complete writable native beets desktop replicas.",
+      "priority": "critical",
+      "area": "LIBRARYREPLICA",
+      "scopeStartLayerKey": "observations",
+      "notes": "observations.md sections 7. Confirmed follow-on decisions are in docs/stage-0/README.md.",
+      "acceptanceCriteria": [
+        {
+          "id": "ac-direct-discovery",
+          "text": "When enabled, Windows and Linux Beets Man instances on the same local link discover peers, distinguish duplicate names, update candidates after disappearance or address changes, and grant no access through discovery alone. Registered-host enrollment remains available alongside Direct Sync.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-full-replica",
+          "text": "Every enrolled desktop has a complete writable native beets catalog, metadata, and all audio in its chosen root for both registered-host and Direct Sync enrollment. Catalog and playback work locally after offline restart.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-mutual-enrollment",
+          "text": "Both parties approve the exact library, identities, and full replica terms. Approval survives restart. Refused, expired, edited, stale, replayed, or mismatched proposals cannot grant access. Earlier narrower agreements require fresh approval. Revocation stops new exchange and retries while preserving local files and private libraries.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-native-pending-track",
+          "text": "An approved native beets adapter creates the native album or item when metadata arrives before audio. Playback stays unavailable until the corresponding bytes are verified.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-baseline-resume",
+          "text": "Verified native metadata and its starting checkpoint activate as one observable state. Interruptions resume without replacing unrelated catalogs. Audio transfer reuses matching local bytes, rejects tampered data and unsafe paths, and preserves existing or private files on failure or conflict.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-durable-reconciliation",
+          "text": "Committed catalog, ordered playlist, favorite, and listening-history edits from both desktops replay by stable origin, operation and entity identity. Acknowledgment follows durable application and readback by the owning store. Retries and restarts leave one effect. Compatible edits converge and competing versions stay reviewable until resolution converges.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-local-review",
+          "text": "Unapproved changes remain in the local batch. Revert restores staged values and approved commit makes those changes eligible for replication. Physical file removal has separate review.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-recovery-snapshot",
+          "text": "A read-only snapshot stored outside LiteDB supports setup or recovery. It is disposable and local native beets remains the writable library after enrollment.",
+          "isSatisfied": false
+        }
+      ]
+    },
+    {
+      "kind": "tr",
+      "id": "TR-LIBRARYREPLICA-ARCH-001",
+      "title": "Reconcile complete writable native beets desktop replicas architecture",
+      "description": "An approved beets API adapter owns metadata-only native item and album creation and replicated writes. Complete enrollment binds explicit library terms. A LiteDB apply journal and stable identity map coordinate durable native readback and checkpoints. No direct SQLite writes or new Python tooling.",
+      "priority": "critical",
+      "area": "LIBRARYREPLICA",
+      "subarea": "ARCH",
+      "scopeStartLayerKey": "observations",
+      "notes": "See docs/architecture/follow-on-design.md and target C4 model.",
+      "acceptanceCriteria": [
+        {
+          "id": "ac-contract",
+          "text": "An approved beets API adapter owns metadata-only native item and album creation and replicated writes. Complete enrollment binds explicit library terms. A LiteDB apply journal and stable identity map coordinate durable native readback and checkpoints. No direct SQLite writes or new Python tooling.",
+          "isSatisfied": false
+        }
+      ]
+    },
+    {
+      "kind": "test",
+      "id": "TEST-LIBRARYREPLICA-001",
+      "title": "Reconcile complete writable native beets desktop replicas verification",
+      "description": "FR-LIBRARYREPLICA-001#ac-direct-discovery -> CompleteReplicaAgreementLifecycle. When enabled, Windows and Linux Beets Man instances on the same local link discover peers, distinguish duplicate names, update candidates after disappearance or address changes, and grant no access through discovery alone. Registered-host enrollment remains available alongside Direct Sync.\nFR-LIBRARYREPLICA-001#ac-full-replica -> CompleteReplicaWorksOfflineAndReconciles. Every enrolled desktop has a complete writable native beets catalog, metadata, and all audio in its chosen root for both registered-host and Direct Sync enrollment. Catalog and playback work locally after offline restart.\nFR-LIBRARYREPLICA-001#ac-mutual-enrollment -> CompleteReplicaAgreementLifecycle. Both parties approve the exact library, identities, and full replica terms. Approval survives restart. Refused, expired, edited, stale, replayed, or mismatched proposals cannot grant access. Earlier narrower agreements require fresh approval. Revocation stops new exchange and retries while preserving local files and private libraries.\nFR-LIBRARYREPLICA-001#ac-native-pending-track -> MetadataOnlyItemExistsInNativeBeets. An approved native beets adapter creates the native album or item when metadata arrives before audio. Playback stays unavailable until the corresponding bytes are verified.\nFR-LIBRARYREPLICA-001#ac-baseline-resume -> CompleteReplicaBaselineResumes. Verified native metadata and its starting checkpoint activate as one observable state. Interruptions resume without replacing unrelated catalogs. Audio transfer reuses matching local bytes, rejects tampered data and unsafe paths, and preserves existing or private files on failure or conflict.\nFR-LIBRARYREPLICA-001#ac-durable-reconciliation -> ReplicaRestartsWithoutDuplicateEffects. Committed catalog, ordered playlist, favorite, and listening-history edits from both desktops replay by stable origin, operation and entity identity. Acknowledgment follows durable application and readback by the owning store. Retries and restarts leave one effect. Compatible edits converge and competing versions stay reviewable until resolution converges.\nFR-LIBRARYREPLICA-001#ac-local-review -> ReplicaBatchAndDeletionRemainReviewable. Unapproved changes remain in the local batch. Revert restores staged values and approved commit makes those changes eligible for replication. Physical file removal has separate review.\nFR-LIBRARYREPLICA-001#ac-recovery-snapshot -> ReplicaRecoverySnapshotIsReadOnly. A read-only snapshot stored outside LiteDB supports setup or recovery. It is disposable and local native beets remains the writable library after enrollment.",
+      "priority": "critical",
+      "area": "LIBRARYREPLICA",
+      "scopeStartLayerKey": "observations",
+      "notes": "Planned. Prove independent green mocks and rejected negative controls, then bind the same assertions to production and run the applicable native Nuke gates.",
+      "acceptanceCriteria": [
+        {
+          "id": "ac-mock-then-bind",
+          "text": "Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.",
+          "isSatisfied": false
+        }
+      ]
+    },
+    {
+      "kind": "fr",
+      "id": "FR-MEDIAWORKFLOW-001",
+      "title": "Rip CDs, convert local media, and configure metadata sources",
+      "description": "Rip CDs, convert local media, and configure metadata sources.",
+      "priority": "high",
+      "area": "MEDIAWORKFLOW",
+      "scopeStartLayerKey": "observations",
+      "notes": "observations.md sections 6, 8, 18. Confirmed follow-on decisions are in docs/stage-0/README.md.",
+      "acceptanceCriteria": [
+        {
+          "id": "ac-rip-tagged-disc",
+          "text": "Windows and Linux rip physical audio CDs, identify disc metadata, and write track number, title, track artist, album, and album artist before native beets import. Partial and ambiguous matches require review and preserve compilation artists.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-runtime-capabilities",
+          "text": "The actual FFmpeg executable determines compatible formats, encoders, and quality settings. Missing or unsupported encoders are explained before starting.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-convert-extract",
+          "text": "Local audio transcoding and selected video-audio extraction preserve source bytes and supported tags. Compatible extraction offers stream copy. The extraction import toggle defaults on and off preserves the catalog.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-explicit-provider",
+          "text": "Settings defaults to MusicBrainz and lists configured providers with supported capabilities for CD identification, guided import and Track Details. The chosen provider is visible, and embedded-tags-only uses no network lookups.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-wix-ffmpeg",
+          "text": "A WiX-built Windows MSI preserves usable installed FFmpeg. Windows setup supports vetted bundled and verified download alternatives, and verifies usable encoder discovery after installation.",
+          "isSatisfied": false
+        }
+      ]
+    },
+    {
+      "kind": "tr",
+      "id": "TR-MEDIAWORKFLOW-ARCH-001",
+      "title": "Rip CDs, convert local media, and configure metadata sources architecture",
+      "description": "Disposable optical read and FFmpeg worker ports expose discovered capabilities, progress, and failure. The metadata lookup port exposes supported workflows per provider. Nuke packages the Windows MSI with verified FFmpeg setup paths.",
+      "priority": "high",
+      "area": "MEDIAWORKFLOW",
+      "subarea": "ARCH",
+      "scopeStartLayerKey": "observations",
+      "notes": "See docs/architecture/follow-on-design.md and target C4 model.",
+      "acceptanceCriteria": [
+        {
+          "id": "ac-contract",
+          "text": "Disposable optical read and FFmpeg worker ports expose discovered capabilities, progress, and failure. The metadata lookup port exposes supported workflows per provider. Nuke packages the Windows MSI with verified FFmpeg setup paths.",
+          "isSatisfied": false
+        }
+      ]
+    },
+    {
+      "kind": "test",
+      "id": "TEST-MEDIAWORKFLOW-001",
+      "title": "Rip CDs, convert local media, and configure metadata sources verification",
+      "description": "FR-MEDIAWORKFLOW-001#ac-rip-tagged-disc -> RipDiscWithReviewedCompilationTags. Windows and Linux rip physical audio CDs, identify disc metadata, and write track number, title, track artist, album, and album artist before native beets import. Partial and ambiguous matches require review and preserve compilation artists.\nFR-MEDIAWORKFLOW-001#ac-runtime-capabilities -> MediaCapabilitiesRejectInvalidSettings. The actual FFmpeg executable determines compatible formats, encoders, and quality settings. Missing or unsupported encoders are explained before starting.\nFR-MEDIAWORKFLOW-001#ac-convert-extract -> TranscodeAndExtractPreservingSourceAndTags. Local audio transcoding and selected video-audio extraction preserve source bytes and supported tags. Compatible extraction offers stream copy. The extraction import toggle defaults on and off preserves the catalog.\nFR-MEDIAWORKFLOW-001#ac-explicit-provider -> MetadataProviderIsExplicit. Settings defaults to MusicBrainz and lists configured providers with supported capabilities for CD identification, guided import and Track Details. The chosen provider is visible, and embedded-tags-only uses no network lookups.\nFR-MEDIAWORKFLOW-001#ac-wix-ffmpeg -> WixReusesOrProvisionsFfmpeg. A WiX-built Windows MSI preserves usable installed FFmpeg. Windows setup supports vetted bundled and verified download alternatives, and verifies usable encoder discovery after installation.",
+      "priority": "high",
+      "area": "MEDIAWORKFLOW",
+      "scopeStartLayerKey": "observations",
+      "notes": "Planned. Prove independent green mocks and rejected negative controls, then bind the same assertions to production and run the applicable native Nuke gates.",
+      "acceptanceCriteria": [
+        {
+          "id": "ac-mock-then-bind",
+          "text": "Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.",
+          "isSatisfied": false
+        }
+      ]
+    },
+    {
+      "kind": "fr",
+      "id": "FR-PLAYBACKPROFILE-001",
+      "title": "Configure track playback and edit native metadata in Track Details",
+      "description": "Configure track playback and edit native metadata in Track Details.",
+      "priority": "high",
+      "area": "PLAYBACKPROFILE",
+      "scopeStartLayerKey": "observations",
+      "notes": "observations.md sections 9, 10, 11, 12, 13, 17. Confirmed follow-on decisions are in docs/stage-0/README.md.",
+      "acceptanceCriteria": [
+        {
+          "id": "ac-track-details",
+          "text": "A single dialog from Library and Now Playing shows the exact recording, catalog and embedded tags, read-only fields, and supported track options. It preserves drafts on failure, reports partial save, and rejects stale writes.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-loudness",
+          "text": "Quiet and loud tracks use measured per-track playback gain against an app-wide target after restart. Changing the target updates effective gain, prevents clipping, and preserves source and generated file bytes.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-crossfade-offset",
+          "text": "A saved nonnegative start offset measured from track end applies with automatic crossfade and a playable successor. Reject values longer than the track; clearing restores default timing.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-eq-profiles",
+          "text": "Named EQ profiles and track or album assignments survive restart. Track overrides album, then mapped genre and player defaults. The active profile and source are visible.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-genre-eq",
+          "text": "Built-in genre curves can be mapped or cleared, and the listener can prioritize multiple genres and disable automatic genre EQ. Exactly one profile applies, and explicit assignments keep working.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-system-processing",
+          "text": "The setting applies to the Beets Man playback stream. Verified backend and endpoint support is required to show bypass as active; unsupported or changed devices report their actual capability.",
+          "isSatisfied": false
+        }
+      ]
+    },
+    {
+      "kind": "tr",
+      "id": "TR-PLAYBACKPROFILE-ARCH-001",
+      "title": "Configure track playback and edit native metadata in Track Details architecture",
+      "description": "Store gain, timing, EQ and assignments by native library identity. Evaluate selected local playback settings outside the real-time callback. App-stream output capabilities and native tag writes are separate from playback-state persistence.",
+      "priority": "high",
+      "area": "PLAYBACKPROFILE",
+      "subarea": "ARCH",
+      "scopeStartLayerKey": "observations",
+      "notes": "See docs/architecture/follow-on-design.md and target C4 model.",
+      "acceptanceCriteria": [
+        {
+          "id": "ac-contract",
+          "text": "Store gain, timing, EQ and assignments by native library identity. Evaluate selected local playback settings outside the real-time callback. App-stream output capabilities and native tag writes are separate from playback-state persistence.",
+          "isSatisfied": false
+        }
+      ]
+    },
+    {
+      "kind": "test",
+      "id": "TEST-PLAYBACKPROFILE-001",
+      "title": "Configure track playback and edit native metadata in Track Details verification",
+      "description": "FR-PLAYBACKPROFILE-001#ac-track-details -> TrackDetailsPreservesScopeAndDraft. A single dialog from Library and Now Playing shows the exact recording, catalog and embedded tags, read-only fields, and supported track options. It preserves drafts on failure, reports partial save, and rejects stale writes.\nFR-PLAYBACKPROFILE-001#ac-loudness -> PlaybackProfilesPersistAndAvoidClipping. Quiet and loud tracks use measured per-track playback gain against an app-wide target after restart. Changing the target updates effective gain, prevents clipping, and preserves source and generated file bytes.\nFR-PLAYBACKPROFILE-001#ac-crossfade-offset -> CrossfadeOffsetStartsAtExpectedPosition. A saved nonnegative start offset measured from track end applies with automatic crossfade and a playable successor. Reject values longer than the track; clearing restores default timing.\nFR-PLAYBACKPROFILE-001#ac-eq-profiles -> PlaybackProfilesPersistAndAvoidClipping. Named EQ profiles and track or album assignments survive restart. Track overrides album, then mapped genre and player defaults. The active profile and source are visible.\nFR-PLAYBACKPROFILE-001#ac-genre-eq -> GenreEqPrecedenceUsesOneProfile. Built-in genre curves can be mapped or cleared, and the listener can prioritize multiple genres and disable automatic genre EQ. Exactly one profile applies, and explicit assignments keep working.\nFR-PLAYBACKPROFILE-001#ac-system-processing -> OutputProcessingReportsVerifiedCapability. The setting applies to the Beets Man playback stream. Verified backend and endpoint support is required to show bypass as active; unsupported or changed devices report their actual capability.",
+      "priority": "high",
+      "area": "PLAYBACKPROFILE",
+      "scopeStartLayerKey": "observations",
+      "notes": "Planned. Prove independent green mocks and rejected negative controls, then bind the same assertions to production and run the applicable native Nuke gates.",
+      "acceptanceCriteria": [
+        {
+          "id": "ac-mock-then-bind",
+          "text": "Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.",
+          "isSatisfied": false
+        }
+      ]
+    },
+    {
+      "kind": "fr",
+      "id": "FR-TRACKVERSION-001",
+      "title": "Choose album-aware preferred and alternate recordings",
+      "description": "Choose album-aware preferred and alternate recordings.",
+      "priority": "high",
+      "area": "TRACKVERSION",
+      "scopeStartLayerKey": "observations",
+      "notes": "observations.md sections 14, 15, 17, 19, 20. Confirmed follow-on decisions are in docs/stage-0/README.md.",
+      "acceptanceCriteria": [
+        {
+          "id": "ac-confirmed-versions",
+          "text": "Alternate encodings and studio, live and karaoke recordings remain distinct native records. A user-confirmed preference survives restart and remains saved when its file is unavailable.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-album-precedence",
+          "text": "Explicit Play this version wins. Automatic selection prioritizes the current album file under the active mode before the globally preferred eligible version. Missing files or alternatives have visible fallback.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-verified-modes",
+          "text": "Concert, Studio, and Karaoke resolve only verified recording classifications. Disabling a mode restores normal selection and repeated occurrences retain their order and IDs.",
+          "isSatisfied": false
+        }
+      ]
+    },
+    {
+      "kind": "tr",
+      "id": "TR-TRACKVERSION-ARCH-001",
+      "title": "Choose album-aware preferred and alternate recordings architecture",
+      "description": "Store only confirmed relationships and preferences against distinct native records. Resolve exact playback from occurrence context, verified classification and local availability. Preserve album membership and ordering.",
+      "priority": "high",
+      "area": "TRACKVERSION",
+      "subarea": "ARCH",
+      "scopeStartLayerKey": "observations",
+      "notes": "See docs/architecture/follow-on-design.md and target C4 model.",
+      "acceptanceCriteria": [
+        {
+          "id": "ac-contract",
+          "text": "Store only confirmed relationships and preferences against distinct native records. Resolve exact playback from occurrence context, verified classification and local availability. Preserve album membership and ordering.",
+          "isSatisfied": false
+        }
+      ]
+    },
+    {
+      "kind": "test",
+      "id": "TEST-TRACKVERSION-001",
+      "title": "Choose album-aware preferred and alternate recordings verification",
+      "description": "FR-TRACKVERSION-001#ac-confirmed-versions -> VersionResolutionPreservesAlbumAndOccurrence. Alternate encodings and studio, live and karaoke recordings remain distinct native records. A user-confirmed preference survives restart and remains saved when its file is unavailable.\nFR-TRACKVERSION-001#ac-album-precedence -> VersionResolutionPreservesAlbumAndOccurrence. Explicit Play this version wins. Automatic selection prioritizes the current album file under the active mode before the globally preferred eligible version. Missing files or alternatives have visible fallback.\nFR-TRACKVERSION-001#ac-verified-modes -> VersionResolutionPreservesAlbumAndOccurrence. Concert, Studio, and Karaoke resolve only verified recording classifications. Disabling a mode restores normal selection and repeated occurrences retain their order and IDs.",
+      "priority": "high",
+      "area": "TRACKVERSION",
+      "scopeStartLayerKey": "observations",
+      "notes": "Planned. Prove independent green mocks and rejected negative controls, then bind the same assertions to production and run the applicable native Nuke gates.",
+      "acceptanceCriteria": [
+        {
+          "id": "ac-mock-then-bind",
+          "text": "Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.",
+          "isSatisfied": false
+        }
+      ]
+    },
+    {
+      "kind": "fr",
+      "id": "FR-PLAYQUEUE-001",
+      "title": "Play checked occurrences in Album, Playlist and Queue modes",
+      "description": "Play checked occurrences in Album, Playlist and Queue modes.",
+      "priority": "high",
+      "area": "PLAYQUEUE",
+      "scopeStartLayerKey": "observations",
+      "notes": "observations.md sections 6, 20, 21. Confirmed follow-on decisions are in docs/stage-0/README.md.",
+      "acceptanceCriteria": [
+        {
+          "id": "ac-mode-order",
+          "text": "Album follows disc and track order, Playlist follows saved occurrence order, and Queue follows manual order. Switching modes preserves saved lists and item identities.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-checked-occurrence",
+          "text": "Each occurrence has an independent checkbox. Playback skips unchecked entries without changing order, rechecking restores eligibility, and no checked entries ends playback.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-check-persistence",
+          "text": "Album or disc checks survive reload and restart independently per source. Each playlist starts checked, with transient edits for that load. Queue keeps its session checks.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-cd-album-mode",
+          "text": "Playing a physical CD switches to Album mode and uses the disc tracks regardless of the previous mode or library versions.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-fullscreen-queue",
+          "text": "Both full-screen surfaces toggle the same live queue without leaving full screen, interrupting playback, or changing order, mode, or checks.",
+          "isSatisfied": false
+        }
+      ]
+    },
+    {
+      "kind": "tr",
+      "id": "TR-PLAYQUEUE-ARCH-001",
+      "title": "Play checked occurrences in Album, Playlist and Queue modes architecture",
+      "description": "Use the shared music grid and one live queue session. Persist album and disc checks by source identity and queue checks by occurrence. Playlist checks are transient within the current load.",
+      "priority": "high",
+      "area": "PLAYQUEUE",
+      "subarea": "ARCH",
+      "scopeStartLayerKey": "observations",
+      "notes": "See docs/architecture/follow-on-design.md and target C4 model.",
+      "acceptanceCriteria": [
+        {
+          "id": "ac-contract",
+          "text": "Use the shared music grid and one live queue session. Persist album and disc checks by source identity and queue checks by occurrence. Playlist checks are transient within the current load.",
+          "isSatisfied": false
+        }
+      ]
+    },
+    {
+      "kind": "test",
+      "id": "TEST-PLAYQUEUE-001",
+      "title": "Play checked occurrences in Album, Playlist and Queue modes verification",
+      "description": "FR-PLAYQUEUE-001#ac-mode-order -> QueueModesPreserveOccurrenceAndChecks. Album follows disc and track order, Playlist follows saved occurrence order, and Queue follows manual order. Switching modes preserves saved lists and item identities.\nFR-PLAYQUEUE-001#ac-checked-occurrence -> QueueModesPreserveOccurrenceAndChecks. Each occurrence has an independent checkbox. Playback skips unchecked entries without changing order, rechecking restores eligibility, and no checked entries ends playback.\nFR-PLAYQUEUE-001#ac-check-persistence -> QueueModesPreserveOccurrenceAndChecks. Album or disc checks survive reload and restart independently per source. Each playlist starts checked, with transient edits for that load. Queue keeps its session checks.\nFR-PLAYQUEUE-001#ac-cd-album-mode -> DiscPlaybackSelectsAlbumMode. Playing a physical CD switches to Album mode and uses the disc tracks regardless of the previous mode or library versions.\nFR-PLAYQUEUE-001#ac-fullscreen-queue -> FullScreenQueueTogglePreservesPlayback. Both full-screen surfaces toggle the same live queue without leaving full screen, interrupting playback, or changing order, mode, or checks.",
+      "priority": "high",
+      "area": "PLAYQUEUE",
+      "scopeStartLayerKey": "observations",
+      "notes": "Planned. Prove independent green mocks and rejected negative controls, then bind the same assertions to production and run the applicable native Nuke gates.",
+      "acceptanceCriteria": [
+        {
+          "id": "ac-mock-then-bind",
+          "text": "Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.",
+          "isSatisfied": false
+        }
+      ]
+    },
+    {
+      "kind": "fr",
+      "id": "FR-MUSICVIDEO-001",
+      "title": "Play a matching YouTube video in the Now Playing extension",
+      "description": "Play a matching YouTube video in the Now Playing extension.",
+      "priority": "medium",
+      "area": "MUSICVIDEO",
+      "scopeStartLayerKey": "observations",
+      "notes": "observations.md sections 16. Confirmed follow-on decisions are in docs/stage-0/README.md.",
+      "acceptanceCriteria": [
+        {
+          "id": "ac-video-choice",
+          "text": "The opt-in extension offers candidate choice and a saved or cleared preferred video for each exact recording, using the supported embedded player with its controls and branding.",
+          "isSatisfied": false
+        },
+        {
+          "id": "ac-single-source-fallback",
+          "text": "Only one audio source plays. Dismissal or failure restores local playback, and unavailable and late results leave the current queue and recording unchanged. The extension does not download or import YouTube media.",
+          "isSatisfied": false
+        }
+      ]
+    },
+    {
+      "kind": "tr",
+      "id": "TR-MUSICVIDEO-ARCH-001",
+      "title": "Play a matching YouTube video in the Now Playing extension architecture",
+      "description": "The opt-in extension uses the supported embedded player. A selection token binds results to the active occurrence and an audio handoff allows one active source.",
+      "priority": "medium",
+      "area": "MUSICVIDEO",
+      "subarea": "ARCH",
+      "scopeStartLayerKey": "observations",
+      "notes": "See docs/architecture/follow-on-design.md and target C4 model.",
+      "acceptanceCriteria": [
+        {
+          "id": "ac-contract",
+          "text": "The opt-in extension uses the supported embedded player. A selection token binds results to the active occurrence and an audio handoff allows one active source.",
+          "isSatisfied": false
+        }
+      ]
+    },
+    {
+      "kind": "test",
+      "id": "TEST-MUSICVIDEO-001",
+      "title": "Play a matching YouTube video in the Now Playing extension verification",
+      "description": "FR-MUSICVIDEO-001#ac-video-choice -> YouTubeVisualizationUsesOneAudioSource. The opt-in extension offers candidate choice and a saved or cleared preferred video for each exact recording, using the supported embedded player with its controls and branding.\nFR-MUSICVIDEO-001#ac-single-source-fallback -> YouTubeVisualizationUsesOneAudioSource. Only one audio source plays. Dismissal or failure restores local playback, and unavailable and late results leave the current queue and recording unchanged. The extension does not download or import YouTube media.",
+      "priority": "medium",
+      "area": "MUSICVIDEO",
+      "scopeStartLayerKey": "observations",
+      "notes": "Planned. Prove independent green mocks and rejected negative controls, then bind the same assertions to production and run the applicable native Nuke gates.",
+      "acceptanceCriteria": [
+        {
+          "id": "ac-mock-then-bind",
+          "text": "Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.",
+          "isSatisfied": false
+        }
+      ]
+    }
+  ],
+  "scenarios": [
+    {
+      "frId": "FR-MUSICGRID-001",
+      "trIds": [
+        "TR-MUSICGRID-ARCH-001"
+      ],
+      "testIds": [
+        "TEST-MUSICGRID-001"
+      ],
+      "observations": [
+        2,
+        3,
+        5
+      ],
+      "caseMappings": [
+        {
+          "criterion": "ac-continuous-scroll",
+          "testCase": "MusicGridContinuousScroll"
+        },
+        {
+          "criterion": "ac-shared-control",
+          "testCase": "MusicGridSharedBehaviors"
+        },
+        {
+          "criterion": "ac-library-navigation-grouping",
+          "testCase": "MusicGridSharedBehaviors"
+        },
+        {
+          "criterion": "ac-select-drag-group",
+          "testCase": "MusicGridSelectsAndDragsCompleteGroup"
+        },
+        {
+          "criterion": "ac-rating",
+          "testCase": "MusicGridSharedBehaviors"
+        },
+        {
+          "criterion": "ac-rating-batch",
+          "testCase": "TrackRatingBatch_MatchesContract"
+        }
+      ],
+      "useCase": {
+        "title": "Browse and select music in the shared grid",
+        "alternative": "A newer result replaces a stale response, and a failed rating keeps the last accepted stars.",
+        "steps": [
+          "The listener opens Library, Search, a playlist, or Queue.",
+          "The listener scrolls and sorts the complete result or opens Library grouping from navigation.",
+          "The listener selects, opens, rates, or drags the exact track or occurrence."
+        ]
+      }
+    },
+    {
+      "frId": "FR-DESKTOPNAV-001",
+      "trIds": [
+        "TR-DESKTOPNAV-ARCH-001"
+      ],
+      "testIds": [
+        "TEST-DESKTOPNAV-001"
+      ],
+      "observations": [
+        1,
+        3
+      ],
+      "caseMappings": [
+        {
+          "criterion": "ac-discoverable-assignment",
+          "testCase": "ShortcutCaptureOwnsInput"
+        },
+        {
+          "criterion": "ac-capture-owns-keys",
+          "testCase": "ShortcutCaptureOwnsInput"
+        },
+        {
+          "criterion": "ac-latest-navigation",
+          "testCase": "RapidNavigationKeepsLatestResult"
+        }
+      ],
+      "useCase": {
+        "title": "Assign a shortcut and switch Library views",
+        "alternative": "Conflicting or denied shortcuts keep the accepted binding. Rapid view changes keep the newest result.",
+        "steps": [
+          "The listener activates Assign on a Settings shortcut row.",
+          "The capture field receives focus and accepts the gesture.",
+          "The listener saves or cancels and returns to Library navigation."
+        ]
+      }
+    },
+    {
+      "frId": "FR-UNATTENDED-001",
+      "trIds": [
+        "TR-UNATTENDED-ARCH-001"
+      ],
+      "testIds": [
+        "TEST-UNATTENDED-001"
+      ],
+      "observations": [
+        4
+      ],
+      "caseMappings": [
+        {
+          "criterion": "ac-no-prompt",
+          "testCase": "UnattendedWindowsTestSelection"
+        },
+        {
+          "criterion": "ac-explicit-lan-lane",
+          "testCase": "UnattendedWindowsTestSelection"
+        }
+      ],
+      "useCase": {
+        "title": "Run unattended verification and the explicit LAN lane",
+        "alternative": "The explicit lane reports its unmet preparation instead of making firewall changes.",
+        "steps": [
+          "The verifier runs the default Windows unit and integration gates.",
+          "The default gates complete without a security prompt.",
+          "The verifier runs the separately prepared LAN lane and inspects discovery and listener evidence."
+        ]
+      }
+    },
+    {
+      "frId": "FR-NATIVELIBRARY-001",
+      "trIds": [
+        "TR-NATIVELIBRARY-ARCH-001"
+      ],
+      "testIds": [
+        "TEST-NATIVELIBRARY-001"
+      ],
+      "observations": [
+        7,
+        17
+      ],
+      "caseMappings": [
+        {
+          "criterion": "ac-native-readonly-open",
+          "testCase": "NativeLibraryOpensWithoutWrites"
+        },
+        {
+          "criterion": "ac-effective-config",
+          "testCase": "EffectiveBeetsConfigurationControlsWrites"
+        },
+        {
+          "criterion": "ac-legacy-selection",
+          "testCase": "LegacyProfileRequiresNativeSelection"
+        },
+        {
+          "criterion": "ac-native-query",
+          "testCase": "NativeQueriesMatchBeets"
+        },
+        {
+          "criterion": "ac-bulk-review",
+          "testCase": "BulkReviewPinsExactTargets"
+        },
+        {
+          "criterion": "ac-import-retag",
+          "testCase": "NativeImportModesAndRetagging"
+        },
+        {
+          "criterion": "ac-native-update-write",
+          "testCase": "NativeUpdateAndWriteRemainSeparate"
+        },
+        {
+          "criterion": "ac-organize-remove",
+          "testCase": "NativeOrganizationAndRemovalPreview"
+        },
+        {
+          "criterion": "ac-inspection",
+          "testCase": "NativeLibraryInspection"
+        },
+        {
+          "criterion": "ac-startup-experience",
+          "testCase": "NativeSetupPreservesStartupExperience"
+        }
+      ],
+      "useCase": {
+        "title": "Open and maintain an existing beets library",
+        "alternative": "A legacy folder-index profile requires native selection. An ambiguous reference remains available for migration review, and a stale write requires refresh.",
+        "steps": [
+          "The listener discovers or selects the native beets configuration, database, and music root.",
+          "Beets Man shows the existing albums and singleton tracks and their effective configuration.",
+          "The listener searches, reviews exact targets, and applies a native operation."
+        ]
+      }
+    },
+    {
+      "frId": "FR-LIBRARYREPLICA-001",
+      "trIds": [
+        "TR-LIBRARYREPLICA-ARCH-001"
+      ],
+      "testIds": [
+        "TEST-LIBRARYREPLICA-001"
+      ],
+      "observations": [
+        7
+      ],
+      "caseMappings": [
+        {
+          "criterion": "ac-direct-discovery",
+          "testCase": "CompleteReplicaAgreementLifecycle"
+        },
+        {
+          "criterion": "ac-full-replica",
+          "testCase": "CompleteReplicaWorksOfflineAndReconciles"
+        },
+        {
+          "criterion": "ac-mutual-enrollment",
+          "testCase": "CompleteReplicaAgreementLifecycle"
+        },
+        {
+          "criterion": "ac-native-pending-track",
+          "testCase": "MetadataOnlyItemExistsInNativeBeets"
+        },
+        {
+          "criterion": "ac-baseline-resume",
+          "testCase": "CompleteReplicaBaselineResumes"
+        },
+        {
+          "criterion": "ac-durable-reconciliation",
+          "testCase": "ReplicaRestartsWithoutDuplicateEffects"
+        },
+        {
+          "criterion": "ac-local-review",
+          "testCase": "ReplicaBatchAndDeletionRemainReviewable"
+        },
+        {
+          "criterion": "ac-recovery-snapshot",
+          "testCase": "ReplicaRecoverySnapshotIsReadOnly"
+        }
+      ],
+      "useCase": {
+        "title": "Enroll and reconcile complete writable libraries",
+        "alternative": "A pending item is unavailable to play until its bytes verify. Revocation ends further exchange and preserves received local data.",
+        "steps": [
+          "Both operators verify the library and approve complete catalog, metadata and audio replication.",
+          "The receiving desktop opens its verified native catalog while verified audio continues to arrive.",
+          "Both operators edit offline and reconnect to review conflicts and converge."
+        ]
+      }
+    },
+    {
+      "frId": "FR-MEDIAWORKFLOW-001",
+      "trIds": [
+        "TR-MEDIAWORKFLOW-ARCH-001"
+      ],
+      "testIds": [
+        "TEST-MEDIAWORKFLOW-001"
+      ],
+      "observations": [
+        6,
+        8,
+        18
+      ],
+      "caseMappings": [
+        {
+          "criterion": "ac-rip-tagged-disc",
+          "testCase": "RipDiscWithReviewedCompilationTags"
+        },
+        {
+          "criterion": "ac-runtime-capabilities",
+          "testCase": "MediaCapabilitiesRejectInvalidSettings"
+        },
+        {
+          "criterion": "ac-convert-extract",
+          "testCase": "TranscodeAndExtractPreservingSourceAndTags"
+        },
+        {
+          "criterion": "ac-explicit-provider",
+          "testCase": "MetadataProviderIsExplicit"
+        },
+        {
+          "criterion": "ac-wix-ffmpeg",
+          "testCase": "WixReusesOrProvisionsFfmpeg"
+        }
+      ],
+      "useCase": {
+        "title": "Rip or convert audio and optionally import it into beets",
+        "alternative": "Missing metadata, missing audio, or unsupported options keep the source intact and show an actionable result.",
+        "steps": [
+          "The listener selects a disc, audio file, or video audio stream and a compatible output.",
+          "The listener reviews metadata and runs the job.",
+          "Beets Man verifies output tags and imports when enabled."
+        ]
+      }
+    },
+    {
+      "frId": "FR-PLAYBACKPROFILE-001",
+      "trIds": [
+        "TR-PLAYBACKPROFILE-ARCH-001"
+      ],
+      "testIds": [
+        "TEST-PLAYBACKPROFILE-001"
+      ],
+      "observations": [
+        9,
+        10,
+        11,
+        12,
+        13,
+        17
+      ],
+      "caseMappings": [
+        {
+          "criterion": "ac-track-details",
+          "testCase": "TrackDetailsPreservesScopeAndDraft"
+        },
+        {
+          "criterion": "ac-loudness",
+          "testCase": "PlaybackProfilesPersistAndAvoidClipping"
+        },
+        {
+          "criterion": "ac-crossfade-offset",
+          "testCase": "CrossfadeOffsetStartsAtExpectedPosition"
+        },
+        {
+          "criterion": "ac-eq-profiles",
+          "testCase": "PlaybackProfilesPersistAndAvoidClipping"
+        },
+        {
+          "criterion": "ac-genre-eq",
+          "testCase": "GenreEqPrecedenceUsesOneProfile"
+        },
+        {
+          "criterion": "ac-system-processing",
+          "testCase": "OutputProcessingReportsVerifiedCapability"
+        }
+      ],
+      "useCase": {
+        "title": "Review Track Details and apply playback overrides",
+        "alternative": "A partial save reports each outcome and preserves any failed draft. Unsupported device bypass is shown as unavailable.",
+        "steps": [
+          "The listener opens Track Details from Library or Now Playing.",
+          "The dialog shows the exact recording, native tags, and inherited playback settings.",
+          "The listener saves tags or local playback options and sees the accepted values."
+        ]
+      }
+    },
+    {
+      "frId": "FR-TRACKVERSION-001",
+      "trIds": [
+        "TR-TRACKVERSION-ARCH-001"
+      ],
+      "testIds": [
+        "TEST-TRACKVERSION-001"
+      ],
+      "observations": [
+        14,
+        15,
+        17,
+        19,
+        20
+      ],
+      "caseMappings": [
+        {
+          "criterion": "ac-confirmed-versions",
+          "testCase": "VersionResolutionPreservesAlbumAndOccurrence"
+        },
+        {
+          "criterion": "ac-album-precedence",
+          "testCase": "VersionResolutionPreservesAlbumAndOccurrence"
+        },
+        {
+          "criterion": "ac-verified-modes",
+          "testCase": "VersionResolutionPreservesAlbumAndOccurrence"
+        }
+      ],
+      "useCase": {
+        "title": "Choose an alternate recording or playback mode",
+        "alternative": "A missing verified version is disclosed and the original stays available when playable.",
+        "steps": [
+          "The listener links verified versions and marks their classifications in Track Details.",
+          "The listener chooses a preferred version or enables Concert, Studio, or Karaoke mode.",
+          "The player resolves and shows the exact file for each queued occurrence."
+        ]
+      }
+    },
+    {
+      "frId": "FR-PLAYQUEUE-001",
+      "trIds": [
+        "TR-PLAYQUEUE-ARCH-001"
+      ],
+      "testIds": [
+        "TEST-PLAYQUEUE-001"
+      ],
+      "observations": [
+        6,
+        20,
+        21
+      ],
+      "caseMappings": [
+        {
+          "criterion": "ac-mode-order",
+          "testCase": "QueueModesPreserveOccurrenceAndChecks"
+        },
+        {
+          "criterion": "ac-checked-occurrence",
+          "testCase": "QueueModesPreserveOccurrenceAndChecks"
+        },
+        {
+          "criterion": "ac-check-persistence",
+          "testCase": "QueueModesPreserveOccurrenceAndChecks"
+        },
+        {
+          "criterion": "ac-cd-album-mode",
+          "testCase": "DiscPlaybackSelectsAlbumMode"
+        },
+        {
+          "criterion": "ac-fullscreen-queue",
+          "testCase": "FullScreenQueueTogglePreservesPlayback"
+        }
+      ],
+      "useCase": {
+        "title": "Play selected queue occurrences and show the queue full-screen",
+        "alternative": "The deck stops when no eligible checked occurrence remains.",
+        "steps": [
+          "The listener opens an album, playlist, manual queue, or audio CD.",
+          "The listener checks the desired occurrences and starts playback.",
+          "The listener opens or hides the live queue in full-screen Now Playing or the visualizer."
+        ]
+      }
+    },
+    {
+      "frId": "FR-MUSICVIDEO-001",
+      "trIds": [
+        "TR-MUSICVIDEO-ARCH-001"
+      ],
+      "testIds": [
+        "TEST-MUSICVIDEO-001"
+      ],
+      "observations": [
+        16
+      ],
+      "caseMappings": [
+        {
+          "criterion": "ac-video-choice",
+          "testCase": "YouTubeVisualizationUsesOneAudioSource"
+        },
+        {
+          "criterion": "ac-single-source-fallback",
+          "testCase": "YouTubeVisualizationUsesOneAudioSource"
+        }
+      ],
+      "useCase": {
+        "title": "Watch a matching video for the current recording",
+        "alternative": "An unavailable embed or late result leaves the current local track available and explains the outcome.",
+        "steps": [
+          "The listener enables the video extension and selects a matching video.",
+          "The player displays the supported embed and switches to the video audio.",
+          "The listener may save the preference for that recording and return to local playback."
+        ]
+      }
+    }
+  ]
+}

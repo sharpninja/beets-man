@@ -56,6 +56,23 @@ public sealed class MusicGridContractMockTests
         Assert.Contains("complete ordered group", error.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>Rejects an unchanged or clipped selection, incorrect drag payload, or incomplete playlist draft update.</summary>
+    /// <remarks>2026-12-04: Discriminate grid and destination effects for FR-MUSICGRID-001#ac-select-drag-group and TEST-MUSICGRID-001.</remarks>
+    [Theory]
+    [InlineData("ReturnWithoutSelection", false, "selection must contain every group occurrence")]
+    [InlineData("SelectOnlyRealizedRows", false, "selection must contain every group occurrence")]
+    [InlineData("StartClippedDrag", true, "drag must carry the complete ordered group")]
+    [InlineData("DropDeduplicated", true, "draft command must keep exact group occurrence keys")]
+    [InlineData("SkipDraftCommand", true, "draft command must keep exact group occurrence keys")]
+    [InlineData("DropWrongOrder", true, "draft must append the complete ordered recording sequence")]
+    public void GroupEffectRejectsWrongFixture(string defect, bool drag, string expected)
+    {
+        var failure = Assert.ThrowsAny<XunitException>(() => VerifyCompleteGroup(new Fixture(defect), drag));
+        Assert.Contains(expected, failure.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>Rejects stale click and drag for an otherwise valid group after either a filter or sort change.</summary>
+    /// <remarks>2026-12-04: Bind action scope to current result identity for TR-MUSICGRID-ARCH-001#ac-contract.</remarks>
     [Theory]
     [InlineData(false, false)]
     [InlineData(false, true)]
@@ -64,6 +81,8 @@ public sealed class MusicGridContractMockTests
     public void MusicGridRequiresCurrentGroupIdentity(bool changeFilter, bool drag) =>
         VerifySupersededGroup(new Fixture(), changeFilter, drag);
 
+    /// <summary>Rejects a stale effect even when its caller receives a null result.</summary>
+    /// <remarks>2026-12-04: Verify the dispatch and destination probes distinguish stale effects for TEST-MUSICGRID-001.</remarks>
     [Theory]
     [InlineData("ApplyStaleGroup", false, false)]
     [InlineData("ApplyStaleGroup", true, true)]
@@ -125,9 +144,28 @@ public sealed class MusicGridContractMockTests
         Assert.Equal(ViewportSize, opened.Initial.Length);
 
         var keys = source.SelectGroup(opened.Result, group.Name, drag);
-        var expected = Enumerable.Range(1, 110).Select(ExpectedKey);
+        var expected = Enumerable.Range(1, 110).Select(ExpectedKey).ToArray();
         Assert.True(keys is not null && keys.SequenceEqual(expected),
             "The complete ordered group must include unrealized rows and distinct repeated occurrences.");
+        Assert.True(source.ReadViewport().Selection.SequenceEqual(expected),
+            "The grid selection must contain every group occurrence in order, including unrealized rows.");
+        var originalDraft = source.ReadDraftCatalogIds();
+        Assert.Empty(source.DraftAdditions);
+        if (drag)
+        {
+            Assert.True(source.PendingDrag.SequenceEqual(expected), "A group-header drag must carry the complete ordered group.");
+            source.DropIntoDraft();
+            Assert.True(source.DraftAdditions.Count == 1 && source.DraftAdditions[0].SequenceEqual(expected),
+                "The draft command must keep exact group occurrence keys in their display order.");
+            Assert.True(source.ReadDraftCatalogIds().SequenceEqual(originalDraft.Concat(expected.Select(key => key.CatalogId))),
+                "The playlist draft must append the complete ordered recording sequence including repeats.");
+            Assert.Empty(source.PendingDrag);
+        }
+        else
+        {
+            Assert.Empty(source.PendingDrag);
+            Assert.Empty(source.DraftAdditions);
+        }
         Assert.Equal(before, source.ReadStoredOrder());
     }
 
@@ -142,7 +180,8 @@ public sealed class MusicGridContractMockTests
         var current = source.Open("Library", changeFilter ? "Other" : "Match", descending: !changeFilter, groupByArtist: true);
         Assert.NotEqual(before.Result, current.Result);
         Assert.Contains(current.Groups, group => group.Name is name && group.Count == (changeFilter ? 8 : 26));
-        Assert.True(source.SelectGroup(before.Result, name, drag) is null && source.GroupActions.Count == 1,
+        Assert.True(source.SelectGroup(before.Result, name, drag) is null && source.GroupActions.Count == 1 &&
+            source.ReadViewport().Selection.Length == 0 && source.PendingDrag.Count == 0 && source.DraftAdditions.Count == 0,
             "An existing group must reject its stale action without dispatch to selection or drag.");
         var expected = changeFilter ? Enumerable.Range(138, 8) : Enumerable.Range(111, 26).Reverse();
         Assert.Equal(expected.Select(ExpectedKey), source.SelectGroup(current.Result, name, drag));
@@ -161,6 +200,10 @@ public sealed class MusicGridContractMockTests
         Viewport ReadViewport();
         RowKey[]? SelectGroup(Guid result, string group, bool drag);
         IReadOnlyList<GroupAction> GroupActions { get; }
+        IReadOnlyList<RowKey> PendingDrag { get; }
+        IReadOnlyList<RowKey[]> DraftAdditions { get; }
+        void DropIntoDraft();
+        int[] ReadDraftCatalogIds();
         RowKey[] ReadStoredOrder();
     }
 
@@ -185,8 +228,12 @@ public sealed class MusicGridContractMockTests
         private RowKey[] selection = [];
         private RowKey? focused;
         private readonly List<GroupAction> groupActions = [];
+        private readonly DraftFixture draft = new();
+        private RowKey[] pendingDrag = [];
 
         public IReadOnlyList<GroupAction> GroupActions => groupActions;
+        public IReadOnlyList<RowKey> PendingDrag => pendingDrag;
+        public IReadOnlyList<RowKey[]> DraftAdditions => draft.Additions;
 
         public OpenedGrid Open(string surface, string filter, bool descending, bool groupByArtist)
         {
@@ -204,6 +251,7 @@ public sealed class MusicGridContractMockTests
             viewportStart = 0;
             selection = [];
             focused = null;
+            pendingDrag = [];
             var groups = new List<GroupBoundary>();
             var start = 0;
             if (groupByArtist)
@@ -256,16 +304,48 @@ public sealed class MusicGridContractMockTests
 
             var keys = rows.Where(row => string.Equals(row.Artist ?? "Unknown", group, StringComparison.Ordinal)).Select(row => row.Key);
             groupActions.Add(new(result, group, drag));
-            return defect switch
+            var members = defect switch
             {
                 "OnlyRealized" => keys.Take(ViewportSize).ToArray(),
                 "Deduplicate" when drag => keys.DistinctBy(key => key.CatalogId).ToArray(),
                 "Reverse" when drag => keys.Reverse().ToArray(),
                 _ => keys.ToArray()
             };
+            if (defect is not "ReturnWithoutSelection")
+                selection = defect is "SelectOnlyRealizedRows" ? members.Take(ViewportSize).ToArray() : members;
+            if (drag)
+                pendingDrag = defect is "StartClippedDrag" ? members.Take(ViewportSize).ToArray() : members;
+            return members;
         }
 
+        public void DropIntoDraft()
+        {
+            if (pendingDrag.Length == 0)
+                return;
+            if (defect is not "SkipDraftCommand")
+            {
+                var payload = defect is "DropDeduplicated" ? pendingDrag.DistinctBy(key => key.CatalogId).ToArray() : pendingDrag;
+                draft.Append(payload, defect is "DropWrongOrder");
+            }
+            pendingDrag = [];
+        }
+
+        public int[] ReadDraftCatalogIds() => [.. draft.CatalogIds];
+
         public RowKey[] ReadStoredOrder() => Stored.Select(row => row.Key).ToArray();
+    }
+
+    private sealed class DraftFixture
+    {
+        public List<int> CatalogIds { get; } = [137];
+        public List<RowKey[]> Additions { get; } = [];
+
+        public void Append(RowKey[] payload, bool reorder)
+        {
+            Additions.Add(payload.ToArray());
+            IEnumerable<RowKey> applied = reorder ? payload.Reverse() : payload;
+            CatalogIds.AddRange(applied.Select(key => key.CatalogId));
+        }
     }
 
     private sealed record SourceRow(RowKey Key, string Title, string? Artist);

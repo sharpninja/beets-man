@@ -12,6 +12,7 @@ public sealed class UnattendedTestSelectionMockTests
     private const string Unprepared = "lan-preparation-required";
 
     /// <summary>Accepts only the explicit opt-in value for network-tagged tests on Windows.</summary>
+    /// <remarks>2026-12-04: Exercise default and prepared Windows selection for FR-UNATTENDED-001.</remarks>
     [Theory]
     [InlineData(null)]
     [InlineData("")]
@@ -21,11 +22,14 @@ public sealed class UnattendedTestSelectionMockTests
     public void UnattendedWindowsTestSelection(string? networkFlag) =>
         VerifySelection(new SelectionFixture(), networkFlag, prepared: networkFlag is "1");
 
+    /// <summary>Reports the unmet LAN prerequisite without invoking discovery or listeners.</summary>
+    /// <remarks>2026-12-04: Cover the unprepared opt-in flow for FR-UNATTENDED-001#ac-explicit-lan-lane.</remarks>
     [Fact]
     public void UnattendedWindowsTestSelectionReportsUnpreparedLan() =>
         VerifySelection(new SelectionFixture(), "1", prepared: false);
 
     /// <summary>Checks that unsafe admission, incomplete opt-in, and firewall mutation are rejected.</summary>
+    /// <remarks>2026-12-04: Retain Windows selection and effect negative controls for TEST-UNATTENDED-001.</remarks>
     [Theory]
     [InlineData("AllowByDefault", null, "default test commands must exclude network-tagged cases")]
     [InlineData("AllowTruthy", "true", "default test commands must exclude network-tagged cases")]
@@ -41,6 +45,8 @@ public sealed class UnattendedTestSelectionMockTests
         Assert.Contains(expected, rejection.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>Rejects a network workload that ignores preparation or silently skips it.</summary>
+    /// <remarks>2026-12-04: Discriminate unprepared LAN outcomes for TEST-UNATTENDED-001.</remarks>
     [Theory]
     [InlineData("IgnorePreparation", "unprepared opt-in must report the unmet prerequisite")]
     [InlineData("SilentlySkipUnprepared", "unprepared opt-in must report the unmet prerequisite")]

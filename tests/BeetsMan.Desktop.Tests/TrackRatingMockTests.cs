@@ -13,6 +13,7 @@ public sealed class TrackRatingMockTests
     public void TrackRating_MatchesContract() => VerifyDirect(ObserveDirect());
 
     /// <summary>Checks the same ordered batch in standalone and connected modes.</summary>
+    /// <remarks>2026-12-04: Read the independent publication boundary for FR-MUSICGRID-001#ac-rating-batch.</remarks>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -23,6 +24,8 @@ public sealed class TrackRatingMockTests
         VerifyBatchPublication(connected, observed.Publication);
     }
 
+    /// <summary>Rejects peer publication for an otherwise correct durable standalone batch.</summary>
+    /// <remarks>2026-12-04: Distinguish local success from a peer publication attempt for TEST-MUSICGRID-001.</remarks>
     [Fact]
     public void StandalonePublicationRejectsWrongFixture()
     {

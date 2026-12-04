@@ -22,11 +22,15 @@ public sealed class ShortcutCaptureContractMockTests
     [InlineData("Denied")]
     public void ShortcutCaptureOwnsInput(string resolution) => VerifyCapture(new CaptureFixture(), resolution);
 
+    /// <summary>Opens the selected second shortcut in capture and exercises its own save or cancel path.</summary>
+    /// <remarks>2026-12-04: Prove row-specific Assign visibility and focus for FR-DESKTOPNAV-001#ac-discoverable-assignment.</remarks>
     [Theory]
     [InlineData(1280, true)]
     [InlineData(700, false)]
     public void ShortcutAssignFollowsSelectedRow(int width, bool save) => VerifySecondRow(new CaptureFixture(), width, save);
 
+    /// <summary>Rejects an Assign action that exists only for Open Library or always opens it.</summary>
+    /// <remarks>2026-12-04: Pin distinct second-row negative controls for TEST-DESKTOPNAV-001.</remarks>
     [Theory]
     [InlineData("AssignAlwaysOpensLibrary", "open Focus search")]
     [InlineData("AssignOnlyLibraryVisible", "visible Assign for Focus search")]
@@ -37,6 +41,7 @@ public sealed class ShortcutCaptureContractMockTests
     }
 
     /// <summary>Checks that the same assertions detect unsafe focus, dispatch, and assignment outcomes.</summary>
+    /// <remarks>2026-12-04: Verify capture ownership and recovery controls for TEST-DESKTOPNAV-001.</remarks>
     [Theory]
     [InlineData("WrongRow", "Save", "Assign must open on the selected row")]
     [InlineData("NoFocus", "Save", "Assign must open on the selected row")]
@@ -67,6 +72,7 @@ public sealed class ShortcutCaptureContractMockTests
     }
 
     /// <summary>Rejects an action that clips, detaches, or drops accepted state on a compact Settings surface.</summary>
+    /// <remarks>2026-12-04: Verify independent compact-card negative controls for TEST-SETTINGS-002.</remarks>
     [Theory]
     [InlineData("ClipCompact", "complete Assign target")]
     [InlineData("DetachAssign", "owning shortcut row")]

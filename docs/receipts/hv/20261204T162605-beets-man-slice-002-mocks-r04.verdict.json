@@ -1,0 +1,286 @@
+{
+  "candidate_commit": "a5193d76d8423bf25f73c04293763ed38554c57d",
+  "review_model": "gpt-6.2-sol",
+  "review_effort": "high",
+  "OverallVerdict": "AGREE",
+  "accuracy": 99,
+  "completeness": 100,
+  "stages": {
+    "mocks-validated": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 100
+    }
+  },
+  "tasks": {
+    "SLICE-BEETSMAN-002": {
+      "stage": "mocks-validated",
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 100,
+      "todo_state": "open",
+      "implementation_completed": false
+    }
+  },
+  "counts": {
+    "PASS": 28,
+    "FAIL": 0,
+    "UNKNOWN": 0,
+    "missing_required_claims": 0,
+    "canonical_rows": {
+      "total": 21,
+      "PASS": 21,
+      "FAIL": 0,
+      "UNKNOWN": 0
+    },
+    "evidence_groups": {
+      "total": 7,
+      "PASS": 7,
+      "FAIL": 0,
+      "UNKNOWN": 0
+    },
+    "phase_zero_regressions": 0,
+    "scoped_desktop_passed": 195,
+    "scoped_positive_named": 68,
+    "scoped_dedicated_negative": 127,
+    "full_desktop_unit_passed": 806,
+    "full_host_unit_passed": 82,
+    "current_failed": 0,
+    "current_skipped": 0,
+    "reviewer_builds": 0,
+    "reviewer_test_runs": 0
+  },
+  "findings": [
+    {
+      "id": "FR-MUSICGRID-001#ac-continuous-scroll",
+      "result": "PASS",
+      "author_evidence": "TEST-MUSICGRID-001; MusicGridContinuousScroll (4), ContinuousScrollRejectsWrongFixture (7)",
+      "trace": "MusicGridContractMockTests.cs:96; Acceptance-Reconciliation.json",
+      "finding": "Library, Search, SavedPlaylist, and Queue reach the exact 137-match tail across the former 100-row limit. Range moves preserve identity, selected occurrences and focus, and expose no page actions. Sort and filter create successor identities and reject old reads."
+    },
+    {
+      "id": "FR-MUSICGRID-001#ac-shared-control",
+      "result": "PASS",
+      "author_evidence": "TEST-MUSICGRID-001; MusicGridSharedBehaviors, MusicGridSharedBehaviorsFitsAndWraps, MusicGridSharedBehaviorsRetainsViewportState, MusicGridSharedBehaviorsReordersOnlyInSupportedState, and their 26 dedicated negatives",
+      "trace": "MusicGridBehaviorMockTests.cs:175; MusicGridBehaviorMockTests.cs:766; GridFitWrapAssertions.cs:14",
+      "finding": "Six existing hosts exercise shared gestures. Standard song descriptors and nullable native TrackNumber survive sort and repeat. The filtered sorted result keeps width and occurrence selection across range changes and dispatches both rating inputs. Independent measurement requests, action counts, cell lines and row heights distinguish fit, resize and wrap. Supported reorder changes owner order; grouped drag produces zero additional commands or mutations."
+    },
+    {
+      "id": "FR-MUSICGRID-001#ac-library-navigation-grouping",
+      "result": "PASS",
+      "author_evidence": "TEST-MUSICGRID-001; MusicGridSharedBehaviorsGroupsFromNavigation (4), GroupingRejectsWrongFixture (11), GroupingPartitionRejectsWrongFixture (2)",
+      "trace": "MusicGridBehaviorMockTests.cs:313; MusicGridBehaviorMockTests.cs:660; Storyboard-Action-Readback.json#libraryGrouping",
+      "finding": "Artist, Album, Genre and Year assert distinct ordered complete filtered partitions and exact Unknown memberships. Tracks restores ungrouped order and the Library toolbar has no picker. Independent Queue grouping changes the Queue projection and preserves saved playlist order, playback order and opposite checks for occurrences 11 and 13 of track 8."
+    },
+    {
+      "id": "FR-MUSICGRID-001#ac-select-drag-group",
+      "result": "PASS",
+      "author_evidence": "TEST-MUSICGRID-001; MusicGridSelectsAndDragsCompleteGroup (2), CompleteGroupRejectsWrongFixture (4), GroupEffectRejectsWrongFixture (6)",
+      "trace": "MusicGridContractMockTests.cs:139; MusicGridContractMockTests.cs:337",
+      "finding": "A group with 110 members and 12 realized rows produces the full ordered selected-key projection and drag payload. The draft owner records the exact typed payload and appends the recording sequence including both repeated occurrences. Incomplete selection, missing dispatch, clipped drag and incorrect draft order are rejected."
+    },
+    {
+      "id": "FR-MUSICGRID-001#ac-rating",
+      "result": "PASS",
+      "author_evidence": "TEST-MUSICGRID-001; MusicGridSharedBehaviorsKeepsRatingRecoveryExplicit, RatingRecoveryRejectsWrongFixture (6), RatingIsolationRejectsWrongFixture (6), supplemental TrackRating_MatchesContract and DirectAssertionsRejectBrokenBehavior (7)",
+      "trace": "MusicGridBehaviorMockTests.cs:377; MusicGridBehaviorMockTests.cs:853; TrackRatingAssertions.cs:34",
+      "finding": "Every stage observes all three exact occurrence/catalog pairs, values and revisions. The full pointer, stale-keyboard, explicit retry and nullable-clear ledger distinguishes targeting and revisions. Reload and either reopen append zero requests. Separate unrelated durable state, favorites, audio and attempted writes catch wrong-row paint, same-rejection mistargeting, reopen writes, retargeted clear and temporary audio modification."
+    },
+    {
+      "id": "FR-MUSICGRID-001#ac-rating-batch",
+      "result": "PASS",
+      "author_evidence": "TEST-MUSICGRID-001; TrackRatingBatch_MatchesContract (2), BatchAssertionsRejectBrokenBehavior (7), StandalonePublicationRejectsWrongFixture",
+      "trace": "TrackRatingMockTests.cs:113; TrackRatingAssertions.cs:54",
+      "finding": "Ordered local staging survives reopen and revert exposes the accepted value. Both mode probes read stage and revert attempt counts. Connected approval advances the peer once for the final staged value and the separately approved null clear has its own receipt. Standalone durable approvals and reopen make zero publication attempts; the standalone leak control is rejected."
+    },
+    {
+      "id": "FR-DESKTOPNAV-001#ac-discoverable-assignment",
+      "result": "PASS",
+      "author_evidence": "TEST-DESKTOPNAV-001; ShortcutAssignFollowsSelectedRow (2), SecondRowRejectsWrongFixture (2)",
+      "trace": "ShortcutCaptureContractMockTests.cs:138; follow-on/traceability.md:26",
+      "finding": "The second row, Focus search, exposes its own visible Assign, focused capture, and distinct accepted binding. Wide save and narrow cancel preserve the other row. The always-Open-Library and missing-Assign fakes fail."
+    },
+    {
+      "id": "FR-DESKTOPNAV-001#ac-capture-owns-keys",
+      "result": "PASS",
+      "author_evidence": "TEST-DESKTOPNAV-001; ShortcutCaptureOwnsInput (4), CaptureRejectsWrongFixture (9)",
+      "trace": "ShortcutCaptureContractMockTests.cs:92; ShortcutCaptureContractMockTests.cs:259",
+      "finding": "Ordinary and modified keys reach capture without dispatching actions. Save records the exact row and gesture; cancel, conflict and OS denial preserve accepted mappings. The independent dispatch list shows ordinary and modified shortcuts working again after close."
+    },
+    {
+      "id": "FR-DESKTOPNAV-001#ac-latest-navigation",
+      "result": "PASS",
+      "author_evidence": "TEST-DESKTOPNAV-001; RapidNavigationKeepsLatestResult (2), RapidNavigationRejectsWrongFixture (9)",
+      "trace": "DesktopNavigationContractMockTests.cs:46; DesktopNavigationContractMockTests.cs:152; follow-on/traceability.md:31",
+      "finding": "The current Albums failure keeps accepted rows and Albums selection, produces separate scoped feedback and one diagnostic, and retries with a fresh Albums request. Tracks cancellation, stale success and stale failure, pre-drain non-application, and stale-while-queued non-application and non-logging are directly checked."
+    },
+    {
+      "id": "FR-UNATTENDED-001#ac-no-prompt",
+      "result": "PASS",
+      "author_evidence": "TEST-UNATTENDED-001; UnattendedWindowsTestSelection (4 default flags), SelectionRejectsWrongFixture (3 default controls)",
+      "trace": "UnattendedTestSelectionMockTests.cs:59; Use-Case-Detail-Readback.json#20028",
+      "finding": "The simulated Windows unit and integration defaults retain ordinary cases, exclude Linux-only and network-tagged cases, and make zero LAN calls for unset, empty, 0 and true. Actual Windows prompt behavior is due at native validation."
+    },
+    {
+      "id": "FR-UNATTENDED-001#ac-explicit-lan-lane",
+      "result": "PASS",
+      "author_evidence": "TEST-UNATTENDED-001; literal-1 prepared case, UnattendedWindowsTestSelectionReportsUnpreparedLan, five prepared and two unprepared wrong-fake cases",
+      "trace": "UnattendedTestSelectionMockTests.cs:59; UnattendedTestSelectionMockTests.cs:137; UnattendedTestSelectionMockTests.cs:170",
+      "finding": "Prepared opt-in selects discovery and listener cases, makes two independently recorded calls, and returns the expected peer and listener values. The unprepared branch reports the prerequisite with zero network calls. The simulated firewall snapshots match and the probe rejects a temporary change restored by the wrong fake."
+    },
+    {
+      "id": "TR-MUSICGRID-ARCH-001#ac-contract",
+      "result": "PASS",
+      "author_evidence": "TEST-MUSICGRID-001; continuous, shared behavior, group, rating and batch families plus MusicGridRequiresCurrentGroupIdentity (4) and SupersededGroupRejectsWrongFixture (4)",
+      "trace": "follow-on-design.md:5; follow-on.dsl:136; MusicGridContractMockTests.cs:174",
+      "finding": "The range, full-group and command contracts are discriminating, including stale clicks and drags on a group present under both identities. The corrected rating ledger closes the dependent Round 3 failure. Real Avalonia and CQRS wiring is due at implementation exit."
+    },
+    {
+      "id": "TEST-MUSICGRID-001#ac-mock-then-bind",
+      "result": "PASS",
+      "author_evidence": "All scoped grid, group, rating and batch case families, with exact positive and rejection names in Acceptance-Reconciliation.json",
+      "trace": "Mock-Harness-Version.json; PLAN-BEETSMAN-001.yaml:3581; PLAN-BEETSMAN-001.migration.md:109",
+      "finding": "Every grid criterion has current mock evidence. The observation interfaces and shared assertions permit the same expected values, scripts, and checks to be bound through production adapters."
+    },
+    {
+      "id": "TR-DESKTOPNAV-ARCH-001#ac-contract",
+      "result": "PASS",
+      "author_evidence": "TEST-DESKTOPNAV-001; ShortcutCaptureOwnsInput, CaptureRejectsWrongFixture, RapidNavigationKeepsLatestResult, RapidNavigationRejectsWrongFixture",
+      "trace": "follow-on-design.md:13; DesktopNavigationContractMockTests.cs:106; ShortcutCaptureContractMockTests.cs:92",
+      "finding": "The boundary checks catch premature projection, late queued effects, suppressed cancellation, missing independent diagnostics and shortcut dispatch leakage."
+    },
+    {
+      "id": "TEST-DESKTOPNAV-001#ac-mock-then-bind",
+      "result": "PASS",
+      "author_evidence": "Assign, capture and latest navigation positive and rejected-negative case families",
+      "trace": "Acceptance-Reconciliation.json; ShortcutCaptureContractMockTests.cs:196; DesktopNavigationContractMockTests.cs:106",
+      "finding": "The scoped interaction scripts and independent probes can be driven through real Settings, keyboard dispatch, cancellable queries and the dispatcher while retaining the same assertions."
+    },
+    {
+      "id": "TR-UNATTENDED-ARCH-001#ac-contract",
+      "result": "PASS",
+      "author_evidence": "TEST-UNATTENDED-001; UnattendedWindowsTestSelection (5), UnattendedWindowsTestSelectionReportsUnpreparedLan, SelectionRejectsWrongFixture (8), UnpreparedLanRejectsWrongFixture (2)",
+      "trace": "follow-on-design.md:13; UnattendedTestSelectionMockTests.cs:59",
+      "finding": "Default selection, literal-1 opt-in, preparation, independent operation receipts and firewall mutation attempts discriminate at the mock boundary. Production selection and actual LAN and firewall observations remain due."
+    },
+    {
+      "id": "TEST-UNATTENDED-001#ac-mock-then-bind",
+      "result": "PASS",
+      "author_evidence": "Six positive-named Windows selector and LAN cases and ten deliberate rejection cases",
+      "trace": "Acceptance-Reconciliation.json; UnattendedTestSelectionMockTests.cs:107",
+      "finding": "The observations can be supplied by the real Nuke selection and independent operation boundaries with the same flag, selected-case, feedback, call, result and mutation assertions."
+    },
+    {
+      "id": "TR-SETTINGS-ARCH-001#ac-ui-whitespace-layout",
+      "result": "PASS",
+      "author_evidence": "TEST-SETTINGS-002; WhitespaceLayout_MatchesContract, GridMinimumAndWrappingFollowWhitespaceAndFont, NarrowLargeFontGridRetainsGesturesAndRatingTargets, AdaptiveSettingsRetainsChangedCardValues and AdaptiveSettingsRejectsWrongFixture",
+      "trace": "WhitespaceAssertions.cs:169; ShortcutCaptureContractMockTests.cs:169; PLAN-BEETSMAN-001.migration.md#adaptive-settings-verification",
+      "finding": "Inherited whitespace and font geometry observations discriminate at mock scope. The changed shortcut card retains its own accepted value, target, focus, theme and spacing across the compact boundary. The actual shared-resource and CQRS binding remains due."
+    },
+    {
+      "id": "TR-SETTINGS-ARCH-001#ac-fluent-settings-components",
+      "result": "PASS",
+      "author_evidence": "TEST-SETTINGS-002; FluentSettingsLayout_MatchesContract, AppearanceConflictPreservesTheDraftAndShowsRetry, adaptive card and inherited interaction rejection cases",
+      "trace": "FluentSettingsLayoutAssertions.cs:65; ShortcutCaptureContractMockTests.cs:169",
+      "finding": "The inherited category, focus, clipping and accepted-state observations remain effective for this slice. The changed card observes owner, action and value retention across sizes, themes and connection states."
+    },
+    {
+      "id": "TEST-SETTINGS-002#ac-ui-whitespace-desktop",
+      "result": "PASS",
+      "author_evidence": "WhitespaceLayout_MatchesContract, inherited geometry and target cases, and the adaptive shortcut card cases",
+      "trace": "WhitespaceMockTests.cs:282; WhitespaceAssertions.cs:275; ShortcutCaptureContractMockTests.cs:169",
+      "finding": "Mock observations retain density choices, Apply and failure behavior, reopened and reset spacing, theme independence, wrapping, font-relative minimums and usable targets. Native geometry and startup/persistence readback remain due on both platforms."
+    },
+    {
+      "id": "TEST-SETTINGS-002#ac-fluent-settings-desktop",
+      "result": "PASS",
+      "author_evidence": "FluentSettingsLayout_MatchesContract, AppearanceInteractionRejectsIncorrectTransitions, AppearanceConflictPreservesTheDraftAndShowsRetry, CompactPluginTrustActionsRejectClipping, TableInteractionsRejectWrongRowsAndSideEffects, and current adaptive shortcut cases",
+      "trace": "FluentSettingsLayoutMockTests.cs:24; FluentSettingsLayoutAssertions.cs:65; ShortcutCaptureContractMockTests.cs:169",
+      "finding": "The inherited assertions discriminate category order, focus, clipping, draft, Apply, reset and feedback. The current shortcut card carries accepted values and focus through widths 700, 1007, 1008 and 1280, both themes, connection states, and all three densities."
+    },
+    {
+      "id": "PRECODE-INTEGRITY",
+      "result": "PASS",
+      "author_evidence": "Execution-Pins.json and the pinned Git objects",
+      "trace": "Public checkpoint a2577b1578af8efa03f799aac921243ba5b0dc5e and Round 15 planning commit f4608c913a52fd1c6a11f2f3e7b16f785e4045f9",
+      "finding": "Clean requested head on PAYTON-LEGION2; six test-file changes and eighteen archived receipt files from public checkpoint. One rating source file changed from Round 3. Protected implementation inputs have zero changes and test diff check passed."
+    },
+    {
+      "id": "APPROVED-INPUTS",
+      "result": "PASS",
+      "author_evidence": "Round 15 planning receipt, migration ledger, source inventory, C4 validation, Asset Review and Use-Case Detail readbacks",
+      "trace": "docs/receipts/hv/20261204T120503-beets-man-plan-ready-r15.*; Contract-Source-Inventory.json; docs/design/follow-on/traceability.md",
+      "finding": "Plan revision, model, design and use-case bindings resolve. All 39 source inventory, four C4 input, two scoped C4 render and 27 scoped storyboard hashes match. Round 15 remains a planning acceptance."
+    },
+    {
+      "id": "CANONICAL-SCOPE",
+      "result": "PASS",
+      "author_evidence": "Effective-Observations.json, Slice-Charter.json, Acceptance-Reconciliation.json, Todo-Bindings.json and Slice-Artifact-Edges.json",
+      "trace": "PLAN-BEETSMAN-001.yaml#delivery; PLAN-BEETSMAN-001.yaml#artifactDependencies",
+      "finding": "All 21 exact canonical rows and 12 edges reconcile. Both supplied TODOs retain their intended states. Slices 003 through 007 and their shared obligations stay outside the current adjudication."
+    },
+    {
+      "id": "CURRENT-TRX",
+      "result": "PASS",
+      "author_evidence": "Gate-TRX-Readback.json, both Nuke logs, both case rosters, and all three raw current TRXs",
+      "trace": "../evidence/test/groups/BeetsMan.Desktop.Tests/BeetsMan.Desktop.Tests.trx; ../evidence/test/all",
+      "finding": "LAB-OMARCHY slice-002-r04-final-20261204 contains 195, 806 and 82 passes. Individual outcomes, suite identities, scoped membership, receipts and SHA-256 pins match. Zero failures and skips in the recorded scope.",
+      "sha256": {
+        "scoped_desktop": "B0C82916719D95CA14BC3C346557EA1DE0C4C5A2546A1ECAE9E5E982E73AA0D1",
+        "full_desktop_unit": "BFB22FFA6AD6555BC1C9A3846F7D87A7A4FF05605A1511A350917B1CFFC6065C",
+        "full_host_unit": "E5EACC89FB1D3C37A27BA26106D6FA3601068F779CB8F30A648B6C20629AAB37"
+      }
+    },
+    {
+      "id": "EARLIER-FAILED-TRX",
+      "result": "PASS",
+      "author_evidence": "Earlier-Failed-Mock-Run and R02, R03, R04 Preview-Failed-Mock-Run JSON/TRX pairs",
+      "trace": "../evidence/test/R04-Preview-Failed-Mock-Run.json; git diff 0a99205..a5193d7",
+      "finding": "The four earlier failures independently reconcile to the raw case and message. Round 4 preview has 194 passes and one diagnostic mismatch; the final candidate checks underlying durable state before the visible projection and preserves both assertions."
+    },
+    {
+      "id": "HARNESS-HANDOFF",
+      "result": "PASS",
+      "author_evidence": "Mock-Harness-Version.json and its seven input pins, current source and exact case rosters, and prior Round 1 through Round 3 request, response, verdict and transport receipts",
+      "trace": "PLAN-BEETSMAN-001.yaml:3333; PLAN-BEETSMAN-001.migration.md:109; ../evidence/AGENTS.md",
+      "finding": "ART-BEETSMAN-HARNESS-002 is bound as follow-on.mock-harness-002 at mock-r04. Prior receipts verify and prior substantive findings are remediated within the requested stage. The dated documentation and retained assertion seams support same-case binding.",
+      "manifest_sha256": "129641C90EC0F4B7865EE8E8CCA97133FAA30C4B2231EC6629BCE06332354777"
+    },
+    {
+      "id": "PHASE-0-REGRESSION",
+      "result": "PASS",
+      "author_evidence": "Frozen Phase 0 Round 2 transport and full verdict, supplied done TODO, unchanged historical inputs, fresh inherited results",
+      "trace": "docs/receipts/hv/20261204T131149-beets-man-phase-zero-exit-r02.*; PLAN-BEETSMAN-001.migration.md#inherited-regression-scope",
+      "finding": "Zero actual Phase 0 regressions found in the candidate delta. The original AGREE 99/98 and 34 PASS retain their exact frozen scope. The frozen Git object is unavailable locally and the retained transport hashes verified."
+    }
+  ],
+  "later_proof_due": {
+    "execution-entry": "Verify the accepted exact mock-r04 harness, current pre-code receipts, and declared execution inputs and prerequisites.",
+    "implementation-exit": "Bind the same cases, inputs, expected values and assertions to the real Avalonia grid, typed CQRS and storage owners, Settings and key dispatch, cancellable queries, dispatcher and ILogger, and Windows Nuke selector and operation boundaries. Run the required current and prior suites and issue follow-on.grid.",
+    "phase-exit": "Require all six accepted implementation outputs and the plan's independent phase review; record the exact combined Windows and Linux package hashes.",
+    "validation-exit": "Use those exact packages for native grid, gesture, selection, navigation, shortcut and adaptive Settings checks at 700x480, 1007x680, 1008x680 and 1280x800. Verify actual prompt-free Windows defaults and the separately prepared native LAN lane including real discovery, listener, firewall snapshots and mutation attempts. Verify combined native rating identity and migration, stale reload and retry, clear and reopen, unchanged tags, media and favorites, standalone locality, batch revert and approved publication through both replica paths.",
+    "release-exit": "Reuse the qualified Windows and Linux package bytes and supply the rollout, rollback, go/no-go and handoff evidence."
+  },
+  "infrastructure": {
+    "review_host": "PAYTON-LEGION2",
+    "test_evidence_host": "LAB-OMARCHY",
+    "review_cli_version": "0.166.0",
+    "review_cli_thread_id": "01a2432a-5aa2-7b50-8e56-761473e697a2",
+    "review_cli_turn_id": "01a2432a-5eec-7a33-9538-81ab9847c250",
+    "review_identity_source": "The active CLI rollout matched response.jsonl thread.started; session_meta and turn_context verified model, effort, CLI version and checkout.",
+    "profile_skill": "C:/Users/kingd/.codex/skills/add-profile/SKILL.md",
+    "profile_files_read": 1,
+    "codex_mcp_plugin_version": "1.122.0",
+    "global_memories_read": 12,
+    "canonical_workspace": "/home/sharpninja/github/beets-man",
+    "exact_workspace_memory": "unavailable",
+    "workspace_lookup": "The supported Workspace call returned zero in the disposable fallback context. The candidate has no exact marker, the signed ancestor marker belongs to a different workspace, and the canonical path is unavailable on this host.",
+    "trusted_exact_mcp_session": false,
+    "persistence": "Trusted Linux origin designated to persist this complete response; persistence readback is unavailable to this reviewer.",
+    "tool_recovery": "The initial shell runner timed out before execution; read-only inspection continued through the existing PowerShell.MCP console.",
+    "memory_hv_100_rule_6": "Operational findings are excluded from scoring. Every substantive current row and evidence group was independently adjudicated from the pinned packet."
+  },
+  "reviewerThreadId": "01a2432a-5aa2-7b50-8e56-761473e697a2",
+  "responseSha256": "B6CE35D1BE1C3FEF12700FE51796240A5271E4DBB8CF8AFA923096C0BEBAA035",
+  "verdictSha256": "8F487312B1CC59223685A15F27C6692C4FCC889A49A3226DA9EBAD761FCE9ACB"
+}

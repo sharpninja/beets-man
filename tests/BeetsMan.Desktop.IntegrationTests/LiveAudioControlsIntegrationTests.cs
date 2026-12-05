@@ -124,7 +124,7 @@ public sealed class LiveAudioControlsIntegrationTests
             catalog => new RenderedDesktopAudio(new(catalog, decks), visualization),
             presentationScheduler: new AvaloniaUiScheduler());
         var window = new DesktopWindow(startup, DesktopApp.CreateWorkspace) { Width = 1200, Height = 720 };
-        await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (remote, headers, deadline) =>
+        await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (remote, headers, _) =>
         {
             await window.StartupReady.WaitAsync(token);
             var models = Assert.IsType<DesktopPresentation>(startup.ActiveWorkspace?.Presentation);
@@ -199,9 +199,9 @@ public sealed class LiveAudioControlsIntegrationTests
             async Task Click(string name)
             {
                 window.UpdateLayout();
-                var tree = await remote.GetSnapshotAsync(new GetSnapshotRequest(), headers, deadline, token);
+                var tree = await remote.GetSnapshotAsync(new GetSnapshotRequest(), headers, DateTime.UtcNow.AddSeconds(15), token);
                 var node = Assert.Single(tree.Nodes, item => item.AutomationId == name && item.IsVisible && item.IsEnabled);
-                var clicked = await remote.InvokeClickAsync(new InvokeClickRequest { NodeId = node.Id }, headers, deadline, token);
+                var clicked = await remote.InvokeClickAsync(new InvokeClickRequest { NodeId = node.Id }, headers, DateTime.UtcNow.AddSeconds(15), token);
                 Assert.True(clicked.Succeeded, clicked.Message);
             }
 

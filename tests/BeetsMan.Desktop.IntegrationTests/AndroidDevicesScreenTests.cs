@@ -61,16 +61,16 @@ public sealed class AndroidDevicesScreenTests
                 ? await ProductionAsync(port, fromList, token) : null;
             var screen = production?.Driver ?? Mock(port, fromList);
             var window = new Window { Width = 1120, Height = 690, Content = screen.Root };
-            await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, deadline) =>
+            await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, _) =>
             {
                 T Find<T>(string id) where T : Control => Assert.Single(screen.Root.GetVisualDescendants().OfType<T>(),
                     control => AutomationProperties.GetAutomationId(control) == id);
 
                 async Task Click(string id)
                 {
-                    var snapshot = await client.GetSnapshotAsync(new GetSnapshotRequest(), headers, deadline, token);
+                    var snapshot = await client.GetSnapshotAsync(new GetSnapshotRequest(), headers, DateTime.UtcNow.AddSeconds(15), token);
                     var button = Assert.Single(snapshot.Nodes, node => node.AutomationId == id && node.IsEnabled && node.IsVisible);
-                    var reply = await client.InvokeClickAsync(new InvokeClickRequest { NodeId = button.Id }, headers, deadline, token);
+                    var reply = await client.InvokeClickAsync(new InvokeClickRequest { NodeId = button.Id }, headers, DateTime.UtcNow.AddSeconds(15), token);
                     Assert.True(reply.Succeeded, reply.Message);
                 }
 

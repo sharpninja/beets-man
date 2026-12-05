@@ -44,8 +44,7 @@ public sealed class NowPlayingScreenTests
         await session.Dispatch(async () =>
         {
             var port = new PlayerPort();
-            var routes = new RequestDispatcher.Builder()
-                .RegisterQuery<BrowseCatalog, CatalogPage>(port)
+            var routes = ContinuousTestCatalog.Register(new RequestDispatcher.Builder(), port)
                 .RegisterCommand<NavigateWorkspace, ShellState>(port)
                 .RegisterCommand<SetQueuePlaybackOptions, PlaybackState>(port)
                 .RegisterCommand<SetMix, PlaybackState>(port).Build();

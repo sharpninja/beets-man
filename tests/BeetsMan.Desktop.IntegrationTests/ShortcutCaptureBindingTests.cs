@@ -210,6 +210,8 @@ public sealed class ShortcutCaptureBindingTests
             var input = Control<TextBox>("Shortcuts.Capture");
             var feedback = shortcuts.WinningBinding is not null && Control<Border>("Shortcuts.Conflict").IsEffectivelyVisible
                 ? "assigned" : shortcuts.Failure?.Code;
+            var state = feedback ?? (shortcuts.CaptureDraft is null ? "focused" : "candidate");
+            RemoteControlIntegrationTests.CaptureEvidence(window, $"slice-002-shortcut-{target.ActionId}-{state}.png");
             return new CaptureState(action, input.IsFocused, Gesture(action), shortcuts.CaptureDraft?.Binding.Gesture, feedback);
         });
 

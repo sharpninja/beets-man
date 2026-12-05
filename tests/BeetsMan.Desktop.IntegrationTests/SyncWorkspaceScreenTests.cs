@@ -64,12 +64,11 @@ public sealed partial class SyncWorkspaceScreenTests
                 return true;
             }
             var ports = new ScriptedSync(fixture != "older host");
-            var dispatch = new RequestDispatcher.Builder()
+            var dispatch = ContinuousTestCatalog.Register(new RequestDispatcher.Builder(), ports)
                 .RegisterQuery<GetMediaSyncState, MediaSyncState>(ports)
                 .RegisterQuery<GetDeviceLayouts, DeviceLayoutsSnapshot>(ports)
                 .RegisterQuery<GetDeviceExportPlan, DeviceExportPlan>(ports)
                 .RegisterCommand<StagePlaylistForDevice, DeviceExportPlan>(ports)
-                .RegisterQuery<BrowseCatalog, CatalogPage>(ports)
                 .RegisterCommand<CreatePlaylistDraft, PlaylistDraft>(ports)
                 .RegisterCommand<PrepareDeviceExportPreview, DeviceExportPreview>(ports).Build();
             var services = new PresentationServices(dispatch, new AvaloniaUiScheduler());
@@ -113,8 +112,7 @@ public sealed partial class SyncWorkspaceScreenTests
         var initial = new ShellState(Guid.NewGuid(), 0, new(Workspace.Library), PresentationMode.Normal, PresentationMode.Normal, Guid.NewGuid(), []);
         var gateway = host.Adapter;
         var queries = new DeviceExportQueryHandlers(gateway);
-        var routes = new ShellHandlers(initial, null).Register(new RequestDispatcher.Builder())
-            .RegisterQuery<BrowseCatalog, CatalogPage>(publication)
+        var routes = new ShellHandlers(initial, null).Register(ContinuousTestCatalog.Register(new RequestDispatcher.Builder(), publication))
             .RegisterQuery<GetLibraryBatchMode, LibraryBatchMode>(publication)
             .RegisterQuery<GetDeviceLayouts, DeviceLayoutsSnapshot>(queries)
             .RegisterQuery<GetDeviceExportPlan, DeviceExportPlan>(queries)

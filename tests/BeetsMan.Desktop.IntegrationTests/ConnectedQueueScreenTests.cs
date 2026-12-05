@@ -317,7 +317,7 @@ public sealed class ConnectedQueueScreenTests
             }
 
             await Click("Library.Tracks");
-            await Finish(models.Library.BrowseCommand.ExecutionTask);
+            await Finish(models.Library.OpenMusicGridCommand.ExecutionTask);
             var catalog = Find<DataGrid>("Library.Details");
             AssertColumnWidth(ColumnWidth(catalog, "Length"), 82, "Length");
             AssertColumnWidth(ColumnWidth(catalog, "Contributing artist"), 146, "Contributing artist");
@@ -370,7 +370,7 @@ public sealed class ConnectedQueueScreenTests
             AssertReadiness(replicated: true, available.IsEffectivelyEnabled, available.ContextMenu is not null);
             Assert.Equal("Playlist saved", Find<TextBlock>("Library.Playlist.Status").Text);
             await Click(sidebarId);
-            await Finish(models.Library.BrowseCommand.ExecutionTask);
+            await Finish(models.Library.OpenMusicGridCommand.ExecutionTask);
             await Click("Library.List.Queue");
             Assert.Single(view.GetVisualDescendants().OfType<QueueView>(), queueView => queueView.IsEffectivelyVisible);
             Assert.Null(models.Queue.Queue!.BackingPlaylist);
@@ -607,7 +607,7 @@ public sealed class ConnectedQueueScreenTests
                 await Click("SCR10.C01");
                 await Finish(models.PlaylistDraft.NewCommand.ExecutionTask);
                 Find<TextBox>("Library.Playlist.Name").Text = ManualPlaylistName;
-                var editor = Find<ListBox>("Library.Playlist.Order");
+                var editor = Find<DataGrid>("Library.Playlist.Order");
                 ImmutableArray<PlaylistEntry> VisibleEntries() =>
                     [.. editor.ItemsSource!.Cast<LibraryView.PlaylistLine>().Select(line => line.Entry)];
                 Assert.Empty(VisibleEntries());
@@ -631,7 +631,10 @@ public sealed class ConnectedQueueScreenTests
 
                 var second = editor.ItemsSource!.Cast<LibraryView.PlaylistLine>().ElementAt(1);
                 var reorder = Assert.IsAssignableFrom<Func<DataTransfer>>(libraryView.CaptureDraftEntryDrag(second));
-                var first = Assert.IsType<ListBoxItem>(editor.ContainerFromIndex(0));
+                var firstEntry = appended[0];
+                window.UpdateLayout();
+                var first = Assert.Single(editor.GetVisualDescendants().OfType<DataGridRow>(),
+                    row => row.DataContext is LibraryView.PlaylistLine line && line.Entry == firstEntry);
                 using (var transfer = reorder())
                     Drop(first, transfer, DragDropEffects.Move);
                 await Finish(models.PlaylistDraft.ReorderCommand.ExecutionTask);
@@ -651,7 +654,7 @@ public sealed class ConnectedQueueScreenTests
                 await Capture("stb03-11-inline-saved.png");
 
                 await Click(id);
-                await Finish(models.Library.BrowseCommand.ExecutionTask);
+                await Finish(models.Library.OpenMusicGridCommand.ExecutionTask);
                 Assert.Equal(publishedReceipt.PlaylistId, models.Library.Page?.Filter.PlaylistId);
                 ImmutableArray<PlaylistEntry> reopened = [.. catalog.ItemsSource!.Cast<LibraryView.LibraryDetail>()
                     .Select(row => new PlaylistEntry(Assert.IsType<Guid>(row.Catalog.PlaylistEntryId), row.Catalog.Id))];
@@ -668,7 +671,7 @@ public sealed class ConnectedQueueScreenTests
                 Assert.Equal(expected, drop.DragEffects);
             }
         }, token, workflow is Workflow.Appearance or Workflow.SettingsLayout ? ["SelectedIndex"] : null,
-            maxSnapshotBytes: workflow == Workflow.SettingsLayout ? 16 * 1024 * 1024 : null);
+            maxSnapshotBytes: 16 * 1024 * 1024);
 
         void SeedCatalog(LiteDatabase database)
         {

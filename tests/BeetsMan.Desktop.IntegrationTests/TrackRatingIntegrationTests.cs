@@ -1,6 +1,7 @@
 using BeetsMan.Desktop.Adapters.Persistence;
 using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.Library;
+using BeetsMan.Desktop.Tests;
 using LiteDB;
 using Xunit;
 using static BeetsMan.Desktop.Tests.TrackRatingAssertions;
@@ -58,6 +59,8 @@ public sealed class TrackRatingIntegrationTests
         using var fixture = new RatingCatalog();
         var token = TestContext.Current.CancellationToken;
         int? staged;
+        int beforeApproval;
+        int afterRevert;
         ObservedBatch observed;
         using (var store = fixture.Open())
         {
@@ -66,6 +69,7 @@ public sealed class TrackRatingIntegrationTests
             await StageAsync(routes, InitialRevision, 3);
             await StageAsync(routes, InitialRevision, 4);
             staged = await ReadAsync(routes);
+            beforeApproval = await PendingPublicationAsync(store);
         }
         using (var store = fixture.Open())
         {
@@ -80,6 +84,7 @@ public sealed class TrackRatingIntegrationTests
             var cancel = await ReadAsync(routes);
             Success(await routes.SendAsync(new RevertLibraryBatch(review.Version), fixture.Command(), token));
             var reverted = await ReadAsync(routes);
+            afterRevert = await PendingPublicationAsync(store);
             await StageAsync(routes, InitialRevision, 3);
             await StageAsync(routes, InitialRevision, 4);
             var published = await ApproveAsync(routes);
@@ -104,6 +109,11 @@ public sealed class TrackRatingIntegrationTests
         VerifyBatch(new(false, staged, observed.Retained, observed.Entries, null, observed.Canceled, observed.Reverted, null, observed.Published,
             null, null, reopened, await ReadAsync(fixture.Compose(finalStore)), enabled,
             fixture.Audio.SequenceEqual(finalAudio)));
+        TrackRatingMockTests.VerifyBatchPublication(false, new(beforeApproval, afterRevert,
+            await PendingPublicationAsync(finalStore), []));
+
+        async Task<int> PendingPublicationAsync(LiteDbDesktopPlaylistStore store) => Success(await store.ReadReplicaAsync(
+            fixture.Scope.LibraryId, fixture.Scope.OriginInstanceId, token)).PendingEdits.Length;
 
         async Task<int?> ReadAsync(RequestDispatcher routes) =>
             Success(await routes.QueryAsync(new GetTrackRating(Track), fixture.Origin, token)).Rating;
@@ -136,7 +146,7 @@ public sealed class TrackRatingIntegrationTests
         internal string TrackPath => Path.Combine(root.FullName, "Harbor Lights.flac");
         internal byte[] Audio { get; } = [18, 25, 37];
 
-        internal RatingCatalog()
+        internal RatingCatalog(int? initialRating = 2)
         {
             File.WriteAllBytes(TrackPath, Audio);
             using (LiteDbDesktopPlaylistStore.Open(Db, allowCreate: true)) { }
@@ -144,7 +154,7 @@ public sealed class TrackRatingIntegrationTests
             database.GetCollection<BsonDocument>("catalog_tracks").Insert(new BsonDocument
             {
                 ["_id"] = Track, ["LibraryId"] = Scope.LibraryId, ["SourceRevision"] = InitialRevision, ["Title"] = "Harbor Lights",
-                ["Rating"] = 2, ["RelativePath"] = "Harbor Lights.flac"
+                ["Rating"] = initialRating is { } rating ? new BsonValue(rating) : BsonValue.Null, ["RelativePath"] = "Harbor Lights.flac"
             });
             database.GetCollection<BsonDocument>("sync_checkpoints").Insert(new BsonDocument
             {
@@ -165,14 +175,15 @@ public sealed class TrackRatingIntegrationTests
         }
 
         /// <summary>Creates a saved playlist with the same track at two distinct occurrence IDs.</summary>
-        internal Guid SeedRepeatedPlaylist()
+        internal Guid SeedRepeatedPlaylist(Guid? secondTrackId = null, int? secondRating = null, long secondRevision = InitialRevision)
         {
             var playlist = Guid.NewGuid();
-            var night = Guid.NewGuid();
+            var night = secondTrackId ?? Guid.NewGuid();
             using var database = new LiteDatabase(Db);
             database.GetCollection<BsonDocument>("catalog_tracks").Insert(new BsonDocument
             {
-                ["_id"] = night, ["LibraryId"] = Scope.LibraryId, ["SourceRevision"] = InitialRevision, ["Title"] = "Night Crossing",
+                ["_id"] = night, ["LibraryId"] = Scope.LibraryId, ["SourceRevision"] = secondRevision, ["Title"] = "Night Crossing",
+                ["Rating"] = secondRating is { } rating ? new BsonValue(rating) : BsonValue.Null,
                 ["RelativePath"] = "Night Crossing.flac"
             });
             database.GetCollection<BsonDocument>("catalog_playlists").Insert(new BsonDocument

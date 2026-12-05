@@ -52,8 +52,7 @@ public sealed class PlaylistValidationScreenTests
             var initial = new ShellState(Guid.NewGuid(), 0, new(Workspace.Library),
                 PresentationMode.Normal, PresentationMode.Normal, Guid.NewGuid(), []);
             var ports = new ValidationPorts(initial);
-            var dispatcher = new RequestDispatcher.Builder()
-                .RegisterQuery<BrowseCatalog, CatalogPage>(ports)
+            var dispatcher = ContinuousTestCatalog.Register(new RequestDispatcher.Builder(), ports)
                 .RegisterCommand<CreatePlaylistDraft, PlaylistDraft>(ports)
                 .RegisterCommand<SavePlaylist, PlaylistSavedReceipt>(ports)
                 .RegisterCommand<OpenOverlay, ShellState>(ports)
@@ -88,7 +87,9 @@ public sealed class PlaylistValidationScreenTests
                     }
                     Assert.True(ready(), "The playlist view did not reach the requested state.");
                 }
-                IEnumerable<(Guid EntryId, string Title)> DisplayedOrder() => Find<ListBox>("Library.Playlist.Order").ItemsSource!
+                System.Collections.IEnumerable? EditorRows() => fixture == "production"
+                    ? Find<DataGrid>("Library.Playlist.Order").ItemsSource : Find<ListBox>("Library.Playlist.Order").ItemsSource;
+                IEnumerable<(Guid EntryId, string Title)> DisplayedOrder() => EditorRows()!
                     .Cast<LibraryView.PlaylistLine>().Select(row => (row.Entry.EntryId, row.Title));
                 var expectedOrder = Entries.Zip(Tracks, (entry, track) => (entry.EntryId, track.Title)).ToArray();
 
@@ -99,7 +100,7 @@ public sealed class PlaylistValidationScreenTests
                     await Click("Library.Playlists");
                     await Settle(() => library.Page?.Category == CatalogCategory.Playlists && !library.BrowseCommand.IsRunning);
                     await Click("SCR10.C01");
-                    await Settle(() => draft.Draft is not null && Find<ListBox>("Library.Playlist.Order").ItemsSource is not null);
+                    await Settle(() => draft.Draft is not null && EditorRows() is not null);
                     var name = Find<TextBox>("Library.Playlist.Name");
                     var save = Find<Button>("SCR11.C01");
                     var dialog = Find<Control>("SCR04");

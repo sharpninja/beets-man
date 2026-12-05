@@ -236,9 +236,7 @@ internal sealed class Build : NukeBuild
     // 2026-12-04: Reserve multicast and listener checks for the prepared lane under FR-UNATTENDED-001.
     private Target NetworkIntegrationTests => _ => _.Executes(() =>
     {
-        if (!NetworkTestsEnabled())
-            throw new InvalidOperationException("Prepare the lab network outside the test runner and set BEETSMAN_TEST_NETWORK=1 to run the LAN checks.");
-
+        LanTestPrerequisites.RequirePrepared(Environment.GetEnvironmentVariable("BEETSMAN_TEST_NETWORK"), HasLanInterface);
         RunTests(IntegrationProject, null, "network", networkOnly: true);
     });
 
@@ -280,14 +278,7 @@ internal sealed class Build : NukeBuild
         // 2026-11-30: TEST-PEERSYNC-001 requires a coordinated TestGroups run on both peers.
         if (classes is null)
             platformFilter += "&Category!=CrossMachine";
-        if (networkOnly)
-        {
-            if (!HasLanInterface())
-                throw new InvalidOperationException("The opt-in LAN lane requires an active non-loopback IPv4 interface that supports multicast.");
-            platformFilter += "&Category=NetworkIntegration";
-        }
-        else
-            platformFilter += "&Category!=NetworkIntegration";
+        platformFilter += networkOnly ? "&Category=NetworkIntegration" : "&Category!=NetworkIntegration";
         var filter = classes is null ? platformFilter :
             $"({string.Join('|', classes.Select(name => $"FullyQualifiedName~.{name}."))})&{platformFilter}";
         DotNetTest(settings =>
@@ -311,9 +302,6 @@ internal sealed class Build : NukeBuild
         if (classes?.Any(name => !testedClasses.Contains(name)) == true)
             throw new InvalidOperationException("At least one requested test class did not execute.");
     }
-
-    private static bool NetworkTestsEnabled() =>
-        string.Equals(Environment.GetEnvironmentVariable("BEETSMAN_TEST_NETWORK"), "1", StringComparison.Ordinal);
 
     private static bool HasLanInterface() => System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces().Any(network =>
         network.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up && network.SupportsMulticast &&

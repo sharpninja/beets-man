@@ -48,6 +48,7 @@ public sealed class LibraryPlaybackRouteScreenTests
     [InlineData("accepted", "production", null)]
     [InlineData("failed", "production", null)]
     [InlineData("newer browse", "production", null)]
+    [InlineData("newer sort", "production", null)]
     [InlineData("queue album", "production", null)]
     [Trait("Category", "Integration")]
     public async Task OpensNowPlayingOnlyForTheCurrentAcceptedSelection(string outcome, string fixture, string? rejected)
@@ -157,6 +158,11 @@ public sealed class LibraryPlaybackRouteScreenTests
                         await Click("Library.Search");
                         await Settle(() => library.Page?.Category == CatalogCategory.Search);
                     }
+                    else if (outcome == "newer sort")
+                    {
+                        await library.SortMusicGridCommand.ExecuteAsync(new(CatalogSortKey.Title)).WaitAsync(token);
+                        await Settle(() => library.Page?.Sort.Key == CatalogSortKey.Title);
+                    }
                     port.Release.TrySetResult();
                     await Assert.IsAssignableFrom<Task>(library.PlaySelectionCommand.ExecutionTask).WaitAsync(token);
                     await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.ApplicationIdle);
@@ -174,6 +180,14 @@ public sealed class LibraryPlaybackRouteScreenTests
                     {
                         Assert.True(port.Navigation.Count == 0 && library.Page?.Category == CatalogCategory.Search && QueueVisible(),
                             "A late start must preserve the newer Search view.");
+                        return;
+                    }
+                    if (outcome == "newer sort")
+                    {
+                        Assert.Empty(port.Navigation);
+                        Assert.Equal(CatalogSortKey.Title, library.Page?.Sort.Key);
+                        Assert.Equal(Album, library.Page?.Filter.AlbumId);
+                        Assert.True(QueueVisible());
                         return;
                     }
                     await Settle(() => Find<Control>("NowPlaying.Workspace").IsEffectivelyVisible);

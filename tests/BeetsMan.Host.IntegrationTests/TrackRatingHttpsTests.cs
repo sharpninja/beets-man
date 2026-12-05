@@ -1,4 +1,5 @@
 using System.Net;
+using BeetsMan.Desktop.Tests;
 using BeetsMan.Desktop.Adapters.Host;
 using BeetsMan.Desktop.Adapters.Persistence;
 using BeetsMan.Desktop.Application.Dispatch;
@@ -22,9 +23,11 @@ namespace BeetsMan.Host.IntegrationTests;
 public sealed class TrackRatingHttpsTests
 {
     /// <summary>Verifies nullable direct writes and one publication revision for a private ordered batch.</summary>
-    [Fact]
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     [Trait("Category", "Integration")]
-    public async Task OnlyCommittedRatingsReachThePeerFeed()
+    public async Task OnlyCommittedRatingsReachThePeerFeed(bool clearInReviewedBatch)
     {
         var token = TestContext.Current.CancellationToken;
         var root = Directory.CreateTempSubdirectory("beets-host-ratings-");
@@ -33,7 +36,7 @@ public sealed class TrackRatingHttpsTests
             var library = Guid.NewGuid();
             var origin = Guid.NewGuid();
             var peer = Guid.NewGuid();
-            var track = Guid.NewGuid();
+            var track = TrackRatingAssertions.Track;
             var hostPath = Path.Combine(root.FullName, "host.db");
             var desktopPath = Path.Combine(root.FullName, "desktop.db");
             var audioPath = Path.Combine(root.FullName, "Harbor Lights.flac");
@@ -53,9 +56,13 @@ public sealed class TrackRatingHttpsTests
                     { ["_id"] = library, ["CurrentRevision"] = 12L, ["MinRetainedRevision"] = 12L });
             }
             using (var db = new LiteDatabase(desktopPath))
+            {
                 db.GetCollection<BsonDocument>("catalog_tracks").Insert(new BsonDocument
                     { ["_id"] = track, ["LibraryId"] = library, ["Title"] = "Harbor Lights", ["Rating"] = 2,
                         ["RelativePath"] = "Harbor Lights.flac", ["SourceRevision"] = 12L });
+                db.GetCollection<BsonDocument>("sync_checkpoints").Insert(new BsonDocument
+                    { ["_id"] = $"{library:N}/catalog", ["LibraryId"] = library, ["AppliedRevision"] = 12L, ["OriginInstanceId"] = origin });
+            }
             using var catalog = LiteDbHostPlaylistStore.Open(hostPath, false);
             using var local = LiteDbDesktopPlaylistStore.Open(desktopPath, false);
             using var certificate = LoopbackHttpsFixture.CreateCertificate();
@@ -77,9 +84,10 @@ public sealed class TrackRatingHttpsTests
             using var client = new HttpClient(LoopbackHttpsFixture.CreateClientHandler(certificate));
             var transport = new HttpTrackRatingWriter(client, address, library, credentials);
             var publisher = new HttpApprovedLibraryBatchPublisher(client, address, library, credentials);
+            var publication = new PublicationObserver(publisher);
             var scope = new LibraryBatchScope(library, origin);
             var peerScope = new LibraryBatchScope(library, peer);
-            var batch = new LibraryBatchHandlers(scope, local, publisher);
+            var batch = new LibraryBatchHandlers(scope, local, publication);
             var routes = batch.Register(new RequestDispatcher.Builder());
             new TrackRatingHandlers(scope, local, transport, batch, transport).Register(routes);
             var dispatch = routes.Build();
@@ -96,6 +104,7 @@ public sealed class TrackRatingHttpsTests
             Assert.Equal(2, Success(await transport.ReadRatingAsync(peerScope, track, token)).Rating);
             var empty = Assert.IsType<HostOutcome<CatalogFeedPage>.Success>(await feed.ReadCatalogChangesAsync(library, caller, 12, null, 10, token)).Value;
             Assert.Empty(empty.Revisions);
+            var beforeApproval = publication.Attempts;
 
             var review = Success(await dispatch.QueryAsync(new GetLibraryBatchReview(), Request(), token));
             Assert.IsType<LibraryBatchChange.TrackRating>(Assert.Single(review.Entries).Change);
@@ -103,20 +112,47 @@ public sealed class TrackRatingHttpsTests
             Assert.NotEqual(active.BatchId, reverted.BatchId);
             Assert.Equal(2, Success(await dispatch.QueryAsync(new GetTrackRating(track), Request(), token)).Rating);
             Assert.Equal(2, Success(await transport.ReadRatingAsync(peerScope, track, token)).Rating);
+            var afterRevert = publication.Attempts;
 
             Success(await dispatch.SendAsync(stage, Command(), token));
             Success(await dispatch.SendAsync(stage with { Rating = 4 }, Command(), token));
             review = Success(await dispatch.QueryAsync(new GetLibraryBatchReview(), Request(), token));
             Assert.Equal(new LibraryBatchChange.TrackRating(track, 12, 3, 4), review.Entries[1].Change);
-            var approve = new CommitLibraryBatch(new(review.Version, review.ReviewId!.Value), KeepModeEnabled: false);
+            var approve = new CommitLibraryBatch(new(review.Version, review.ReviewId!.Value), KeepModeEnabled: clearInReviewedBatch);
             var approved = Command();
             var committed = Success(await dispatch.SendAsync(approve, approved, token));
             Assert.Equal(13, committed.CatalogRevision);
+            var afterApproval = publication.Attempts;
             var replayed = Success(await dispatch.SendAsync(approve, approved, token));
             Assert.Equal((committed.LibraryId, committed.Version, committed.OperationId, committed.CatalogRevision),
                 (replayed.LibraryId, replayed.Version, replayed.OperationId, replayed.CatalogRevision));
             Assert.Equal(committed.Playlists.AsEnumerable(), replayed.Playlists.AsEnumerable());
-            Assert.Equal(4, await VerifyPeerRevision(12, approved.OperationId));
+            var peerRating = await VerifyPeerRevision(12, approved.OperationId);
+            Assert.Equal(4, peerRating);
+
+            if (clearInReviewedBatch)
+            {
+                var originPage = Assert.IsType<HostOutcome<CatalogFeedPage>.Success>(await feed.ReadCatalogChangesAsync(library,
+                    new AuthenticatedHostInstance(library, origin), 12, null, 10, token)).Value;
+                Assert.Equal(13, Success(await local.ApplyCatalogPageAsync(originPage, token)).Cursor);
+                var clearStage = Success(await dispatch.SendAsync(new SetTrackRating(track, 13, null), Command(), token));
+                Assert.NotNull(clearStage.Stage);
+                Assert.Null(Success(await dispatch.QueryAsync(new GetTrackRating(track), Request(), token)).Rating);
+                Assert.Equal(peerRating, Success(await transport.ReadRatingAsync(peerScope, track, token)).Rating);
+                review = Success(await dispatch.QueryAsync(new GetLibraryBatchReview(), Request(), token));
+                var clearedBatch = Command();
+                var committedClear = Success(await dispatch.SendAsync(new CommitLibraryBatch(
+                    new(review.Version, review.ReviewId!.Value), KeepModeEnabled: false), clearedBatch, token));
+                var peerClear = await VerifyPeerRevision(13, clearedBatch.OperationId);
+                Assert.Equal(2, publication.Attempts);
+                TrackRatingMockTests.VerifyBatchPublication(true, new(beforeApproval, afterRevert, afterApproval,
+                [
+                    new(track, peerRating, committed.CatalogRevision),
+                    new(track, peerClear, committedClear.CatalogRevision)
+                ]));
+                Assert.Equal(audio, await File.ReadAllBytesAsync(audioPath, token));
+                return;
+            }
 
             var clear = new SetTrackRating(track, 13, null);
             var clearAttempt = Command();
@@ -143,6 +179,22 @@ public sealed class TrackRatingHttpsTests
             }
         }
         finally { root.Delete(recursive: true); }
+    }
+
+    private sealed class PublicationObserver(HttpApprovedLibraryBatchPublisher publisher) :
+        IApprovedLibraryBatchPublisher, IApprovedLibraryBatchWithdrawal
+    {
+        internal int Attempts { get; private set; }
+
+        public Task<Outcome<LibraryBatchCommitReceipt>> PublishAsync(LibraryBatchScope scope, LibraryBatchReview approved,
+            Guid operationId, CancellationToken token)
+        {
+            Attempts++;
+            return publisher.PublishAsync(scope, approved, operationId, token);
+        }
+
+        public Task<Outcome<LibraryBatchWithdrawalReceipt>> WithdrawAsync(LibraryBatchScope scope, LibraryBatchApproval approval,
+            Guid operationId, CancellationToken token) => publisher.WithdrawAsync(scope, approval, operationId, token);
     }
 
     private static T Success<T>(Outcome<T> result) => Assert.IsType<Outcome<T>.Success>(result).Value;

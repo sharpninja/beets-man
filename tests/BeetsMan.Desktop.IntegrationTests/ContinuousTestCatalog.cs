@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Collections.Concurrent;
 using BeetsMan.Desktop.Adapters.Persistence;
 using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.Library;
@@ -12,9 +13,9 @@ internal sealed class ContinuousTestCatalog(IQueryHandler<BrowseCatalog, Catalog
     IQueryHandler<ResolveMusicGridSelection, MusicGridSelection>
 {
     private readonly MusicGridCatalogIndex index = new();
-    private readonly Dictionary<Guid, MusicGridCatalogRevision> revisions = [];
+    private readonly ConcurrentDictionary<Guid, MusicGridCatalogRevision> revisions = new();
     private readonly Guid catalog = Guid.NewGuid();
-    private readonly Dictionary<Guid, TrackAvailability> availability = [];
+    private readonly ConcurrentDictionary<Guid, TrackAvailability> availability = new();
 
     internal static RequestDispatcher.Builder Register(RequestDispatcher.Builder builder, IQueryHandler<BrowseCatalog, CatalogPage> fixture,
         Action<ResolveMusicGridSelection>? observeSelection = null)

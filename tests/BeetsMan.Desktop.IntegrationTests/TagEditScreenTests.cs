@@ -62,8 +62,7 @@ public sealed class TagEditScreenTests
             var port = new TagsPort(branch);
             var windowId = Guid.NewGuid();
             var initial = new ShellState(windowId, 0, new(Workspace.Library), PresentationMode.Normal, PresentationMode.Normal, Guid.NewGuid(), []);
-            var routes = new ShellHandlers(initial, null).Register(new RequestDispatcher.Builder()
-                .RegisterQuery<BrowseCatalog, CatalogPage>(port)
+            var routes = new ShellHandlers(initial, null).Register(ContinuousTestCatalog.Register(new RequestDispatcher.Builder(), port)
                 .RegisterQuery<GetHostLibraryState, HostLibraryState>(port)
                 .RegisterQuery<ListLibraryJobs, LibraryJobsPage>(port)
                 .RegisterQuery<GetTrackTags, TrackTagSnapshot>(port)

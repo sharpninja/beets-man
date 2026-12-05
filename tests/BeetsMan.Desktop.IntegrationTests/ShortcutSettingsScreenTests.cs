@@ -127,6 +127,12 @@ public sealed class ShortcutSettingsScreenTests
                     await SettleAsync(() => Find(Capture) is { IsEffectivelyVisible: true, IsFocused: true });
                     CaptureFrame("shortcuts-replacement-capture.png");
                     Press(Key.F, PhysicalKey.F, RawInputModifiers.Control | RawInputModifiers.Shift, "F");
+                    if (fixture == "production")
+                    {
+                        await SettleAsync(() => shortcuts.CaptureDraft?.Binding.Gesture == "Ctrl+Shift+F");
+                        Assert.Equal(2, port.Assignments.Count);
+                        await Click("Shortcuts.Capture.Save");
+                    }
                     await SettleAsync(() => port.Assignments.Count == 3 && Find(Capture) is not { IsEffectivelyVisible: true });
                     Assert.Equal(new AssignShortcut(ShortcutCatalog.ToggleAutoFade, ShortcutScopes.Player, "Ctrl+Shift+F", 7), port.Assignments[2]);
                     Assert.True(Gesture(Play) == "Space", "The original Space binding remains assigned.");
@@ -162,6 +168,12 @@ public sealed class ShortcutSettingsScreenTests
                 async Task SendSpace(int count)
                 {
                     Press(Key.Space, PhysicalKey.Space, RawInputModifiers.None, " ");
+                    if (fixture == "production")
+                    {
+                        await SettleAsync(() => shortcuts.CaptureDraft?.Binding.Gesture == "Space");
+                        Assert.Equal(count - 1, port.Assignments.Count);
+                        await Click("Shortcuts.Capture.Save");
+                    }
                     await SettleAsync(() => port.Assignments.Count == count && Find(Summary) is { IsEffectivelyVisible: true });
                 }
 

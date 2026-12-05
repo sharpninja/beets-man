@@ -66,6 +66,7 @@ public sealed class MusicGridBindingTests
         private readonly List<GroupAction> groupActions = [];
         private readonly List<ResolveMusicGridSelection> groupRequests = [];
         private DataTransfer? dragTransfer;
+        private string surfaceName = "";
 
         internal GridBinding(CancellationToken token)
         {
@@ -113,6 +114,9 @@ public sealed class MusicGridBindingTests
             Finish(library.OpenMusicGridCommand.ExecuteAsync(new(category, criteria, sort)));
             window.UpdateLayout();
             var result = Assert.IsType<MusicGridResult>(library.MusicResult);
+            surfaceName = surface;
+            if (filter == "Match" && !descending)
+                RemoteControlIntegrationTests.CaptureEvidence(window, $"slice-002-{surface}-{(groupByArtist ? "grouped" : "opened")}.png");
             foreach (var group in result.Groups)
                 groups[(result.ResultId, group.Title)] = group;
             var hasPageActions = view.GetVisualDescendants().OfType<Button>().Any(button =>
@@ -128,6 +132,8 @@ public sealed class MusicGridBindingTests
                 return null;
             grid.ScrollIntoView(grid.ItemsSource!.Cast<LibraryView.LibraryDetail>().ElementAt(start), grid.Columns[0]);
             window.UpdateLayout();
+            if (start > 100)
+                RemoteControlIntegrationTests.CaptureEvidence(window, $"slice-002-{surfaceName}-near-last-row.png");
             return new(result, start, [.. range.Rows.Select(row => Key(row.Key))]);
         }
 
@@ -164,6 +170,8 @@ public sealed class MusicGridBindingTests
             }
             if (library.MusicSelection is not { } selection || selection.ResultId != result)
                 return null;
+            if (!drag)
+                RemoteControlIntegrationTests.CaptureEvidence(window, "slice-002-complete-group-selected.png");
             return [.. selection.Rows.Select(item => Key(item.Key))];
         }
 
@@ -176,6 +184,7 @@ public sealed class MusicGridBindingTests
             editor.RaiseEvent(drop);
             Assert.Equal(DragDropEffects.Copy, drop.DragEffects);
             Finish(Assert.IsAssignableFrom<Task>(draft.DropMusicSelectionCommand.ExecutionTask));
+            RemoteControlIntegrationTests.CaptureEvidence(window, "slice-002-complete-group-in-draft.png");
             ((IDisposable)dragTransfer).Dispose();
             dragTransfer = null;
         }

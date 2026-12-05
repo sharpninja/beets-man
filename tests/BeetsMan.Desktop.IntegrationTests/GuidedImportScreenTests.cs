@@ -116,9 +116,8 @@ public sealed class GuidedImportScreenTests
             var port = new ImportPort(includePublication: branch != "legacy");
             var windowId = Guid.NewGuid();
             var initial = new ShellState(windowId, 0, new(Workspace.Library), PresentationMode.Normal, PresentationMode.Normal, Guid.NewGuid(), []);
-            var routes = new ShellHandlers(initial, null).Register(new RequestDispatcher.Builder()
+            var routes = new ShellHandlers(initial, null).Register(ContinuousTestCatalog.Register(new RequestDispatcher.Builder(), port)
                 .RegisterQuery<GetHostLibraryState, HostLibraryState>(port)
-                .RegisterQuery<BrowseCatalog, CatalogPage>(port)
                 .RegisterQuery<ListLibraryJobs, LibraryJobsPage>(port)
                 .RegisterCommand<SelectImportSources, ImportSourceSelection>(port)
                 .RegisterCommand<UploadImportSources, LibraryJobReceipt>(port)

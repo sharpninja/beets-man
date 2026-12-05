@@ -47,10 +47,12 @@ internal sealed partial class LibraryView
                 return;
             var origin = owningShell.State;
             var page = library.Page;
+            var gridResult = details.ResultId;
             await command.ExecuteAsync(selected);
             if (library.PlayedSelection is not { Status: TransportStatus.Playing, ActiveTrackId: { } track, ActiveQueueEntryId: { } entry } ||
                 player.State is not { Status: TransportStatus.Playing } active || active.ActiveTrackId != track || active.ActiveQueueEntryId != entry ||
-                owningShell.State != origin || library.Page?.Category != page?.Category || library.Page?.Filter != page?.Filter ||
+                owningShell.State != origin || details.ResultId != gridResult ||
+                library.Page?.Category != page?.Category || library.Page?.Filter != page?.Filter ||
                 play.CommandParameter is not ImmutableArray<Guid> current || !selected.AsSpan().SequenceEqual(current.AsSpan()) ||
                 !play.IsEffectivelyVisible || TopLevel.GetTopLevel(play) is null)
                 return;

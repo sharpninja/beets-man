@@ -58,10 +58,9 @@ public sealed class PluginPanelScreenTests
             using var wait = new Cursor(StandardCursorType.Wait);
             var worker = new WorkerScript(fixture);
             var initial = new ShellState(Guid.NewGuid(), 0, new(Workspace.Library), PresentationMode.Normal, PresentationMode.Normal, Session, []);
-            var bus = new ShellHandlers(initial, null).Register(new RequestDispatcher.Builder())
+            var bus = new ShellHandlers(initial, null).Register(ContinuousTestCatalog.Register(new RequestDispatcher.Builder(), worker))
                 .RegisterQuery<GetPluginState, PluginState>(worker)
                 .RegisterQuery<GetPluginPanel, PluginPanelSnapshot>(worker)
-                .RegisterQuery<BrowseCatalog, CatalogPage>(worker)
                 .RegisterQuery<GetPlaybackState, PlaybackState>(worker)
                 .RegisterCommand<SubmitPluginPanel, PluginActionReceipt>(worker).Build();
             var services = new PresentationServices(bus, new AvaloniaUiScheduler());

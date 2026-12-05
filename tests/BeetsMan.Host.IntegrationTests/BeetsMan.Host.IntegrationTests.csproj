@@ -12,6 +12,9 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" PrivateAssets="all" />
     <ProjectReference Include="../../src/BeetsMan.Host/BeetsMan.Host.csproj" />
     <ProjectReference Include="../../src/BeetsMan.Desktop/BeetsMan.Desktop.csproj" />
+    <!-- 2026-12-04: Reuse the accepted rating batch assertions at the authenticated peer publication boundary. -->
+    <Compile Include="../BeetsMan.Desktop.Tests/TrackRatingMockTests.cs" Link="Contracts/TrackRatingMockTests.cs" />
+    <Compile Include="../Shared/TrackRatingAssertions.cs" Link="Contracts/TrackRatingAssertions.cs" />
     <!-- 2026-11-26: Keep C4 and production mapping inputs in the portable TEST-RECORDS-002 binary for TR-RECORDS-ARCH-001#ac-litedb-c4-entities. -->
     <EmbeddedResource Include="../../docs/architecture/litedb-entities.dsl" LogicalName="LiteDbParity.Model" />
     <EmbeddedResource Include="../../docs/architecture/direct-peer-entities.dsl" LogicalName="LiteDbParity.DirectPeerModel" />

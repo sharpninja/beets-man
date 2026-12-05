@@ -71,7 +71,7 @@ public sealed class PlayerArrivalScreenTests
                 routes.RegisterQuery<GetDeviceLayouts, DeviceLayoutsSnapshot>(exportQueries)
                     .RegisterQuery<GetDeviceExportPlan, DeviceExportPlan>(exportQueries);
             }
-            var bus = routes.RegisterQuery<BrowseCatalog, CatalogPage>(port)
+            var bus = ContinuousTestCatalog.Register(routes, port)
                 .RegisterCommand<CreatePlaylistDraft, PlaylistDraft>(port).RegisterCommand<SavePlaylist, PlaylistSavedReceipt>(port).Build();
             var services = new PresentationServices(bus, new AvaloniaUiScheduler(), WindowId);
             var playback = new PlaybackPresentation(SessionId);

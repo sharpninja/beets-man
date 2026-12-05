@@ -27,6 +27,7 @@ internal sealed class MusicGridColumnLayout<TRow>
     private ColumnResize? resizing;
     internal Func<CancellationToken, IAsyncEnumerable<TRow>>? ReadFitRows { get; set; }
     internal int FitRowCount { get; set; }
+    internal event Action<string>? FitMeasured;
 
     /// <summary>Attaches minimum-width updates and the double-click divider gesture to a grid.</summary>
     /// <remarks>2026-11-27: Keep ordinary header clicks and drag sizing on Avalonia's existing paths for FR-LIBRARY-003#ac-fit-and-wrap.</remarks>
@@ -152,6 +153,12 @@ internal sealed class MusicGridColumnLayout<TRow>
         var maximum = Maximum(column);
         var minimum = Math.Min(column.MinWidth, maximum);
         var width = Math.Max(minimum, options.TemplateWidth);
+        var header = headers?.Children.OfType<DataGridColumnHeader>().FirstOrDefault(item => ReferenceEquals(FindColumn(item), column));
+        if (header?.Content is string heading)
+        {
+            width = Math.Max(width, MeasureHeader(header, heading, maximum).Width);
+            FitMeasured?.Invoke(heading);
+        }
         if (options.Text is { } getText && source is not null)
         {
             var textCells = grid.GetVisualDescendants().OfType<TextBlock>().Where(text => text.Tag is WrappingMusicColumn).ToArray();
@@ -171,7 +178,7 @@ internal sealed class MusicGridColumnLayout<TRow>
                 var measured = 0;
                 await foreach (var row in read(token).WithCancellation(token))
                 {
-                    width = Math.Max(width, TextWidth(getText(row), face, size, direction) + padding);
+                    Measure(row);
                     measured++;
                 }
                 if (measured != FitRowCount)
@@ -180,7 +187,14 @@ internal sealed class MusicGridColumnLayout<TRow>
             else
             {
                 foreach (var row in source.OfType<TRow>())
-                    width = Math.Max(width, TextWidth(getText(row), face, size, direction) + padding);
+                    Measure(row);
+            }
+
+            void Measure(TRow row)
+            {
+                var text = getText(row);
+                width = Math.Max(width, TextWidth(text, face, size, direction) + padding);
+                FitMeasured?.Invoke(text);
             }
         }
         if (token.IsCancellationRequested || !ReferenceEquals(source, grid.ItemsSource) || !grid.Columns.Contains(column))

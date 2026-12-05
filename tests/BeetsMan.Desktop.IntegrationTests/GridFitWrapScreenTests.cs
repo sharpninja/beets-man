@@ -110,9 +110,7 @@ public sealed class GridFitWrapScreenTests
 
                 // RemoteControl locates the real grid. The headless pointer supplies Avalonia's native click count.
                 var edge = Divider();
-                Tap(edge);
-                Tap(edge);
-                await ObserveLayoutAsync();
+                await FitAsync(edge, Math.Clamp(natural, title.MinWidth, maximum));
 
                 VerifyFit(new(title.ActualWidth, title.MinWidth, maximum, title.MinWidth, natural, offscreen, neighbors,
                     NeighborWidths(), sorter, port.Activations));
@@ -215,9 +213,7 @@ public sealed class GridFitWrapScreenTests
                     await ObserveLayoutAsync();
                     var fittedReference = MeasureUnwrapped(RequireTitle(WrapTitle), WrapTitle);
                     var edge = Divider();
-                    Tap(edge);
-                    Tap(edge);
-                    await ObserveLayoutAsync();
+                    await FitAsync(edge, Math.Max(title.MinWidth, fittedReference));
                     var fitted = title.ActualWidth;
                     var row = grid.ItemsSource!.Cast<LibraryView.LibraryDetail>().First();
                     var length = Assert.Single(grid.Columns, column => Equals(column.Header, "Length"));
@@ -282,6 +278,22 @@ public sealed class GridFitWrapScreenTests
                 {
                     window.MouseDown(point, MouseButton.Left);
                     window.MouseUp(point, MouseButton.Left);
+                }
+                async Task FitAsync(Point edge, double expected)
+                {
+                    // Reset the headless pointer's click count between windows and between drags.
+                    Tap(new Point(window.ClientSize.Width - 3, window.ClientSize.Height - 3));
+                    Tap(edge);
+                    Tap(edge);
+                    var stop = System.Diagnostics.Stopwatch.StartNew();
+                    do
+                    {
+                        await ObserveLayoutAsync();
+                        if (Math.Abs(title.ActualWidth - expected) <= 2)
+                            return;
+                        await Task.Delay(16, token);
+                    }
+                    while (stop.Elapsed < TimeSpan.FromSeconds(4));
                 }
                 async Task ObserveLayoutAsync()
                 {

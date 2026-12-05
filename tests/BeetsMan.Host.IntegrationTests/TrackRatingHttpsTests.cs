@@ -64,7 +64,6 @@ public sealed class TrackRatingHttpsTests
                     { ["_id"] = $"{library:N}/catalog", ["LibraryId"] = library, ["AppliedRevision"] = 12L, ["OriginInstanceId"] = origin });
             }
             using var catalog = LiteDbHostPlaylistStore.Open(hostPath, false);
-            using var local = LiteDbDesktopPlaylistStore.Open(desktopPath, false);
             using var certificate = LoopbackHttpsFixture.CreateCertificate();
             var credentials = new RatingCredentials(library, origin, peer);
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = [] });
@@ -87,15 +86,27 @@ public sealed class TrackRatingHttpsTests
             var publication = new PublicationObserver(publisher);
             var scope = new LibraryBatchScope(library, origin);
             var peerScope = new LibraryBatchScope(library, peer);
-            var batch = new LibraryBatchHandlers(scope, local, publication);
-            var routes = batch.Register(new RequestDispatcher.Builder());
-            new TrackRatingHandlers(scope, local, transport, batch, transport).Register(routes);
-            var dispatch = routes.Build();
             var caller = new AuthenticatedHostInstance(library, peer);
             var feed = (IHostCatalogReplication)catalog;
             RequestContext Request() => new(Guid.NewGuid(), origin);
             CommandContext Command() => new(Request(), Guid.NewGuid());
 
+            RequestDispatcher Compose(LiteDbDesktopPlaylistStore store)
+            {
+                var batch = new LibraryBatchHandlers(scope, store, publication);
+                var routes = batch.Register(new RequestDispatcher.Builder());
+                new TrackRatingHandlers(scope, store, transport, batch, transport).Register(routes);
+                return routes.Build();
+            }
+
+            if (clearInReviewedBatch)
+            {
+                await VerifyConnectedBatchAsync();
+                return;
+            }
+
+            using var local = LiteDbDesktopPlaylistStore.Open(desktopPath, false);
+            var dispatch = Compose(local);
             var active = Success(await dispatch.SendAsync(new SetLibraryBatchMode(true, 0), Command(), token));
             var stage = new SetTrackRating(track, 12, 3);
             var staged = Success(await dispatch.SendAsync(stage, Command(), token));
@@ -104,7 +115,6 @@ public sealed class TrackRatingHttpsTests
             Assert.Equal(2, Success(await transport.ReadRatingAsync(peerScope, track, token)).Rating);
             var empty = Assert.IsType<HostOutcome<CatalogFeedPage>.Success>(await feed.ReadCatalogChangesAsync(library, caller, 12, null, 10, token)).Value;
             Assert.Empty(empty.Revisions);
-            var beforeApproval = publication.Attempts;
 
             var review = Success(await dispatch.QueryAsync(new GetLibraryBatchReview(), Request(), token));
             Assert.IsType<LibraryBatchChange.TrackRating>(Assert.Single(review.Entries).Change);
@@ -112,47 +122,21 @@ public sealed class TrackRatingHttpsTests
             Assert.NotEqual(active.BatchId, reverted.BatchId);
             Assert.Equal(2, Success(await dispatch.QueryAsync(new GetTrackRating(track), Request(), token)).Rating);
             Assert.Equal(2, Success(await transport.ReadRatingAsync(peerScope, track, token)).Rating);
-            var afterRevert = publication.Attempts;
 
             Success(await dispatch.SendAsync(stage, Command(), token));
             Success(await dispatch.SendAsync(stage with { Rating = 4 }, Command(), token));
             review = Success(await dispatch.QueryAsync(new GetLibraryBatchReview(), Request(), token));
             Assert.Equal(new LibraryBatchChange.TrackRating(track, 12, 3, 4), review.Entries[1].Change);
-            var approve = new CommitLibraryBatch(new(review.Version, review.ReviewId!.Value), KeepModeEnabled: clearInReviewedBatch);
+            var approve = new CommitLibraryBatch(new(review.Version, review.ReviewId!.Value), KeepModeEnabled: false);
             var approved = Command();
             var committed = Success(await dispatch.SendAsync(approve, approved, token));
             Assert.Equal(13, committed.CatalogRevision);
-            var afterApproval = publication.Attempts;
             var replayed = Success(await dispatch.SendAsync(approve, approved, token));
             Assert.Equal((committed.LibraryId, committed.Version, committed.OperationId, committed.CatalogRevision),
                 (replayed.LibraryId, replayed.Version, replayed.OperationId, replayed.CatalogRevision));
             Assert.Equal(committed.Playlists.AsEnumerable(), replayed.Playlists.AsEnumerable());
             var peerRating = await VerifyPeerRevision(12, approved.OperationId);
             Assert.Equal(4, peerRating);
-
-            if (clearInReviewedBatch)
-            {
-                var originPage = Assert.IsType<HostOutcome<CatalogFeedPage>.Success>(await feed.ReadCatalogChangesAsync(library,
-                    new AuthenticatedHostInstance(library, origin), 12, null, 10, token)).Value;
-                Assert.Equal(13, Success(await local.ApplyCatalogPageAsync(originPage, token)).Cursor);
-                var clearStage = Success(await dispatch.SendAsync(new SetTrackRating(track, 13, null), Command(), token));
-                Assert.NotNull(clearStage.Stage);
-                Assert.Null(Success(await dispatch.QueryAsync(new GetTrackRating(track), Request(), token)).Rating);
-                Assert.Equal(peerRating, Success(await transport.ReadRatingAsync(peerScope, track, token)).Rating);
-                review = Success(await dispatch.QueryAsync(new GetLibraryBatchReview(), Request(), token));
-                var clearedBatch = Command();
-                var committedClear = Success(await dispatch.SendAsync(new CommitLibraryBatch(
-                    new(review.Version, review.ReviewId!.Value), KeepModeEnabled: false), clearedBatch, token));
-                var peerClear = await VerifyPeerRevision(13, clearedBatch.OperationId);
-                Assert.Equal(2, publication.Attempts);
-                TrackRatingMockTests.VerifyBatchPublication(true, new(beforeApproval, afterRevert, afterApproval,
-                [
-                    new(track, peerRating, committed.CatalogRevision),
-                    new(track, peerClear, committedClear.CatalogRevision)
-                ]));
-                Assert.Equal(audio, await File.ReadAllBytesAsync(audioPath, token));
-                return;
-            }
 
             var clear = new SetTrackRating(track, 13, null);
             var clearAttempt = Command();
@@ -166,6 +150,109 @@ public sealed class TrackRatingHttpsTests
             Assert.Null(await VerifyPeerRevision(13, clearAttempt.OperationId));
             Assert.Null(Success(await transport.ReadRatingAsync(peerScope, track, token)).Rating);
             Assert.Equal(audio, await File.ReadAllBytesAsync(audioPath, token));
+
+            async Task VerifyConnectedBatchAsync()
+            {
+                int? staged;
+                int? retained;
+                int? afterCancel;
+                int? reverted;
+                int? peerBefore;
+                int? peerAfterRevert;
+                int? peerApproved;
+                int? peerCleared;
+                int? afterApproved;
+                int? reopenedApproved;
+                long firstRevision;
+                long clearRevision;
+                int beforeApproval;
+                int afterRevert;
+                int afterApproval;
+                bool enabled;
+                TrackRatingAssertions.Reviewed[] reviewed;
+                using (var store = LiteDbDesktopPlaylistStore.Open(desktopPath, false))
+                {
+                    var routes = Compose(store);
+                    Success(await routes.SendAsync(new SetLibraryBatchMode(true, 0), Command(), token));
+                    await StageAsync(routes, 12, 3);
+                    await StageAsync(routes, 12, 4);
+                    staged = await ReadAsync(routes);
+                    peerBefore = await ReadPeerAsync();
+                    beforeApproval = publication.Attempts;
+                }
+                using (var store = LiteDbDesktopPlaylistStore.Open(desktopPath, false))
+                {
+                    var routes = Compose(store);
+                    retained = await ReadAsync(routes);
+                    var opened = await ReviewAsync(routes);
+                    reviewed = opened.Entries.Select(entry =>
+                    {
+                        var rating = Assert.IsType<LibraryBatchChange.TrackRating>(entry.Change);
+                        return new TrackRatingAssertions.Reviewed(rating.TrackId, rating.ExpectedRevision, rating.Before, rating.Rating);
+                    }).ToArray();
+                    // Closing a review is client-local and does not send an approval.
+                    afterCancel = await ReadAsync(routes);
+                    Assert.Equal(beforeApproval, publication.Attempts);
+                    Success(await routes.SendAsync(new RevertLibraryBatch(opened.Version), Command(), token));
+                    reverted = await ReadAsync(routes);
+                    peerAfterRevert = await ReadPeerAsync();
+                    afterRevert = publication.Attempts;
+                    var noChanges = Assert.IsType<HostOutcome<CatalogFeedPage>.Success>(
+                        await feed.ReadCatalogChangesAsync(library, caller, 12, null, 10, token)).Value;
+                    Assert.Empty(noChanges.Revisions);
+                    await StageAsync(routes, 12, 3);
+                    await StageAsync(routes, 12, 4);
+                    var approved = await ReviewAsync(routes);
+                    var command = Command();
+                    firstRevision = Success(await routes.SendAsync(new CommitLibraryBatch(new(approved.Version, approved.ReviewId!.Value)), command, token))
+                        .CatalogRevision;
+                    peerApproved = await VerifyPeerRevision(12, command.OperationId);
+                    afterApproval = publication.Attempts;
+                    await ApplyOriginUpdateAsync(store, 12, firstRevision);
+                    afterApproved = await ReadAsync(routes);
+                }
+                using (var store = LiteDbDesktopPlaylistStore.Open(desktopPath, false))
+                {
+                    var routes = Compose(store);
+                    reopenedApproved = await ReadAsync(routes);
+                    await StageAsync(routes, 13, null);
+                    Assert.Null(await ReadAsync(routes));
+                    Assert.Equal(peerApproved, await ReadPeerAsync());
+                    var approved = await ReviewAsync(routes);
+                    var command = Command();
+                    clearRevision = Success(await routes.SendAsync(new CommitLibraryBatch(new(approved.Version, approved.ReviewId!.Value)), command, token))
+                        .CatalogRevision;
+                    peerCleared = await VerifyPeerRevision(13, command.OperationId);
+                    await ApplyOriginUpdateAsync(store, 13, clearRevision);
+                    enabled = Success(await routes.QueryAsync(new GetLibraryBatchMode(), Request(), token)) is { IsEnabled: true, ChangeCount: 0 };
+                }
+                using var reopened = LiteDbDesktopPlaylistStore.Open(desktopPath, false);
+                var finalAudio = await File.ReadAllBytesAsync(audioPath, token);
+                TrackRatingAssertions.VerifyBatch(new(true, staged, retained, reviewed, peerBefore, afterCancel, reverted, peerAfterRevert,
+                    afterApproved, peerApproved, firstRevision - 12, reopenedApproved, await ReadAsync(Compose(reopened)), enabled,
+                    audio.SequenceEqual(finalAudio)));
+                TrackRatingMockTests.VerifyBatchPublication(true, new(beforeApproval, afterRevert, afterApproval,
+                    [new(track, peerApproved, firstRevision), new(track, peerCleared, clearRevision)]));
+                Assert.Equal(2, publication.Attempts);
+            }
+
+            async Task StageAsync(RequestDispatcher routes, long revision, int? rating) =>
+                Assert.NotNull(Success(await routes.SendAsync(new SetTrackRating(track, revision, rating), Command(), token)).Stage);
+
+            async Task<int?> ReadAsync(RequestDispatcher routes) =>
+                Success(await routes.QueryAsync(new GetTrackRating(track), Request(), token)).Rating;
+
+            async Task<int?> ReadPeerAsync() => Success(await transport.ReadRatingAsync(peerScope, track, token)).Rating;
+
+            async Task<LibraryBatchReview> ReviewAsync(RequestDispatcher routes) =>
+                Success(await routes.QueryAsync(new GetLibraryBatchReview(), Request(), token));
+
+            async Task ApplyOriginUpdateAsync(LiteDbDesktopPlaylistStore store, long before, long after)
+            {
+                var page = Assert.IsType<HostOutcome<CatalogFeedPage>.Success>(await feed.ReadCatalogChangesAsync(library,
+                    new AuthenticatedHostInstance(library, origin), before, null, 10, token)).Value;
+                Assert.Equal(after, Success(await store.ApplyCatalogPageAsync(page, token)).Cursor);
+            }
 
             async Task<int?> VerifyPeerRevision(long after, Guid operation)
             {

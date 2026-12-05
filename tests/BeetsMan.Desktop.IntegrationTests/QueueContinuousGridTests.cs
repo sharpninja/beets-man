@@ -54,6 +54,14 @@ public sealed class QueueContinuousGridTests
                 var grid = Assert.Single(view.GetVisualDescendants().OfType<MusicGridControl<QueueView.QueueRow>>());
                 var all = grid.ItemsSource!.Cast<QueueView.QueueRow>().ToArray();
                 Assert.Equal(entries, all.Select(row => row.Entry));
+                var result = Assert.IsType<MusicGridResult>(grid.OwnedSnapshot);
+                Assert.Equal(entries.Length, result.Count);
+                var range = Assert.IsType<Outcome<MusicGridRange>.Success>(grid.ReadOwnedRange(new(result.SurfaceId, result.ResultId, 132, 12))).Value;
+                Assert.Equal(entries[132..].Select(entry => entry.EntryId), range.Rows.Select(row => row.Key.OccurrenceId!.Value));
+                Assert.Equal(Enumerable.Range(132, 5), range.Rows.Select(row => row.Offset));
+                var duplicates = Assert.IsType<Outcome<MusicGridSelection>.Success>(grid.ResolveOwnedSelection(new(result.SurfaceId, result.ResultId,
+                    [new(repeated, entries[^1].EntryId), new(repeated, entries[2].EntryId)], []))).Value;
+                Assert.Equal(new Guid?[] { entries[2].EntryId, entries[^1].EntryId }, duplicates.Rows.Select(row => row.Key.OccurrenceId));
                 grid.SelectedItem = all[2];
                 window.UpdateLayout();
                 Assert.DoesNotContain(RealizedRows(), row => ReferenceEquals(row.DataContext, all[^1]));
@@ -64,6 +72,7 @@ public sealed class QueueContinuousGridTests
                 var clicked = Assert.Single(RealizedRows(), row => ReferenceEquals(row.DataContext, all[^1]));
                 Assert.Equal(entries[2].EntryId, Assert.Single(queue.SelectedEntryIds));
                 Assert.Equal(entries[2].EntryId, Assert.IsType<QueueView.QueueRow>(grid.CollectionView!.CurrentItem).Entry.EntryId);
+                Assert.Equal(result.ResultId, grid.ResultId);
 
                 var point = Assert.IsType<Point>(clicked.TranslatePoint(new Point(28, clicked.Bounds.Height / 2), window));
                 window.MouseDown(point, MouseButton.Left);
@@ -111,6 +120,7 @@ public sealed class QueueContinuousGridTests
                 var ids = await remote.GetSnapshotAsync(new(), headers, deadline, token);
                 Assert.Single(ids.Nodes, node => node.IsVisible && node.AutomationId == "Queue.Order");
                 var grid = Assert.Single(view.GetVisualDescendants().OfType<MusicGridControl<QueueView.QueueRow>>());
+                var originalResult = Assert.IsType<MusicGridResult>(grid.OwnedSnapshot);
                 var rows = grid.ItemsSource!.Cast<QueueView.QueueRow>().ToArray();
                 using var transfer = Assert.IsAssignableFrom<Func<DataTransfer>>(view.CaptureEntry(rows[2]))();
                 Assert.Equal(DragDropEffects.Move, Drop(transfer, entries[0].EntryId));
@@ -120,6 +130,10 @@ public sealed class QueueContinuousGridTests
                 var command = Assert.Single(port.Commands);
                 Assert.Equal(17, command.ExpectedQueueRevision);
                 Assert.Equal(expected.Select(entry => entry.EntryId), Assert.IsType<QueueEdit.Reorder>(command.Edit).OrderedEntryIds);
+                Assert.NotEqual(originalResult.ResultId, grid.ResultId);
+                Assert.IsType<Outcome<MusicGridRange>.Conflict>(grid.ReadOwnedRange(new(originalResult.SurfaceId, originalResult.ResultId, 0, 12)));
+                Assert.IsType<Outcome<MusicGridSelection>.Conflict>(grid.ResolveOwnedSelection(new(originalResult.SurfaceId, originalResult.ResultId,
+                    [new(repeated, entries[2].EntryId)], [])));
 
                 rows = grid.ItemsSource!.Cast<QueueView.QueueRow>().ToArray();
                 using var pending = Assert.IsAssignableFrom<Func<DataTransfer>>(view.CaptureEntry(rows[2]))();

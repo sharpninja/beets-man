@@ -11,6 +11,7 @@ using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.Library;
 using BeetsMan.Desktop.Bootstrap;
 using BeetsMan.Desktop.Presentation;
@@ -20,7 +21,7 @@ namespace BeetsMan.Desktop.Views;
 
 /// <summary>Owns common columns, scrolling, selection, group headers, and row activation for music surfaces.</summary>
 /// <remarks>2026-12-04: Reuse Avalonia row realization and column gestures while retaining a single continuous result for FR-MUSICGRID-001.</remarks>
-internal sealed class MusicGridControl<TRow> : DataGrid where TRow : class
+internal sealed partial class MusicGridControl<TRow> : DataGrid where TRow : class
 {
     private VirtualRows? virtualRows;
 
@@ -47,7 +48,7 @@ internal sealed class MusicGridControl<TRow> : DataGrid where TRow : class
     protected override Type StyleKeyOverride => typeof(DataGrid);
 
     internal MusicGridColumnLayout<TRow> ColumnLayout { get; }
-    internal Guid? ResultId => virtualRows?.Result.ResultId;
+    internal Guid? ResultId => virtualRows?.Result.ResultId ?? ownedResult?.Result.ResultId;
 
     /// <summary>Adds a resizable wrapped text column and its fit-to-content measurement projection.</summary>
     /// <remarks>2026-12-04: Keep typography, sizing and wrap behavior in one shared component for FR-MUSICGRID-001.</remarks>
@@ -101,7 +102,8 @@ internal sealed class MusicGridControl<TRow> : DataGrid where TRow : class
     {
         DoubleTapped += async (_, args) =>
         {
-            if (args.Source is not Visual source || ignore?.Invoke(source) == true || FindRow(source)?.DataContext is not TRow row)
+            if (args.Source is not Visual source || ignore?.Invoke(source) == true || FindRow(source)?.DataContext is not TRow row ||
+                ownedSource is not null && !ContainsOwnedRow(row))
                 return;
             args.Handled = true;
             await activate(row);
@@ -109,7 +111,8 @@ internal sealed class MusicGridControl<TRow> : DataGrid where TRow : class
         KeyDown += async (_, args) =>
         {
             if (args.Key != Key.Enter || args.KeyModifiers != KeyModifiers.None || args.Source is not Visual source ||
-                ignore?.Invoke(source) == true || (FindRow(source)?.DataContext ?? SelectedItem) is not TRow row)
+                ignore?.Invoke(source) == true || (FindRow(source)?.DataContext ?? SelectedItem) is not TRow row ||
+                ownedSource is not null && !ContainsOwnedRow(row))
                 return;
             args.Handled = true;
             await activate(row);
@@ -148,6 +151,12 @@ internal sealed class MusicGridControl<TRow> : DataGrid where TRow : class
     {
         if (SelectedItems.Count == 0 || ItemsSource is null)
             return [];
+        if (ownedResult is { } owned)
+        {
+            var keys = SelectedItems.OfType<TRow>().Where(owned.Positions.ContainsKey).Select(item => owned.Positions[item]).ToImmutableArray();
+            return ResolveOwnedSelection(new(owned.Result.SurfaceId, owned.Result.ResultId, keys, [])) is Outcome<MusicGridSelection>.Success resolved
+                ? [.. resolved.Value.Rows.Select(row => owned.Items[row.Offset])] : [];
+        }
         var selected = SelectedItems.OfType<TRow>().ToHashSet(ReferenceEqualityComparer.Instance);
         return ItemsSource.OfType<TRow>().Where(selected.Contains).ToArray();
     }

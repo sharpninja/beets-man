@@ -139,6 +139,14 @@ public sealed partial class LibraryViewModel
         return NavigateMusicGridAsync(new(CatalogCategory.Tracks, filter, sort with { Grouping = grouping }), token);
     }
 
+    /// <summary>Returns from a grouped track result to the same filtered and sorted tracks without grouping.</summary>
+    /// <remarks>2026-12-04: Preserve the approved ungrouped return path for FR-MUSICGRID-001#ac-library-navigation-grouping.</remarks>
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task NavigateLibraryTracksAsync(CancellationToken token) =>
+        requestedMusicView is { Category: CatalogCategory.Tracks, Sort.Grouping: not CatalogGrouping.None }
+            ? NavigateLibraryGroupAsync(CatalogGrouping.None, token)
+            : NavigateMusicGridAsync(new(CatalogCategory.Tracks, new(), new(CatalogSortKey.TrackNumber)), token);
+
     /// <summary>Reads a visible range of the same result.</summary>
     /// <remarks>2026-12-04: Keep selection state when the realized range changes for FR-MUSICGRID-001#ac-continuous-scroll.</remarks>
     [RelayCommand(AllowConcurrentExecutions = true)]

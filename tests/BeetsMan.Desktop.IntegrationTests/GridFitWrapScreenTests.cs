@@ -47,6 +47,12 @@ public sealed class GridFitWrapScreenTests
     [InlineData("queue", false)]
     [InlineData("compact", false)]
     [InlineData("library", true)]
+    [InlineData("search", false)]
+    [InlineData("search", true)]
+    [InlineData("saved", false)]
+    [InlineData("saved", true)]
+    [InlineData("editor", false)]
+    [InlineData("editor", true)]
     [InlineData("queue", true)]
     [InlineData("compact", true)]
     public async Task GridFitAndWrap_MatchesContract(string area, bool limitWidth)
@@ -57,6 +63,7 @@ public sealed class GridFitWrapScreenTests
         {
             var port = new GridPorts(Guid.NewGuid());
             var bus = ContinuousTestCatalog.Register(new RequestDispatcher.Builder(), port)
+                .RegisterCommand<CreatePlaylistDraft, PlaylistDraft>(port)
                 .RegisterCommand<EnqueueTracks, PlaybackState>(port).RegisterCommand<PlayQueueEntry, PlaybackState>(port).Build();
             var services = new PresentationServices(bus, new AvaloniaUiScheduler());
             var playback = new PlaybackPresentation(port.State.SessionId);
@@ -64,17 +71,28 @@ public sealed class GridFitWrapScreenTests
             using var library = new LibraryViewModel(services, Guid.NewGuid(), playback);
             using var queue = new QueueViewModel(services, playback);
             using var draft = new PlaylistDraftViewModel(services, Guid.NewGuid(), playback);
-            var isLibrary = area == "library";
+            var isLibrary = area is "library" or "search" or "saved" or "editor";
+            var isEditor = area == "editor";
             var metadata = Tracks.ToDictionary(track => track.Id);
             Control view = isLibrary ? new LibraryView(library, draft) : new QueueView(queue, draft, metadata.GetValueOrDefault,
                 compact: area == "compact", () => { });
-            var gridId = isLibrary ? "Library.Details" : "Queue.Order";
+            var gridId = isEditor ? "Library.Playlist.Order" : isLibrary ? "Library.Details" : "Queue.Order";
             var headerTitle = isLibrary ? "Title" : "Track";
             var window = new Window { Width = 1920, Height = 530, Content = view };
             await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (remote, headers, deadline) =>
             {
                 if (isLibrary)
-                    await library.OpenMusicGridCommand.ExecuteAsync(new(CatalogCategory.Tracks, new("track"), new(CatalogSortKey.TrackNumber)));
+                {
+                    var category = area == "search" ? CatalogCategory.Search : CatalogCategory.Tracks;
+                    var filter = new CatalogFilter("track", PlaylistId: area == "saved" ? Guid.NewGuid() : null);
+                    await library.OpenMusicGridCommand.ExecuteAsync(new(category, filter, new(CatalogSortKey.TrackNumber)));
+                    if (isEditor)
+                    {
+                        var result = Assert.IsType<MusicGridResult>(library.MusicResult);
+                        await library.ShowMusicGridRangeCommand.ExecuteAsync(new(result.ResultId, 64, 12));
+                        await draft.NewCommand.ExecuteAsync(null);
+                    }
+                }
                 window.UpdateLayout();
 
                 var snapshot = await remote.GetSnapshotAsync(new GetSnapshotRequest(), headers, deadline, token);
@@ -122,14 +140,17 @@ public sealed class GridFitWrapScreenTests
                 var shortHeight = GetRow(RequireTitle("Track 1")).Bounds.Height;
                 edge = Divider();
                 var headerRegion = Assert.Single(grid.GetVisualDescendants().OfType<DataGridColumnHeadersPresenter>());
-                if (window.TranslatePoint(edge, headerRegion) is { } local && local.X >= headerRegion.Bounds.Width)
+                if (window.TranslatePoint(edge, headerRegion) is { } local &&
+                    local.X >= Math.Min(headerRegion.Bounds.Width, grid.Bounds.Width) - 8)
                 {
-                    var horizontal = Assert.Single(grid.GetVisualDescendants().OfType<ScrollBar>(),
-                        bar => bar.Orientation == Orientation.Horizontal && bar.IsEffectivelyVisible);
-                    horizontal.Value = Math.Min(horizontal.Maximum, horizontal.Value + local.X - headerRegion.Bounds.Width + 12);
+                    var neighbor = grid.Columns.Single(column => column.DisplayIndex == title.DisplayIndex + 1);
+                    grid.ScrollIntoView(grid.ItemsSource!.Cast<object>().First(), neighbor);
                     await ObserveLayoutAsync();
                     edge = Divider();
                 }
+                Tap(new Point(4, window.ClientSize.Height - 4));
+                window.MouseMove(edge);
+                Assert.True(Header().IsPointerOver, $"The {area} divider at {edge} must be pointer-accessible.");
                 var intended = new Point(edge.X - (title.ActualWidth - title.MinWidth + 30), edge.Y);
                 window.MouseDown(edge, MouseButton.Left);
                 window.MouseMove(intended, RawInputModifiers.LeftMouseButton);
@@ -184,7 +205,7 @@ public sealed class GridFitWrapScreenTests
                             grid.Bounds.Width, window.Bounds.Width, Math.Min(minimalRating, spaciousRating), requiredRating,
                             text.TextLayout.TextLines.Count, grid.CanUserSortColumns && title.CanUserSort,
                             grid.CanUserResizeColumns && title.CanUserResize));
-                        if (isLibrary)
+                        if (area == "library")
                             await VerifyNarrowLibraryAsync(originalFontSize);
                     }
                     finally
@@ -195,7 +216,7 @@ public sealed class GridFitWrapScreenTests
 
                     double MeasureRatingTarget()
                     {
-                        if (!isLibrary)
+                        if (!isLibrary || isEditor)
                             return 0;
                         var stars = RatingStars();
                         Assert.Equal(5, stars.Length);
@@ -323,7 +344,7 @@ public sealed class GridFitWrapScreenTests
 
     /// <summary>Supplies catalog and ordered queue rows while counting all attempted activation commands.</summary>
     private sealed class GridPorts(Guid sessionId) : IQueryHandler<BrowseCatalog, CatalogPage>, ICommandHandler<EnqueueTracks, PlaybackState>,
-        ICommandHandler<PlayQueueEntry, PlaybackState>
+        ICommandHandler<PlayQueueEntry, PlaybackState>, ICommandHandler<CreatePlaylistDraft, PlaylistDraft>
     {
         internal int Reads { get; private set; }
         internal int Activations { get; private set; }
@@ -335,13 +356,19 @@ public sealed class GridFitWrapScreenTests
         public Task<Outcome<CatalogPage>> HandleAsync(BrowseCatalog query, RequestContext context, CancellationToken token)
         {
             Reads++;
-            return Task.FromResult<Outcome<CatalogPage>>(new Outcome<CatalogPage>.Success(new(query.Category, query.Filter, query.Sort,
-                1, query.Category == CatalogCategory.Playlists ? [] : UseNarrowRows ? Tracks[..^1] : Tracks)));
+            var rows = query.Category == CatalogCategory.Playlists ? [] : UseNarrowRows ? Tracks[..^1] : Tracks;
+            if (query.Filter.PlaylistId is not null)
+                rows = rows.Select(row => row with { PlaylistEntryId = row.Id }).ToImmutableArray();
+            return Task.FromResult<Outcome<CatalogPage>>(new Outcome<CatalogPage>.Success(new(query.Category, query.Filter, query.Sort, 1, rows)));
         }
 
         public Task<Outcome<PlaybackState>> HandleAsync(EnqueueTracks command, CommandContext context, CancellationToken token) => Activate();
 
         public Task<Outcome<PlaybackState>> HandleAsync(PlayQueueEntry command, CommandContext context, CancellationToken token) => Activate();
+
+        public Task<Outcome<PlaylistDraft>> HandleAsync(CreatePlaylistDraft command, CommandContext context, CancellationToken token) =>
+            Task.FromResult<Outcome<PlaylistDraft>>(new Outcome<PlaylistDraft>.Success(new(Guid.NewGuid(), 1, "Geometry draft",
+                [.. Tracks.Select(track => new PlaylistEntry(Guid.NewGuid(), track.Id))], null)));
 
         private Task<Outcome<PlaybackState>> Activate()
         {

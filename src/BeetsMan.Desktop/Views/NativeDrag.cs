@@ -38,7 +38,7 @@ internal static class NativeDrag
     /// <summary>Waits for an authorized payload while the initiating gesture remains current.</summary>
     /// <remarks>2026-12-04: Resolve complete group drags without starting a stale native transfer for FR-MUSICGRID-001.</remarks>
     internal static void AttachAsync(Control control, Func<PointerPressedEventArgs, Func<CancellationToken, Task<DataTransfer?>>?> capture,
-        DragDropEffects effects)
+        DragDropEffects effects, Func<PointerPressedEventArgs, IDataTransfer, DragDropEffects, Task<DragDropEffects>>? transferToPlatform = null)
     {
         PointerPressedEventArgs? start = null;
         Func<CancellationToken, Task<DataTransfer?>>? payload = null;
@@ -85,7 +85,7 @@ internal static class NativeDrag
                 }
                 start = null;
                 args.Pointer.Capture(null);
-                await DragDrop.DoDragDropAsync(press, transfer, effects);
+                await (transferToPlatform ?? DragDrop.DoDragDropAsync)(press, transfer, effects);
             }
             catch (OperationCanceledException) when (loading.IsCancellationRequested) { }
             finally

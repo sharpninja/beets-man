@@ -79,6 +79,15 @@ public sealed class GridGroupingScreenTests
 
                 var snapshot = await client.GetSnapshotAsync(new GetSnapshotRequest(), headers, deadline, stop);
                 Assert.DoesNotContain(snapshot.Nodes, node => node.IsVisible && node.AutomationId is "Library.GroupBy" or "Library.NextPage");
+                var grouped = library.MusicResult?.ResultId;
+                await ClickAsync(client, headers, deadline, "Library.Tracks", stop);
+                await Assert.IsAssignableFrom<Task>(library.NavigateLibraryTracksCommand.ExecutionTask).WaitAsync(stop);
+                Assert.Equal(new BrowseCatalog(CatalogCategory.Tracks, filter, sort), port.Last);
+                Assert.NotEqual(grouped, library.MusicResult?.ResultId);
+                Assert.Empty(library.MusicResult!.Groups);
+                window.UpdateLayout();
+                Assert.Empty(Headings(grid));
+                Assert.Equal(EntryIds, grid.ItemsSource!.Cast<LibraryView.LibraryDetail>().Select(row => row.SelectionId));
             }, stop);
             return true;
         }, stop);
@@ -190,7 +199,7 @@ public sealed class GridGroupingScreenTests
             if (query.Category == CatalogCategory.Playlists)
                 return Task.FromResult<Outcome<CatalogPage>>(new Outcome<CatalogPage>.Success(new(query.Category, query.Filter, query.Sort, 3, [])));
             Last = query;
-            var all = Expected(query.Sort.Grouping).Positions;
+            var all = query.Sort.Grouping == CatalogGrouping.None ? [1, 2, 3, 4] : Expected(query.Sort.Grouping).Positions;
             var rows = all.Select(index => FixtureRows[index - 1]).ToImmutableArray();
             return Task.FromResult<Outcome<CatalogPage>>(new Outcome<CatalogPage>.Success(new(query.Category, query.Filter, query.Sort, 3, rows)));
         }

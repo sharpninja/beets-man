@@ -3,8 +3,11 @@ using System.Collections.Immutable;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Collections;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.VisualTree;
 using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.Library;
@@ -30,7 +33,7 @@ public sealed class MusicGridBindingTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public Task MusicGridSelectsAndDragsCompleteGroup(bool drag) => Bind(source => VerifyCompleteGroup(source, drag));
+    public Task MusicGridSelectsAndDragsCompleteGroup(bool drag) => Bind(source => VerifyCompleteGroup(source, drag), fromHeader: true);
 
     [Theory]
     [InlineData(false, false)]
@@ -40,13 +43,36 @@ public sealed class MusicGridBindingTests
     public Task MusicGridRequiresCurrentGroupIdentity(bool changeFilter, bool drag) =>
         Bind(source => VerifySupersededGroup(source, changeFilter, drag));
 
-    private static async Task Bind(Action<IMusicGridObservation> verify)
+    [Fact]
+    public Task OrdinaryDragUsesTheRegisteredCatalogRoute() => Bind(source =>
+    {
+        var open = source.Open("SavedPlaylist", "Match", descending: false, groupByArtist: false);
+        RowKey[] keys = [new(1, 1), new(4, 4)];
+        source.Select(open.Result, keys, keys[0]);
+        source.DragFromOccurrence(4);
+        Assert.Equal(keys, source.PendingDrag);
+        source.DropIntoDraft();
+        Assert.Equal(keys, Assert.Single(source.DraftAdditions));
+    });
+
+    [Fact]
+    public Task HeaderDragCapturesAndRejectsTheSupersededResult() => Bind(source =>
+    {
+        source.Open("SavedPlaylist", "Match", descending: false, groupByArtist: true);
+        source.SupersedeDuringHeaderDrag("North");
+        Assert.Empty(source.PendingDrag);
+        Assert.Empty(source.DraftAdditions);
+        Assert.Empty(source.ReadViewport().Selection);
+        Assert.Empty(source.GroupActions);
+    });
+
+    private static async Task Bind(Action<GridBinding> verify, bool fromHeader = false)
     {
         var token = TestContext.Current.CancellationToken;
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(RemoteControlTestApp).Assembly);
         await session.Dispatch(() =>
         {
-            using var binding = new GridBinding(token);
+            using var binding = new GridBinding(token, fromHeader);
             verify(binding);
             return true;
         }, token);
@@ -56,6 +82,7 @@ public sealed class MusicGridBindingTests
     {
         private const int ViewportCount = 12;
         private readonly CancellationToken token;
+        private readonly bool fromHeader;
         private readonly PinnedCatalog catalog = new();
         private readonly LibraryViewModel library;
         private readonly PlaylistDraftViewModel draft;
@@ -68,9 +95,10 @@ public sealed class MusicGridBindingTests
         private DataTransfer? dragTransfer;
         private string surfaceName = "";
 
-        internal GridBinding(CancellationToken token)
+        internal GridBinding(CancellationToken token, bool fromHeader)
         {
             this.token = token;
+            this.fromHeader = fromHeader;
             var router = ContinuousTestCatalog.Register(new(), catalog, request =>
                 {
                     if (!request.GroupIds.IsDefaultOrEmpty)
@@ -82,7 +110,12 @@ public sealed class MusicGridBindingTests
             var session = new PlaybackPresentation(Guid.NewGuid());
             library = new(services, Guid.NewGuid(), session);
             draft = new(services, Guid.NewGuid(), session);
-            view = new(library, draft);
+            view = new(library, draft, transferCatalogDrag: (_, data, effects) =>
+            {
+                Assert.Equal(DragDropEffects.Copy, effects);
+                dragTransfer = Assert.IsType<DataTransfer>(data);
+                return Task.FromResult(effects);
+            });
             window = new() { Width = 1200, Height = 780, Content = view };
             window.Show();
             window.UpdateLayout();
@@ -158,7 +191,9 @@ public sealed class MusicGridBindingTests
         {
             var target = groups[(result, group)];
             var start = groupRequests.Count;
-            if (drag)
+            if (fromHeader)
+                GestureOnGroupHeader(group, drag);
+            else if (drag)
                 dragTransfer = view.CreateMusicGroupDragAsync(result, target, token).WaitAsync(TimeSpan.FromSeconds(3), token).GetAwaiter().GetResult();
             else
                 Finish(view.SelectGroupAsync(result, target, token));
@@ -173,6 +208,48 @@ public sealed class MusicGridBindingTests
             if (!drag)
                 RemoteControlIntegrationTests.CaptureEvidence(window, "slice-002-complete-group-selected.png");
             return [.. selection.Rows.Select(item => Key(item.Key))];
+        }
+
+        private void GestureOnGroupHeader(string name, bool drag)
+        {
+            Gesture(GroupHeaderPoint(name), drag);
+        }
+
+        private Point GroupHeaderPoint(string name)
+        {
+            window.UpdateLayout();
+            var header = Assert.Single(grid.GetVisualDescendants().OfType<DataGridRowGroupHeader>(), candidate =>
+                candidate.IsEffectivelyVisible && candidate.DataContext is DataGridCollectionViewGroup group &&
+                string.Equals(group.Key?.ToString(), name, StringComparison.Ordinal));
+            return Assert.IsType<Point>(header.TranslatePoint(new Point(60, header.Bounds.Height / 2), window));
+        }
+
+        internal void DragFromOccurrence(int occurrence)
+        {
+            window.UpdateLayout();
+            var row = Assert.Single(grid.GetVisualDescendants().OfType<DataGridRow>(), candidate =>
+                candidate.IsEffectivelyVisible && candidate.DataContext is LibraryView.LibraryDetail { IsLoaded: true } item &&
+                Key(item).OccurrenceId == occurrence);
+            var point = Assert.IsType<Point>(row.TranslatePoint(new Point(55, row.Bounds.Height / 2), window));
+            Gesture(point, drag: true);
+        }
+
+        internal void SupersedeDuringHeaderDrag(string group)
+        {
+            var point = GroupHeaderPoint(group);
+            window.MouseDown(point, MouseButton.Left);
+            Open("SavedPlaylist", "Other", descending: true, groupByArtist: true);
+            var newPoint = GroupHeaderPoint("South");
+            window.MouseMove(newPoint + new Vector(12, 0), RawInputModifiers.LeftMouseButton);
+            window.MouseUp(newPoint, MouseButton.Left);
+        }
+
+        private void Gesture(Point point, bool drag)
+        {
+            window.MouseDown(point, MouseButton.Left);
+            if (drag)
+                window.MouseMove(point + new Vector(12, 0), RawInputModifiers.LeftMouseButton);
+            window.MouseUp(point, MouseButton.Left);
         }
 
         public void DropIntoDraft()

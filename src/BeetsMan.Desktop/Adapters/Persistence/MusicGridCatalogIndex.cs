@@ -69,6 +69,21 @@ internal sealed class MusicGridCatalogIndex
         return new Outcome<MusicGridRange>.Success(MaterializeRange(snapshot, query.Start, query.Count, availability, token));
     }
 
+    /// <summary>Refreshes row metadata after verifying that the accepted order and revision are still current.</summary>
+    internal bool RefreshRows(MusicGridResult result, Guid? origin, MusicGridCatalogRevision revision, ImmutableArray<IndexedMusicGridRow> rows)
+    {
+        lock (gate)
+        {
+            var key = (result.SurfaceId, origin);
+            if (!surfaces.TryGetValue(key, out var active) || active.Snapshot is not { } current ||
+                current.Id != result.ResultId || current.Revision != revision ||
+                !current.Rows.Select(item => item.Row.Key).SequenceEqual(rows.Select(item => item.Row.Key)))
+                return false;
+            surfaces[key] = active with { Snapshot = current with { Rows = rows } };
+            return true;
+        }
+    }
+
     internal Outcome<MusicGridSelection> Resolve(ResolveMusicGridSelection query, Guid? origin, MusicGridCatalogRevision revision,
         MusicGridAvailability availability, CancellationToken token)
     {

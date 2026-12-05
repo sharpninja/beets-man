@@ -17,9 +17,9 @@ internal sealed partial class LibraryView
     /// <summary>Connects the catalog and playlist drag sources to the existing playlist command owner.</summary>
     /// <remarks>2026-11-26: Bind STB03 and SCR10.C02 for FR-LIBRARY-001#ac-browse and FR-DISPATCH-001#ac-routing.</remarks>
     /// <remarks>2026-11-27: Reserve a visible outline in STB03-9 without resizing the playlist on hover for FR-LIBRARY-001#ac-browse and TEST-LIBRARY-002.</remarks>
-    private void BindPlaylistDrag()
+    private void BindPlaylistDrag(Func<PointerPressedEventArgs, IDataTransfer, DragDropEffects, Task<DragDropEffects>>? transferCatalogDrag)
     {
-        NativeDrag.AttachAsync(details, CaptureGridDrag, DragDropEffects.Copy);
+        NativeDrag.AttachAsync(details, CaptureGridDrag, DragDropEffects.Copy, transferCatalogDrag);
         details.AddHandler(InputElement.TappedEvent, async (_, args) =>
         {
             if (MusicGridControl<LibraryDetail>.FindGroup(args.Source) is not { } group || details.ResultId is not { } result)
@@ -120,10 +120,11 @@ internal sealed partial class LibraryView
     /// <remarks>2026-11-26: Discard a STB03 reorder if the draft advances or is replaced before the drop.</remarks>
     internal Func<DataTransfer>? CaptureDraftEntryDrag(PlaylistLine row)
     {
-        if (draftRows.CollectionView?.SortDescriptions.Count > 0 || draft.Draft is not { } current ||
+        if (draftRows.ResultId is not { } result || !draftRows.ContainsOwnedRow(row) ||
+            draftRows.CollectionView?.SortDescriptions.Count > 0 || draft.Draft is not { } current ||
             !current.Entries.Any(entry => entry.EntryId == row.Entry.EntryId))
             return null;
-        var snapshot = new DraftEntryDrag(current.DraftId, current.Revision, row.Entry.EntryId);
+        var snapshot = new DraftEntryDrag(result, current.DraftId, current.Revision, row.Entry.EntryId);
         return () =>
         {
             var data = new DataTransfer();
@@ -142,7 +143,7 @@ internal sealed partial class LibraryView
             draft.DropMusicSelectionCommand.CanExecute(drag.Selection))
             return (DragDropEffects.Copy, [], drag.Selection);
         if (draftRows.CollectionView?.SortDescriptions.Count > 0 || args.DataTransfer.TryGetValue(DraftEntryFormat) is not { } move ||
-            move.DraftId != current.DraftId || move.Revision != current.Revision)
+            move.ResultId != draftRows.ResultId || move.DraftId != current.DraftId || move.Revision != current.Revision)
             return default;
 
         var target = MusicGridControl<PlaylistLine>.FindRow(args.Source);
@@ -153,7 +154,7 @@ internal sealed partial class LibraryView
     }
 
     /// <summary>Identifies one displayed occurrence in a captured playlist revision.</summary>
-    private sealed record DraftEntryDrag(Guid DraftId, long Revision, Guid EntryId);
+    private sealed record DraftEntryDrag(Guid ResultId, Guid DraftId, long Revision, Guid EntryId);
 }
 
 /// <summary>Transfers ordered catalog occurrences between the Library and its local list panes.</summary>

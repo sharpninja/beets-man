@@ -53,6 +53,9 @@ internal sealed partial class LibraryView : UserControl
     private readonly TextBox search = new() { PlaceholderText = "Search the library", MinWidth = 160 };
     private readonly TextBox playlistName = new() { PlaceholderText = "Playlist name" };
     private readonly MusicGridControl<PlaylistLine> draftRows = new() { MinHeight = 100 };
+    private readonly List<PlaylistLine> playlistLines = [];
+    private DataGridCollectionView? playlistLinesView;
+    private Guid? displayedDraftId;
     private readonly Dictionary<DataGridColumn, (string Title, CatalogSortKey Sort)> detailColumns = [];
     private readonly Dictionary<Workspace, Button> primaryNavigation = [];
     private readonly Dictionary<CatalogCategory, Button> catalogNavigation = [];
@@ -99,7 +102,8 @@ internal sealed partial class LibraryView : UserControl
         ExtensionsViewModel? extensions = null, CliPlaybackViewModel? cliPlayback = null, DiagnosticsViewModel? diagnostics = null,
         Func<Control, Task<Guid?>>? pickPluginPackage = null, ShortcutsViewModel? shortcuts = null, BootstrapSettings? storage = null,
         bool hasHost = false, HostLibraryViewModel? importHost = null, string? hostName = null, TagEditViewModel? tagEditor = null,
-        ActionErrorViewModel? actionError = null, ReplicaViewModel? replica = null, RegistryConnection? registry = null, DirectPeerSyncView? directSync = null)
+        ActionErrorViewModel? actionError = null, ReplicaViewModel? replica = null, RegistryConnection? registry = null, DirectPeerSyncView? directSync = null,
+        Func<PointerPressedEventArgs, IDataTransfer, DragDropEffects, Task<DragDropEffects>>? transferCatalogDrag = null)
     {
         this.library = library;
         this.directSync = directSync;
@@ -190,7 +194,7 @@ internal sealed partial class LibraryView : UserControl
             $"{nameof(PlaylistLine.Metadata)}.{nameof(CatalogRow.Rating)}");
         draftRows.BindActivation(row => library.PlayTrackCommand.CanExecute(row.Entry.TrackId)
             ? library.PlayMusicOccurrenceCommand.ExecuteAsync(new(row.Entry.TrackId, row.Entry.EntryId)) : Task.CompletedTask, IsRatingInput);
-        BindPlaylistDrag();
+        BindPlaylistDrag(transferCatalogDrag);
         playlistName.TextChanged += (_, _) =>
         {
             if (!projectingName)
@@ -611,9 +615,12 @@ internal sealed partial class LibraryView : UserControl
             ("Tracks", CatalogCategory.Tracks), ("Search", CatalogCategory.Search), ("Playlists", CatalogCategory.Playlists)
         })
         {
-            var nav = WorkspaceChrome.NavigationItem(item.Name, $"Library.{item.Category}", library.OpenMusicGridCommand);
+            var tracks = item.Category == CatalogCategory.Tracks;
+            var nav = WorkspaceChrome.NavigationItem(item.Name, $"Library.{item.Category}",
+                tracks ? library.NavigateLibraryTracksCommand : library.OpenMusicGridCommand);
             catalogNavigation.Add(item.Category, nav);
-            nav.CommandParameter = new MusicGridBrowseInput(item.Category, new(), DefaultSort);
+            if (!tracks)
+                nav.CommandParameter = new MusicGridBrowseInput(item.Category, new(), DefaultSort);
             nav.Click += async (_, _) =>
             {
                 await LeaveSyncDirectory();
@@ -963,13 +970,45 @@ internal sealed partial class LibraryView : UserControl
                     playlistName.Text = draft.Name;
             }
             finally { projectingName = false; }
-            draftRows.ItemsSource = current.Entries.Select(entry =>
+            var ownedRows = current.Entries.Select(entry =>
             {
                 var metadata = tracks.GetValueOrDefault(entry.TrackId);
                 return new PlaylistLine(entry, metadata?.Title ?? "Track unavailable", metadata);
             }).ToArray();
+            if (displayedDraftId != current.DraftId || playlistLinesView is null)
+            {
+                displayedDraftId = current.DraftId;
+                playlistLines.Clear();
+                playlistLines.AddRange(ownedRows);
+                playlistLinesView = new(playlistLines);
+            }
+            else if (!playlistLines.SequenceEqual(ownedRows))
+            {
+                var selected = draftRows.SelectedItems.OfType<PlaylistLine>().Select(row => row.Entry.EntryId).ToHashSet();
+                draftRows.RefreshOwnedRows(() =>
+                {
+                    playlistLines.Clear();
+                    playlistLines.AddRange(ownedRows);
+                    playlistLinesView.Refresh();
+                    foreach (var row in playlistLinesView.OfType<PlaylistLine>().Where(row => selected.Contains(row.Entry.EntryId)))
+                    {
+                        if (!draftRows.SelectedItems.Contains(row))
+                            draftRows.SelectedItems.Add(row);
+                    }
+                }, retainViewport: true);
+            }
+            draftRows.ShowOwnedRows(playlistLinesView, current.DraftId, current.Revision, CatalogGrouping.None,
+                row => new(new(row.Entry.TrackId, row.Entry.EntryId), row.Metadata ?? new CatalogRow(row.Entry.TrackId, row.Title, [row.Entry.TrackId])));
             if (draft.Saved is { } saved && current.BasePlaylist?.PlaylistId == saved.PlaylistId)
                 savedReceipts[saved.PlaylistId] = (new(saved.PlaylistId, saved.Revision), current.Name, saved.FeedRevision);
+        }
+        else
+        {
+            draftRows.ClearOwnedRows();
+            draftRows.ItemsSource = null;
+            displayedDraftId = null;
+            playlistLinesView = null;
+            playlistLines.Clear();
         }
         PresentSavedPlaylists();
     }

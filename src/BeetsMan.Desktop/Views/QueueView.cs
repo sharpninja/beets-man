@@ -90,7 +90,7 @@ internal sealed class QueueView : UserControl
         {
             if (replacingRows)
                 return;
-            var selected = rows.SelectedItems.Cast<QueueRow>().Select(row => row.Entry.EntryId).ToHashSet();
+            var selected = rows.OrderedSelection().Select(row => row.Entry.EntryId).ToHashSet();
             model.SelectedEntryIds = [.. displayed.Where(entry => selected.Contains(entry.EntryId)).Select(entry => entry.EntryId)];
         };
         rows.BindActivation(row => model.PlayEntryCommand.CanExecute(row.Entry.EntryId)
@@ -134,9 +134,10 @@ internal sealed class QueueView : UserControl
     /// <remarks>2026-11-27: Grouped views cannot originate a reorder for FR-LIBRARY-003#ac-music-grouping.</remarks>
     internal Func<DataTransfer>? CaptureEntry(QueueRow row)
     {
-        if (!IsInQueueOrder() || model.Queue is not { } queue || !queue.Entries.Contains(row.Entry))
+        if (!IsInQueueOrder() || rows.ResultId is not { } result || !rows.ContainsOwnedRow(row) ||
+            model.Queue is not { } queue || !queue.Entries.Contains(row.Entry))
             return null;
-        var entry = new EntryDrag(queue.QueueRevision, queue.BackingPlaylist, row.Entry.EntryId);
+        var entry = new EntryDrag(result, queue.QueueRevision, queue.BackingPlaylist, row.Entry.EntryId);
         return () =>
         {
             var data = new DataTransfer();
@@ -204,22 +205,32 @@ internal sealed class QueueView : UserControl
                 CanDrag: group == CatalogGrouping.None)).ToArray();
             if (groupingChanged || !queueRows.SequenceEqual(updated))
             {
-                queueRows.Clear();
-                queueRows.AddRange(updated);
-                if (group == CatalogGrouping.None && sortedRows.GroupDescriptions.Count == 0)
-                    sortedRows.Refresh();
-                else
+                rows.RefreshOwnedRows(() =>
                 {
-                    using var refresh = sortedRows.DeferRefresh();
-                    sortedRows.GroupDescriptions.Clear();
-                    if (group != CatalogGrouping.None)
-                        sortedRows.GroupDescriptions.Add(new MusicGridGroups<QueueRow>(group, updated, row => row.Metadata));
-                }
+                    queueRows.Clear();
+                    queueRows.AddRange(updated);
+                    if (group == CatalogGrouping.None && sortedRows.GroupDescriptions.Count == 0)
+                        sortedRows.Refresh();
+                    else
+                    {
+                        using var refresh = sortedRows.DeferRefresh();
+                        sortedRows.GroupDescriptions.Clear();
+                        if (group != CatalogGrouping.None)
+                            sortedRows.GroupDescriptions.Add(new MusicGridGroups<QueueRow>(group, updated, row => row.Metadata));
+                    }
+                }, retainViewport: !groupingChanged);
             }
+            if (model.Queue is { } queue)
+                rows.ShowOwnedRows(sortedRows, model.Scope.OwnerId, queue.QueueRevision, group, DescribeQueueRow);
+            else
+                rows.ClearOwnedRows();
             ApplySelection();
         }
         finally { replacingRows = false; }
     }
+
+    private static MusicGridRow DescribeQueueRow(QueueRow row) => new(new(row.Entry.TrackId, row.Entry.EntryId),
+        row.Metadata ?? new CatalogRow(row.Entry.TrackId, row.Title, [row.Entry.TrackId]));
 
     private void SyncSelection()
     {
@@ -280,7 +291,8 @@ internal sealed class QueueView : UserControl
         ImmutableArray<Guid> Order(DragEventArgs args)
         {
             if (!rows.IsEffectivelyEnabled || !IsInQueueOrder() || model.Queue is not { } queue ||
-                args.DataTransfer.TryGetValue(ReorderFormat) is not { } drag || drag.QueueRevision != queue.QueueRevision || drag.Backing != queue.BackingPlaylist)
+                args.DataTransfer.TryGetValue(ReorderFormat) is not { } drag || drag.ResultId != rows.ResultId ||
+                drag.QueueRevision != queue.QueueRevision || drag.Backing != queue.BackingPlaylist)
                 return [];
             var target = FindRow(args.Source);
             var line = target?.DataContext as QueueRow;
@@ -319,5 +331,5 @@ internal sealed class QueueView : UserControl
         public string Length => Duration is { } duration ? $"{(int)duration.TotalMinutes}:{duration.Seconds:00}" : string.Empty;
     }
 
-    private sealed record EntryDrag(long QueueRevision, PlaylistVersion? Backing, Guid EntryId);
+    private sealed record EntryDrag(Guid ResultId, long QueueRevision, PlaylistVersion? Backing, Guid EntryId);
 }

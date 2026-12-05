@@ -107,7 +107,7 @@ public sealed class PlaylistDragScreenTests
                     Assert.True(result.Succeeded, result.Message);
                 }
                 await Click("Library.Tracks");
-                await Assert.IsAssignableFrom<Task>(fixture == "production" ? library.OpenMusicGridCommand.ExecutionTask :
+                await Assert.IsAssignableFrom<Task>(fixture == "production" ? library.NavigateLibraryTracksCommand.ExecutionTask :
                     library.BrowseCommand.ExecutionTask).WaitAsync(token);
                 await Click("SCR10.C01");
                 await draft.NewCommand.ExecutionTask!.WaitAsync(token);
@@ -201,7 +201,8 @@ public sealed class PlaylistDragScreenTests
             {
                 view.UpdateLayout();
                 var row = Rows().ElementAt(index);
-                var target = Assert.Single(Editor().GetVisualDescendants().OfType<DataGridRow>(), candidate => ReferenceEquals(candidate.DataContext, row));
+                var target = Assert.Single(Editor().GetVisualDescendants().OfType<DataGridRow>(),
+                    candidate => candidate.Index == index && candidate.IsEffectivelyVisible && ReferenceEquals(candidate.DataContext, row));
                 using var data = create();
                 var result = RouteDrag(target, data, DragDrop.DropEvent);
                 if (result != DragDropEffects.None)

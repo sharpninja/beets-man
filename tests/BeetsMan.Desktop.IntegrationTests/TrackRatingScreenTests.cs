@@ -71,7 +71,7 @@ public sealed class TrackRatingScreenTests
                 async Task<int?> ReadRatingAsync() => Assert.IsType<Outcome<TrackRatingState>.Success>(
                     await routes.QueryAsync(new GetTrackRating(Track), fixture.Origin, token)).Value.Rating;
                 await ClickAsync("Library.Tracks");
-                await FinishAsync(library.OpenMusicGridCommand.ExecutionTask);
+                await FinishAsync(library.NavigateLibraryTracksCommand.ExecutionTask);
                 await batch.LoadCommand.ExecuteAsync(null);
                 var grid = Control<DataGrid>("Library.Details");
                 grid.SelectedItem = Assert.Single(grid.ItemsSource!.Cast<LibraryView.LibraryDetail>(), row => row.Catalog.Id == Track);
@@ -134,7 +134,7 @@ public sealed class TrackRatingScreenTests
                 Assert.Equal(Occurrences, library.Page.Rows.Select(row => row.PlaylistEntryId!.Value));
                 RemoteControlIntegrationTests.CaptureEvidence(window, "stb03-runtime-rating-repeated.png");
                 await ClickAsync("Library.Tracks");
-                await FinishAsync(library.OpenMusicGridCommand.ExecutionTask);
+                await FinishAsync(library.NavigateLibraryTracksCommand.ExecutionTask);
                 grid.SelectedItem = Assert.Single(grid.ItemsSource!.Cast<LibraryView.LibraryDetail>(), row => row.Catalog.Id == Track);
 
                 await ClickAsync("Library.Batch.Toggle");

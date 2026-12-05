@@ -339,7 +339,7 @@ public sealed class LibraryScreenIntegrationTests
             Assert.True(result.Succeeded, result.Message);
         }
         await Click("Library.Tracks");
-        await Assert.IsAssignableFrom<Task>(view.Root is LibraryView ? library.OpenMusicGridCommand.ExecutionTask :
+        await Assert.IsAssignableFrom<Task>(view.Root is LibraryView ? library.NavigateLibraryTracksCommand.ExecutionTask :
             library.BrowseCommand.ExecutionTask).WaitAsync(token);
         Assert.True(view.ReadColumns().SequenceEqual(Columns), "Default Details columns must be in the approved order.");
         Assert.Equal(new BrowseCatalog(CatalogCategory.Tracks, new(), new(CatalogSortKey.TrackNumber)), Assert.Single(ports.Reads));

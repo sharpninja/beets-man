@@ -129,7 +129,7 @@ public sealed class LiveAudioControlsIntegrationTests
             await window.StartupReady.WaitAsync(token);
             var models = Assert.IsType<DesktopPresentation>(startup.ActiveWorkspace?.Presentation);
             await Click("Library.Tracks");
-            await Assert.IsAssignableFrom<Task>(models.Library.OpenMusicGridCommand.ExecutionTask).WaitAsync(token);
+            await Assert.IsAssignableFrom<Task>(models.Library.NavigateLibraryTracksCommand.ExecutionTask).WaitAsync(token);
             var grid = Find<DataGrid>("Library.Details");
             grid.SelectedItem = Assert.Single(grid.ItemsSource!.Cast<LibraryView.LibraryDetail>());
             await Click("Library.PlaySelection");

@@ -317,7 +317,7 @@ public sealed class ConnectedQueueScreenTests
             }
 
             await Click("Library.Tracks");
-            await Finish(models.Library.OpenMusicGridCommand.ExecutionTask);
+            await Finish(models.Library.NavigateLibraryTracksCommand.ExecutionTask);
             var catalog = Find<DataGrid>("Library.Details");
             AssertColumnWidth(ColumnWidth(catalog, "Length"), 82, "Length");
             AssertColumnWidth(ColumnWidth(catalog, "Contributing artist"), 146, "Contributing artist");
@@ -629,12 +629,12 @@ public sealed class ConnectedQueueScreenTests
                 Assert.Equal(2, appended.Length);
                 await Capture("stb03-08-inline-tracks.png");
 
-                var second = editor.ItemsSource!.Cast<LibraryView.PlaylistLine>().ElementAt(1);
-                var reorder = Assert.IsAssignableFrom<Func<DataTransfer>>(libraryView.CaptureDraftEntryDrag(second));
-                var firstEntry = appended[0];
+                var displayed = editor.ItemsSource!.Cast<LibraryView.PlaylistLine>().ToArray();
+                Assert.Equal(appended.AsEnumerable(), displayed.Select(line => line.Entry));
+                var reorder = Assert.IsAssignableFrom<Func<DataTransfer>>(libraryView.CaptureDraftEntryDrag(displayed[1]));
                 window.UpdateLayout();
                 var first = Assert.Single(editor.GetVisualDescendants().OfType<DataGridRow>(),
-                    row => row.DataContext is LibraryView.PlaylistLine line && line.Entry == firstEntry);
+                    row => row.Index == 0 && row.IsEffectivelyVisible && ReferenceEquals(row.DataContext, displayed[0]));
                 using (var transfer = reorder())
                     Drop(first, transfer, DragDropEffects.Move);
                 await Finish(models.PlaylistDraft.ReorderCommand.ExecutionTask);

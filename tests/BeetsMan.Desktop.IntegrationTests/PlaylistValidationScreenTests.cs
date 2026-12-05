@@ -9,6 +9,7 @@ using BeetsMan.Desktop.Application.Library;
 using BeetsMan.Desktop.Application.PresentationState;
 using BeetsMan.Desktop.Presentation;
 using BeetsMan.Desktop.Views;
+using CommunityToolkit.Mvvm.Input;
 using Xunit;
 using Xunit.Sdk;
 
@@ -96,9 +97,11 @@ public sealed class PlaylistValidationScreenTests
                 async Task Check()
                 {
                     await Click("Library.Tracks");
-                    await Settle(() => library.Page?.Category == CatalogCategory.Tracks && !library.BrowseCommand.IsRunning);
+                    IAsyncRelayCommand tracks = fixture == "production" ? library.NavigateLibraryTracksCommand : library.BrowseCommand;
+                    await Settle(() => library.Page?.Category == CatalogCategory.Tracks && !tracks.IsRunning);
                     await Click("Library.Playlists");
-                    await Settle(() => library.Page?.Category == CatalogCategory.Playlists && !library.BrowseCommand.IsRunning);
+                    IAsyncRelayCommand playlists = fixture == "production" ? library.OpenMusicGridCommand : library.BrowseCommand;
+                    await Settle(() => library.Page?.Category == CatalogCategory.Playlists && !playlists.IsRunning);
                     await Click("SCR10.C01");
                     await Settle(() => draft.Draft is not null && EditorRows() is not null);
                     var name = Find<TextBox>("Library.Playlist.Name");

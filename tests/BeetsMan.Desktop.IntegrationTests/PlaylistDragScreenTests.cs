@@ -2,11 +2,13 @@ using System.Collections.Immutable;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.RemoteControl.Protocol.V1;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.Library;
@@ -146,6 +148,8 @@ public sealed class PlaylistDragScreenTests
         Assert.True(await reorder(2).WaitAsync(token) == 0 && ports.Edits.Count == 2,
             "The editor must ignore a stale drag after the draft revision changes.");
         Assert.Equal([Entries[2].EntryId, Entries[0].EntryId, Entries[1].EntryId], driver.VisibleEntries());
+        if (driver.CheckSortedDrop is not null)
+            await driver.CheckSortedDrop().WaitAsync(token);
     }
 
     /// <summary>Uses the production gesture payloads, routed drop handlers, and displayed occurrence IDs.</summary>
@@ -214,6 +218,30 @@ public sealed class PlaylistDragScreenTests
             using var data = new DataTransfer();
             data.Add(DataTransferItem.CreateText("unrelated drag"));
             return Task.FromResult((int)RouteDrag(Editor(), data, DragDrop.DropEvent));
+        }, async () =>
+        {
+            var grid = Editor();
+            var window = Assert.IsType<Window>(TopLevel.GetTopLevel(view));
+            var accepted = Assert.IsType<PlaylistDraft>(draft.Draft);
+            var writeCount = ports.Edits.Count;
+            var source = Rows().Last();
+            var create = Assert.IsAssignableFrom<Func<DataTransfer>>(view.CaptureDraftEntryDrag(source));
+            using var pending = create();
+            window.UpdateLayout();
+            var header = Assert.Single(grid.GetVisualDescendants().OfType<DataGridColumnHeader>(), column => Equals(column.Content, "Title"));
+            var center = Assert.IsType<Point>(header.TranslatePoint(new Point(header.Bounds.Width / 2, header.Bounds.Height / 2), window));
+            window.MouseDown(center, MouseButton.Left);
+            window.MouseUp(center, MouseButton.Left);
+            await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.ApplicationIdle);
+            window.UpdateLayout();
+            Assert.Single(grid.CollectionView!.SortDescriptions);
+            Assert.Null(view.CaptureDraftEntryDrag(Rows().Last()));
+            var target = Assert.Single(grid.GetVisualDescendants().OfType<DataGridRow>(), row =>
+                row.IsEffectivelyVisible && row.DataContext is LibraryView.PlaylistLine item && item.Entry.EntryId == Entries[2].EntryId);
+            Assert.Equal(DragDropEffects.None, RouteDrag(target, pending, DragDrop.DragOverEvent));
+            Assert.Equal(DragDropEffects.None, RouteDrag(target, pending, DragDrop.DropEvent));
+            Assert.Same(accepted, draft.Draft);
+            Assert.Equal(writeCount, ports.Edits.Count);
         });
     }
 
@@ -251,7 +279,7 @@ public sealed class PlaylistDragScreenTests
 
     /// <summary>Provides the displayed entry IDs and gesture probes for the same observable scenario.</summary>
     private sealed record Driver(Control View, Func<Task<int>> AppendSelection, Func<Func<int, Task<int>>> CaptureThirdEntry,
-        Func<IEnumerable<Guid>> VisibleEntries, Func<Task<int>> DropUnrelated);
+        Func<IEnumerable<Guid>> VisibleEntries, Func<Task<int>> DropUnrelated, Func<Task>? CheckSortedDrop = null);
 
     /// <summary>Supplies independent catalog and draft revisions with a repeated audio track.</summary>
     private sealed class DraftPort : IQueryHandler<BrowseCatalog, CatalogPage>, ICommandHandler<CreatePlaylistDraft, PlaylistDraft>,

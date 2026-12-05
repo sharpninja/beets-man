@@ -8,9 +8,11 @@ using Avalonia.Collections;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
+using Avalonia.RemoteControl.Protocol.V1;
 using Avalonia.VisualTree;
 using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.Library;
+using BeetsMan.Desktop.Application.MediaSync;
 using BeetsMan.Desktop.Presentation;
 using BeetsMan.Desktop.Views;
 using Xunit;
@@ -33,7 +35,8 @@ public sealed class MusicGridBindingTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public Task MusicGridSelectsAndDragsCompleteGroup(bool drag) => Bind(source => VerifyCompleteGroup(source, drag), fromHeader: true);
+    public Task MusicGridSelectsAndDragsCompleteGroup(bool drag) =>
+        Bind(source => VerifyCompleteGroup(source, drag), fromHeader: true, expectDraftChange: drag);
 
     [Theory]
     [InlineData(false, false)]
@@ -56,6 +59,16 @@ public sealed class MusicGridBindingTests
     });
 
     [Fact]
+    public Task RegisteredGroupDragDeliversOrderedOccurrencesToSync() => Bind(source =>
+    {
+        var opened = source.Open("SavedPlaylist", "Match", descending: false, groupByArtist: true);
+        var expected = Enumerable.Range(1, 110).Select(index => new RowKey(index == 91 ? 3 : index, index)).ToArray();
+        Assert.Equal(expected, source.SelectGroup(opened.Result, "North", drag: true));
+        Assert.Equal(expected, source.PendingDrag);
+        source.DropIntoSync(expected);
+    }, fromHeader: true, mountSync: true);
+
+    [Fact]
     public Task HeaderDragCapturesAndRejectsTheSupersededResult() => Bind(source =>
     {
         source.Open("SavedPlaylist", "Match", descending: false, groupByArtist: true);
@@ -66,16 +79,77 @@ public sealed class MusicGridBindingTests
         Assert.Empty(source.GroupActions);
     });
 
-    private static async Task Bind(Action<GridBinding> verify, bool fromHeader = false)
+    private static async Task Bind(Action<GridBinding> verify, bool fromHeader = false, bool expectDraftChange = false, bool mountSync = false)
     {
         var token = TestContext.Current.CancellationToken;
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(RemoteControlTestApp).Assembly);
-        await session.Dispatch(() =>
+        await session.Dispatch(async () =>
         {
-            using var binding = new GridBinding(token, fromHeader);
-            verify(binding);
+            using var binding = new GridBinding(token, fromHeader, mountSync);
+            if (!fromHeader)
+                verify(binding);
+            else
+                await RemoteControlIntegrationTests.WithRemoteWindowAsync(binding.Window, async (client, headers, _) =>
+                {
+                    binding.Open("SavedPlaylist", "Match", descending: false, groupByArtist: true);
+                    var before = VerifyGroupTree(await ReadTree(), hasSelection: false, hasDraftAddition: false, hasSyncAddition: false);
+                    verify(binding);
+                    var after = VerifyGroupTree(await ReadTree(), hasSelection: true, hasDraftAddition: expectDraftChange, hasSyncAddition: mountSync);
+                    if (Environment.GetEnvironmentVariable(RemoteControlTestApp.FramesDirectoryVariable) is { Length: > 0 } evidence)
+                    {
+                        Directory.CreateDirectory(evidence);
+                        var scenario = mountSync ? "sync" : expectDraftChange ? "draft" : "selected";
+                        await File.WriteAllTextAsync(Path.Combine(evidence, $"slice-002-group-{scenario}-before.remote.json"), before.ToString(), token);
+                        await File.WriteAllTextAsync(Path.Combine(evidence, $"slice-002-group-{scenario}-after.remote.json"), after.ToString(), token);
+                    }
+
+                    async Task<TreeSnapshot> ReadTree()
+                    {
+                        binding.Window.UpdateLayout();
+                        return await client.GetSnapshotAsync(new(), headers, DateTime.UtcNow.AddSeconds(12), token);
+                    }
+                }, token, maxSnapshotBytes: 16 * 1024 * 1024);
             return true;
         }, token);
+    }
+
+    private static TreeSnapshot VerifyGroupTree(TreeSnapshot tree, bool hasSelection, bool hasDraftAddition, bool hasSyncAddition)
+    {
+        var visible = tree.Nodes.Where(node => node.IsVisible && node.Bounds.Width > 0 && node.Bounds.Height > 0).ToArray();
+        var details = Assert.Single(visible, node => node.AutomationId == "Library.Details");
+        var add = Assert.Single(visible, node => node.AutomationId == "Library.Playlist.AddSelected");
+        Assert.Equal(hasSelection, Property(add, "IsEffectivelyEnabled") == bool.TrueString);
+        var evidence = new TreeSnapshot();
+        evidence.Nodes.Add(details);
+        evidence.Nodes.Add(add);
+        Assert.Equal(hasDraftAddition, RecordTextUnder("Library.Playlist.Order", "Match 001"));
+        Assert.Equal(hasSyncAddition, RecordTextUnder("Sync.Staged.Files", "Audio/Match 001.flac"));
+        return evidence;
+
+        bool RecordTextUnder(string automationId, string text)
+        {
+            var parent = visible.SingleOrDefault(node => node.AutomationId == automationId);
+            if (parent is null)
+                return false;
+            evidence.Nodes.Add(parent);
+            var lookup = tree.Nodes.ToDictionary(node => node.Id);
+            foreach (var node in visible.Where(node => Property(node, "Text") == text))
+            {
+                var path = new List<TreeNode> { node };
+                while (lookup.TryGetValue(path[^1].ParentId, out var ancestor))
+                {
+                    if (ancestor.Id == parent.Id)
+                    {
+                        evidence.Nodes.AddRange(path);
+                        return true;
+                    }
+                    path.Add(ancestor);
+                }
+            }
+            return false;
+        }
+
+        static string? Property(TreeNode node, string name) => node.Properties.FirstOrDefault(property => property.Name == name)?.Value;
     }
 
     private sealed class GridBinding : IMusicGridObservation, IDisposable
@@ -89,13 +163,16 @@ public sealed class MusicGridBindingTests
         private readonly LibraryView view;
         private readonly Window window;
         private readonly MusicGridControl<LibraryView.LibraryDetail> grid;
+        private readonly SyncPort? syncPort;
+        private readonly SyncListViewModel? sync;
+        private readonly SyncListView? syncView;
         private readonly Dictionary<(Guid Result, string Name), MusicGridGroup> groups = [];
         private readonly List<GroupAction> groupActions = [];
         private readonly List<ResolveMusicGridSelection> groupRequests = [];
         private DataTransfer? dragTransfer;
         private string surfaceName = "";
 
-        internal GridBinding(CancellationToken token, bool fromHeader)
+        internal GridBinding(CancellationToken token, bool fromHeader, bool mountSync)
         {
             this.token = token;
             this.fromHeader = fromHeader;
@@ -105,8 +182,14 @@ public sealed class MusicGridBindingTests
                         groupRequests.Add(request);
                 })
                 .RegisterCommand<CreatePlaylistDraft, PlaylistDraft>(catalog)
-                .RegisterCommand<EditPlaylistDraft, PlaylistDraft>(catalog).Build();
-            var services = new PresentationServices(router, new InlineScheduler());
+                .RegisterCommand<EditPlaylistDraft, PlaylistDraft>(catalog);
+            if (mountSync)
+            {
+                syncPort = new();
+                router.RegisterQuery<GetDeviceExportPlan, DeviceExportPlan>(syncPort)
+                    .RegisterCommand<StageTracksForDevice, DeviceExportPlan>(syncPort);
+            }
+            var services = new PresentationServices(router.Build(), new InlineScheduler());
             var session = new PlaybackPresentation(Guid.NewGuid());
             library = new(services, Guid.NewGuid(), session);
             draft = new(services, Guid.NewGuid(), session);
@@ -116,12 +199,27 @@ public sealed class MusicGridBindingTests
                 dragTransfer = Assert.IsType<DataTransfer>(data);
                 return Task.FromResult(effects);
             });
-            window = new() { Width = 1200, Height = 780, Content = view };
+            window = new() { Width = 1200, Height = 780 };
+            if (syncPort is not null)
+            {
+                var plan = syncPort.Plan;
+                sync = new(services, Guid.NewGuid(), new(plan.DeviceId, plan.ProfileId, plan.ProfileRevision));
+                Finish(sync.LoadPlanAsync(plan.PlanId, token));
+                syncView = new(sync);
+                var layout = new Grid { ColumnDefinitions = new("*,260"), Children = { view, syncView } };
+                Grid.SetColumn(syncView, 1);
+                window.Content = layout;
+                window.Width = 1460;
+            }
+            else
+                window.Content = view;
             window.Show();
             window.UpdateLayout();
             grid = Find<MusicGridControl<LibraryView.LibraryDetail>>("Library.Details");
             Finish(draft.NewCommand.ExecuteAsync(null));
         }
+
+        internal Window Window => window;
 
         public IReadOnlyList<GroupAction> GroupActions => groupActions;
         public IReadOnlyList<RowKey> PendingDrag => dragTransfer?.TryGetValue(CatalogTrackDrag.Format) is { } payload
@@ -266,6 +364,30 @@ public sealed class MusicGridBindingTests
             dragTransfer = null;
         }
 
+        internal void DropIntoSync(RowKey[] expected)
+        {
+            var transfer = Assert.IsType<DataTransfer>(dragTransfer);
+            var target = Assert.IsType<SyncListView>(syncView);
+            var model = Assert.IsType<SyncListViewModel>(sync);
+            var port = Assert.IsType<SyncPort>(syncPort);
+            var plan = port.Plan;
+            Assert.Empty(port.Writes);
+            var drop = new DragEventArgs(DragDrop.DropEvent, transfer, target, new Point(2, 1), KeyModifiers.None);
+            target.RaiseEvent(drop);
+            Assert.Equal(DragDropEffects.Copy, drop.DragEffects);
+            Finish(Assert.IsAssignableFrom<Task>(model.DropMusicSelectionCommand.ExecutionTask));
+            var received = Assert.Single(port.Writes);
+            Assert.Equal(expected, received.SourceRows.Select(Key));
+            Assert.Equal(expected.Select(row => Id(row.CatalogId)), received.OrderedTrackIds);
+            Assert.Equal(plan.DeviceId, received.DeviceId);
+            Assert.Equal(plan.ProfileId, received.ProfileId);
+            Assert.Equal(plan.ProfileRevision, received.ProfileRevision);
+            Assert.Equal(plan.PlanId, received.PlanId);
+            Assert.Equal(plan.PlanRevision, received.ExpectedPlanRevision);
+            Assert.Empty(catalog.Appends);
+            Assert.Single(Assert.IsType<DeviceExportPlan>(model.Plan).Entries);
+        }
+
         public int[] ReadDraftCatalogIds() => [.. Assert.IsType<PlaylistDraft>(draft.Draft).Entries.Select(entry => Value(entry.TrackId))];
         public RowKey[] ReadStoredOrder() => [.. catalog.Stored.Select(row => Key(new MusicGridRowKey(row.Id, row.PlaylistEntryId)))];
 
@@ -273,6 +395,7 @@ public sealed class MusicGridBindingTests
         {
             (dragTransfer as IDisposable)?.Dispose();
             window.Close();
+            sync?.Dispose();
             draft.Dispose();
             library.Dispose();
         }
@@ -281,6 +404,25 @@ public sealed class MusicGridBindingTests
             control => AutomationProperties.GetAutomationId(control) == id);
 
         private void Finish(Task task) => task.WaitAsync(TimeSpan.FromSeconds(3), token).GetAwaiter().GetResult();
+    }
+
+    private sealed class SyncPort : IQueryHandler<GetDeviceExportPlan, DeviceExportPlan>, ICommandHandler<StageTracksForDevice, DeviceExportPlan>
+    {
+        internal DeviceExportPlan Plan { get; } = new(Guid.NewGuid(), 1, Guid.NewGuid(), "musicolet", 3, []);
+        internal List<StageTracksForDevice> Writes { get; } = [];
+
+        public Task<Outcome<DeviceExportPlan>> HandleAsync(GetDeviceExportPlan query, RequestContext context, CancellationToken cancellationToken) =>
+            Success(Plan);
+
+        public Task<Outcome<DeviceExportPlan>> HandleAsync(StageTracksForDevice command, CommandContext context, CancellationToken cancellationToken)
+        {
+            Writes.Add(command);
+            return Success(Plan with
+            {
+                PlanRevision = 2,
+                Entries = [new ExportEntry.Audio(Guid.NewGuid(), "Audio/Match 001.flac", command.OrderedTrackIds[0], ExportAudioStatus.Staged)]
+            });
+        }
     }
 
     private sealed class PinnedCatalog : IQueryHandler<BrowseCatalog, CatalogPage>, ICommandHandler<CreatePlaylistDraft, PlaylistDraft>,

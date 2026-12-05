@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
@@ -95,6 +96,102 @@ public sealed class QueueContinuousGridTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task QueueKeepsItsPinnedRangesSelectionAndFocusUntilTheOwnerChanges(bool compact)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(RemoteControlTestApp).Assembly);
+        await session.Dispatch(async () =>
+        {
+            var all = Enumerable.Range(1, 145).Select(number => new QueueEntry(Id(number), Id(number == 91 ? 3 : number))).ToImmutableArray();
+            var match = all[..137];
+            var other = all[137..];
+            var playback = new PlaybackPresentation(Guid.NewGuid());
+            var initial = new PlaybackState(playback.SessionId, 1, new QueueSnapshot(17, match, false),
+                PlaybackCapabilities.Transport, TransportStatus.Paused);
+            playback.Apply(initial);
+            var port = new ReorderProbe(initial);
+            var services = new PresentationServices(new RequestDispatcher.Builder().RegisterCommand<EditQueue, PlaybackState>(port).Build(),
+                new AvaloniaUiScheduler());
+            using var queue = new QueueViewModel(services, playback);
+            using var draft = new PlaylistDraftViewModel(services, Guid.NewGuid(), playback);
+            var view = new QueueView(queue, draft, _ => null, compact, () => { });
+            var window = new Window { Width = compact ? 430 : 1110, Height = 510, Content = view };
+            await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (remote, headers, deadline) =>
+            {
+                var snapshot = await remote.GetSnapshotAsync(new(), headers, deadline, token);
+                Assert.Single(snapshot.Nodes, node => node.IsVisible && node.AutomationId == "Queue.Order");
+                Assert.DoesNotContain(snapshot.Nodes, node => node.IsVisible && node.AutomationId is "Queue.NextPage" or "Queue.PreviousPage");
+                var grid = Assert.Single(view.GetVisualDescendants().OfType<MusicGridControl<QueueView.QueueRow>>());
+                var source = grid.ItemsSource!.Cast<QueueView.QueueRow>().ToArray();
+                var result = Assert.IsType<MusicGridResult>(grid.OwnedSnapshot);
+                Assert.Equal(137, result.Count);
+                AssertRange(result, 0, match);
+                var selected = new[] { match[2].EntryId, match[7].EntryId };
+                grid.SelectedItem = source[2];
+                grid.SelectedItems.Add(source[7]);
+                Assert.True(grid.Focus());
+
+                foreach (var offset in new[] { 12, 88, 98, 134, 0 })
+                {
+                    AssertRange(result, offset, match);
+                    grid.ScrollIntoView(source[offset], grid.Columns[0]);
+                    await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.ApplicationIdle);
+                    window.UpdateLayout();
+                    Assert.Single(grid.GetVisualDescendants().OfType<DataGridRow>(), row =>
+                        row.IsEffectivelyVisible && ReferenceEquals(row.DataContext, source[offset]));
+                    Assert.Equal(result.ResultId, grid.ResultId);
+                    Assert.Equal(selected, grid.OrderedSelection().Select(row => row.Entry.EntryId));
+                    Assert.Equal(selected, queue.SelectedEntryIds);
+                    Assert.Same(source[2], grid.CollectionView!.CurrentItem);
+                    Assert.True(grid.IsKeyboardFocusWithin);
+                }
+                var repeated = Assert.IsType<Outcome<MusicGridSelection>.Success>(grid.ResolveOwnedSelection(new(
+                    result.SurfaceId, result.ResultId, [Key(match[90]), Key(match[2])], []))).Value;
+                Assert.Equal(new[] { Key(match[2]), Key(match[90]) }, repeated.Rows.Select(row => row.Key));
+
+                await SortByMoveDescending(window, grid);
+                var sorted = Assert.IsType<MusicGridResult>(grid.OwnedSnapshot);
+                Assert.NotEqual(result.ResultId, sorted.ResultId);
+                Assert.Equal(137, sorted.Count);
+                AssertRange(sorted, 0, match.Reverse().ToArray());
+                AssertStale(result);
+                Assert.Equal(match, queue.Queue!.Entries);
+
+                playback.Apply(initial with { Revision = 2, Queue = new QueueSnapshot(18, other, false) });
+                await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.ApplicationIdle);
+                window.UpdateLayout();
+                var replaced = Assert.IsType<MusicGridResult>(grid.OwnedSnapshot);
+                Assert.NotEqual(sorted.ResultId, replaced.ResultId);
+                Assert.Equal(8, replaced.Count);
+                AssertRange(replaced, 0, other.Reverse().ToArray());
+                AssertStale(sorted);
+                Assert.Empty(grid.SelectedItems);
+                Assert.Equal(other, queue.Queue.Entries);
+                Assert.Empty(port.Commands);
+
+                void AssertRange(MusicGridResult opened, int offset, IReadOnlyList<QueueEntry> expected)
+                {
+                    var range = Assert.IsType<Outcome<MusicGridRange>.Success>(grid.ReadOwnedRange(new(opened.SurfaceId, opened.ResultId, offset, 12))).Value;
+                    var keys = expected.Skip(offset).Take(12).Select(Key).ToArray();
+                    Assert.Equal(opened.ResultId, range.ResultId);
+                    Assert.Equal(offset, range.Start);
+                    Assert.Equal(Enumerable.Range(offset, keys.Length), range.Rows.Select(row => row.Offset));
+                    Assert.Equal(keys, range.Rows.Select(row => row.Key));
+                }
+
+                void AssertStale(MusicGridResult old)
+                {
+                    Assert.IsType<Outcome<MusicGridRange>.Conflict>(grid.ReadOwnedRange(new(old.SurfaceId, old.ResultId, 0, 12)));
+                    Assert.IsType<Outcome<MusicGridSelection>.Conflict>(grid.ResolveOwnedSelection(new(old.SurfaceId, old.ResultId, [Key(match[2])], [])));
+                }
+            }, token);
+            return true;
+        }, token);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task QueueReordersTheExactOccurrenceOnlyInPlaybackOrder(bool compact)
     {
         var token = TestContext.Current.CancellationToken;
@@ -137,6 +234,13 @@ public sealed class QueueContinuousGridTests
 
                 rows = grid.ItemsSource!.Cast<QueueView.QueueRow>().ToArray();
                 using var pending = Assert.IsAssignableFrom<Func<DataTransfer>>(view.CaptureEntry(rows[2]))();
+                await SortByMoveDescending(window, grid);
+                Assert.Equal(expected.Reverse(), grid.ItemsSource!.Cast<QueueView.QueueRow>().Select(row => row.Entry));
+                Assert.Null(view.CaptureEntry(rows[2]));
+                Assert.Equal(DragDropEffects.None, Drop(pending, entries[2].EntryId));
+                Assert.Same(command, Assert.Single(port.Commands));
+                Assert.Equal(expected, queue.Queue.Entries);
+
                 queue.GroupQueueCommand.Execute(CatalogGrouping.Artist);
                 Assert.Null(view.CaptureEntry(rows[2]));
                 Assert.Equal(DragDropEffects.None, Drop(pending, entries[2].EntryId));
@@ -155,6 +259,24 @@ public sealed class QueueContinuousGridTests
             }, token);
             return true;
         }, token);
+    }
+
+    private static Guid Id(int number) => new(number, 53, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+
+    private static MusicGridRowKey Key(QueueEntry entry) => new(entry.TrackId, entry.EntryId);
+
+    private static async Task SortByMoveDescending(Window window, DataGrid grid)
+    {
+        for (var press = 0; press < 2; press++)
+        {
+            window.UpdateLayout();
+            var header = Assert.Single(grid.GetVisualDescendants().OfType<DataGridColumnHeader>(), control => Equals(control.Content, "Move"));
+            var point = Assert.IsType<Point>(header.TranslatePoint(new Point(header.Bounds.Width / 2, header.Bounds.Height / 2), window));
+            window.MouseDown(point, MouseButton.Left);
+            window.MouseUp(point, MouseButton.Left);
+            await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.ApplicationIdle);
+        }
+        window.UpdateLayout();
     }
 
     private sealed class ReorderProbe(PlaybackState initial) : ICommandHandler<EditQueue, PlaybackState>

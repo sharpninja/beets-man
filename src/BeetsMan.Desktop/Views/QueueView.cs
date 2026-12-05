@@ -102,6 +102,8 @@ internal sealed class QueueView : UserControl
         {
             Children = { new TextBlock { Text = "Queue", FontSize = compact ? 22 : 29, FontWeight = FontWeight.SemiBold }, caption }
         }.WithSpacing(gap: 4);
+        if (!compact && ratings is not null)
+            title.Children.Add(CreateRatingRecovery(ratings));
         var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
             Children = { remove, save } }.WithSpacing(gap: 8);
         var options = new WrapPanel { Children = { grouping, autoSave } }.WithSpacing(itemGap: 8, lineGap: 8);
@@ -125,6 +127,34 @@ internal sealed class QueueView : UserControl
             SetWait(false);
         };
         Project();
+    }
+
+    /// <summary>Keeps exact-track recovery visible when the full Queue replaces Library Details.</summary>
+    private Control CreateRatingRecovery(LibraryViewModel ratings)
+    {
+        var reload = TrackRatingRecovery.CreateReload(ratings, "Queue.Rating.Reload");
+        var message = new TextBlock { Text = TrackRatingRecovery.Message, TextWrapping = TextWrapping.Wrap };
+        AutomationProperties.SetAutomationId(message, "Queue.Rating.Status");
+        var feedback = new StackPanel { Children = { message, reload } }.WithSpacing(gap: 4);
+        void ProjectRecovery()
+        {
+            var staleTrack = ratings.StaleRatingTrack;
+            TrackRatingRecovery.ProjectReload(reload, staleTrack);
+            feedback.IsVisible = staleTrack is not null;
+        }
+        void RatingChanged(object? sender, PropertyChangedEventArgs args)
+        {
+            if (args.PropertyName == nameof(PresentationViewModel.Failure))
+                ProjectRecovery();
+        }
+        feedback.AttachedToVisualTree += (_, _) =>
+        {
+            ratings.PropertyChanged += RatingChanged;
+            ProjectRecovery();
+        };
+        feedback.DetachedFromVisualTree += (_, _) => ratings.PropertyChanged -= RatingChanged;
+        ProjectRecovery();
+        return feedback;
     }
 
     /// <summary>Updates metadata for the visible queue occurrences from catalog results.</summary>

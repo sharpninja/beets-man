@@ -3,6 +3,7 @@ using System.Threading.Channels;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Media;
 using Avalonia.RemoteControl.Protocol.V1;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -31,14 +32,14 @@ public sealed class DesktopNavigationBindingTests
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(RemoteControlTestApp).Assembly);
         await session.Dispatch(async () =>
         {
-            using var binding = new NavigationBinding();
-            await RemoteControlIntegrationTests.WithRemoteWindowAsync(binding.Window, async (client, headers, deadline) =>
+            using var binding = new NavigationBinding(oldRequestFails);
+            await RemoteControlIntegrationTests.WithRemoteWindowAsync(binding.Window, async (client, headers, _) =>
             {
                 binding.Click = async id =>
                 {
-                    var tree = await client.GetSnapshotAsync(new(), headers, deadline, token);
+                    var tree = await client.GetSnapshotAsync(new(), headers, DateTime.UtcNow.AddSeconds(8), token);
                     var target = Assert.Single(tree.Nodes, node => node.AutomationId == id && node.IsVisible && node.IsEnabled);
-                    var result = await client.InvokeClickAsync(new InvokeClickRequest { NodeId = target.Id }, headers, deadline, token);
+                    var result = await client.InvokeClickAsync(new InvokeClickRequest { NodeId = target.Id }, headers, DateTime.UtcNow.AddSeconds(8), token);
                     Assert.True(result.Succeeded, result.Message);
                 };
                 await Task.Run(() => VerifyLatestResult(binding, oldRequestFails), token);
@@ -54,11 +55,14 @@ public sealed class DesktopNavigationBindingTests
         private readonly NavigationLog log = new();
         private readonly LibraryViewModel view;
         private readonly PlaylistDraftViewModel draft;
+        private readonly string evidenceVariant;
         private readonly Dictionary<Guid, PendingRead> requests = [];
         private readonly Queue<ScheduledRead> delivered = [];
+        private int observation;
 
-        internal NavigationBinding()
+        internal NavigationBinding(bool oldRequestFails)
         {
+            evidenceVariant = oldRequestFails ? "obsolete-failure" : "obsolete-success";
             var dispatcher = new RequestDispatcher.Builder().RegisterQuery<OpenMusicGrid, MusicGridResult>(catalog).Build();
             var services = new PresentationServices(dispatcher, scheduler, logger: log);
             var playback = new PlaybackPresentation(Guid.NewGuid());
@@ -101,6 +105,13 @@ public sealed class DesktopNavigationBindingTests
         public async Task DeliverAsync(Request request, RouteRead read)
         {
             var pending = requests[request.Id];
+            if (read is RouteFailure { Code: "catalog-unavailable" })
+            {
+                var existing = Observe();
+                Assert.Equal(Destination.Albums, existing.Selected);
+                Assert.Equal(new[] { "Existing album" }, existing.Rows);
+                Assert.Null(existing.Feedback);
+            }
             pending.Result.SetResult(read switch
             {
                 RouteFailure failed => new Outcome<MusicGridResult>.DependencyFailure(failed.Code, Retryable: true),
@@ -133,10 +144,25 @@ public sealed class DesktopNavigationBindingTests
                 Assert.True(status.IsEffectivelyVisible);
                 Assert.Equal(code, status.Text);
             }
-            var selected = view.RequestedMusicView?.Category == CatalogCategory.Albums ? Destination.Albums : Destination.Tracks;
-            var selectedTab = Find<Button>($"Library.{selected}");
-            Assert.True(selectedTab.IsEffectivelyVisible);
-            var rows = grid.ItemsSource?.Cast<LibraryView.LibraryDetail>().Where(row => row.IsLoaded).Select(row => row.Catalog.Title).ToArray() ?? [];
+            var selectedTab = Assert.Single(Window.GetVisualDescendants().OfType<Button>(), button =>
+                button.IsEffectivelyVisible && button.Classes.Contains("workspace-navigation-selected") &&
+                AutomationProperties.GetAutomationId(button) is "Library.Albums" or "Library.Tracks");
+            var selected = AutomationProperties.GetAutomationId(selectedTab) switch
+            {
+                "Library.Albums" => Destination.Albums,
+                "Library.Tracks" => Destination.Tracks,
+                var id => throw new InvalidOperationException($"Unexpected selected navigation item: {id}.")
+            };
+            Assert.True(selectedTab.BorderThickness.Left > 0);
+            Assert.True(selectedTab.BorderBrush is ISolidColorBrush { Color.A: > 0 });
+            Assert.True(grid.IsEffectivelyVisible);
+            var rows = grid.GetVisualDescendants().OfType<DataGridRow>()
+                .Where(row => row.IsEffectivelyVisible && row.DataContext is LibraryView.LibraryDetail { IsLoaded: true })
+                .OrderBy(row => row.Index)
+                .Select(row => Assert.Single(row.GetVisualDescendants().OfType<TextBlock>(), text =>
+                    text.IsEffectivelyVisible && text.Text == ((LibraryView.LibraryDetail)row.DataContext!).Catalog.Title).Text!)
+                .ToArray();
+            RemoteControlIntegrationTests.CaptureEvidence(Window, $"slice-002-navigation-{evidenceVariant}-{++observation}.png");
             return new Projection(selected, rows, code is null ? null : new(status.Text!));
         });
 

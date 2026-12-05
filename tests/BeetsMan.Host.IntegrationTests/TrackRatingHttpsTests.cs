@@ -165,6 +165,7 @@ public sealed class TrackRatingHttpsTests
                 int? reopenedApproved;
                 long firstRevision;
                 long clearRevision;
+                LibraryBatchMode revertedMode;
                 int beforeApproval;
                 int afterRevert;
                 int afterApproval;
@@ -193,8 +194,18 @@ public sealed class TrackRatingHttpsTests
                     // Closing a review is client-local and does not send an approval.
                     afterCancel = await ReadAsync(routes);
                     Assert.Equal(beforeApproval, publication.Attempts);
-                    Success(await routes.SendAsync(new RevertLibraryBatch(opened.Version), Command(), token));
+                    revertedMode = Success(await routes.SendAsync(new RevertLibraryBatch(opened.Version), Command(), token));
+                }
+                using (var store = LiteDbDesktopPlaylistStore.Open(desktopPath, false))
+                {
+                    var routes = Compose(store);
                     reverted = await ReadAsync(routes);
+                    Assert.Equal(revertedMode, Success(await routes.QueryAsync(new GetLibraryBatchMode(), Request(), token)));
+                    Assert.True(revertedMode.IsEnabled);
+                    Assert.Equal(0, revertedMode.ChangeCount);
+                    var emptyReview = await ReviewAsync(routes);
+                    Assert.Null(emptyReview.ReviewId);
+                    Assert.Empty(emptyReview.Entries);
                     peerAfterRevert = await ReadPeerAsync();
                     afterRevert = publication.Attempts;
                     var noChanges = Assert.IsType<HostOutcome<CatalogFeedPage>.Success>(

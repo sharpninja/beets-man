@@ -202,7 +202,8 @@ internal sealed partial class LibraryView : UserControl
         };
 
         var section = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto,Auto") }.WithSpacing(rowGap: 12, margin: new Thickness(18));
-        Place(section, new StackPanel { Children = { heading, catalogStatus, CreateRatingReload(), retryCatalog } }.WithSpacing(gap: 4), 0);
+        ratingReload = TrackRatingRecovery.CreateReload(library, "Library.Rating.Reload");
+        Place(section, new StackPanel { Children = { heading, catalogStatus, ratingReload, retryCatalog } }.WithSpacing(gap: 4), 0);
         Place(section, Toolbar(), 1);
         Place(section, details, 2);
         if (maintenance is not null)
@@ -1075,11 +1076,10 @@ internal sealed partial class LibraryView : UserControl
     /// <remarks>2026-11-27: Present a host outage and reconnection in place for FR-LIBRARY-001#ac-offline.</remarks>
     private void PresentCatalogStatus()
     {
-        catalogStatus.Text = library.StaleRatingTrack is not null ? "The track changed. Reload track to try again."
+        catalogStatus.Text = library.StaleRatingTrack is not null ? TrackRatingRecovery.Message
             : library.Failure is { } failure ? FailureText(failure)
             : library.Page is null ? "Loading the library…" : library.IsCatalogOffline ? "Cached catalog" : "Music library";
-        ratingReload.CommandParameter = library.StaleRatingTrack ?? Guid.Empty;
-        ratingReload.IsVisible = library.StaleRatingTrack is not null;
+        TrackRatingRecovery.ProjectReload(ratingReload, library.StaleRatingTrack);
         retryCatalog.IsVisible = library.StaleRatingTrack is null && library.Failure?.CanRetry == true;
     }
 

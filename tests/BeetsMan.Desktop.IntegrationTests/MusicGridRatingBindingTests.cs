@@ -10,6 +10,7 @@ using Avalonia.VisualTree;
 using BeetsMan.Desktop.Adapters.Persistence;
 using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.Library;
+using BeetsMan.Desktop.Application.Playback;
 using BeetsMan.Desktop.Application.Replication;
 using BeetsMan.Desktop.Presentation;
 using BeetsMan.Desktop.Views;
@@ -27,8 +28,10 @@ namespace BeetsMan.Desktop.IntegrationTests;
 [Trait("Category", "Integration")]
 public sealed class MusicGridRatingBindingTests
 {
-    [Fact]
-    public async Task MusicGridRatingRecoveryKeepsTheOtherOccurrenceAndFiles()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MusicGridRatingRecoveryKeepsTheOtherOccurrenceAndFiles(bool fullQueue)
     {
         var token = TestContext.Current.CancellationToken;
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(RemoteControlTestApp).Assembly);
@@ -38,17 +41,18 @@ public sealed class MusicGridRatingBindingTests
             var second = Guid.NewGuid();
             var playlist = fixture.SeedRepeatedPlaylist(second, 3, 6);
             var window = new Window { Width = 1360, Height = 710 };
-            using var driver = new RatingBinding(window, fixture, playlist, second, token);
+            using var driver = new RatingBinding(window, fixture, playlist, second, fullQueue, token);
             await driver.OpenAsync();
             await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, deadline) =>
             {
                 driver.Click = async id =>
                 {
-                    var snapshot = await client.GetSnapshotAsync(new GetSnapshotRequest(), headers, deadline, token);
+                    var snapshot = await client.GetSnapshotAsync(new GetSnapshotRequest(), headers, DateTime.UtcNow.AddSeconds(8), token);
                     var node = Assert.Single(snapshot.Nodes, item => item.IsVisible && item.IsEnabled && item.AutomationId == id);
-                    var result = await client.InvokeClickAsync(new InvokeClickRequest { NodeId = node.Id }, headers, deadline, token);
+                    var result = await client.InvokeClickAsync(new InvokeClickRequest { NodeId = node.Id }, headers, DateTime.UtcNow.AddSeconds(8), token);
                     Assert.True(result.Succeeded, result.Message);
                 };
+                await driver.ShowQueueAsync();
                 await Task.Run(() => VerifyRatingRecovery(driver), token);
             }, token);
             return true;
@@ -56,16 +60,18 @@ public sealed class MusicGridRatingBindingTests
     }
 
     private sealed class RatingBinding(Window window, TrackRatingIntegrationTests.RatingCatalog fixture, Guid playlist, Guid other,
-        CancellationToken token) : IRatingObservation, IDisposable
+        bool fullQueue, CancellationToken token) : IRatingObservation, IDisposable
     {
         private readonly List<RatingWrite> writes = [];
         private readonly List<ObservedFavorite> favoriteWrites = [];
         private readonly List<int> audioWrites = [];
+        private readonly List<Guid> ratingReads = [];
         private readonly DateTime audioWriteTime = File.GetLastWriteTimeUtc(fixture.TrackPath);
         private LiteDbDesktopPlaylistStore store = null!;
         private RequestDispatcher routes = null!;
         private LibraryViewModel library = null!;
         private PlaylistDraftViewModel draft = null!;
+        private QueueViewModel queue = null!;
         private string input = "";
         private bool initialized;
 
@@ -85,17 +91,43 @@ public sealed class MusicGridRatingBindingTests
             }
             var services = new PresentationServices(new RequestObserver(routes, Observe), new AvaloniaUiScheduler(), fixture.Scope.OriginInstanceId);
             var playback = new PlaybackPresentation(Guid.NewGuid());
+            playback.Apply(new PlaybackState(playback.SessionId, 1, new QueueSnapshot(1,
+                [new(Occurrences[0], Track), new(Occurrences[1], other), new(Occurrences[2], Track)], false),
+                PlaybackCapabilities.Transport, TransportStatus.Paused));
             library = new(services, Guid.NewGuid(), playback);
             draft = new(services, Guid.NewGuid(), playback);
-            window.Content = new LibraryView(library, draft);
+            queue = new(services, playback);
+            window.Content = new LibraryView(library, draft, queue: fullQueue ? queue : null);
             await library.OpenMusicGridCommand.ExecuteAsync(new(BeetsMan.Desktop.Application.Library.CatalogCategory.Tracks,
                 new(PlaylistId: playlist), new(CatalogSortKey.PlaylistOrder)));
             await Settle();
         }
 
+        internal async Task ShowQueueAsync()
+        {
+            if (fullQueue)
+            {
+                await Click("Library.OpenQueue");
+                await Settle();
+            }
+        }
+
         public RatingState Read() => OnUi(async () =>
         {
             await Settle();
+            var stale = library.Failure?.Code == "stale-track-rating";
+            var reload = window.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible &&
+                AutomationProperties.GetAutomationId(button) == $"{RatingSurface}.Rating.Reload");
+            if (stale)
+            {
+                var action = Assert.Single(reload);
+                Assert.True(action.IsEffectivelyEnabled);
+                Assert.Equal(Track, Assert.IsType<Guid>(action.CommandParameter));
+                Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), text => text.IsEffectivelyVisible &&
+                    text.Text == "The track changed. Reload track to try again.");
+            }
+            else
+                Assert.Empty(reload);
             var visible = Enumerable.Range(0, 3).Select(index =>
             {
                 var stars = FindStars(index);
@@ -161,8 +193,10 @@ public sealed class MusicGridRatingBindingTests
 
         public void Reload() => OnUi(async () =>
         {
-            await Click("Library.Rating.Reload");
+            var before = ratingReads.Count;
+            await Click($"{RatingSurface}.Rating.Reload");
             await Assert.IsAssignableFrom<Task>(library.ReloadRatingCommand.ExecutionTask).WaitAsync(token);
+            Assert.Equal(new[] { Track }, ratingReads.Skip(before));
             await Settle();
         });
 
@@ -170,11 +204,13 @@ public sealed class MusicGridRatingBindingTests
         {
             Dispose();
             await OpenAsync();
+            await ShowQueueAsync();
         });
 
         public void Dispose()
         {
             window.Content = null;
+            queue?.Dispose();
             draft?.Dispose();
             library?.Dispose();
             store?.Dispose();
@@ -190,11 +226,15 @@ public sealed class MusicGridRatingBindingTests
                     set.Rating, set.ExpectedTrackRevision));
             if (command is SetFavorite favorite)
                 favoriteWrites.Add(new(TrackNumber(favorite.TrackId), favorite.IsFavorite));
+            if (command is GetTrackRating rating)
+                ratingReads.Add(rating.TrackId);
         }
+
+        private string RatingSurface => fullQueue ? "Queue" : "Library";
 
         private Button[] FindStars(int index)
         {
-            var prefix = $"Library.Rating.{Occurrences[index]:N}.";
+            var prefix = $"{RatingSurface}.Rating.{Occurrences[index]:N}.";
             var buttons = window.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible &&
                 AutomationProperties.GetAutomationId(button)?.StartsWith(prefix, StringComparison.Ordinal) == true)
                 .OrderBy(AutomationProperties.GetAutomationId, StringComparer.Ordinal).ToArray();
@@ -214,8 +254,11 @@ public sealed class MusicGridRatingBindingTests
 
     private sealed class RequestObserver(IRequestDispatcher inner, Action<object> observe) : IRequestDispatcher
     {
-        public Task<Outcome<TResult>> QueryAsync<TResult>(IQuery<TResult> query, RequestContext context, CancellationToken cancellationToken) =>
-            inner.QueryAsync(query, context, cancellationToken);
+        public Task<Outcome<TResult>> QueryAsync<TResult>(IQuery<TResult> query, RequestContext context, CancellationToken cancellationToken)
+        {
+            observe(query);
+            return inner.QueryAsync(query, context, cancellationToken);
+        }
 
         public Task<Outcome<TResult>> SendAsync<TResult>(ICommand<TResult> command, CommandContext context, CancellationToken cancellationToken)
         {

@@ -350,7 +350,7 @@ public sealed class NativeWhitespaceScreenTests
             TreeSnapshot? last = null;
             while (timeout.Elapsed < TimeSpan.FromSeconds(15))
             {
-                last = await client.GetSnapshotAsync(new GetSnapshotRequest(), headers, DateTime.UtcNow.AddSeconds(5), token);
+                last = await Snapshot();
                 var result = last.Nodes.SingleOrDefault(node => node.AutomationId == id && IsVisible(node) &&
                     node.Bounds.Width > 0 && node.Bounds.Height > 0 &&
                     (enabled is null || IsEnabled(node) == enabled) && (observed?.Invoke(node) ?? true));
@@ -391,7 +391,7 @@ public sealed class NativeWhitespaceScreenTests
             var expected = compact ? "Settings.Categories" : "Settings.Playback";
             var hidden = compact ? "Settings.Playback" : "Settings.Categories";
             await Find(expected, enabled: true);
-            var tree = await client.GetSnapshotAsync(new GetSnapshotRequest(), headers, DateTime.UtcNow.AddSeconds(5), token);
+            var tree = await Snapshot();
             Assert.False(tree.Nodes.Any(node => node.AutomationId == hidden && IsVisible(node)), $"'{hidden}' is visible at this window width.");
         }
 
@@ -399,7 +399,7 @@ public sealed class NativeWhitespaceScreenTests
         {
             await Click("Workspace.Settings");
             await Find("Settings.Back", enabled: true);
-            var tree = await client.GetSnapshotAsync(new GetSnapshotRequest(), headers, DateTime.UtcNow.AddSeconds(5), token);
+            var tree = await Snapshot();
             if (!tree.Nodes.Any(node => node.AutomationId == "Settings.Appearance" && IsVisible(node)) &&
                 tree.Nodes.Any(node => node.AutomationId == "Settings.Categories" && IsVisible(node)))
                 await Click("Settings.Categories");
@@ -537,21 +537,7 @@ public sealed class NativeWhitespaceScreenTests
 
         /// <summary>Reads the current native visual tree with one bounded retry after an RPC deadline.</summary>
         /// <remarks>2026-12-03: Allow a second read when a resize delays the native snapshot for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
-        private async Task<TreeSnapshot> Snapshot()
-        {
-            Task<TreeSnapshot> Read() => client.GetSnapshotAsync(new GetSnapshotRequest(), headers,
-                DateTime.UtcNow.AddSeconds(5), token).ResponseAsync;
-
-            try
-            {
-                return await Read();
-            }
-            catch (RpcException error) when (error.StatusCode == StatusCode.DeadlineExceeded && !token.IsCancellationRequested)
-            {
-                TestContext.Current.TestOutputHelper?.WriteLine("Native Settings snapshot exceeded five seconds. Retrying the read once.");
-                return await Read();
-            }
-        }
+        private Task<TreeSnapshot> Snapshot() => FluentSettingsInteractionDriver.ReadSnapshotAsync(client, headers, token);
 
         private static string[] MenuOrder(TreeSnapshot tree) =>
             [.. tree.Nodes.Where(node => IsVisible(node) &&

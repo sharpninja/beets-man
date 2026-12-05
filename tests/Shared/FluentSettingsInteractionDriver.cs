@@ -443,7 +443,7 @@ internal static class FluentSettingsInteractionDriver
             TreeNode[] matching;
             while (true)
             {
-                snapshot = await client.GetSnapshotAsync(new GetSnapshotRequest(), headers, DateTime.UtcNow.AddSeconds(5), token);
+                snapshot = await ReadSnapshotAsync(client, headers, token);
                 matching = snapshot.Nodes.Where(item => item.AutomationId == id).ToArray();
                 if (!waitForAvailability || matching.Length > 1 ||
                     matching is [{ IsVisible: true, IsEnabled: true }] || DateTime.UtcNow >= deadline)
@@ -470,6 +470,23 @@ internal static class FluentSettingsInteractionDriver
         {
             await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.ApplicationIdle);
             window.UpdateLayout();
+        }
+    }
+
+    /// <summary>Reads the Settings tree with one bounded retry when a resize delays a snapshot.</summary>
+    /// <remarks>2026-12-04: Reuse the native read retry for TEST-SETTINGS-002 without retrying any action.</remarks>
+    internal static async Task<TreeSnapshot> ReadSnapshotAsync(RemoteControl.RemoteControlClient client, Metadata headers, CancellationToken token)
+    {
+        Task<TreeSnapshot> Read() => client.GetSnapshotAsync(new GetSnapshotRequest(), headers,
+            DateTime.UtcNow.AddSeconds(5), token).ResponseAsync;
+
+        try
+        {
+            return await Read();
+        }
+        catch (RpcException error) when (error.StatusCode == StatusCode.DeadlineExceeded && !token.IsCancellationRequested)
+        {
+            return await Read();
         }
     }
 

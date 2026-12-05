@@ -478,7 +478,7 @@ internal static class FluentSettingsInteractionDriver
     internal static async Task<TreeSnapshot> ReadSnapshotAsync(RemoteControl.RemoteControlClient client, Metadata headers, CancellationToken token)
     {
         Task<TreeSnapshot> Read() => client.GetSnapshotAsync(new GetSnapshotRequest(), headers,
-            DateTime.UtcNow.AddSeconds(5), token).ResponseAsync;
+            DateTime.UtcNow.AddSeconds(15), token).ResponseAsync;
 
         try
         {

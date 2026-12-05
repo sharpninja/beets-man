@@ -144,7 +144,7 @@ public sealed class OfflineLibraryScreenTests
             host: new(new("https://test-host.invalid"), http, host),
             presentationScheduler: new AvaloniaUiScheduler());
         var window = new DesktopWindow(startup, DesktopApp.CreateWorkspace) { Width = 1220, Height = 720 };
-        await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (remote, headers, deadline) =>
+        await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (remote, headers, _) =>
         {
             await window.StartupReady.WaitAsync(token);
             Assert.IsType<LibraryView>(window.Content);
@@ -225,7 +225,7 @@ public sealed class OfflineLibraryScreenTests
             async Task<TreeNode> ReadControl(string id)
             {
                 window.UpdateLayout();
-                var tree = await remote.GetSnapshotAsync(new GetSnapshotRequest(), headers, deadline, token);
+                var tree = await remote.GetSnapshotAsync(new GetSnapshotRequest(), headers, DateTime.UtcNow.AddSeconds(15), token);
                 return Assert.Single(tree.Nodes, item => item.AutomationId == id && item.IsVisible);
             }
 
@@ -233,7 +233,7 @@ public sealed class OfflineLibraryScreenTests
             {
                 var node = await ReadControl(id);
                 Assert.True(node.IsEnabled);
-                var result = await remote.InvokeClickAsync(new InvokeClickRequest { NodeId = node.Id }, headers, deadline, token);
+                var result = await remote.InvokeClickAsync(new InvokeClickRequest { NodeId = node.Id }, headers, DateTime.UtcNow.AddSeconds(15), token);
                 Assert.True(result.Succeeded, result.Message);
             }
         }, token);

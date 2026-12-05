@@ -144,7 +144,7 @@ The Library toolbar and SCR56 review dialog show these transitions in [STB22](..
 
 - **Library.`SetRating`** · C `SetTrackRating(trackId, expectedTrackRevision, rating)` → `TrackRatingState`. Activating a star or clearing its rating submits the selected track's displayed revision. A staging receipt updates the batch count and a direct receipt updates each visible occurrence. STB03.
 - **Library.`ReloadRating`** · Q `GetTrackRating(trackId)` → `TrackRatingState`. Reloads the conflicted track in place from the current rating authority. STB03.
-- **Library.`RetryRating`** · Replays the failed rating command or refresh when the result permits retry. Full Queue keeps each occurrence at the accepted rating until the original operation returns an accepted result. A stale edit keeps the separate Reload track action.
+- **Library.`RetryRating`** · C `SetTrackRating(trackId, expectedTrackRevision, rating)` → `TrackRatingState` or Q `GetTrackRating(trackId)` → `TrackRatingState`. Replays the failed command or refresh when the result permits retry. Full Queue displays the accepted rating until the retry succeeds. A stale edit keeps the separate Reload track action.
 
 - **LibraryBatch.`Load`** · Q `GetLibraryBatchMode()` → `LibraryBatchMode`. Reads the local toggle, count, revision, and pending approval.
 - **LibraryBatch.`SetMode`** · C `SetLibraryBatchMode(enabled, expectedRevision)` → `LibraryBatchMode`. Applies the returned mode and keeps a dirty batch available for explicit resolution.

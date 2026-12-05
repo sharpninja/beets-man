@@ -14,6 +14,7 @@ public sealed record PresentationFailure(PresentationFailureKind Kind, RequestSt
     IReadOnlyList<ValidationIssue> Issues, long? ActualRevision = null)
 {
     internal Func<CancellationToken, Task>? Retry { get; init; }
+    internal Type? RequestType { get; init; }
 
     /// <summary>Indicates whether the original typed intent can be submitted again.</summary>
     public bool CanRetry => Retry is not null;
@@ -190,7 +191,7 @@ public abstract class PresentationViewModel : ObservableObject, IDisposable
                     ApplyCurrent(value);
                 return;
             }
-            ApplyOutcome(result, stamp, ApplyCurrent, accepts, retryInvalid: false, ct =>
+            ApplyOutcome(result, stamp, request.GetType(), ApplyCurrent, accepts, retryInvalid: false, ct =>
                 IsCurrent(stamp, slot)
                     ? ReadAttemptAsync(request, slot, apply, ct, accepts, preserveFailure: false, logNavigationFailure, observe)
                     : Task.CompletedTask);
@@ -230,7 +231,7 @@ public abstract class PresentationViewModel : ObservableObject, IDisposable
                 try
                 {
                     if (result is not null && active && Scope == stamp.Scope)
-                        ApplyOutcome(result, stamp, apply, accepts, retryInvalid, ct =>
+                        ApplyOutcome(result, stamp, request.GetType(), apply, accepts, retryInvalid, ct =>
                             active && Scope == stamp.Scope && Failure?.Stamp == stamp
                                 ? WriteAttemptAsync(request, operationId, apply, ct, accepts, retryInvalid, blocksInteraction, writeOwner, afterResult, requestCatalog)
                                 : Task.CompletedTask);
@@ -289,7 +290,7 @@ public abstract class PresentationViewModel : ObservableObject, IDisposable
             destination, code, correlationId);
     }
 
-    private void ApplyOutcome<TResult>(Outcome<TResult> result, RequestStamp stamp, Action<TResult> apply,
+    private void ApplyOutcome<TResult>(Outcome<TResult> result, RequestStamp stamp, Type requestType, Action<TResult> apply,
         Predicate<TResult>? accepts, bool retryInvalid, Func<CancellationToken, Task> retry)
     {
         if (result is Outcome<TResult>.Success success)
@@ -306,7 +307,7 @@ public abstract class PresentationViewModel : ObservableObject, IDisposable
         if (Failure is { } current && current.Stamp.Sequence > stamp.Sequence)
             return;
 
-        Failure = result switch
+        PresentationFailure? next = result switch
         {
             Outcome<TResult>.Invalid invalid => new(PresentationFailureKind.Invalid, stamp, null, [.. invalid.Issues])
                 { Retry = retryInvalid ? retry : null },
@@ -316,6 +317,7 @@ public abstract class PresentationViewModel : ObservableObject, IDisposable
             Outcome<TResult>.Cancelled => null,
             _ => throw new InvalidOperationException("Unhandled CQRS outcome.")
         };
+        Failure = next is null ? null : next with { RequestType = requestType };
     }
 
     private bool IsCurrent(RequestStamp stamp, string slot) => active && Scope == stamp.Scope &&

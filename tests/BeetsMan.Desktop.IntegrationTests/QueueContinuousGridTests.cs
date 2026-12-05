@@ -233,16 +233,26 @@ public sealed class QueueContinuousGridTests
                     [new(repeated, entries[2].EntryId)], [])));
 
                 rows = grid.ItemsSource!.Cast<QueueView.QueueRow>().ToArray();
-                using var pending = Assert.IsAssignableFrom<Func<DataTransfer>>(view.CaptureEntry(rows[2]))();
-                await SortByMoveDescending(window, grid);
-                Assert.Equal(expected.Reverse(), grid.ItemsSource!.Cast<QueueView.QueueRow>().Select(row => row.Entry));
-                Assert.Null(view.CaptureEntry(rows[2]));
-                Assert.Equal(DragDropEffects.None, Drop(pending, entries[2].EntryId));
+                using var groupPending = Assert.IsAssignableFrom<Func<DataTransfer>>(view.CaptureEntry(rows[2]))();
+                queue.GroupQueueCommand.Execute(CatalogGrouping.Artist);
+                var groupedResult = Assert.IsType<MusicGridResult>(grid.OwnedSnapshot);
+                Assert.Equal(CatalogGrouping.Artist, groupedResult.Sort.Grouping);
+                Assert.Single(groupedResult.Groups);
+                Assert.Empty(grid.CollectionView!.SortDescriptions);
+                var groupedRows = grid.ItemsSource!.Cast<QueueView.QueueRow>().ToArray();
+                Assert.Equal(expected, groupedRows.Select(row => row.Entry));
+                Assert.Null(view.CaptureEntry(groupedRows[2]));
+                Assert.Equal(DragDropEffects.None, Drop(groupPending, entries[2].EntryId));
                 Assert.Same(command, Assert.Single(port.Commands));
                 Assert.Equal(expected, queue.Queue.Entries);
 
-                queue.GroupQueueCommand.Execute(CatalogGrouping.Artist);
-                Assert.Null(view.CaptureEntry(rows[2]));
+                queue.GroupQueueCommand.Execute(CatalogGrouping.None);
+                rows = grid.ItemsSource!.Cast<QueueView.QueueRow>().ToArray();
+                using var pending = Assert.IsAssignableFrom<Func<DataTransfer>>(view.CaptureEntry(rows[2]))();
+                await SortByMoveDescending(window, grid);
+                var sorted = grid.ItemsSource!.Cast<QueueView.QueueRow>().ToArray();
+                Assert.Equal(expected.Reverse(), sorted.Select(row => row.Entry));
+                Assert.Null(view.CaptureEntry(sorted[2]));
                 Assert.Equal(DragDropEffects.None, Drop(pending, entries[2].EntryId));
                 Assert.Same(command, Assert.Single(port.Commands));
                 Assert.Equal(expected, queue.Queue.Entries);

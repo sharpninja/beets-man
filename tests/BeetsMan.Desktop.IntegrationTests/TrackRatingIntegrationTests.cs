@@ -162,7 +162,7 @@ public sealed class TrackRatingIntegrationTests
             });
         }
 
-        internal RequestDispatcher Compose(LiteDbDesktopPlaylistStore store)
+        internal RequestDispatcher Compose(LiteDbDesktopPlaylistStore store, ITrackRatingWriter? connectedWriter = null)
         {
             var batch = new LibraryBatchHandlers(Scope, store, new StandaloneLibraryBatchPublisher(store));
             var catalog = Catalog(store);
@@ -170,7 +170,7 @@ public sealed class TrackRatingIntegrationTests
                 .RegisterQuery<OpenMusicGrid, MusicGridResult>(catalog)
                 .RegisterQuery<ReadMusicGridRange, MusicGridRange>(catalog)
                 .RegisterQuery<ResolveMusicGridSelection, MusicGridSelection>(catalog);
-            new TrackRatingHandlers(Scope, store, store, batch).Register(routes);
+            new TrackRatingHandlers(Scope, store, connectedWriter ?? store, batch, connectedWriter as ITrackRatingReader).Register(routes);
             return routes.Build();
         }
 

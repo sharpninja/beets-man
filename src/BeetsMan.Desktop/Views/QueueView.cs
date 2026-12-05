@@ -133,14 +133,20 @@ internal sealed class QueueView : UserControl
     private Control CreateRatingRecovery(LibraryViewModel ratings)
     {
         var reload = TrackRatingRecovery.CreateReload(ratings, "Queue.Rating.Reload");
-        var message = new TextBlock { Text = TrackRatingRecovery.Message, TextWrapping = TextWrapping.Wrap };
+        var retry = new Button { Content = "Retry", Command = ratings.RetryRatingCommand, HorizontalAlignment = HorizontalAlignment.Left };
+        AutomationProperties.SetAutomationId(retry, "Queue.Rating.Retry");
+        var message = new TextBlock { TextWrapping = TextWrapping.Wrap };
         AutomationProperties.SetAutomationId(message, "Queue.Rating.Status");
-        var feedback = new StackPanel { Children = { message, reload } }.WithSpacing(gap: 4);
+        var feedback = new StackPanel { Children = { message, reload, retry } }.WithSpacing(gap: 4);
         void ProjectRecovery()
         {
             var staleTrack = ratings.StaleRatingTrack;
+            var failure = ratings.RatingFailure;
             TrackRatingRecovery.ProjectReload(reload, staleTrack);
-            feedback.IsVisible = staleTrack is not null;
+            retry.IsVisible = staleTrack is null && failure?.CanRetry == true;
+            message.Text = staleTrack is not null ? TrackRatingRecovery.Message :
+                failure?.Issues.FirstOrDefault()?.Code ?? failure?.Code ?? "The rating could not be changed.";
+            feedback.IsVisible = failure is not null;
         }
         void RatingChanged(object? sender, PropertyChangedEventArgs args)
         {

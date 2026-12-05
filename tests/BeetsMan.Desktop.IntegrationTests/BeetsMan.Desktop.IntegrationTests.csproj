@@ -13,6 +13,7 @@
     <Compile Include="../BeetsMan.Desktop.Tests/MusicGridBehaviorMockTests.cs" Link="Contracts/MusicGridBehaviorMockTests.cs" />
     <Compile Include="../BeetsMan.Desktop.Tests/ShortcutCaptureContractMockTests.cs" Link="Contracts/ShortcutCaptureContractMockTests.cs" />
     <Compile Include="../BeetsMan.Desktop.Tests/TrackRatingMockTests.cs" Link="Contracts/TrackRatingMockTests.cs" />
+    <Compile Include="../BeetsMan.Desktop.Tests/RatingRetryContractTests.cs" Link="Contracts/RatingRetryContractTests.cs" />
     <!-- 2026-11-29: Bind the same TEST-PEERSYNC-001 assertions to real TLS control traffic. -->
     <Compile Include="../Shared/DirectPeerControlAssertions.cs" Link="DirectPeerControlAssertions.cs" />
     <Compile Include="../Shared/DirectPeerPairingAssertions.cs" Link="DirectPeerPairingAssertions.cs" />

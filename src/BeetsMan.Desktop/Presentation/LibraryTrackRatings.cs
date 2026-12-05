@@ -16,7 +16,11 @@ public sealed partial class LibraryViewModel
 
     /// <summary>Gets the track whose stale rating must be refreshed before it can be changed.</summary>
     /// <remarks>2026-11-27: Bind the explicit Reload track action in STB03 for FR-LIBRARY-003#ac-track-rating.</remarks>
-    public Guid? StaleRatingTrack => Failure?.Code == "stale-track-rating" ? attemptedRatingTrack : null;
+    public Guid? StaleRatingTrack => RatingFailure?.Code == "stale-track-rating" ? attemptedRatingTrack : null;
+
+    /// <summary>Exposes only failures from the rating command or its exact-track refresh.</summary>
+    internal PresentationFailure? RatingFailure => Failure is { RequestType: var request } failed &&
+        (request == typeof(SetTrackRating) || request == typeof(GetTrackRating)) ? failed : null;
 
     /// <summary>Applies the exact command parameter created by the activated star or Clear rating action.</summary>
     /// <remarks>2026-11-27: Preserve the prior accepted rating on failure and use the standard scoped retry for FR-LIBRARY-003#ac-track-rating.</remarks>
@@ -43,6 +47,10 @@ public sealed partial class LibraryViewModel
     private Task ReloadRatingAsync(Guid trackId, CancellationToken token) => ReadAsync(new GetTrackRating(trackId), $"rating-{trackId:N}",
         ApplyRating, token, incoming => incoming.TrackId == trackId && FindVisibleTrack(trackId) is not null &&
             incoming.TrackRevision >= (Ratings.GetValueOrDefault(trackId)?.TrackRevision ?? 0));
+
+    /// <summary>Retries the current rating action with its original intent and operation.</summary>
+    [RelayCommand]
+    private Task RetryRatingAsync(CancellationToken token) => RatingFailure?.Retry?.Invoke(token) ?? Task.CompletedTask;
 
     /// <summary>Returns the latest value and revision for this exact track occurrence.</summary>
     /// <remarks>2026-11-27: Use the same source data for keyboard and pointer edits for FR-LIBRARY-003#ac-track-rating.</remarks>

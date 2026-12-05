@@ -13,6 +13,7 @@ using BeetsMan.Desktop.Application.Library;
 using BeetsMan.Desktop.Application.Playback;
 using BeetsMan.Desktop.Application.Replication;
 using BeetsMan.Desktop.Presentation;
+using BeetsMan.Desktop.Tests;
 using BeetsMan.Desktop.Views;
 using Grpc.Core;
 using Xunit;
@@ -26,7 +27,7 @@ namespace BeetsMan.Desktop.IntegrationTests;
 /// <remarks>2026-12-04: Observe actual pointer, keyboard, clear and reload commands for FR-MUSICGRID-001#ac-rating.</remarks>
 [Collection(RemoteControlTestApp.CollectionName)]
 [Trait("Category", "Integration")]
-public sealed class MusicGridRatingBindingTests
+public sealed partial class MusicGridRatingBindingTests
 {
     [Theory]
     [InlineData(false)]
@@ -60,7 +61,7 @@ public sealed class MusicGridRatingBindingTests
     }
 
     private sealed class RatingBinding(Window window, TrackRatingIntegrationTests.RatingCatalog fixture, Guid playlist, Guid other,
-        bool fullQueue, CancellationToken token) : IRatingObservation, IDisposable
+        bool fullQueue, CancellationToken token, ITrackRatingWriter? connectedWriter = null) : IRatingObservation, IDisposable
     {
         private readonly List<RatingWrite> writes = [];
         private readonly List<ObservedFavorite> favoriteWrites = [];
@@ -76,6 +77,7 @@ public sealed class MusicGridRatingBindingTests
         private bool initialized;
 
         internal Func<string, Task> Click { get; set; } = null!;
+        internal List<RatingRetryContractTests.RatingAttempt> Attempts { get; } = [];
         public IReadOnlyList<RatingWrite> Writes => writes;
         public IReadOnlyList<ObservedFavorite> FavoriteWrites => favoriteWrites;
         public IReadOnlyList<int> AudioWriteLengths => audioWrites;
@@ -83,13 +85,14 @@ public sealed class MusicGridRatingBindingTests
         internal async Task OpenAsync()
         {
             store = fixture.Open();
-            routes = fixture.Compose(store);
+            routes = fixture.Compose(store, connectedWriter);
             if (!initialized)
             {
                 Success(await ((ILibraryListenerRecords)store).StageFavoriteAsync(RecordScope, Guid.NewGuid(), new(other, true, 0), token));
                 initialized = true;
             }
-            var services = new PresentationServices(new RequestObserver(routes, Observe), new AvaloniaUiScheduler(), fixture.Scope.OriginInstanceId);
+            var services = new PresentationServices(new RequestObserver(routes, Observe, ObserveWrite), new AvaloniaUiScheduler(),
+                fixture.Scope.OriginInstanceId);
             var playback = new PlaybackPresentation(Guid.NewGuid());
             playback.Apply(new PlaybackState(playback.SessionId, 1, new QueueSnapshot(1,
                 [new(Occurrences[0], Track), new(Occurrences[1], other), new(Occurrences[2], Track)], false),
@@ -110,6 +113,12 @@ public sealed class MusicGridRatingBindingTests
                 await Click("Library.OpenQueue");
                 await Settle();
             }
+        }
+
+        internal async Task CompleteRetryAsync()
+        {
+            await Assert.IsAssignableFrom<Task>(library.RetryRatingCommand.ExecutionTask).WaitAsync(token);
+            await Settle();
         }
 
         public RatingState Read() => OnUi(async () =>
@@ -230,6 +239,13 @@ public sealed class MusicGridRatingBindingTests
                 ratingReads.Add(rating.TrackId);
         }
 
+        private void ObserveWrite(object command, CommandContext context)
+        {
+            Observe(command);
+            if (command is SetTrackRating rating)
+                Attempts.Add(new(rating.TrackId, rating.SourceOccurrenceId ?? Guid.Empty, rating.ExpectedTrackRevision, rating.Rating, context.OperationId));
+        }
+
         private string RatingSurface => fullQueue ? "Queue" : "Library";
 
         private Button[] FindStars(int index)
@@ -252,7 +268,7 @@ public sealed class MusicGridRatingBindingTests
         private T OnUi<T>(Func<Task<T>> action) => Dispatcher.UIThread.InvokeAsync(action).WaitAsync(TimeSpan.FromSeconds(15), token).GetAwaiter().GetResult();
     }
 
-    private sealed class RequestObserver(IRequestDispatcher inner, Action<object> observe) : IRequestDispatcher
+    private sealed class RequestObserver(IRequestDispatcher inner, Action<object> observe, Action<object, CommandContext> observeWrite) : IRequestDispatcher
     {
         public Task<Outcome<TResult>> QueryAsync<TResult>(IQuery<TResult> query, RequestContext context, CancellationToken cancellationToken)
         {
@@ -262,7 +278,7 @@ public sealed class MusicGridRatingBindingTests
 
         public Task<Outcome<TResult>> SendAsync<TResult>(ICommand<TResult> command, CommandContext context, CancellationToken cancellationToken)
         {
-            observe(command);
+            observeWrite(command, context);
             return inner.SendAsync(command, context, cancellationToken);
         }
     }

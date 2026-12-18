@@ -167,3 +167,9 @@ Observations from Payton's testing, with diagnosis against commit `611e585`. The
 - **Requested (Payton):** Full-screen Now Playing and the full-screen visualizer must each allow the user to show or hide the play queue without exiting full screen.
 - **Suggested behavior:** Use the same live queue in both views, including the active mode and per-track checkboxes from #20. Keep the Show Queue control accessible when the queue is hidden. Toggling visibility changes only the layout, not playback, queue order, or checked tracks.
 - **Acceptance check:** In each full-screen view, show, hide, and reopen the queue while a track is playing. Verify the view stays full-screen, playback continues, and the queue still shows the same order and checkbox states.
+
+## 22. Radio Garden inspiration for music discovery
+
+- **Design reference:** [Radio Garden](https://radio.garden/) makes exploration feel natural: pick something, hear it right away, and keep your place as you move on.
+- **Beets Man direction:** Apply that interaction to discovery in the existing music library. Let listeners preview a track without leaving the browse view, then move on without losing their place.
+- **Scope:** Borrow the interaction, not the map or live radio streaming.

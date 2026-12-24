@@ -1,0 +1,168 @@
+{
+  "planId": "PLAN-BEETSMAN-001",
+  "planRevision": "hv-candidate-draft-016",
+  "scope": "PR-01 Omarchy execution qualification",
+  "approvedOn": "2026-12-23",
+  "authorizedBy": "Payton Byrd",
+  "approval": "Approved. Amend PR-01 to use the accepted Omarchy evidence, keep the Windows and LAN checks required under PR-03, and keep working on Omarchy.",
+  "candidate": "6E12DEE55475BE63BF4F672F9A47D59F9C0FFF3B5A2F0CE8D187AEE79A289DA1",
+  "baseCommit": "2722549f19172be67071da567b5e1f7666fa2a02",
+  "qualifiedHost": "LAB-OMARCHY",
+  "executed": {
+    "skips": 0,
+    "failures": 0,
+    "passes": 4414,
+    "crossReportRepeatedNames": 89,
+    "reports": [
+      {
+        "path": "evidence/1c8d67ef-d6af-4d00-be3a-7bf090740bd9-BeetsMan.Desktop.Tests.trx",
+        "sha256": "006E134C65152BFBA318BF9A491A3E6367A2F1375B3792A8A9F2B75329C74D74",
+        "runId": "1c8d67ef-d6af-4d00-be3a-7bf090740bd9",
+        "project": "BeetsMan.Desktop.Tests",
+        "passed": 2502,
+        "failed": 0,
+        "skipped": 0
+      },
+      {
+        "path": "evidence/d95f6e16-0c97-46b2-931a-9dfa1f4b0ea0-BeetsMan.Host.Tests.trx",
+        "sha256": "A47A6ED14C9FEB390588E8031A398F498787787ED940A71F5339F31AC888E5F0",
+        "runId": "d95f6e16-0c97-46b2-931a-9dfa1f4b0ea0",
+        "project": "BeetsMan.Host.Tests",
+        "passed": 141,
+        "failed": 0,
+        "skipped": 0
+      },
+      {
+        "path": "evidence/5c5758ff-6f6e-4804-9814-166b0b446a64-BeetsMan.Desktop.IntegrationTests.trx",
+        "sha256": "636A5C2B0D0878A053C094A1756D63390741482434BB6C64AF5ED9B4DCFA0CEC",
+        "runId": "5c5758ff-6f6e-4804-9814-166b0b446a64",
+        "project": "BeetsMan.Desktop.IntegrationTests",
+        "passed": 1427,
+        "failed": 0,
+        "skipped": 0
+      },
+      {
+        "path": "evidence/c59255b6-b4db-4b4e-9096-fdf04d0976ba-BeetsMan.Host.IntegrationTests.trx",
+        "sha256": "FAF84B2D006FCF3E08F7A7C411F78A619122E23C3B136E464AC2CEDC328F571B",
+        "runId": "c59255b6-b4db-4b4e-9096-fdf04d0976ba",
+        "project": "BeetsMan.Host.IntegrationTests",
+        "passed": 255,
+        "failed": 0,
+        "skipped": 0
+      },
+      {
+        "path": "evidence/4a4dae08-6845-476e-aac0-d1aed3a7136a-BeetsMan.Desktop.IntegrationTests.trx",
+        "sha256": "B212598170AD18B18F7DE8D9923350F2A7A9E9504CBE9795FD7E1E50047A48B7",
+        "runId": "4a4dae08-6845-476e-aac0-d1aed3a7136a",
+        "project": "BeetsMan.Desktop.IntegrationTests",
+        "passed": 89,
+        "failed": 0,
+        "skipped": 0
+      }
+    ]
+  },
+  "independentReview": {
+    "artifacts": [
+      {
+        "path": "/mnt/dev/beets-man-slice-003-external/task1-pr01-yaml-20261223T205053Z/integration-audio-ready-20261223T212350Z/pr01-grok-evidence-correction-20261223T202216/request.jsonl",
+        "sha256": "940F43956ED7F7C89C4795F239993F7649625F56B14557AB18DC9A09CE8A2E38"
+      },
+      {
+        "path": "/mnt/dev/beets-man-slice-003-external/task1-pr01-yaml-20261223T205053Z/integration-audio-ready-20261223T212350Z/pr01-grok-evidence-correction-20261223T202216/response.jsonl",
+        "sha256": "0AE9A7CF021357841A6AEE7384D087C6AF867AF817FC0BFC72490A75FCF1A25D"
+      },
+      {
+        "path": "/mnt/dev/beets-man-slice-003-external/task1-pr01-yaml-20261223T205053Z/integration-audio-ready-20261223T212350Z/pr01-grok-evidence-correction-20261223T202216/verdict.md",
+        "sha256": "8CEB582ACC3771C49BDB45A6E9D1DE4E35D1C218A91D0CD1EFAED5207B7CCBED"
+      }
+    ],
+    "omarchy": {
+      "pass": 8,
+      "verdict": "AGREE",
+      "unknown": 0,
+      "fail": 0,
+      "accuracy": 99,
+      "completeness": 99
+    },
+    "agent": "Grok",
+    "model": "grok-4.7",
+    "overall": {
+      "pass": 11,
+      "verdict": "DISAGREE",
+      "unknown": 2,
+      "fail": 2,
+      "accuracy": 98,
+      "completeness": 90
+    },
+    "sessionId": "0a2e5965-c58c-4b1c-b896-b60028819ca7",
+    "qbrainRequestId": "req-20261224T022405Z-pr01-grok-independent-review-r2",
+    "effort": "xhigh",
+    "task1": {
+      "accuracy": 98,
+      "verdict": "DISAGREE",
+      "completeness": 92
+    }
+  },
+  "postReviewProvenance": {
+    "path": "/mnt/dev/beets-man-slice-003-external/task1-pr01-yaml-20261223T205053Z/integration-audio-ready-20261223T212350Z/pr01-grok-evidence-correction-20261223T202216/post-review-ancestry-and-traceability.json",
+    "sha256": "A52EEDEBDC2664B14CB9980F2AE1C6D60685C275E2A18B2146E6893DEF5198E0"
+  },
+  "windowsAcceptance": {
+    "task1ImplementationExit": "open",
+    "preparedLan": "required-open",
+    "defaultUnattended": "required-open",
+    "owner": "PR-03"
+  },
+  "amendedScopeReview": {
+    "accepted": true,
+    "scope": "amended PR-01 Omarchy qualification",
+    "model": "grok-4.7",
+    "effort": "xhigh",
+    "host": "LAB-OMARCHY",
+    "reviewedPlanSha256": "C0C9F28BF95BD30585F6F27980C1621869AEF281D5B721E43EE7305005008A64",
+    "reviewerSessionId": "301c198d-d98f-4317-abda-95b12ce86f68",
+    "qbrainSessionId": "Codex-20261204T080142Z-plugin-session",
+    "qbrainRequestId": "req-20261224T025321Z-pr01-grok-amendment-review",
+    "pr01": {
+      "verdict": "AGREE",
+      "accuracy": 99,
+      "completeness": 98,
+      "pass": 10,
+      "fail": 0,
+      "unknown": 0,
+      "gate": "amended PR-01 Omarchy qualification"
+    },
+    "task1": {
+      "verdict": "DISAGREE",
+      "accuracy": 98,
+      "completeness": 92,
+      "pass": 7,
+      "fail": 1,
+      "unknown": 0,
+      "gate": "implementation-exit",
+      "accepted": false
+    },
+    "receipts": [
+      {
+        "path": "/mnt/dev/beets-man-slice-003-external/task1-pr01-yaml-20261223T205053Z/integration-audio-ready-20261223T212350Z/pr01-amended-grok-review-20261223T205302/request.jsonl",
+        "sha256": "96713EC9F5DC2E30947504280495F1455FB05DA90552F18D496A60494D774F92"
+      },
+      {
+        "path": "/mnt/dev/beets-man-slice-003-external/task1-pr01-yaml-20261223T205053Z/integration-audio-ready-20261223T212350Z/pr01-amended-grok-review-20261223T205302/response.jsonl",
+        "sha256": "231CB6E2BB54E742DE0E713DC4DB150D6B6296A4382B1B009616D04BA8E53667"
+      },
+      {
+        "path": "/mnt/dev/beets-man-slice-003-external/task1-pr01-yaml-20261223T205053Z/integration-audio-ready-20261223T212350Z/pr01-amended-grok-review-20261223T205302/verdict.md",
+        "sha256": "42C904751CA46A66DB5472D3C0924B6460F5BD7E221BCFB09BFBEFE5565C4636"
+      },
+      {
+        "path": "/mnt/dev/beets-man-slice-003-external/task1-pr01-yaml-20261223T205053Z/integration-audio-ready-20261223T212350Z/pr01-amended-grok-review-20261223T205302/review-result.json",
+        "sha256": "57E39C4A28AB06C2E894254EA4BE692F5F84EDB0ACF34A369EB2573A8AD636AA"
+      },
+      {
+        "path": "/mnt/dev/beets-man-slice-003-external/task1-pr01-yaml-20261223T205053Z/integration-audio-ready-20261223T212350Z/pr01-amended-grok-review-20261223T205302/qbrain-verdict-dialog.yaml",
+        "sha256": "68BBD221EEA9295116D590CE9F0516BEA270DEDF76622B3969CEB36890F543D4"
+      }
+    ]
+  }
+}

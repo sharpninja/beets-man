@@ -62,6 +62,10 @@ All rows carry the scope from the [pinned observations](https://github.com/sharp
 | 20 | 5, 6 | Album-aware resolution, separate Album/Playlist/Queue modes, and per-occurrence checks. |
 | 21 | 6 | Same live queue shown or hidden from either full-screen view without interrupting playback. |
 
+## Remaining observations and parallel PR delivery
+
+The [plan YAML](PLAN-BEETSMAN-001.yaml) assigns implementation, acceptance, and PR ownership for the 18 open observations in its `remainingWorkDelivery` block, appended as YAML comments at the end of the file and referenced from `changeControl` (the plan schema does not admit an extra top-level key). Payton approved the sequencing on 2026-12-16. It uses the existing task and requirement IDs and records the PR prerequisites separately from the task gates. The Round 15 baseline in the YAML remains the execution and evidence baseline. Payton resumed Omarchy work on 2026-12-23 and approved [the exact Omarchy qualification](evidence/PR-01-Omarchy-Qualification.json) for PR-01. PR-03 owns both required Windows lanes, the default unattended unit and integration runs and the separate prepared LAN run. Task 1 implementation-exit and later acceptance retain their existing gates. The former `PLAN-BEETSMAN-001.remaining.md` was merged into the YAML on 2026-12-18 and removed to prevent variance.
+
 ## Versioned artifact edges
 
 The YAML registers stable artifact and version IDs and their verified TODO bindings. Gate labels identify when each consumer needs an input. Independent mock work can start once its own inputs are ready.

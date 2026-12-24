@@ -3846,6 +3846,9 @@ changeControl:
   - Get renewed approval for material baseline or scope changes.
   - Preserve superseded receipts for audit, never as current proof.
   - Keep the Phase 0 scope closures and receipts at layer-1. Use observations for successor requirements and never turn a legacy release or acceptance into a new receipt.
+  - "Remaining observations and PR delivery: Payton approved the PR sequencing recorded in the commented remainingWorkDelivery block at the end of this file on 2026-12-16. That block, merged on 2026-12-18 from the removed docs/plans/PLAN-BEETSMAN-001.remaining.md, is the authoritative record of the 16 PR groups (PR-01 through PR-16) for the 18 remaining observations, the goal status and approved amendments, the resume checkpoint, and the PR checks. Keep it in sync with any change to delivery; do not recreate a separate remaining-work document."
+  - "Remaining-work sequencing: after the six follow-on tasks, deliver the remaining observations through the approved PR groups, which proceed in parallel where their prerequisites allow (PR-01, then PR-02/03/04/06 in parallel, then PR-05; after PR-07, PR-08/09/10/11 independently; PR-12; PR-13 and PR-14 in parallel; PR-15; PR-16). PR prerequisites are merge dependencies unless a row specifies an acceptance dependency. The existing slice gates, execution-entry rules, artifact-edge precedence, and QBrain dependency records stay in force; any change to an existing execution-entry dependency requires approval and an authoritative plan update before use."
+  - "Omarchy resumed and PR-01 scope amended on 2026-12-23. Payton approved using the accepted Omarchy evidence for PR-01 and retaining the Windows default unattended and prepared opt-in LAN checks under PR-03. The independent Omarchy qualification is recorded in docs/plans/evidence/PR-01-Omarchy-Qualification.json. Task 1 implementation-exit, PR-03, and later acceptance gates remain open until their required evidence is accepted."
 completionTracking:
   authority: qbrain
   recordQueryRef: Trusted workflow.todo.query and exact TODO or Task Group readback after binding.
@@ -3890,3 +3893,212 @@ references:
   projectManagementPlan16326: https://standards.ieee.org/ieee/16326/6769/
   lifeCycleDocuments15289: https://www.iso.org/standard/74909.html
   lifeCycleProcesses12207: https://www.iso.org/standard/90219.html
+# ---------------------------------------------------------------------------
+# Remaining observations and PR delivery (approved by Payton on 2026-12-16).
+# Merged on 2026-12-18 from docs/plans/PLAN-BEETSMAN-001.remaining.md
+# (sha256 799375eb020c7d2c63ee7d902e020eabbd959336d6fd1628f1e165724d14cf6e), which was then removed so that
+# this YAML is the single authoritative plan. The Round 15 baseline above is unchanged.
+# ---------------------------------------------------------------------------
+# BEGIN remainingWorkDelivery (merged 2026-12-18)
+# remainingWorkDelivery:
+#   title: "Beets Man remaining observations and PR delivery"
+#   approval:
+#     - "Payton approved the PR sequencing for [PLAN-BEETSMAN-001](PLAN-BEETSMAN-001.yaml) on 2026-12-16, covering all 16 PR groups for the 18 remaining observations. The December 16 pause was superseded for Omarchy on December 23. The approved Round 15 source remains `f4608c913a52fd1c6a11f2f3e7b16f785e4045f9`. Use the existing [observation crosswalk](PLAN-BEETSMAN-001.migration.md#observation-crosswalk), requirement text, task IDs, approval history, and evidence rules. Observations 1, 5, and 8 retain their recorded implementation acceptance. Recheck their affected regressions at integration."
+#   approvedRound15Source: f4608c913a52fd1c6a11f2f3e7b16f785e4045f9
+#   goalStatus:
+#     status: "active"
+#     pausedOn: "2026-12-16"
+#     explicitResumeRequired: false
+#     qbrainDependencyUpdates: "Only approved changes under the existing applicable gates."
+#     statement: "Payton resumed Omarchy work on 2026-12-23. Grok accepted the amended PR-01 Omarchy qualification at 99 accuracy and 98 completeness with 10 passes and zero failures or unknowns. See docs/plans/evidence/PR-01-Omarchy-Qualification.json for the reviewed plan and exact candidate receipts. PR-03 and Task 1 implementation-exit remain open. Continue on Omarchy under the approved PR sequencing and applicable gates."
+#   retainedAcceptance:
+#     observations: [1, 5, 8]
+#     rule: Observations 1, 5, and 8 retain their recorded implementation acceptance. Recheck their affected regressions at integration.
+#   resumeCheckpoint:
+#     state: "The active implementation worktree contains the Windows audio replacement correction and the seven CD test-fixture corrections. The replacement correction passed 54 unit and 26 focused integration cases on Omarchy. The CD fixture changes passed 124 unit and 73 integration cases there. Candidate `102074B56C2478A09D0049C9F66FC9231A5597736A3B37A0EC27CBD939B2B849` passed its 2,643 Omarchy unit cases. The pause stopped the full Omarchy run before it produced a final receipt, and the successor Windows compile had yet to begin."
+#     onResume: "Verify the saved candidate and retain the interrupted records. For PR-01, use the accepted Omarchy execution evidence in docs/plans/evidence/PR-01-Omarchy-Qualification.json and preserve the applicable reviewed prerequisite evidence. PR-03 owns Windows requalification. Build its binaries on Omarchy, then use the same staged candidate on Legion2 for the unattended default and separate prepared LAN lanes, retaining raw reports and firewall evidence. Keep the affected Windows criteria open through PR-03 acceptance."
+#   prDelivery:
+#     sequencing: parallel-pr-groups
+#     rules:
+#       - "PR IDs below are planning identifiers. A prerequisite in the table is a merge dependency unless the row specifies an acceptance dependency. A group can prepare fixtures, mock evidence, and approved contracts while a prerequisite is open. Production branches must follow the applicable execution-entry rules. Where a group can implement against a reviewed, versioned interface in parallel, merge and qualify the combined behavior against the real producer. Any change to an existing execution-entry dependency requires approval and an authoritative plan update before use."
+#       - "The main merge sequence is PR-01, then PR-02/03/04/06 in parallel, then PR-05 once its producer inputs are available. PR-06 can merge its provider and media changes before PR-05. The native import and cross-workflow provider checks qualify the combined result later. After PR-07, PR-08/09/10/11 can merge independently. PR-12 brings those features together in Track Details. PR-13 and PR-14 can run in parallel once their existing task-entry dependencies qualify, and PR-15 follows the queue state from PR-13. PR-16 closes the combined gates. If PR-01 closes any proposed follow-up PR, use its qualified output to satisfy that dependency."
+#       - "When two PRs touch the same shared settings registration, player composition, mapper inventory, or plan artifact, the owning PR introduces the shared change. Other PRs add their feature files and consume that interface. If a shared file needs updates from both PRs, merge the owner first and rebase the consumer. Keep each PR reviewable in isolation and keep temporary commits, open worktrees and branches attributable to the owning PR. Once merged, verify the source commit is included, preserve required evidence and any unique local work, then remove the retired local worktree and the merged remote branch where applicable."
+#     groups:
+#       - id: PR-01
+#         existingTask: "1–4"
+#         owningSlices:
+#           - SLICE-BEETSMAN-002
+#           - SLICE-BEETSMAN-003
+#           - SLICE-BEETSMAN-004
+#           - SLICE-BEETSMAN-005
+#         scopeAndOwnership: "Qualify the corrective baseline on Omarchy, including retained-grid behavior, audio replacement, and corrected CD fixtures. Use the exact independently accepted Omarchy candidate."
+#         prerequisites: "Use docs/plans/evidence/PR-01-Omarchy-Qualification.json for the accepted Omarchy qualification. Retain applicable execution-entry and independent review requirements for the exact baseline. Windows default unattended and prepared LAN checks belong to PR-03."
+#       - id: PR-02
+#         existingTask: "1"
+#         owningSlices:
+#           - SLICE-BEETSMAN-002
+#         scopeAndOwnership: "Close remaining Library grouping and rapid-navigation gaps. Own Library routes, shared grid projections, and navigation failure feedback."
+#         prerequisites: "PR-01 supplies the corrected shared-grid baseline. If it closes these criteria, use its evidence and drop this PR."
+#       - id: PR-03
+#         existingTask: "1"
+#         owningSlices:
+#           - SLICE-BEETSMAN-002
+#         scopeAndOwnership: "Own both required Windows lanes and their evidence under FR-UNATTENDED-001. Preserve the Nuke filters, launch and observation scripts, and separate firewall fixture evidence."
+#         prerequisites: "Can prepare independently from PR-02. Use the same staged candidate for the Windows default unattended unit and integration runs and the separate prepared LAN run. Both runs and their prompt, raw TRX, and before/after firewall evidence are required for PR-03 acceptance."
+#       - id: PR-04
+#         existingTask: "2"
+#         owningSlices:
+#           - SLICE-BEETSMAN-003
+#         scopeAndOwnership: "Close native-library opening, effective configuration, and writable replica gaps. Own the adapter boundary and durability evidence for native readback, audio replacement, restart, and reconciliation."
+#         prerequisites: "PR-01 supplies the replacement correction. Use the existing approved Library API capability proof."
+#       - id: PR-05
+#         existingTask: "3"
+#         owningSlices:
+#           - SLICE-BEETSMAN-004
+#         scopeAndOwnership: "Close native query and maintenance gaps. Own native search, bulk review, import and retag, update/write, organization, removal, and inspection."
+#         prerequisites: "PR-02 and PR-04 supply real grid selection and native ownership as applicable. PR-06 supplies provider behavior where consumed."
+#       - id: PR-06
+#         existingTask: "4"
+#         owningSlices:
+#           - SLICE-BEETSMAN-005
+#         scopeAndOwnership: "Close remaining media tooling and provider gaps. Own optical ripping, reviewed tags, FFmpeg discovery, WiX provisioning, provider Settings, and disc/import provider bindings. Keep the accepted conversion and extraction paths in regression coverage."
+#         prerequisites: "PR-01 supplies the corrected optical fixtures. Can proceed alongside PR-02 and PR-04. Real native import acceptance uses PR-04 and PR-05. Track Details provider acceptance uses PR-12."
+#       - id: PR-07
+#         existingTask: "5"
+#         owningSlices:
+#           - SLICE-BEETSMAN-006
+#         scopeAndOwnership: "Establish shared playback policy and persistence for instructions used by audio, recording selection, and Track Details. Own the shared mixer integration, app-state repository wiring, and C4 inventory updates."
+#         prerequisites: "Accepted Task 1–3 producer inputs under the existing execution-entry gate. Use the approved audio and native identity contracts."
+#       - id: PR-08
+#         existingTask: "5"
+#         owningSlices:
+#           - SLICE-BEETSMAN-006
+#         scopeAndOwnership: "Implement loudness leveling and per-track crossfade in separate feature files. Own loudness analysis, headroom, target revision, and offset scheduling."
+#         prerequisites: "PR-07 publishes the mixer and policy seams. Independent from PR-09–11 after those seams are stable."
+#       - id: PR-09
+#         existingTask: "5"
+#         owningSlices:
+#           - SLICE-BEETSMAN-006
+#         scopeAndOwnership: "Implement named EQ profiles and genre mapping. Own presets, assignments, priority, and effective-profile resolution."
+#         prerequisites: "PR-07. The single mixer applies the resolved EQ."
+#       - id: PR-10
+#         existingTask: "5"
+#         owningSlices:
+#           - SLICE-BEETSMAN-006
+#         scopeAndOwnership: "Implement per-app output-processing selection and device capability reporting. Own playback backend adapters and the processing Settings card."
+#         prerequisites: "PR-07. Can qualify independently from loudness and EQ features."
+#       - id: PR-11
+#         existingTask: "5"
+#         owningSlices:
+#           - SLICE-BEETSMAN-006
+#         scopeAndOwnership: "Implement confirmed recording links, file preferences, album-aware resolution, and Concert, Studio, and Karaoke selection. Own the recording relationship store and resolver."
+#         prerequisites: "PR-07 supplies exact native keys and the resolver seam. Publish the resolver contract for PR-12–13."
+#       - id: PR-12
+#         existingTask: "5"
+#         owningSlices:
+#           - SLICE-BEETSMAN-006
+#         scopeAndOwnership: "Implement the unified Track Details dialog and its ViewModel. Own native and embedded tag display, scoped edits and drafts, playback option bindings, and optional extension settings integration."
+#         prerequisites: "PR-05 for native tag ownership, PR-06 for provider capability, and PR-07–11 for the available playback options. Work on the dialog and its mocks can proceed against reviewed contracts before all those inputs merge."
+#       - id: PR-13
+#         existingTask: "6"
+#         owningSlices:
+#           - SLICE-BEETSMAN-007
+#         scopeAndOwnership: "Implement queue modes, per-occurrence checks, session persistence, and direct CD playback. Own queue policy and the durable album/disc check state."
+#         prerequisites: "Accepted Task 1 shared-grid and Task 5 playback inputs under the existing execution-entry gate. Native CD acceptance uses the qualified optical source from PR-06."
+#       - id: PR-14
+#         existingTask: "6"
+#         owningSlices:
+#           - SLICE-BEETSMAN-007
+#         scopeAndOwnership: "Add the opt-in YouTube visualization. Own the embedded player, exact recording matches, workers, stale-result checks, and local audio ownership transitions."
+#         prerequisites: "Accepted Task 5 recording identity and playback inputs. Integrate Track Details match controls with PR-12 and verify with PR-13 queue transitions before exit."
+#       - id: PR-15
+#         existingTask: "6"
+#         owningSlices:
+#           - SLICE-BEETSMAN-007
+#         scopeAndOwnership: "Add show/hide of the live queue in both full-screen surfaces. Own placement and layout; consume the shared queue state and commands."
+#         prerequisites: "PR-13 supplies the queue. Can proceed alongside PR-14 once the shared presentation contract is available."
+#       - id: PR-16
+#         existingTask: "Phase exit"
+#         owningSlices: []
+#         scopeAndOwnership: "Qualify one combined package and source identity. Own cross-workflow provider and native import acceptance, both release packages, and final regression evidence."
+#         prerequisites: "All applicable task implementation exits. Use the same candidate for integrated validation and release."
+#   openObservationAcceptance:
+#     - observation: 2
+#       title: "Library grouping"
+#       remainingImplementationAndStartingPoint: "Grouping routes exist. Preserve playable Artist/Album child tracks, independent Queue grouping, and complete filtered Library results. Address only gaps found by the corrected replay."
+#       acceptanceRequiredAndOwningPr: "Exercise Artist, Album, Genre, Year and Unknown groups over the full virtual result with filtering, retained selection and playable rows. Verify the ungrouped route, unchanged playback and playlist order, and absence of a Library group picker. `FR-MUSICGRID-001#ac-library-navigation-grouping`. PR-01/02."
+#     - observation: 3
+#       title: "Rapid navigation"
+#       remainingImplementationAndStartingPoint: "Latest-request navigation and scoped retained rows exist. Bind any remaining competing UI path to the same cancellation and publication rules."
+#       acceptanceRequiredAndOwningPr: "Drive fast navigation, late replies, and recoverable failure/retry in ordinary and native views. The latest view wins, the app stays open, and feedback and ILogger attribute the correct failure. `FR-DESKTOPNAV-001#ac-latest-navigation`. PR-01/02."
+#     - observation: 4
+#       title: "Windows prompts"
+#       remainingImplementationAndStartingPoint: "Default and opt-in LAN runs are separated. Qualify the corrected stock-tool setup and the prepared LAN route."
+#       acceptanceRequiredAndOwningPr: "PR-03 must finish the Windows default unit and integration run unattended and run the prepared LAN discovery/listener cases separately. Record prompt observation and before/after firewall evidence for FR-UNATTENDED-001#ac-no-prompt and FR-UNATTENDED-001#ac-explicit-lan-lane."
+#     - observation: 6
+#       title: "CD ripping"
+#       remainingImplementationAndStartingPoint: "Optical workflow, FFmpeg capability checks and WiX tooling exist. Close native Windows optical replay, packaging and real library handoff; direct disc playback is shared with #20."
+#       acceptanceRequiredAndOwningPr: "Rip a physical CD on each applicable platform with reviewed metadata, compilation artists and compatible encoder settings. Verify the exact tags and import into native beets, installed FFmpeg reuse and the supported verified provisioning paths. Verify direct CD Album playback through PR-13. `FR-MEDIAWORKFLOW-001#ac-rip-tagged-disc`, `ac-runtime-capabilities`, `ac-wix-ffmpeg`; `FR-PLAYQUEUE-001#ac-cd-album-mode`. PR-01/06/13/16."
+#     - observation: 7
+#       title: "Native library parity"
+#       remainingImplementationAndStartingPoint: "Native opening, queries, maintenance and replica behavior are implemented in large part. Finish the Windows publication replay and outstanding read/write, import and recovery paths."
+#       acceptanceRequiredAndOwningPr: "Open an independently populated library without writing or shadowing the catalog. Verify effective config, native queries, reviewed batch targets, import/retag, update versus write, moves/repointing, catalog removal versus audio deletion, diagnostics and independently observed external edits. Verify local and registered-host paths plus durable offline replica recovery. `FR-NATIVELIBRARY-001`, `FR-LIBRARYREPLICA-001#ac-baseline-resume` and their linked TEST criteria. PR-01/04/05/16."
+#     - observation: 9
+#       title: "Loudness leveling"
+#       remainingImplementationAndStartingPoint: "Mixer controls exist. Add measured per-track dB gain, persisted global target and effective gain constrained by headroom."
+#       acceptanceRequiredAndOwningPr: "Bind the mock cases to actual playback. Verify quiet/loud tracks, restart, changed target, clipping limit and bypass while input and output media bytes stay unchanged. `FR-PLAYBACKPROFILE-001#ac-loudness`. PR-07/08."
+#     - observation: 10
+#       title: "Per-track crossfade"
+#       remainingImplementationAndStartingPoint: "Automatic fade and global duration exist. Persist an optional outgoing-track start offset and bind it to the actual scheduler."
+#       acceptanceRequiredAndOwningPr: "Check start timing from the end, invalid bounds, restart and playlists, clear-to-default, and no playable successor. `FR-PLAYBACKPROFILE-001#ac-crossfade-offset`. PR-07/08."
+#     - observation: 11
+#       title: "Saved EQ profiles"
+#       remainingImplementationAndStartingPoint: "The live ten-band EQ exists. Add reusable profiles and track/album assignments and pass one effective profile to the mixer."
+#       acceptanceRequiredAndOwningPr: "Verify save/reuse, restart, track precedence, album inheritance, clearing, and unchanged media. `FR-PLAYBACKPROFILE-001#ac-eq-profiles`. PR-07/09."
+#     - observation: 12
+#       title: "Genre EQ"
+#       remainingImplementationAndStartingPoint: "Exact preset values and rules have mock coverage. Seed those curves and persist normalized genre mappings, ordering and disable state."
+#       acceptanceRequiredAndOwningPr: "Verify all pinned curves, multiple genres, missing genre, one resolved profile, precedence, persistence and disable while explicit profiles remain effective. `FR-PLAYBACKPROFILE-001#ac-genre-eq`. PR-07/09."
+#     - observation: 13
+#       title: "System output processing"
+#       remainingImplementationAndStartingPoint: "The app EQ bypass exists separately. Bind the processing preference to confirmed backend capability for the current app stream and endpoint."
+#       acceptanceRequiredAndOwningPr: "Verify supported active/requested/unavailable paths and device switches on Windows and Linux. Leave system-wide settings alone and do not present an unverified bypass as active. `FR-PLAYBACKPROFILE-001#ac-system-processing`. PR-07/10."
+#     - observation: 14
+#       title: "Preferred versions"
+#       remainingImplementationAndStartingPoint: "Native records are distinct and playback carries occurrence and album context. Add confirmed recording links, preference and explicit play-this-version."
+#       acceptanceRequiredAndOwningPr: "Keep two encodings and a distinct recording, verify preferred selection after restart, explicit play, and visible fallback without losing preference or records. `FR-TRACKVERSION-001#ac-confirmed-versions`. PR-11/12."
+#     - observation: 15
+#       title: "Concert and Studio"
+#       remainingImplementationAndStartingPoint: "Existing playback preserves ordered occurrences. Add verified live/studio classification, mode selection and fallback through the resolver."
+#       acceptanceRequiredAndOwningPr: "Verify both modes with multiple linked files, already-matching and missing versions, and repeated occurrences. Turning the mode off restores normal resolution without editing the playlist. `FR-TRACKVERSION-001#ac-verified-modes`. PR-11/12."
+#     - observation: 16
+#       title: "YouTube visualization"
+#       remainingImplementationAndStartingPoint: "Visualization picker and diagnostics exist. Implement opt-in supported embed, recording-specific selection, worker lifetime and local fallback."
+#       acceptanceRequiredAndOwningPr: "Verify saved and multiple matches, rapid track changes, offline/blocked/no-match behavior and release back to local audio. Confirm one audio source and no media or playlist changes. Qualify real workers on both native hosts. `FR-MUSICVIDEO-001#ac-video-choice`, `ac-single-source-fallback`. PR-12/14/16."
+#     - observation: 17
+#       title: "Track Details"
+#       remainingImplementationAndStartingPoint: "Native tag methods and separate app-state ownership exist. Build one dialog from Library and Now Playing, with independently scoped native and playback edits."
+#       acceptanceRequiredAndOwningPr: "Verify embedded versus catalog tags, writable/read-only and extension-specific fields, failed drafts, partial saves, stale edits, selected recording scope and Cancel. Prove each store independently after reopen. `FR-PLAYBACKPROFILE-001#ac-track-details`. PR-05/12."
+#     - observation: 18
+#       title: "Metadata sources"
+#       remainingImplementationAndStartingPoint: "Provider Settings, disc lookup and guided import are implemented. Bind Track Details to the same capability and selected-provider decision."
+#       acceptanceRequiredAndOwningPr: "Reverify default and configured providers, preview attribution, restart, embedded-only/no lookup, and explicit fallback/manual entry. Run the packaged CD, guided import and Track Details paths with one configured provider and real library ownership. `FR-MEDIAWORKFLOW-001#ac-explicit-provider`. PR-06/12/16."
+#     - observation: 19
+#       title: "Karaoke"
+#       remainingImplementationAndStartingPoint: "Resolver interactions have mock coverage. Add explicit Karaoke classification, linking, preferred choice and playback mode."
+#       acceptanceRequiredAndOwningPr: "Verify standard-to-Karaoke selection, already-matching files, missing-version disclosure/fallback, and mode-off restoration without playlist changes. `FR-TRACKVERSION-001#ac-verified-modes`. PR-11/12."
+#     - observation: 20
+#       title: "Album-aware queue"
+#       remainingImplementationAndStartingPoint: "Occurrence IDs and optional album context exist. Bind the resolver and implement Album/Playlist/Queue policies, per-occurrence checks, persisted album checks, playlist reset and actual disc playback."
+#       acceptanceRequiredAndOwningPr: "Verify album precedence and missing-file disclosure, all three modes, ordered repeats, check/skip/recheck and end-of-queue, independent album restore after restart, playlist all-checked reload and direct CD use of Album mode. `FR-TRACKVERSION-001#ac-album-precedence`; `FR-PLAYQUEUE-001#ac-mode-order`, `ac-checked-occurrence`, `ac-check-persistence`, `ac-cd-album-mode`. PR-11/13/16."
+#     - observation: 21
+#       title: "Full-screen queue"
+#       remainingImplementationAndStartingPoint: "Full-screen visualization and the shared live queue exist. Embed the same queue state and commands in both full-screen surfaces with a reachable show/hide action."
+#       acceptanceRequiredAndOwningPr: "While playing, show, hide and reopen the queue from Now Playing and visualization. Confirm the view stays full-screen, playback continues, and mode, order and checks persist. `FR-PLAYQUEUE-001#ac-fullscreen-queue`. PR-13/15."
+#   prChecksAndAcceptanceHandoff:
+#     - "Use the existing approved FR/TR/TEST and use-case mapping. Review architecture and wire contracts before binding ViewModels or commands, and build screens after those contracts. Scope any affected C4, wireframe, storyboard or UI approval updates through the existing change control."
+#     - "Reuse accepted mock evidence that matches the inputs. For corrected or new behaviors, record passing independent mocks and deliberate rejected outcomes before production edits. Bind the same cases to production. Run `build.ps1 TestGroups --test-groups <project>:<classes> --test-run-id <id>` for the changed scope, using the approved headless display and action-only RemoteControl procedure where applicable."
+#     - "Each PR records its owning task and criteria, exact base and head, prerequisites, changed contracts, report hashes, and any remaining integrated validation. Run full applicable Nuke gates at the final task head, including `Test`, `MigrationIntegrationTests`, and the scoped native runs. For the required PR-03 Windows lanes, build on Omarchy, execute the binaries on Legion2 and supply the original raw Windows and Omarchy TRX files. Keep the Windows opt-in LAN run separate, with its firewall evidence."
+#     - "At the existing independent acceptance gates, preserve paired request/response receipts and the complete QBrain verdict. Apply the approved AGREE threshold and per-task criteria to the exact candidate. PR merge or a historical pass alone does not change QBrain acceptance. Leave reopened criteria open until their corrected evidence is accepted."
+#     - "Before release, verify the combined Windows WiX MSI and Linux self-contained ReadyToRun outputs, native beets handoff, and provider behavior on the same package/source identities. Keep the prior installed artifacts and user data available for rollback. Revert the affected PR and reverify the resulting candidate if an integrated regression invalidates acceptance."
+# END remainingWorkDelivery

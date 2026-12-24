@@ -1,4 +1,5 @@
 using BeetsMan.Desktop.Adapters.PeerSync;
+using BeetsMan.Desktop.Adapters.Persistence;
 using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Host.Contracts.V1;
 using System.Text;
@@ -12,6 +13,18 @@ namespace BeetsMan.Desktop.IntegrationTests;
 /// <remarks>2026-12-13: FR-LIBRARYREPLICA-001#ac-baseline-resume and TEST-LIBRARYREPLICA-001#ac-mock-then-bind verify exact private slots and protected generation replacement.</remarks>
 public sealed class NativeImportedReplicaFileIntegrationTests
 {
+    /// <summary>Enumerates the publication identity cases proven against the independent reference owner.</summary>
+    /// <remarks>2026-12-16: TEST-LIBRARYREPLICA-001#ac-mock-then-bind reuses all mock-proven cases.</remarks>
+    public static TheoryData<string> PublishedIdentityCases => PublishedIdentityScenarioNames();
+
+    /// <summary>Binds the same evidence to the exact production identity matcher used for the published destination.</summary>
+    /// <remarks>2026-12-16: FR-LIBRARYREPLICA-001#ac-baseline-resume and FR-NATIVELIBRARY-001#ac-import-retag
+    /// exercise the Windows publication identity rule alongside the native filesystem recovery cases.</remarks>
+    [Theory]
+    [MemberData(nameof(PublishedIdentityCases))]
+    public void PublishedImportIdentityMatchesProtectedOwner(string scenario) =>
+        VerifyPublishedIdentity(ReadPublishedIdentity(scenario), NativeImportReplacementFileOwner.MatchesPublishedIdentity);
+
     [Theory]
     [InlineData("ExactRestart")]
     [InlineData("HeldPublicationReplay")]

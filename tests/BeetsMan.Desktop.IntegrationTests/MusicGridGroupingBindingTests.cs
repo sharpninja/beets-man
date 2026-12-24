@@ -15,6 +15,7 @@ using BeetsMan.Desktop.Views;
 using LiteDB;
 using Xunit;
 using static BeetsMan.Desktop.Tests.MusicGridBehaviorMockTests;
+using PrimaryGrouping = BeetsMan.Desktop.Tests.PrimaryLibraryGroupingMockTests;
 
 namespace BeetsMan.Desktop.IntegrationTests;
 
@@ -29,7 +30,23 @@ public sealed class MusicGridGroupingBindingTests
     [InlineData(CatalogGrouping.Album)]
     [InlineData(CatalogGrouping.Genre)]
     [InlineData(CatalogGrouping.Year)]
-    public async Task MusicGridSharedBehaviorsGroupsFromNavigation(CatalogGrouping grouping)
+    public Task MusicGridSharedBehaviorsGroupsFromNavigation(CatalogGrouping grouping) =>
+        WithGroupingBindingAsync(binding => VerifyGrouping(binding, grouping));
+
+    /// <summary>Opens grouped playable tracks from the primary Artists and Albums navigation.</summary>
+    /// <remarks>2026-12-15: FR-MUSICGRID-001#ac-library-navigation-grouping and ac-continuous-scroll bind the approved track view to the actual Library sidebar.</remarks>
+    [Theory]
+    [InlineData(CatalogGrouping.Artist)]
+    [InlineData(CatalogGrouping.Album)]
+    public Task PrimaryArtistAndAlbumDestinationsRenderTheirCompleteTrackGroups(CatalogGrouping grouping) =>
+        WithGroupingBindingAsync(binding =>
+        {
+            binding.Open("Library", "Match");
+            binding.SortByTitle();
+            PrimaryGrouping.Verify(grouping, binding.ReadPrimaryGrouping(grouping));
+        });
+
+    private static async Task WithGroupingBindingAsync(Action<GroupingBinding> observe)
     {
         var token = TestContext.Current.CancellationToken;
         var root = Directory.CreateTempSubdirectory("beets-grid-group-binding-");
@@ -52,7 +69,7 @@ public sealed class MusicGridGroupingBindingTests
                         var clicked = await client.InvokeClickAsync(new InvokeClickRequest { NodeId = control.Id }, headers, deadline, token);
                         Assert.True(clicked.Succeeded, clicked.Message);
                     };
-                    await Task.Run(() => VerifyGrouping(binding, grouping), token);
+                    await Task.Run(() => observe(binding), token);
                 }, token, maxSnapshotBytes: 16 * 1024 * 1024);
                 return true;
             }, token);
@@ -165,7 +182,12 @@ public sealed class MusicGridGroupingBindingTests
 
         public GroupView NavigateLibraryGroup(CatalogGrouping grouping)
         {
-            var id = grouping == CatalogGrouping.None ? "Library.Tracks" : $"Library.Group.{grouping}";
+            var id = grouping switch
+            {
+                CatalogGrouping.None => "Library.Tracks",
+                CatalogGrouping.Artist or CatalogGrouping.Album => PrimaryGrouping.NavigationId(grouping),
+                _ => $"Library.Group.{grouping}"
+            };
             Click(id).WaitAsync(token).GetAwaiter().GetResult();
             return Wait(async () =>
             {
@@ -177,6 +199,40 @@ public sealed class MusicGridGroupingBindingTests
         }
 
         public GroupView ReadLibraryGroups() => Wait(ReadGroupView);
+
+        internal PrimaryGrouping.GroupedTracks ReadPrimaryGrouping(CatalogGrouping grouping)
+        {
+            var id = PrimaryGrouping.NavigationId(grouping);
+            Click(id).WaitAsync(token).GetAwaiter().GetResult();
+            return Wait<PrimaryGrouping.GroupedTracks>(async () =>
+            {
+                var operation = library.RequestedMusicView?.Sort.Grouping == grouping
+                    ? library.NavigateLibraryGroupCommand.ExecutionTask : library.OpenMusicGridCommand.ExecutionTask;
+                await Assert.IsAssignableFrom<Task>(operation).WaitAsync(token);
+                var result = Assert.IsType<MusicGridResult>(library.MusicResult);
+                var grid = GridControl;
+                Window.UpdateLayout();
+                var navigation = view.GetVisualDescendants().OfType<Button>().SingleOrDefault(button =>
+                    button.Classes.Contains("workspace-navigation-selected") &&
+                    AutomationProperties.GetAutomationId(button) == id);
+                var heading = Assert.Single(view.GetVisualDescendants().OfType<TextBlock>(), text =>
+                    AutomationProperties.GetAutomationId(text) == "Library.CatalogHeading");
+                Assert.Equal(grouping == CatalogGrouping.Artist ? "Artists" : "Albums", heading.Text);
+                var visible = grid.GetVisualDescendants().OfType<DataGridRow>()
+                    .Where(row => row.IsEffectivelyVisible && row.DataContext is LibraryView.LibraryDetail { IsLoaded: true })
+                    .OrderBy(row => row.Index)
+                    .Select(row => (LibraryView.LibraryDetail)row.DataContext!)
+                    .Where(row => row.Catalog.TrackIds.Length == 1 && row.Catalog.TrackIds[0] == row.Catalog.Id)
+                    .ToArray();
+                string[] columns = [.. grid.Columns.Select(column => ((string)column.Header!).TrimEnd(' ', '↑', '↓'))];
+                var tracks = await ReadGroupView();
+                return new(result.Category, result.Sort.Grouping, navigation is null ? string.Empty : id,
+                    columns, result.ResultId, library.MusicRange?.ResultId ?? Guid.Empty, tracks.DisplayOrder,
+                    [.. result.Groups.Select(group => (group.Title, group.Count))],
+                    [.. visible.Select(row => Number(row.Catalog.Id))],
+                    [.. visible.Where(row => library.PlayTrackCommand.CanExecute(row.Catalog.Id)).Select(row => Number(row.Catalog.Id))]);
+            });
+        }
 
         private async Task<GroupView> ReadGroupView()
         {

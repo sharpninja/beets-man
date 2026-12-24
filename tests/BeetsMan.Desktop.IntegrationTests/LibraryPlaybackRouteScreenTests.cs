@@ -102,8 +102,14 @@ public sealed class LibraryPlaybackRouteScreenTests
 
                 async Task Check()
                 {
-                    await Click("Library.Artists");
+                    await Click("Library.AlbumList");
+                    await Settle(() => library.Page?.Category == CatalogCategory.Albums && Details().ItemsSource is not null);
+                    Assert.Equal(new BrowseCatalog(CatalogCategory.Albums, new(), Sort), port.Browses[^1]);
+                    Assert.Equal("Northern Lines", Row(Album).Title);
+
+                    await Click("Library.ArtistList");
                     await Settle(() => library.Page?.Category == CatalogCategory.Artists && Details().ItemsSource is not null);
+                    Assert.Equal(new BrowseCatalog(CatalogCategory.Artists, new(), Sort), port.Browses[^1]);
                     Details().SelectedItem = Row(Artist);
                     await Click("SCR06.C01");
                     await Settle(() => library.Page?.Filter.ArtistId == Artist && Details().ItemsSource is not null);
@@ -231,7 +237,8 @@ public sealed class LibraryPlaybackRouteScreenTests
         var play = Named(new Button { Content = "Play" }, "Library.PlaySelection");
         var catalog = new StackPanel
         {
-            Children = { Category(CatalogCategory.Artists), Category(CatalogCategory.Search), details, queue, status, openArtist, openAlbum, queueAlbum, play }
+            Children = { Category(CatalogCategory.Artists, "Library.ArtistList"), Category(CatalogCategory.Albums, "Library.AlbumList"),
+                Category(CatalogCategory.Search, "Library.Search"), details, queue, status, openArtist, openAlbum, queueAlbum, play }
         };
         library.PropertyChanged += (_, args) =>
         {
@@ -267,7 +274,7 @@ public sealed class LibraryPlaybackRouteScreenTests
         return new StackPanel { Children = { catalog, now } };
 
         Guid Selection() => ((LibraryView.LibraryDetail)details.SelectedItem!).Catalog.Id;
-        Button Category(CatalogCategory category) => Action("Library." + category,
+        Button Category(CatalogCategory category, string id) => Action(id,
             () => library.BrowseCommand.ExecuteAsync(new(category, new(), Sort)));
         Task OpenNowAsync()
         {

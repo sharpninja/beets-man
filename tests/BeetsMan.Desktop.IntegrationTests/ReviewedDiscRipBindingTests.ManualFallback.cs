@@ -4,7 +4,6 @@ using System.Globalization;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
-using Avalonia.RemoteControl.Protocol.V1;
 using Avalonia.VisualTree;
 using BeetsMan.Desktop.Adapters.MediaJobs;
 using BeetsMan.Desktop.Adapters.Persistence;
@@ -129,15 +128,17 @@ public sealed partial class ReviewedDiscRipBindingTests
             var content = new LibraryView(library, playlist, shell: shell, mediaJobs: model,
                 mediaImportTarget: () => OpticalHarness.ImportTarget, mediaLogger: NullLogger.Instance);
             var window = new Window { Content = content, Width = 1280, Height = 900 };
-            await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, deadline) =>
+            await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, _) =>
             {
-                var screen = new DiscScreen(client, headers, deadline, token);
+                var screen = new DiscScreen(client, headers, token);
                 await screen.ClickAsync("Library.MediaJobs");
                 await screen.ClickAsync("Media.Source.Disc");
-                await screen.WaitStateAsync(() => model.Drives.Length == 1);
+                await screen.WaitStateAsync("one available CD drive", () => model.Drives.Length == 1,
+                    () => $"drives={model.Drives.Length}, {DescribeDiscFailure(model)}");
                 Assert.Equal(disc.DeviceId, Assert.Single(model.Drives).DeviceId);
                 await screen.ClickAsync("Media.Disc.Lookup");
-                await screen.WaitStateAsync(() => model.DiscMetadata is not null);
+                await screen.WaitStateAsync("embedded-only CD lookup", () => model.DiscMetadata is not null,
+                    () => $"lookup={model.DiscMetadata?.Status}, {DescribeDiscFailure(model)}");
                 var unsupported = Assert.IsType<MetadataLookupResult>(model.DiscMetadata);
                 Assert.Equal(new MetadataLookupSubject(listener, MetadataConsumer.DiscIdentification, disc.Layout.LayoutDigest), unsupported.Subject);
                 Assert.Equal(MetadataCapability.DiscId, unsupported.Required);
@@ -162,7 +163,8 @@ public sealed partial class ReviewedDiscRipBindingTests
                 RemoteControlIntegrationTests.CaptureEvidence(window, $"media-cd-bare-{platform}-manual-grid.png");
 
                 await screen.ClickAsync("Media.Disc.ChooseEncoding");
-                await screen.WaitStateAsync(() => model.Runtime is not null);
+                await screen.WaitStateAsync("CD encoding runtime", () => model.Runtime is not null,
+                    () => $"runtime present={model.Runtime is not null}, {DescribeDiscFailure(model)}");
                 var flac = model.Runtime!.Encodings.Select((choice, index) => (choice, index))
                     .Single(option => option.choice.Encoder == OpticalHarness.Encoding.Encoder).index;
                 await screen.SetAsync("Media.Disc.Encoding", "SelectedIndex", flac.ToString(CultureInfo.InvariantCulture));
@@ -174,7 +176,8 @@ public sealed partial class ReviewedDiscRipBindingTests
                 try
                 {
                     await screen.ClickAsync("Media.Disc.Start");
-                    await screen.WaitStateAsync(() => model.Job?.State == MediaJobState.Published);
+                    await screen.WaitStateAsync("Published CD job", () => model.Job?.State == MediaJobState.Published,
+                        () => DescribeDiscJob(model));
                 }
                 finally
                 {
@@ -186,12 +189,14 @@ public sealed partial class ReviewedDiscRipBindingTests
                 await screen.AssertDescendantTextAsync("Media.Job.Outputs", [tags[0].Title, tags[1].Title, "Published and verified"]);
                 RemoteControlIntegrationTests.CaptureEvidence(window, $"media-cd-bare-{platform}-published.png");
 
-                await screen.WaitStateAsync(() => model.PrepareImportCommand.CanExecute(null));
-                var publishedScreen = await client.GetSnapshotAsync(new GetSnapshotRequest(), headers, deadline, token);
+                await screen.WaitStateAsync("Prepare Import enabled", () => model.PrepareImportCommand.CanExecute(null),
+                    () => $"can execute={model.PrepareImportCommand.CanExecute(null)}, {DescribeDiscJob(model)}");
+                var publishedScreen = await screen.SnapshotAsync("published Prepare Import action");
                 var prepare = publishedScreen.Nodes.SingleOrDefault(node => node.AutomationId == "Media.Job.PrepareImport");
                 ReviewedDiscRipAssertions.VerifyImportActionState(true, true, prepare?.IsVisible == true, prepare?.IsEnabled == true);
                 await screen.ClickAsync("Media.Job.PrepareImport");
-                await screen.WaitStateAsync(() => model.PreparedImport is not null);
+                await screen.WaitStateAsync("prepared CD handoff", () => model.PreparedImport is not null,
+                    () => $"handoff ready={model.PreparedImport is not null}, {DescribeDiscJob(model)}");
                 Assert.Same(unsupported, model.DiscMetadata);
                 RemoteControlIntegrationTests.CaptureEvidence(window, $"media-cd-bare-{platform}-handoff.png");
 

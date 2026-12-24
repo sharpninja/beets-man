@@ -9,19 +9,21 @@ public sealed partial class ReviewedDiscRipRecoveryMockTests
 {
     /// <summary>Checks both callers before rename and after rename with either private-copy state.</summary>
     /// <remarks>2026-12-13: TEST-MEDIAWORKFLOW-001#ac-mock-then-bind uses independent file and journal readback for active and idle cancellation.</remarks>
+    /// <remarks>2026-12-16: TEST-MEDIAWORKFLOW-001#ac-mock-then-bind keeps named and unnamed pause evidence separate from terminal cleanup.</remarks>
     [Theory]
-    [InlineData(true, nameof(CancelBoundary.BeforeRename))]
-    [InlineData(true, nameof(CancelBoundary.RenamedPrivateRetained))]
-    [InlineData(true, nameof(CancelBoundary.RenamedPrivateRemoved))]
-    [InlineData(false, nameof(CancelBoundary.BeforeRename))]
-    [InlineData(false, nameof(CancelBoundary.RenamedPrivateRetained))]
-    [InlineData(false, nameof(CancelBoundary.RenamedPrivateRemoved))]
-    public void OpticalCancellationSettlesOnlyTheCommittedEffect(bool active, string checkpoint)
+    [InlineData(true, nameof(CancelBoundary.BeforeRename), true)]
+    [InlineData(true, nameof(CancelBoundary.BeforeRename), false)]
+    [InlineData(true, nameof(CancelBoundary.RenamedPrivateRetained), false)]
+    [InlineData(true, nameof(CancelBoundary.RenamedPrivateRemoved), false)]
+    [InlineData(false, nameof(CancelBoundary.BeforeRename), false)]
+    [InlineData(false, nameof(CancelBoundary.RenamedPrivateRetained), false)]
+    [InlineData(false, nameof(CancelBoundary.RenamedPrivateRemoved), false)]
+    public void OpticalCancellationSettlesOnlyTheCommittedEffect(bool active, string checkpoint, bool namedReservationAtPause)
     {
         var boundary = Enum.Parse<CancelBoundary>(checkpoint);
         using var fixture = new MockOpticalSettlement();
-        var observed = fixture.Cancel(active, boundary, "");
-        VerifyOpticalSettlement(observed, active, boundary, fixture.Approved, fixture.Other, MockOpticalSettlement.TransferName);
+        var observed = fixture.Cancel(active, boundary, namedReservationAtPause, "");
+        VerifyOpticalSettlement(observed, active, boundary, fixture.Approved, fixture.Other, namedReservationAtPause);
     }
 
     /// <summary>Rejects well-typed terminal outcomes that violate one independently witnessed cancellation boundary.</summary>
@@ -35,13 +37,16 @@ public sealed partial class ReviewedDiscRipRecoveryMockTests
     [InlineData(true, nameof(CancelBoundary.RenamedPrivateRemoved), "two-checkpoints", OpticalTerminalWriteGuard)]
     [InlineData(true, nameof(CancelBoundary.RenamedPrivateRetained), "stale-cancel", StaleOpticalCancelGuard)]
     [InlineData(false, nameof(CancelBoundary.RenamedPrivateRetained), "drops-other-track", OpticalRetainedSubsetGuard)]
+    [InlineData(true, nameof(CancelBoundary.BeforeRename), "missing-reservation-at-pause", OpticalReservationAtPauseGuard)]
+    [InlineData(true, nameof(CancelBoundary.BeforeRename), "abandoned-reservation-after-cancel", OpticalReservationCleanupGuard)]
     public void OpticalCancellationRejectsWrongTerminalEffect(bool active, string checkpoint, string fault, string guard)
     {
         var boundary = Enum.Parse<CancelBoundary>(checkpoint);
         using var fixture = new MockOpticalSettlement();
-        var observed = fixture.Cancel(active, boundary, fault);
+        var namedReservationAtPause = active && boundary == CancelBoundary.BeforeRename;
+        var observed = fixture.Cancel(active, boundary, namedReservationAtPause, fault);
         var rejection = Assert.ThrowsAny<XunitException>(() =>
-            VerifyOpticalSettlement(observed, active, boundary, fixture.Approved, fixture.Other, MockOpticalSettlement.TransferName));
+            VerifyOpticalSettlement(observed, active, boundary, fixture.Approved, fixture.Other, namedReservationAtPause));
         Assert.Contains(guard, rejection.Message, StringComparison.Ordinal);
     }
 
@@ -56,7 +61,6 @@ public sealed partial class ReviewedDiscRipRecoveryMockTests
         private const string OtherStage = "private/track-two.flac";
         private const string ReservedPath = "destination/.approved.part";
         private const string FinalPath = "destination/track-one.flac";
-        internal const string TransferName = ".approved.part";
         private readonly string root = Directory.CreateTempSubdirectory("beets-optical-active-mock-").FullName;
         private readonly CancellationTokenSource activeCancellation = new();
         private int writes;
@@ -79,7 +83,7 @@ public sealed partial class ReviewedDiscRipRecoveryMockTests
         internal OpticalDestination Approved { get; }
         internal OpticalFileReceipt Other { get; }
 
-        internal OpticalSettlement Cancel(bool active, CancelBoundary boundary, string fault)
+        internal OpticalSettlement Cancel(bool active, CancelBoundary boundary, bool namedReservationAtPause, string fault)
         {
             if (boundary != CancelBoundary.BeforeRename)
             {
@@ -89,6 +93,8 @@ public sealed partial class ReviewedDiscRipRecoveryMockTests
             }
             if (boundary == CancelBoundary.RenamedPrivateRemoved)
                 File.Delete(At(FirstStage));
+            if (boundary == CancelBoundary.BeforeRename && (!namedReservationAtPause || fault == "missing-reservation-at-pause"))
+                File.Delete(At(ReservedPath));
             var privateBefore = File.Exists(At(FirstStage));
             var transferBefore = File.Exists(At(ReservedPath));
             var before = Read();
@@ -133,6 +139,8 @@ public sealed partial class ReviewedDiscRipRecoveryMockTests
             var stillPrivate = File.Exists(At(FirstStage));
             if (committed)
                 File.Delete(At(FirstStage));
+            else if (fault != "abandoned-reservation-after-cancel")
+                File.Delete(At(ReservedPath));
             if (fault == "replacement-same-bytes")
             {
                 File.Move(At(FinalPath), At("original.flac"), overwrite: false);

@@ -15,6 +15,7 @@ using BeetsMan.Desktop.Views;
 using Grpc.Core;
 using Xunit;
 using static BeetsMan.Desktop.Tests.GridGroupingScreenAssertions;
+using GroupSelection = BeetsMan.Desktop.Tests.GroupingSelectionTransitionMockTests;
 
 namespace BeetsMan.Desktop.IntegrationTests;
 
@@ -39,6 +40,7 @@ public sealed class GridGroupingScreenTests
 
     /// <summary>Follows Library grouping navigation with a complete filtered, repeated saved playlist.</summary>
     /// <remarks>2026-11-27: Keep both selected occurrences and controls visible for TEST-LIBRARY-005.</remarks>
+    /// <remarks>2026-12-15: FR-MUSICGRID-001#ac-library-navigation-grouping and TEST-MUSICGRID-001 use the primary Artists and Albums destinations with the same grouping assertions.</remarks>
     [Fact]
     public async Task LibraryGroupingRetainsTheFilterSortAndOccurrencesInOneResult()
     {
@@ -66,7 +68,13 @@ public sealed class GridGroupingScreenTests
                     grid.SelectedItems.Add(row);
                 foreach (var choice in GroupChoices)
                 {
-                    await ClickAsync(client, headers, deadline, $"Library.Group.{choice}", stop);
+                    var destination = choice switch
+                    {
+                        CatalogGrouping.Artist => "Library.Artists",
+                        CatalogGrouping.Album => "Library.Albums",
+                        _ => $"Library.Group.{choice}"
+                    };
+                    await ClickAsync(client, headers, deadline, destination, stop);
                     await Assert.IsAssignableFrom<Task>(library.NavigateLibraryGroupCommand.ExecutionTask).WaitAsync(stop);
                     Assert.Equal(new BrowseCatalog(CatalogCategory.Tracks, filter, sort with { Grouping = choice }), port.Last);
                     window.UpdateLayout();
@@ -89,6 +97,130 @@ public sealed class GridGroupingScreenTests
                 Assert.Empty(Headings(grid));
                 Assert.Equal(EntryIds, grid.ItemsSource!.Cast<LibraryView.LibraryDetail>().Select(row => row.SelectionId));
             }, stop);
+            return true;
+        }, stop);
+    }
+
+    /// <summary>Preserves exact selected occurrences through pending regrouping on the same catalog and filter.</summary>
+    /// <remarks>2026-12-15: Bind FR-MUSICGRID-001#ac-shared-control and TEST-MUSICGRID-001 with identical occurrence IDs in a different catalog or filter.</remarks>
+    [Fact]
+    public async Task UncachedGroupTransitionRetainsSelectionOnlyWithinItsDataset()
+    {
+        var stop = TestContext.Current.CancellationToken;
+        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(RemoteControlTestApp).Assembly);
+        await session.Dispatch(async () =>
+        {
+            var port = new GroupingCatalog();
+            var dispatcher = ContinuousTestCatalog.Register(new RequestDispatcher.Builder(), port).Build();
+            var services = new PresentationServices(dispatcher, new AvaloniaUiScheduler());
+            var playback = new PlaybackPresentation(Guid.NewGuid());
+            using var library = new LibraryViewModel(services, Guid.NewGuid(), playback);
+            using var draft = new PlaylistDraftViewModel(services, Guid.NewGuid(), playback);
+            var root = new LibraryView(library, draft);
+            var window = new Window { Width = 1260, Height = 770, Content = root };
+            await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, deadline) =>
+            {
+                var grid = FindGrid(root, "Library.Details");
+                var filter = new CatalogFilter("r", PlaylistId: SavedPlaylistId);
+                var sort = new CatalogSort(CatalogSortKey.PlaylistOrder);
+                await OpenAsync(filter, sort);
+                SelectRepeated();
+
+                var loading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                port.PauseNextResult = loading;
+                await ClickAsync(client, headers, deadline, "Library.Artists", stop);
+                var artist = Assert.IsAssignableFrom<Task>(library.NavigateLibraryGroupCommand.ExecutionTask);
+                Assert.False(artist.IsCompleted);
+                var pendingActionsAllowed = library.HasActionableMusicResult;
+                loading.SetResult();
+                await artist.WaitAsync(stop);
+                var afterGrouping = SelectedTracks();
+
+                await OpenAsync(filter with { Text = "different" }, sort with { Grouping = CatalogGrouping.Artist });
+                var afterFilter = SelectedTracks();
+
+                await OpenAsync(new(), new(CatalogSortKey.TrackNumber));
+                SelectRepeated();
+                var beforeCatalog = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                port.PauseNextResult = beforeCatalog;
+                await ClickAsync(client, headers, deadline, "Library.Albums", stop);
+                var album = Assert.IsAssignableFrom<Task>(library.NavigateLibraryGroupCommand.ExecutionTask);
+                Assert.False(album.IsCompleted);
+                await library.ChangeCatalogAsync(new(Guid.NewGuid(), Guid.NewGuid()), stop);
+                beforeCatalog.TrySetResult();
+                await album.WaitAsync(stop);
+                var afterCatalog = SelectedTracks();
+
+                GroupSelection.Verify(new(afterGrouping, afterFilter, afterCatalog, pendingActionsAllowed));
+
+                Task OpenAsync(CatalogFilter criteria, CatalogSort order) =>
+                    library.OpenMusicGridCommand.ExecuteAsync(new(CatalogCategory.Tracks, criteria, order)).WaitAsync(stop);
+
+                void SelectRepeated()
+                {
+                    window.UpdateLayout();
+                    foreach (var row in grid.ItemsSource!.Cast<LibraryView.LibraryDetail>().Where(item => item.Catalog.Id == TrackIds[2]))
+                        grid.SelectedItems.Add(row);
+                }
+
+                MusicGridRowKey[] SelectedTracks() => [.. grid.SelectedItems.Cast<LibraryView.LibraryDetail>()
+                    .Select(row => new MusicGridRowKey(row.Catalog.Id, row.Catalog.PlaylistEntryId))];
+            }, stop);
+            return true;
+        }, stop);
+    }
+
+    /// <summary>Checks a delayed off-viewport restoration after the selection has changed or the result has been replaced.</summary>
+    /// <remarks>2026-12-15: FR-MUSICGRID-001#ac-shared-control and FR-DESKTOPNAV-001#ac-latest-navigation keep both visible and actionable selection current.</remarks>
+    /// <remarks>2026-12-15: TEST-MUSICGRID-001 uses a bounded receive size for this large rendered grid snapshot.</remarks>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LateGroupSelectionDoesNotOverrideClearOrNewResult(bool supersede)
+    {
+        var stop = TestContext.Current.CancellationToken;
+        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(RemoteControlTestApp).Assembly);
+        await session.Dispatch(async () =>
+        {
+            var catalog = ContinuousTestCatalog.Register(new RequestDispatcher.Builder(), new GroupingCatalog(withOffscreenRows: true)).Build();
+            var selection = new DelayedSelectionDispatcher(catalog, stop);
+            var scheduler = new ObservedScheduler();
+            var services = new PresentationServices(selection, scheduler);
+            var playback = new PlaybackPresentation(Guid.NewGuid());
+            using var library = new LibraryViewModel(services, Guid.NewGuid(), playback);
+            using var draft = new PlaylistDraftViewModel(services, Guid.NewGuid(), playback);
+            var root = new LibraryView(library, draft);
+            var window = new Window { Width = 1260, Height = 770, Content = root };
+            await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, deadline) =>
+            {
+                var filter = new CatalogFilter("r", PlaylistId: SavedPlaylistId);
+                var sort = new CatalogSort(CatalogSortKey.PlaylistOrder);
+                await library.OpenMusicGridCommand.ExecuteAsync(new(CatalogCategory.Tracks, filter, sort));
+                var grid = FindGrid(root, "Library.Details");
+                window.UpdateLayout();
+                foreach (var row in grid.ItemsSource!.Cast<LibraryView.LibraryDetail>().Where(item => item.Catalog.Id == TrackIds[2]))
+                    grid.SelectedItems.Add(row);
+                await ClickAsync(client, headers, deadline, "Library.Artists", stop);
+                await Assert.IsAssignableFrom<Task>(library.NavigateLibraryGroupCommand.ExecutionTask).WaitAsync(stop);
+                await selection.Captured.Task.WaitAsync(TimeSpan.FromSeconds(12), stop);
+
+                if (supersede)
+                    await library.OpenMusicGridCommand.ExecuteAsync(new(CatalogCategory.Tracks, filter with { Text = "different" }, sort));
+                else
+                {
+                    grid.SelectedItems.Add(grid.ItemsSource!.Cast<LibraryView.LibraryDetail>().First(row => row.IsLoaded));
+                    grid.SelectedItems.Clear();
+                }
+
+                var posted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                scheduler.ObserveNext = posted;
+                selection.Release.SetResult();
+                await posted.Task.WaitAsync(TimeSpan.FromSeconds(12), stop);
+                await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(static () => { }, Avalonia.Threading.DispatcherPriority.ApplicationIdle);
+                GroupSelection.VerifyLateResolution([.. grid.SelectedItems.Cast<LibraryView.LibraryDetail>()
+                    .Select(row => new MusicGridRowKey(row.Catalog.Id, row.Catalog.PlaylistEntryId))], [.. library.SelectedIds]);
+                Assert.Null(library.MusicSelection);
+            }, stop, maxSnapshotBytes: 16 * 1024 * 1024);
             return true;
         }, stop);
     }
@@ -190,18 +322,66 @@ public sealed class GridGroupingScreenTests
     private static Guid Id(int key, short kind) => new(key, kind, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 
     /// <summary>Supplies the approved full ordering independently of the UI implementation.</summary>
-    private sealed class GroupingCatalog : IQueryHandler<BrowseCatalog, CatalogPage>
+    private sealed class GroupingCatalog(bool withOffscreenRows = false) : IQueryHandler<BrowseCatalog, CatalogPage>
     {
-        internal BrowseCatalog? Last { get; private set; }
+        private readonly CatalogRow[] extraRows = withOffscreenRows ? [.. Enumerable.Range(1, 70).Select(index =>
+        {
+            var track = Id(100 + index, 7);
+            return new CatalogRow(track, $"Extra {index:D2}", [track], "Early artist", "Early album")
+                { PlaylistEntryId = Id(100 + index, 6) };
+        })] : [];
 
-        public Task<Outcome<CatalogPage>> HandleAsync(BrowseCatalog query, RequestContext context, CancellationToken token)
+        internal BrowseCatalog? Last { get; private set; }
+        internal TaskCompletionSource? PauseNextResult { get; set; }
+
+        public async Task<Outcome<CatalogPage>> HandleAsync(BrowseCatalog query, RequestContext context, CancellationToken token)
         {
             if (query.Category == CatalogCategory.Playlists)
-                return Task.FromResult<Outcome<CatalogPage>>(new Outcome<CatalogPage>.Success(new(query.Category, query.Filter, query.Sort, 3, [])));
+                return new Outcome<CatalogPage>.Success(new(query.Category, query.Filter, query.Sort, 3, []));
             Last = query;
+            if (PauseNextResult is { } pause)
+            {
+                PauseNextResult = null;
+                await pause.Task.WaitAsync(token);
+            }
             var all = query.Sort.Grouping == CatalogGrouping.None ? [1, 2, 3, 4] : Expected(query.Sort.Grouping).Positions;
-            var rows = all.Select(index => FixtureRows[index - 1]).ToImmutableArray();
-            return Task.FromResult<Outcome<CatalogPage>>(new Outcome<CatalogPage>.Success(new(query.Category, query.Filter, query.Sort, 3, rows)));
+            var originalRows = all.Select(index => FixtureRows[index - 1]);
+            var rows = (query.Sort.Grouping == CatalogGrouping.None ? originalRows.Concat(extraRows) : extraRows.Concat(originalRows)).ToImmutableArray();
+            return new Outcome<CatalogPage>.Success(new(query.Category, query.Filter, query.Sort, 3, rows));
+        }
+    }
+
+    private sealed class DelayedSelectionDispatcher(IRequestDispatcher catalog, CancellationToken stop) : IRequestDispatcher
+    {
+        internal TaskCompletionSource Captured { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async Task<Outcome<TResult>> QueryAsync<TResult>(IQuery<TResult> query, RequestContext context, CancellationToken token)
+        {
+            var outcome = await catalog.QueryAsync(query, context, token);
+            if (query is ResolveMusicGridSelection && Captured.TrySetResult())
+                await Release.Task.WaitAsync(stop);
+            return outcome;
+        }
+
+        public Task<Outcome<TResult>> SendAsync<TResult>(ICommand<TResult> command, CommandContext context, CancellationToken token) =>
+            catalog.SendAsync(command, context, token);
+    }
+
+    private sealed class ObservedScheduler : IUiScheduler
+    {
+        private readonly AvaloniaUiScheduler scheduler = new();
+        internal TaskCompletionSource? ObserveNext { get; set; }
+
+        public Task PostAsync(Action apply, CancellationToken cancellationToken)
+        {
+            var observed = ObserveNext;
+            ObserveNext = null;
+            return scheduler.PostAsync(() =>
+            {
+                apply();
+                observed?.TrySetResult();
+            }, cancellationToken);
         }
     }
 }

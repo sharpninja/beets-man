@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.RemoteControl.Protocol.V1;
@@ -38,9 +39,9 @@ public sealed partial class ReviewedDiscRipBindingTests
             var content = new LibraryView(library, playlist, shell: shell, mediaJobs: model,
                 mediaImportTarget: () => OpticalHarness.ImportTarget, mediaLogger: NullLogger.Instance);
             var window = new Window { Content = content, Width = 1280, Height = 900 };
-            await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, deadline) =>
+            await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, _) =>
             {
-                var screen = new DiscScreen(client, headers, deadline, token);
+                var screen = new DiscScreen(client, headers, token);
                 var expected = await ReviewDiscOnScreenAsync(screen, model, window, interrupted);
                 await PublishDiscOnScreenAsync(screen, model, harness, expected, window, interrupted);
             }, token, allowedProperties: ["Text", "SelectedIndex"], maxSnapshotBytes: 16 * 1024 * 1024);
@@ -53,9 +54,11 @@ public sealed partial class ReviewedDiscRipBindingTests
     {
         await screen.ClickAsync("Library.MediaJobs");
         await screen.ClickAsync("Media.Source.Disc");
-        await screen.WaitStateAsync(() => model.Drives.Length == 1);
+        await screen.WaitStateAsync("one available CD drive", () => model.Drives.Length == 1,
+            () => $"drives={model.Drives.Length}, {DescribeDiscFailure(model)}");
         await screen.ClickAsync("Media.Disc.Lookup");
-        await screen.WaitStateAsync(() => model.DiscMetadata?.Candidates.Length == (interrupted ? 1 : 2));
+        await screen.WaitStateAsync("CD metadata candidates", () => model.DiscMetadata?.Candidates.Length == (interrupted ? 1 : 2),
+            () => $"lookup={model.DiscMetadata?.Status}, candidates={model.DiscMetadata?.Candidates.Length}, {DescribeDiscFailure(model)}");
         Assert.Equal(MetadataProviderPreferences.MusicBrainz, model.DiscMetadata!.Provider.Id);
         if (interrupted)
             Assert.Equal(1, Assert.Single(Assert.Single(model.DiscMetadata.Candidates).Tracks).Number);
@@ -90,7 +93,8 @@ public sealed partial class ReviewedDiscRipBindingTests
     {
         var name = interrupted ? "partial" : "reissue";
         await screen.ClickAsync("Media.Disc.ChooseEncoding");
-        await screen.WaitStateAsync(() => model.Runtime is not null);
+        await screen.WaitStateAsync("CD encoding runtime", () => model.Runtime is not null,
+            () => $"runtime present={model.Runtime is not null}, {DescribeDiscFailure(model)}");
         var flac = model.Runtime!.Encodings
             .Select((choice, index) => (Choice: choice, Index: index))
             .Single(option => option.Choice.Encoder == "flac").Index;
@@ -102,7 +106,8 @@ public sealed partial class ReviewedDiscRipBindingTests
         await screen.ClickAsync("Media.Disc.Start");
         if (interrupted)
         {
-            await screen.WaitStateAsync(() => model.Job?.State == MediaJobState.Interrupted);
+            await screen.WaitStateAsync("Interrupted CD job", () => model.Job?.State == MediaJobState.Interrupted,
+                () => DescribeDiscJob(model));
             Assert.Empty(model.Job!.Published);
             var staged = Assert.Single(model.Job.StagedDiscFiles);
             Assert.True(File.Exists(staged.StagedPath));
@@ -114,7 +119,8 @@ public sealed partial class ReviewedDiscRipBindingTests
             await screen.ClickAsync("Media.Job.PublishVerified");
         }
 
-        await screen.WaitStateAsync(() => model.Job?.State == MediaJobState.Published);
+        await screen.WaitStateAsync("Published CD job", () => model.Job?.State == MediaJobState.Published,
+            () => DescribeDiscJob(model));
         var done = Assert.IsType<MediaJob>(model.Job);
         Assert.Equal(OpticalHarness.Encoding, done.Encoding);
         Assert.Equal(new(MetadataProviderPreferences.MusicBrainz,
@@ -137,34 +143,47 @@ public sealed partial class ReviewedDiscRipBindingTests
         Assert.Empty(Directory.GetFiles(harness.NativeRoot));
     }
 
-    private sealed class DiscScreen(RemoteControl.RemoteControlClient client, Metadata headers, DateTime deadline, CancellationToken token)
+    private static string DescribeDiscJob(MediaJobViewModel model) =>
+        $"job={model.Job?.State.ToString() ?? "none"}, diagnostic={model.Job?.Diagnostic ?? "none"}, " +
+        $"writing={model.IsWriting}, {DescribeDiscFailure(model)}";
+
+    private static string DescribeDiscFailure(MediaJobViewModel model) =>
+        $"presentation outcome={model.Failure?.Kind.ToString() ?? "none"}/{model.Failure?.Code ?? "none"}";
+
+    private sealed class DiscScreen(RemoteControl.RemoteControlClient client, Metadata headers, CancellationToken token)
     {
+        private static readonly TimeSpan OperationBudget = TimeSpan.FromSeconds(15);
+        private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(35);
+
         internal async Task ClickAsync(string id)
         {
             var node = await FindAsync(id);
-            var response = await client.InvokeClickAsync(new InvokeClickRequest { NodeId = node.Id }, headers, deadline, token);
+            var response = await InvokeAsync($"click '{id}'", deadline =>
+                client.InvokeClickAsync(new InvokeClickRequest { NodeId = node.Id }, headers, deadline, token));
             Assert.True(response.Succeeded, response.Message);
         }
 
         internal async Task SetAsync(string id, string property, string value)
         {
             var node = await FindAsync(id);
-            var response = await client.SetPropertyAsync(new SetPropertyRequest { NodeId = node.Id, PropertyName = property, Value = value },
-                headers, deadline, token);
+            var response = await InvokeAsync($"set '{id}.{property}'", deadline =>
+                client.SetPropertyAsync(new SetPropertyRequest { NodeId = node.Id, PropertyName = property, Value = value },
+                    headers, deadline, token));
             Assert.True(response.Succeeded, response.Message);
         }
 
         internal async Task FocusAsync(string id)
         {
             var node = await FindAsync(id);
-            var response = await client.InvokeFocusAsync(new InvokeFocusRequest { NodeId = node.Id }, headers, deadline, token);
+            var response = await InvokeAsync($"focus '{id}'", deadline =>
+                client.InvokeFocusAsync(new InvokeFocusRequest { NodeId = node.Id }, headers, deadline, token));
             Assert.True(response.Succeeded, response.Message);
         }
 
         internal async Task AssertUnclippedAsync(string id)
         {
             var node = await FindAsync(id);
-            var snapshot = await SnapshotAsync();
+            var snapshot = await SnapshotAsync($"bounds of '{id}'");
             var nodes = snapshot.Nodes.ToDictionary(item => item.Id, StringComparer.Ordinal);
             Assert.True(nodes.TryGetValue(node.Id, out var current), $"The focused {id} button was redrawn before measuring.");
             var bounds = current!.AbsoluteBounds;
@@ -182,52 +201,121 @@ public sealed partial class ReviewedDiscRipBindingTests
             }
         }
 
-        internal async Task WaitStateAsync(Func<bool> ready)
+        internal async Task WaitStateAsync(string description, Func<bool> ready, Func<string> describe)
         {
-            while (DateTime.UtcNow < deadline)
+            var wait = new ScreenWait(description);
+            while (wait.Remaining > TimeSpan.Zero)
             {
+                token.ThrowIfCancellationRequested();
                 if (ready())
                     return;
-                await Task.Delay(35, token);
+                wait.LastObservation = describe();
+                await DelayPollAsync(wait);
             }
-            throw new TimeoutException("The CD workspace did not display the expected job or review state.");
+
+            token.ThrowIfCancellationRequested();
+            throw wait.Timeout();
         }
 
         internal async Task AssertDescendantTextAsync(string id, string[] expected, string? absent = null)
         {
-            var observed = Array.Empty<string>();
-            while (DateTime.UtcNow < deadline)
+            var wait = new ScreenWait($"'{id}' contains [{string.Join(", ", expected)}]" +
+                (absent is null ? "" : $" and '{absent}' is hidden"));
+            while (wait.Remaining > TimeSpan.Zero)
             {
-                var snapshot = await SnapshotAsync();
+                var snapshot = await SnapshotAsync(id, wait);
                 if (snapshot.Nodes.FirstOrDefault(node => node.IsVisible &&
                     string.Equals(node.AutomationId, id, StringComparison.Ordinal)) is { } control)
                 {
                     var nodes = snapshot.Nodes.ToDictionary(node => node.Id, StringComparer.Ordinal);
-                    observed = snapshot.Nodes.Where(node => node.IsVisible && IsWithin(node, control.Id, nodes)).Select(Text).ToArray();
-                    if (expected.All(value => observed.Contains(value, StringComparer.Ordinal)) &&
-                        (absent is null || !snapshot.Nodes.Any(node => node.IsVisible && string.Equals(node.AutomationId, absent, StringComparison.Ordinal))))
+                    var observed = snapshot.Nodes.Where(node => node.IsVisible && IsWithin(node, control.Id, nodes)).Select(Text).ToArray();
+                    var unexpectedVisible = absent is not null && snapshot.Nodes.Any(node => node.IsVisible &&
+                        string.Equals(node.AutomationId, absent, StringComparison.Ordinal));
+                    if (expected.All(value => observed.Contains(value, StringComparer.Ordinal)) && !unexpectedVisible)
                         return;
+                    wait.LastObservation = $"text=[{string.Join(", ", observed)}], unexpected control visible={unexpectedVisible}";
                 }
-                await Task.Delay(35, token);
+                else
+                {
+                    wait.LastObservation = $"'{id}' is missing or hidden";
+                }
+                await DelayPollAsync(wait);
             }
-            Assert.Fail($"The CD control '{id}' did not contain [{string.Join(", ", expected)}]. Observed [{string.Join(", ", observed)}].");
+
+            token.ThrowIfCancellationRequested();
+            Assert.Fail(wait.Timeout().Message);
         }
 
         private async Task<TreeNode> FindAsync(string id)
         {
-            while (DateTime.UtcNow < deadline)
+            var wait = new ScreenWait($"'{id}' visible and enabled");
+            while (wait.Remaining > TimeSpan.Zero)
             {
-                var tree = await SnapshotAsync();
+                var tree = await SnapshotAsync(id, wait);
                 if (tree.Nodes.FirstOrDefault(node => node.IsVisible && node.IsEnabled &&
                     string.Equals(node.AutomationId, id, StringComparison.Ordinal)) is { } found)
                     return found;
-                await Task.Delay(35, token);
+                wait.LastObservation = $"'{id}' is missing, hidden, or disabled";
+                await DelayPollAsync(wait);
             }
-            throw new TimeoutException($"The CD action '{id}' did not become visible and enabled.");
+
+            token.ThrowIfCancellationRequested();
+            throw wait.Timeout();
         }
 
-        private async Task<TreeSnapshot> SnapshotAsync() =>
-            await client.GetSnapshotAsync(new GetSnapshotRequest(), headers, deadline, token);
+        internal Task<TreeSnapshot> SnapshotAsync(string subject) => SnapshotAsync(subject, null);
+
+        private Task<TreeSnapshot> SnapshotAsync(string subject, ScreenWait? wait) =>
+            InvokeAsync($"snapshot for {subject}", deadline =>
+                client.GetSnapshotAsync(new GetSnapshotRequest(), headers, deadline, token), wait);
+
+        private async Task<T> InvokeAsync<T>(string operation, Func<DateTime, AsyncUnaryCall<T>> call, ScreenWait? parent = null)
+        {
+            token.ThrowIfCancellationRequested();
+            var rpc = new ScreenWait(operation);
+            var remaining = Min(rpc.Remaining, parent?.Remaining ?? OperationBudget);
+            if (remaining <= TimeSpan.Zero)
+                throw (parent ?? rpc).Timeout();
+
+            try
+            {
+                using var response = call(DateTime.UtcNow + remaining);
+                return await response.ResponseAsync;
+            }
+            catch (RpcException error) when (error.StatusCode is StatusCode.DeadlineExceeded or StatusCode.Cancelled)
+            {
+                token.ThrowIfCancellationRequested();
+                if (error.StatusCode == StatusCode.Cancelled)
+                    throw;
+
+                rpc.LastObservation = error.Status.Detail;
+                var timeout = rpc.Timeout(error);
+                throw parent?.Timeout(timeout) ?? timeout;
+            }
+        }
+
+        private Task DelayPollAsync(ScreenWait wait)
+        {
+            var remaining = wait.Remaining;
+            return remaining > TimeSpan.Zero ? Task.Delay(Min(remaining, PollInterval), token) : Task.CompletedTask;
+        }
+
+        private static TimeSpan Min(TimeSpan left, TimeSpan right) => left <= right ? left : right;
+
+        private sealed class ScreenWait(string description)
+        {
+            private readonly long started = Stopwatch.GetTimestamp();
+            internal TimeSpan Remaining => OperationBudget - Stopwatch.GetElapsedTime(started);
+            internal string LastObservation { get; set; } = "none";
+
+            internal TimeoutException Timeout(Exception? cause = null)
+            {
+                var elapsed = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+                var detail = cause is null ? "" : $" {cause.Message}";
+                return new TimeoutException(
+                    $"Timed out waiting for {description} after {elapsed:F0} ms. Last observation: {LastObservation}.{detail}", cause);
+            }
+        }
 
         private static string Text(TreeNode node) =>
             node.Properties.FirstOrDefault(property => property.Name == "Text")?.Value ?? node.AutomationName;

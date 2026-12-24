@@ -12,6 +12,7 @@ public sealed partial class ReviewedDiscRipBindingTests
 {
     /// <summary>Cancels a real active approved run on either side of the native rename under controlled observation.</summary>
     /// <remarks>2026-12-13: FR-MEDIAWORKFLOW-001#ac-rip-tagged-disc and TEST-MEDIAWORKFLOW-001#ac-mock-then-bind preserve the committed first output and the other verified private track.</remarks>
+    /// <remarks>2026-12-16: TEST-MEDIAWORKFLOW-001#ac-mock-then-bind exposes early completion before the requested pause with its actual operation outcome.</remarks>
     [Theory]
     [InlineData(nameof(CancelBoundary.BeforeRename))]
     [InlineData(nameof(CancelBoundary.RenamedPrivateRetained))]
@@ -26,7 +27,10 @@ public sealed partial class ReviewedDiscRipBindingTests
             TestContext.Current.CancellationToken);
         try
         {
-            await pause.Arrived.Task.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+            var first = await Task.WhenAny(pause.Arrived.Task, run)
+                .WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+            if (first == run && !pause.Arrived.Task.IsCompleted)
+                Assert.Fail($"The optical run completed before {boundary}: {await run}");
             var activeToken = fixture.Worker.WriteOperationToken;
             Assert.True(activeToken.CanBeCanceled);
             Assert.False(activeToken.IsCancellationRequested);
@@ -52,6 +56,7 @@ public sealed partial class ReviewedDiscRipBindingTests
     }
 
     /// <summary>Verifies the same three native checkpoints after an unrelated operation has already stopped.</summary>
+    /// <remarks>2026-12-16: TEST-MEDIAWORKFLOW-001#ac-mock-then-bind removes the private copy after its read handle closes and before the owned final receipt.</remarks>
     [Theory]
     [InlineData(nameof(CancelBoundary.BeforeRename))]
     [InlineData(nameof(CancelBoundary.RenamedPrivateRetained))]
@@ -61,19 +66,12 @@ public sealed partial class ReviewedDiscRipBindingTests
         var boundary = Enum.Parse<CancelBoundary>(checkpoint);
         using var fixture = new PublicationCollisionFixture();
         var ready = await fixture.CaptureAllBeforeReservationAsync(ApprovedTags());
-        if (boundary == CancelBoundary.RenamedPrivateRemoved)
-            fixture.AfterNativeMove = _ =>
-            {
-                File.Delete(fixture.StagedAtCommit);
-                throw new IOException("Fixture stops after commit with its private copy absent.");
-            };
         await fixture.PublishToCheckpointAsync(ready, boundary switch
         {
             CancelBoundary.BeforeRename => "after-transfer-checkpoint",
             CancelBoundary.RenamedPrivateRetained => "immediately-after-rename",
-            _ => "after-cleanup"
+            _ => "after-rename"
         });
-        fixture.AfterNativeMove = null;
         fixture.ClearCheckpointInterruption();
         var prepared = await ReadSettlementCheckpointAsync(fixture, ready.JobId);
         var staleRejected = await ExpectStaleCancelAsync(fixture, prepared.Job);
@@ -199,8 +197,7 @@ public sealed partial class ReviewedDiscRipBindingTests
                 reopened.PendingPublication is not null, fixture.NativeRenames, published, actualFinals,
                 directoryEntries, [OutputReceipt(retained.Output)], native.Select(file => file.Tags.Title).ToArray()),
             active, boundary, new(OutputReceipt(prepared.Pending.Output), prepared.Transfer.BirthIdentity),
-            OutputReceipt(prepared.Remaining.Output), Path.GetFileName(prepared.Transfer.Path),
-            namedReservation: active && !OperatingSystem.IsLinux());
+            OutputReceipt(prepared.Remaining.Output), namedReservationAtPause: active && !OperatingSystem.IsLinux());
     }
 
     private static OpticalFileReceipt OutputReceipt(MediaPublishedFile file) => new(Path.GetFileName(file.Path), file.Sha256);
@@ -215,17 +212,23 @@ public sealed partial class ReviewedDiscRipBindingTests
         private int paused;
         internal TaskCompletionSource Arrived { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+        /// <remarks>2026-12-16: TEST-MEDIAWORKFLOW-001#ac-mock-then-bind places private removal after native handles close and before receipt persistence.</remarks>
         internal OpticalCancellationPause(PublicationCollisionFixture fixture, CancelBoundary boundary, Action<string>? afterCommit = null)
         {
             this.fixture = fixture;
             if (boundary == CancelBoundary.BeforeRename)
                 fixture.BeforeNativeMove = _ => Pause();
+            else if (boundary == CancelBoundary.RenamedPrivateRemoved)
+                fixture.BeforePublicationReceipt = path =>
+                {
+                    afterCommit?.Invoke(path);
+                    File.Delete(fixture.StagedAtCommit);
+                    Pause();
+                };
             else
                 fixture.AfterNativeMove = path =>
                 {
                     afterCommit?.Invoke(path);
-                    if (boundary == CancelBoundary.RenamedPrivateRemoved)
-                        File.Delete(fixture.StagedAtCommit);
                     Pause();
                 };
         }
@@ -245,6 +248,7 @@ public sealed partial class ReviewedDiscRipBindingTests
             Release();
             fixture.BeforeNativeMove = null;
             fixture.AfterNativeMove = null;
+            fixture.BeforePublicationReceipt = null;
         }
     }
 }

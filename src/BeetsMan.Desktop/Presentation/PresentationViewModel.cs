@@ -278,6 +278,7 @@ public abstract class PresentationViewModel : ObservableObject, IDisposable
 
     /// <summary>Records the failure accepted by the current Workspace navigation.</summary>
     /// <remarks>2026-12-04: Share the dispatcher acceptance fence between scoped feedback and ILogger for FR-DESKTOPNAV-001.</remarks>
+    /// <remarks>2026-12-15: FR-DESKTOPNAV-001#ac-latest-navigation logs the grouped Artists or Albums destination rather than its shared CQRS category.</remarks>
     private void LogNavigationFailure<TResult>(IQuery<TResult> request, Guid correlationId, string code, Exception? error)
     {
         if (error is not null)
@@ -285,7 +286,8 @@ public abstract class PresentationViewModel : ObservableObject, IDisposable
             DesktopFaults.Report(Services.Logger, DesktopFaults.Request, error, correlationId);
             return;
         }
-        var destination = request is OpenMusicGrid grid ? grid.Category.ToString() : request.GetType().Name;
+        var destination = request is OpenMusicGrid grid
+            ? MusicGridBrowseInput.DestinationName(grid.Category, grid.Sort.Grouping) : request.GetType().Name;
         Services.Logger.LogWarning("Workspace navigation to {Destination} failed with {FailureCode}, correlation {CorrelationId}",
             destination, code, correlationId);
     }

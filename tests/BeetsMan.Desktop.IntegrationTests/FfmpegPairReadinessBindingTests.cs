@@ -25,8 +25,9 @@ public sealed partial class FfmpegPairReadinessBindingTests
     public async Task DesktopSelectsFirstCompleteUsablePair(string fault)
     {
         using var fixture = new Fixture();
-        var first = fixture.CopyPair("first");
-        var retained = fixture.CopyPair("fallback");
+        var windowsNames = OperatingSystem.IsWindows();
+        var first = fixture.CopyPair("first", windowsNames);
+        var retained = fixture.CopyPair("fallback", windowsNames);
         switch (fault)
         {
             case "absent": File.Delete(first.Probe); break;

@@ -9,6 +9,41 @@ namespace BeetsMan.Desktop.Tests;
 /// <remarks>2026-12-13: TEST-LIBRARYREPLICA-001#ac-mock-then-bind; FR-LIBRARYREPLICA-001#ac-baseline-resume.</remarks>
 public sealed class NativeImportedReplicaFileMockTests
 {
+    /// <summary>Enumerates the exact published identity scenarios that the product binding will reuse.</summary>
+    /// <remarks>2026-12-16: TEST-LIBRARYREPLICA-001#ac-mock-then-bind.</remarks>
+    public static TheoryData<string> PublishedIdentityCases => PublishedIdentityScenarioNames();
+
+    /// <summary>Checks that the oracle accepts only observed evidence belonging to the authorized generation.</summary>
+    /// <remarks>2026-12-16: FR-LIBRARYREPLICA-001#ac-baseline-resume and FR-NATIVELIBRARY-001#ac-import-retag
+    /// distinguish Windows creation-time tunneling from a replacement file that has the same contents.</remarks>
+    [Theory]
+    [MemberData(nameof(PublishedIdentityCases))]
+    public void PublishedImportIdentityMatchesProtectedOwner(string scenario)
+    {
+        var evidence = ReadPublishedIdentity(scenario);
+        var owner = new MockPublicationOwner();
+
+        VerifyPublishedIdentity(evidence, owner.Check);
+
+        Assert.Equal((evidence.Observed, evidence.Candidate, evidence.Predecessor), Assert.Single(owner.Requests));
+    }
+
+    /// <summary>Proves every shared assertion rejects a reference owner that returns an incorrect match result.</summary>
+    /// <remarks>2026-12-16: TEST-LIBRARYREPLICA-001#ac-mock-then-bind exercises incorrect acceptance and rejection
+    /// with unchanged identity evidence.</remarks>
+    [Theory]
+    [MemberData(nameof(PublishedIdentityCases))]
+    public void RejectsIncorrectPublishedIdentityObservations(string scenario)
+    {
+        var evidence = ReadPublishedIdentity(scenario);
+        var owner = new MockPublicationOwner(misreportOwnership: true);
+
+        var error = Assert.Throws<TrueException>(() => VerifyPublishedIdentity(evidence, owner.Check));
+
+        Assert.Contains($"published identity {scenario}", error.Message, StringComparison.Ordinal);
+        Assert.Equal((evidence.Observed, evidence.Candidate, evidence.Predecessor), Assert.Single(owner.Requests));
+    }
+
     [Theory]
     [InlineData("ExactRestart")]
     [InlineData("HeldPublicationReplay")]
@@ -38,6 +73,33 @@ public sealed class NativeImportedReplicaFileMockTests
         var current = Enum.Parse<Case>(scenario);
         var result = new MockFiles(fault).Exercise(current);
         Assert.Contains(reason, Assert.Throws<TrueException>(() => Verify(current, result)).Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>Models independent known file observations without implementing the production identity parser.</summary>
+    /// <remarks>2026-12-16: TEST-LIBRARYREPLICA-001#ac-mock-then-bind supplies the exact match and native
+    /// Gate06 rename witness as admitted observations and can deliberately misreport an observation.</remarks>
+    private sealed class MockPublicationOwner(bool misreportOwnership = false)
+    {
+        private static readonly HashSet<(string Observed, string Candidate, string Predecessor)> knownPublishedGenerations =
+        [
+            ("win:5A925381:00080000005E1A24:01D817D8DE74C900", "win:5A925381:00080000005E1A24:01D817D8DE74C900", "not-required-for-exact-identity"),
+            ("linux:00000008:00000001:0000000000000257:0000000067000001:12345678",
+                "linux:00000008:00000001:0000000000000257:0000000067000001:12345678",
+                "linux:00000008:00000001:0000000000000203:0000000067000000:12345678"),
+            ("win:5A925381:00080000005E1A24:01D5C03EEF254480", "win:5A925381:00080000005E1A24:01D817D8DE74C900",
+                "win:5A925381:00060000005E1A25:01D5C03EEF254480"),
+        ];
+
+        internal List<(string Observed, string Candidate, string Predecessor)> Requests { get; } = [];
+
+        /// <summary>Records the queried tuple and reports whether the independent owner observed it.</summary>
+        /// <remarks>2026-12-16: TEST-LIBRARYREPLICA-001#ac-mock-then-bind retains the whole request for assertion.</remarks>
+        internal bool Check(string observed, string candidate, string predecessor)
+        {
+            var request = (observed, candidate, predecessor);
+            Requests.Add(request);
+            return knownPublishedGenerations.Contains(request) != misreportOwnership;
+        }
     }
 
     private sealed class MockFiles(string? fault = null)

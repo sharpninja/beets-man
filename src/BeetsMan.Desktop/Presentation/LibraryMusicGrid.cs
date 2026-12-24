@@ -8,7 +8,17 @@ namespace BeetsMan.Desktop.Presentation;
 
 /// <summary>Captures the filter, sort and category requested by the music workspace.</summary>
 /// <remarks>2026-12-04: Open a fresh result for each accepted query under TR-MUSICGRID-ARCH-001.</remarks>
-public sealed record MusicGridBrowseInput(CatalogCategory Category, CatalogFilter Filter, CatalogSort Sort);
+public sealed record MusicGridBrowseInput(CatalogCategory Category, CatalogFilter Filter, CatalogSort Sort)
+{
+    /// <summary>Names the requested Library destination for captions and scoped navigation feedback.</summary>
+    /// <remarks>2026-12-15: FR-DESKTOPNAV-001#ac-latest-navigation identifies the requested grouped destination even when it shares the Tracks category.</remarks>
+    internal static string DestinationName(CatalogCategory category, CatalogGrouping grouping) => grouping switch
+    {
+        CatalogGrouping.Artist => nameof(CatalogCategory.Artists),
+        CatalogGrouping.Album => nameof(CatalogCategory.Albums),
+        _ => category.ToString()
+    };
+}
 
 /// <summary>Identifies the requested visible range of the current music result.</summary>
 /// <remarks>2026-12-04: Keep the result identity across scroll actions for FR-MUSICGRID-001#ac-continuous-scroll.</remarks>
@@ -27,7 +37,7 @@ public sealed partial class LibraryViewModel
 {
     private readonly Guid musicGridSurface = Guid.NewGuid();
     private readonly Guid musicPlaylistsSurface = Guid.NewGuid();
-    private readonly Dictionary<CatalogCategory, RetainedMusicView> retainedMusicViews = [];
+    private readonly Dictionary<(CatalogCategory Category, CatalogGrouping Grouping), RetainedMusicView> retainedMusicViews = [];
     private readonly Dictionary<Guid, CatalogRow> musicRowsByTrack = [];
     private readonly Dictionary<Guid, CatalogRow> musicRatingMetadata = [];
     private CancellationTokenSource? musicNavigation;
@@ -162,14 +172,16 @@ public sealed partial class LibraryViewModel
 
     /// <summary>Reads a visible range of the same result.</summary>
     /// <remarks>2026-12-04: Keep selection state when the realized range changes for FR-MUSICGRID-001#ac-continuous-scroll.</remarks>
+    /// <remarks>2026-12-15: FR-NATIVELIBRARY-001#ac-native-query keeps the accepted native owner on retained viewport rows.</remarks>
     [RelayCommand(AllowConcurrentExecutions = true)]
     private Task ShowMusicGridRangeAsync(MusicGridViewportInput input, CancellationToken token)
     {
         var current = musicResult;
         if (actionableMusicResult != input.ResultId || current is null)
             return Task.CompletedTask;
+        var nativeOwner = requestedNativeMusicView?.ExpectedOwner;
         return ReadAsync(new ReadMusicGridRange(musicGridSurface, input.ResultId, input.Start, input.Count), "music-grid-viewport",
-            range => ApplyMusicRange(current, range), token,
+            range => ApplyMusicRange(current, range, nativeOwner), token,
             range => actionableMusicResult == range.ResultId && range.Start == input.Start);
     }
 
@@ -265,6 +277,7 @@ public sealed partial class LibraryViewModel
 
     /// <summary>Fences ordinary and native grid requests under one cancellable navigation slot.</summary>
     /// <remarks>2026-12-13: FR-NATIVELIBRARY-001#ac-native-query applies the chosen stock sequence under the existing shared music surface.</remarks>
+    /// <remarks>2026-12-15: FR-DESKTOPNAV-001#ac-latest-navigation retains rows only for the exact current dataset. FR-LIBRARY-001#ac-browse uses the complete filter, and FR-NATIVELIBRARY-001#ac-native-query uses the scoped native request.</remarks>
     private Task<bool> NavigateMusicGridAsync(MusicGridBrowseInput input, IQuery<MusicGridResult> query, Predicate<MusicGridResult> matches,
         CancellationToken token, bool preserveFailure = false)
     {
@@ -277,9 +290,10 @@ public sealed partial class LibraryViewModel
         DiscardQuery("music-grid-selection");
         musicRowsByTrack.Clear();
         SetActionableMusicResult(null);
-        requestedNativeMusicView = query as OpenNativeMusicGrid;
+        var native = query as OpenNativeMusicGrid;
+        requestedNativeMusicView = native;
         SetProperty(ref requestedMusicView, input, nameof(RequestedMusicView));
-        if (retainedMusicViews.TryGetValue(input.Category, out var retained))
+        if (retainedMusicViews.TryGetValue((input.Category, input.Sort.Grouping), out var retained) && retained.Matches(input.Filter, native))
             ApplyMusicRange(retained.Result, retained.Range, retain: false);
         else
             ClearMusicProjection();
@@ -290,19 +304,19 @@ public sealed partial class LibraryViewModel
             SetProperty(ref musicSelection, null, nameof(MusicSelection));
             SelectedIds = [];
             SetProperty(ref availability, null, nameof(Availability));
-            ApplyMusicRange(result, result.Initial);
+            ApplyMusicRange(result, result.Initial, native?.ExpectedOwner);
         }, musicNavigation.Token, result => requestedMusicView == input && result.SurfaceId == musicGridSurface && matches(result),
             preserveFailure, logNavigationFailure: true);
     }
 
-    private void ApplyMusicRange(MusicGridResult result, MusicGridRange range, bool retain = true)
+    private void ApplyMusicRange(MusicGridResult result, MusicGridRange range, NativeCatalogScope? nativeOwner = null, bool retain = true)
     {
         var wasOffline = IsCatalogOffline;
         SetProperty(ref musicResult, result, nameof(MusicResult));
         SetProperty(ref musicRange, range, nameof(MusicRange));
         RememberMusicRows(range.Rows);
         if (retain)
-            retainedMusicViews[result.Category] = new(result, range);
+            retainedMusicViews[(result.Category, result.Sort.Grouping)] = new(result, range, nativeOwner);
 
         var projection = new CatalogPage(result.Category, result.Filter, result.Sort, result.Revision,
             [.. range.Rows.Select(row => row.Record)], IsOffline: result.IsOffline);
@@ -363,5 +377,14 @@ public sealed partial class LibraryViewModel
 
     protected override void OnDisposed() => ResetMusicGrid();
 
-    private sealed record RetainedMusicView(MusicGridResult Result, MusicGridRange Range);
+    /// <summary>Stores the latest accepted range for a category and grouping with its exact dataset identity.</summary>
+    /// <remarks>2026-12-15: FR-LIBRARY-001#ac-browse and FR-NATIVELIBRARY-001#ac-native-query keep retained rows scoped while the header sort changes.</remarks>
+    private sealed record RetainedMusicView(MusicGridResult Result, MusicGridRange Range, NativeCatalogScope? NativeOwner)
+    {
+        internal bool Matches(CatalogFilter filter, OpenNativeMusicGrid? native) =>
+            native is null
+                ? NativeOwner is null && Result.NativeQuery is null && Result.Filter == filter
+                : NativeOwner == native.ExpectedOwner && !native.Terms.IsDefault && Result.NativeQuery is { } criteria &&
+                    criteria.Kind == native.Kind && criteria.Terms.AsSpan().SequenceEqual(native.Terms.AsSpan());
+    }
 }

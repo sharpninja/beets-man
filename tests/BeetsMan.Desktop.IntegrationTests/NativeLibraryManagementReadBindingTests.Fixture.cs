@@ -130,6 +130,22 @@ public sealed partial class NativeLibraryManagementReadBindingTests
                 .Select(line => int.Parse(line, NumberStyles.None, CultureInfo.InvariantCulture))];
         }
 
+        /// <summary>Edits one stock beets catalog record without touching its original media file.</summary>
+        /// <remarks>2026-12-24: FR-NATIVELIBRARY-001#ac-native-update-write uses an external process to verify independently changed catalog data.</remarks>
+        internal async Task<int[]> EditStockTitleAsync(int nativeItem, string title, string[] terms)
+        {
+            var selector = FormattableString.Invariant($"id:{nativeItem}");
+            await RunCheckedAsync("beet", ["-c", Locations.ConfigurationPath, "-l", Locations.CatalogPath,
+                "modify", "-M", "-W", "-y", selector, $"title={title}"], Token).ConfigureAwait(false);
+            var confirmed = await RunCheckedAsync("beet", ["-c", Locations.ConfigurationPath, "-l", Locations.CatalogPath,
+                "list", "-f", "$title", selector], Token).ConfigureAwait(false);
+            Assert.Equal(title, confirmed.Trim());
+            var rowIds = await RunCheckedAsync("beet", ["-c", Locations.ConfigurationPath, "-l", Locations.CatalogPath,
+                "list", "-f", "$id", .. terms], Token).ConfigureAwait(false);
+            return [.. rowIds.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(row => int.Parse(row, NumberStyles.None, CultureInfo.InvariantCulture))];
+        }
+
         internal async Task<Statistics> StockStatisticsAsync()
         {
             var count = (await StockIdsAsync(false)).Length;

@@ -580,11 +580,12 @@ public sealed partial class NativeGuidedImportIntegrationTests
                 musicBrainz ?? new Network(MetadataProviderPreferences.MusicBrainz, MetadataCapability.Album, LookupCalls)]);
 
         internal NativeGuidedImportHandlers Create(LiteDbDesktopPlaylistStore store, NativeLibraryBinding binding, IMetadataNetworkProvider? musicBrainz = null,
-            INativeImportSourcePicker? picker = null, IMetadataLookup? metadataLookup = null) =>
+            INativeImportSourcePicker? picker = null, IMetadataLookup? metadataLookup = null,
+            Func<PrepareMediaJobImport, CommandContext, CancellationToken, Task<Outcome<MediaImportDraft>>>? prepareMedia = null) =>
             new(new Owner(binding, origin), store, new StockWorker(WorkerApplyRequests), metadataLookup ??
                 new MetadataProviderHandlers(origin, preferences, CreateMetadataCatalog(musicBrainz), new EmbeddedMetadataReader(NullLogger.Instance)),
                 new NativeImportFiles(tags, new NativeImportReplacementFileOwner()), store,
-                PrepareMediaAsync, picker, logger: NullLogger.Instance, defaults: store);
+                prepareMedia ?? PrepareMediaAsync, picker, logger: NullLogger.Instance, defaults: store);
 
         internal Task AddMediaAsync(string relative, string title, string album, string artist, CancellationToken token, uint track = 1) =>
             MediaAsync(relative, title, album, artist, token, track);

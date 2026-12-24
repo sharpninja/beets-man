@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using BeetsMan.Desktop.Application.Configuration;
 using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.Library;
@@ -39,6 +40,30 @@ public sealed partial class NativeLibraryManagementReadBindingTests
         var wanted = new Case(new(input, stock, stock), new(CatalogSortKey.Rating, Descending: true), [401, 102, 101], 2);
         using var adapter = new NativeHeaderSortPort(fixture);
         await BeetsMan.Testing.NativeQueryHeaderSortAssertions.VerifyAsync(wanted, adapter);
+    }
+
+    /// <summary>Observes an independently changed catalog title through the production native refresh command.</summary>
+    /// <remarks>2026-12-24: FR-NATIVELIBRARY-001#ac-native-update-write and TEST-NATIVELIBRARY-001 preserve original media and exact scope while invalidating a stale result.</remarks>
+    [Fact]
+    [Trait("Category", "NativeDesktop")]
+    public async Task ExternalStockCatalogEditIsVisibleAfterNativeRefresh()
+    {
+        using var fixture = new StockFixture();
+        await fixture.SeedAsync(enableRefresh: true);
+        var media = Path.Combine(fixture.Locations.MusicRoot, "Cedar", "Arrival.flac");
+        var mediaBefore = Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(media, fixture.Token)));
+        var terms = new[] { "artist:Cedar", "title+" };
+        using var adapter = new NativeHeaderSortPort(fixture);
+        var before = await adapter.OpenAsync(new(fixture.ExpectedOwner, EntityKind.Item, terms), 2);
+        Assert.Equal(new[] { 101, 102, 401 }, before.Query.Results);
+        Assert.Equal("Arrival", adapter.ReadSelectedTitle(101));
+
+        const string editedTitle = "Zulu Arrival";
+        var stock = await fixture.EditStockTitleAsync(101, editedTitle, terms);
+        Assert.Equal(new[] { 102, 401, 101 }, stock);
+        var after = await adapter.ReopenAsync();
+        var mediaAfter = Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(media, fixture.Token)));
+        VerifyExternalEdit(new(before, after, stock, adapter.ReadSelectedTitle(101), mediaBefore, mediaAfter), editedTitle);
     }
 
     /// <summary>Reads actual worker arguments, result ranges and complete shared selection after each Toolkit action.</summary>
@@ -101,6 +126,13 @@ public sealed partial class NativeLibraryManagementReadBindingTests
             Assert.Equal(NativeEntityKind.Item, nativeInput.Kind);
             var query = new Query(fixture.ExpectedOwner, EntityKind.Item, nativeInput.Terms);
             return new(current.ResultId, new(query, [.. first, .. rest], fixture.ExpectedOwner, ObserveIds(selected.Rows)), display.DisplaySort, first, rest);
+        }
+
+        /// <summary>Reads the selected catalog title from the production range and identity mapping.</summary>
+        internal string ReadSelectedTitle(int nativeItem)
+        {
+            var selection = Assert.IsType<MusicGridSelection>(library.MusicSelection);
+            return Assert.Single(selection.Rows, row => fixture.Mappings[row.Key.CatalogId].NativeKey == nativeItem).Record.Title;
         }
 
         private int[] ObserveIds(IEnumerable<MusicGridRow> rows) => [.. rows.Select(row => checked((int)fixture.Mappings[row.Key.CatalogId].NativeKey))];

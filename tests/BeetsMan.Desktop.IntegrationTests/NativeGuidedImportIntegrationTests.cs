@@ -22,6 +22,7 @@ namespace BeetsMan.Desktop.IntegrationTests;
 public sealed partial class NativeGuidedImportIntegrationTests
 {
     /// <summary>Observes the real application, native catalog and byte-preserving file owners independently.</summary>
+    /// <remarks>2026-12-24: FR-MEDIAWORKFLOW-001#ac-explicit-provider and TEST-MEDIAWORKFLOW-001 bind the saved configured provider across reopen to the stock import review.</remarks>
     [Fact]
     [Trait("Category", "NativeDesktop")]
     public async Task NativeImportModesAndRetagging()
@@ -30,9 +31,26 @@ public sealed partial class NativeGuidedImportIntegrationTests
         using var root = new IntakeFixture();
         await root.PrepareAsync(token);
         var before = await root.ObserveAsync(token);
-        using var store = LiteDbDesktopPlaylistStore.Open(root.AppDatabase, true);
-        var binding = await root.BindAsync(store, token);
-        var workflow = root.Create(store, binding);
+        var providers = root.CreateMetadataCatalog();
+        var request = new RequestContext(Guid.NewGuid(), root.Origin);
+        var key = new GetPreference(MetadataProviderPreferences.Source);
+        NativeLibraryBinding binding;
+        EffectivePreference saved;
+        using (var initial = LiteDbDesktopPlaylistStore.Open(root.AppDatabase, true))
+        {
+            binding = await root.BindAsync(initial, token);
+            var settings = new PlaybackPreferenceHandlers(binding.LibraryId, initial, canSelectMetadataProvider: providers.CanSelect);
+            var defaultPreference = Accepted(await settings.HandleAsync(key, request, token));
+            Assert.Equal(MetadataProviderPreferences.MusicBrainz, Assert.IsType<PreferenceValue.Text>(defaultPreference.Value).Value);
+            var update = new SetLocalOverride(key.Key, new PreferenceValue.Text(Oracle.AlbumProvider), defaultPreference.Revision);
+            saved = Accepted(await settings.HandleAsync(update, new(request, Guid.NewGuid()), token));
+        }
+
+        using var store = LiteDbDesktopPlaylistStore.Open(root.AppDatabase, false);
+        var preferences = new PlaybackPreferenceHandlers(binding.LibraryId, store, canSelectMetadataProvider: providers.CanSelect);
+        Assert.Equal(saved, Accepted(await preferences.HandleAsync(key, request, token)));
+        var metadata = new MetadataProviderHandlers(root.Origin, preferences, providers, new EmbeddedMetadataReader(NullLogger.Instance));
+        var workflow = root.Create(store, binding, metadataLookup: metadata);
         var selected = Accepted(await workflow.HandleAsync(new SelectNativeImportSources(root.Intake,
             [root.At("intake/Open Water"), root.At("intake/Winter Signals"), root.At("intake/archive.zip"),
              root.At("intake/Sea Passage"), root.At(Oracle.InPlaceSource), root.At(Oracle.SkipSource)]), root.Command(), token));
@@ -85,7 +103,10 @@ public sealed partial class NativeGuidedImportIntegrationTests
 
         store.Dispose();
         using var reopenedStore = LiteDbDesktopPlaylistStore.Open(root.AppDatabase, false);
-        var reopened = root.Create(reopenedStore, binding);
+        var reopenedPreferences = new PlaybackPreferenceHandlers(binding.LibraryId, reopenedStore, canSelectMetadataProvider: providers.CanSelect);
+        Assert.Equal(saved, Accepted(await reopenedPreferences.HandleAsync(key, request, token)));
+        var reopenedLookup = new MetadataProviderHandlers(root.Origin, reopenedPreferences, providers, new EmbeddedMetadataReader(NullLogger.Instance));
+        var reopened = root.Create(reopenedStore, binding, metadataLookup: reopenedLookup);
         var replayMutationCount = root.WorkerApplyRequests.Count;
         var replayed = Accepted(await reopened.HandleAsync(new ApplyNativeImport(retryApproval), retryRun, token));
         Assert.Equal(replayMutationCount, root.WorkerApplyRequests.Count);
@@ -551,15 +572,19 @@ public sealed partial class NativeGuidedImportIntegrationTests
         internal MediaImportDraft? MediaPublication { get; set; }
         internal string At(string relative) => Path.Combine(temporary.FullName, Path.Combine(relative.Split('/')));
         internal CommandContext Command() => new(new(Guid.NewGuid(), origin), Guid.NewGuid());
+        /// <summary>Exposes the controlled provider catalog to the real preference owner and guided-import lookup.</summary>
+        /// <remarks>2026-12-24: FR-MEDIAWORKFLOW-001#ac-explicit-provider keeps configured choices and actual routing on the same catalog.</remarks>
+        internal MetadataProviderCatalog CreateMetadataCatalog(IMetadataNetworkProvider? musicBrainz = null) =>
+            new([new Network(Oracle.AlbumProvider, MetadataCapability.Album, LookupCalls),
+                new Network(Oracle.DiscOnlyProvider, MetadataCapability.DiscId, LookupCalls),
+                musicBrainz ?? new Network(MetadataProviderPreferences.MusicBrainz, MetadataCapability.Album, LookupCalls)]);
+
         internal NativeGuidedImportHandlers Create(LiteDbDesktopPlaylistStore store, NativeLibraryBinding binding, IMetadataNetworkProvider? musicBrainz = null,
-            INativeImportSourcePicker? picker = null) =>
-            new(new Owner(binding, origin), store, new StockWorker(WorkerApplyRequests), new MetadataProviderHandlers(origin, preferences,
-                new MetadataProviderCatalog([new Network(Oracle.AlbumProvider, MetadataCapability.Album, LookupCalls),
-                    new Network(Oracle.DiscOnlyProvider, MetadataCapability.DiscId, LookupCalls),
-                    musicBrainz ?? new Network(MetadataProviderPreferences.MusicBrainz, MetadataCapability.Album, LookupCalls)]),
-                new EmbeddedMetadataReader(NullLogger.Instance)), new NativeImportFiles(tags, new NativeImportReplacementFileOwner()), store,
-                PrepareMediaAsync, picker,
-                logger: NullLogger.Instance, defaults: store);
+            INativeImportSourcePicker? picker = null, IMetadataLookup? metadataLookup = null) =>
+            new(new Owner(binding, origin), store, new StockWorker(WorkerApplyRequests), metadataLookup ??
+                new MetadataProviderHandlers(origin, preferences, CreateMetadataCatalog(musicBrainz), new EmbeddedMetadataReader(NullLogger.Instance)),
+                new NativeImportFiles(tags, new NativeImportReplacementFileOwner()), store,
+                PrepareMediaAsync, picker, logger: NullLogger.Instance, defaults: store);
 
         internal Task AddMediaAsync(string relative, string title, string album, string artist, CancellationToken token, uint track = 1) =>
             MediaAsync(relative, title, album, artist, token, track);

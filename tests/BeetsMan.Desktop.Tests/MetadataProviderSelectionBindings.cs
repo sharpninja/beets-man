@@ -18,10 +18,12 @@ public sealed partial class MetadataProviderSelectionMockTests
     private const string DifferentDiscId = "000000000000000000000000000-";
 
     /// <summary>Binds the accepted source cases to the shared CQRS routes, opened LiteDB profiles, and real provider adapters.</summary>
+    /// <remarks>2026-12-24: FR-MEDIAWORKFLOW-001#ac-explicit-provider and TEST-MEDIAWORKFLOW-001 bind the persisted configured DiscId provider and its preview attribution.</remarks>
     [Theory]
     [InlineData("disc", "default")]
     [InlineData("album", "default")]
     [InlineData("track", "default")]
+    [InlineData("disc", "configured")]
     [InlineData("album", "configured")]
     [InlineData("track", "configured")]
     [InlineData("disc", "embedded")]
@@ -67,6 +69,8 @@ public sealed partial class MetadataProviderSelectionMockTests
                 [.. observedRequests.Select(ProjectRequest)], [.. embedded.Reads.Select(ProjectSubject)],
                 original.Zip(ObserveFiles(media, unrelated)).Count(pair => pair.First != pair.Second));
             Verify(Expected(subject, route), actual);
+            if (subject.Consumer == Consumer.DiscIdentification && string.Equals(route, "configured", StringComparison.Ordinal))
+                Assert.Equal(TestDiscId, Assert.Single(observedRequests).DiscId);
             Assert.Equal(observedRequests.Count(call => string.Equals(call.ProviderId, MusicBrainz, StringComparison.Ordinal)), wire.Count);
             if (subject.Consumer == Consumer.DiscIdentification && string.Equals(results[^1].Provider.Id, MusicBrainz, StringComparison.Ordinal))
             {

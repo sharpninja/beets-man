@@ -9,9 +9,19 @@ using BeetsMan.Host.Contracts.V1;
 namespace BeetsMan.Desktop.Adapters.Persistence;
 
 /// <summary>Preserves the reviewed audio generation until the independent native catalog replacement completes.</summary>
-/// <remarks>2026-12-13: FR-NATIVELIBRARY-001#ac-import-retag uses the existing protected same-volume file owner for each approved duplicate target.</remarks>
+/// <remarks>
+/// 2026-12-13: FR-NATIVELIBRARY-001#ac-import-retag uses the existing protected same-volume file owner for each approved duplicate target.
+/// 2026-12-16: FR-LIBRARYREPLICA-001#ac-baseline-resume and FR-NATIVELIBRARY-001#ac-import-retag
+/// recognize Windows filename tunneling at the verified public destination.
+/// </remarks>
 internal sealed class NativeImportReplacementFileOwner : INativeImportReplacementFileOwner
 {
+    private const int WindowsVolumeEnd = 12;
+    private const int WindowsFileIndexStart = WindowsVolumeEnd + 1;
+    private const int WindowsCreationSeparator = 29;
+    private const int WindowsCreationStart = WindowsCreationSeparator + 1;
+    private const int WindowsIdentityLength = WindowsCreationStart + 16;
+    private const string WindowsIdentityDigits = "0123456789ABCDEF";
     private readonly INativeLocalAudioFileOwner audio = new NativeLocalAudioFileOwner();
 
     /// <inheritdoc />
@@ -41,7 +51,8 @@ internal sealed class NativeImportReplacementFileOwner : INativeImportReplacemen
         if (backup is null || !await MatchesAsync(backup, intent.Existing, token).ConfigureAwait(false)) return Changed();
         var id = await ReadProofAsync(intent, token).ConfigureAwait(false);
         using var current = target.OpenExisting();
-        return current is null || await MatchesIncomingAsync(current, intent, id, token).ConfigureAwait(false) ? Good() : Changed();
+        return current is null || await MatchesIncomingAsync(current, intent, id, token, published: true).ConfigureAwait(false)
+            ? Good() : Changed();
     }
 
     /// <inheritdoc />
@@ -51,7 +62,7 @@ internal sealed class NativeImportReplacementFileOwner : INativeImportReplacemen
         using var backup = OpenBackup(intent, create: false);
         if (backup is null || !await MatchesAsync(backup, intent.Existing, token).ConfigureAwait(false)) return Changed();
         var proof = await ReadProofAsync(intent, token).ConfigureAwait(false);
-        return await MatchesIncomingAsync(target, intent, proof, token).ConfigureAwait(false) ? Good() : Changed();
+        return await MatchesIncomingAsync(target, intent, proof, token, published: true).ConfigureAwait(false) ? Good() : Changed();
     }
 
     /// <inheritdoc />
@@ -72,14 +83,14 @@ internal sealed class NativeImportReplacementFileOwner : INativeImportReplacemen
         }
         if (!await ReserveAsync(destination, backup, intent, token).ConfigureAwait(false))
             return Changed();
-        if (await MatchesIncomingAsync(destination, intent, id, token).ConfigureAwait(false))
+        if (await MatchesIncomingAsync(destination, intent, id, token, published: true).ConfigureAwait(false))
             return Good();
 
         try
         {
             if (await MatchesIncomingAsync(candidate, intent, id, token).ConfigureAwait(false) &&
                 candidate.TryMoveAudioEntryTo(destination) &&
-                await MatchesIncomingAsync(destination, intent, id, token).ConfigureAwait(false))
+                await MatchesIncomingAsync(destination, intent, id, token, published: true).ConfigureAwait(false))
                 return Good();
             RestoreVacant(destination, backup);
             return Changed();
@@ -102,7 +113,7 @@ internal sealed class NativeImportReplacementFileOwner : INativeImportReplacemen
         if (!Vacant(target))
         {
             using var candidate = Open(intent, intent.IncomingRelativePath);
-            if (!await MatchesIncomingAsync(target, intent, id, token).ConfigureAwait(false) ||
+            if (!await MatchesIncomingAsync(target, intent, id, token, published: true).ConfigureAwait(false) ||
                 !target.TryMoveAudioEntryTo(candidate))
                 return Changed();
         }
@@ -150,7 +161,7 @@ internal sealed class NativeImportReplacementFileOwner : INativeImportReplacemen
         var proofIdentity = DirectPeerAudioDestination.ReadOwnedAudioFileIdentity(proofFile);
         var id = await ReadProofFileAsync(proofFile, token).ConfigureAwait(false);
         using var destination = Open(intent, intent.Existing.RelativePath);
-        if (!await MatchesIncomingAsync(destination, intent, id, token).ConfigureAwait(false) ||
+        if (!await MatchesIncomingAsync(destination, intent, id, token, published: true).ConfigureAwait(false) ||
             proofIdentity != DirectPeerAudioDestination.ReadOwnedAudioFileIdentity(proofFile)) return Changed();
         if (old is not null)
         {
@@ -217,15 +228,17 @@ internal sealed class NativeImportReplacementFileOwner : INativeImportReplacemen
     }
 
     private static async Task<bool> MatchesIncomingAsync(DirectPeerAudioDestination slot, NativeImportFileReplacement intent,
-        string? id, CancellationToken token)
+        string? id, CancellationToken token, bool published = false)
     {
         if (string.IsNullOrEmpty(id)) return false;
         using var current = slot.OpenExisting();
-        return current is not null && await MatchesIncomingAsync(current, intent, id, token).ConfigureAwait(false);
+        return current is not null && await MatchesIncomingAsync(current, intent, id, token, published).ConfigureAwait(false);
     }
 
     private static Task<bool> MatchesIncomingAsync(FileStream current, NativeImportFileReplacement intent, string? expectedId,
-        CancellationToken token) => MatchesBytesAsync(current, intent.IncomingSize, intent.IncomingSha256, expectedId, token);
+        CancellationToken token, bool published = false) =>
+        MatchesBytesAsync(current, intent.IncomingSize, intent.IncomingSha256, expectedId, token,
+            published && OperatingSystem.IsWindows() ? intent.Existing.FileIdentity : null);
 
     private static async Task<bool> MatchesAsync(DirectPeerAudioDestination slot, NativeImportAudioStamp expected, CancellationToken token)
     {
@@ -237,14 +250,47 @@ internal sealed class NativeImportReplacementFileOwner : INativeImportReplacemen
         MatchesBytesAsync(current, expected.Size, expected.Sha256, expected.FileIdentity, token);
 
     private static async Task<bool> MatchesBytesAsync(FileStream current, long size, string digest, string? expectedId,
-        CancellationToken token)
+        CancellationToken token, string? publishedPredecessorId = null)
     {
         var identity = DirectPeerAudioDestination.ReadOwnedAudioFileIdentity(current);
-        return (expectedId is null || string.Equals(expectedId, identity.Identity, StringComparison.Ordinal)) &&
+        var matchesIdentity = expectedId is null || (publishedPredecessorId is null
+            ? string.Equals(expectedId, identity.Identity, StringComparison.Ordinal)
+            : MatchesPublishedIdentity(identity.Identity, expectedId, publishedPredecessorId));
+        return matchesIdentity &&
             current.Length == size && string.Equals(Convert.ToHexString(await SHA256.HashDataAsync(current, token).ConfigureAwait(false)),
                 digest, StringComparison.Ordinal) &&
             current.Length == size && identity == DirectPeerAudioDestination.ReadOwnedAudioFileIdentity(current);
     }
+
+    /// <summary>Matches the pinned incoming file after publication, including a Windows creation time inherited from its predecessor.</summary>
+    /// <remarks>
+    /// 2026-12-16: FR-LIBRARYREPLICA-001#ac-baseline-resume, FR-NATIVELIBRARY-001#ac-import-retag and
+    /// TEST-LIBRARYREPLICA-001#ac-mock-then-bind retain the incoming volume and file index and bind the only permitted
+    /// alternate creation time to the distinct reviewed predecessor. The caller also verifies exact bytes and stable identity.
+    /// </remarks>
+    /// <param name="observed">The full native identity read from the public destination.</param>
+    /// <param name="expected">The full identity pinned while the incoming file was private.</param>
+    /// <param name="predecessor">The full reviewed identity of the replaced file.</param>
+    /// <returns>Whether the observation identifies the pinned incoming file at the published destination.</returns>
+    internal static bool MatchesPublishedIdentity(string observed, string expected, string predecessor)
+    {
+        if (string.Equals(observed, expected, StringComparison.Ordinal))
+            return true;
+        if (!IsCanonicalWindowsIdentity(observed) || !IsCanonicalWindowsIdentity(expected) || !IsCanonicalWindowsIdentity(predecessor))
+            return false;
+
+        return observed.AsSpan(0, WindowsCreationStart).SequenceEqual(expected.AsSpan(0, WindowsCreationStart)) &&
+            expected.AsSpan(0, WindowsFileIndexStart).SequenceEqual(predecessor.AsSpan(0, WindowsFileIndexStart)) &&
+            !expected.AsSpan(WindowsFileIndexStart, 16).SequenceEqual(predecessor.AsSpan(WindowsFileIndexStart, 16)) &&
+            observed.AsSpan(WindowsCreationStart).SequenceEqual(predecessor.AsSpan(WindowsCreationStart));
+    }
+
+    private static bool IsCanonicalWindowsIdentity(string identity) =>
+        identity.Length == WindowsIdentityLength && identity.StartsWith("win:", StringComparison.Ordinal) &&
+        identity[WindowsVolumeEnd] == ':' && identity[WindowsCreationSeparator] == ':' &&
+        identity.AsSpan(4, 8).IndexOfAnyExcept(WindowsIdentityDigits) < 0 &&
+        identity.AsSpan(WindowsFileIndexStart, 16).IndexOfAnyExcept(WindowsIdentityDigits) < 0 &&
+        identity.AsSpan(WindowsCreationStart).IndexOfAnyExcept(WindowsIdentityDigits) < 0;
 
     private static Outcome<bool> Good() => new Outcome<bool>.Success(true);
     private static Outcome<bool> Changed() => new Outcome<bool>.Conflict("native-import-replace-target-changed", null);

@@ -87,6 +87,7 @@ public sealed class GuidedImportScreenTests
     /// <summary>Checks selection, partial copy receipts, all three review choices, and the resulting job phase.</summary>
     /// <remarks>2026-11-27: Verify STB02 navigation and real search during an open upload for FR-DISPATCH-001#ac-responsive and TEST-DISPATCH-002.</remarks>
     /// <remarks>2026-11-27: Verify actual SCR38 captions for all approved FR-BEETS-001#ac-import outcomes and older hosts.</remarks>
+    /// <remarks>2026-12-16: Give each RemoteControl request its own timeout throughout the FR-BEETS-001#ac-import workflow.</remarks>
     [Theory]
     [InlineData("match", "correct", null)]
     [InlineData("keep", "correct", null)]
@@ -136,7 +137,7 @@ public sealed class GuidedImportScreenTests
             if (binding == "production")
                 port.Copied = (operation, count) => host.ReceiveImportProgressAsync(new(Library, operation, count, Names.Length));
             var window = new Window { Content = root, Width = 1100, Height = 700 };
-            await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, deadline) =>
+            await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, _) =>
             {
                 T Find<T>(string id) where T : Control => Assert.Single(root.GetVisualDescendants().OfType<T>(),
                     item => AutomationProperties.GetAutomationId(item) == id);
@@ -148,12 +149,13 @@ public sealed class GuidedImportScreenTests
                 }).Cast<object>().Select(row => row.ToString());
                 bool Active(string id) => root.GetVisualDescendants().OfType<Button>().Any(item =>
                     AutomationProperties.GetAutomationId(item) == id && item.IsEffectivelyVisible && item.IsEffectivelyEnabled);
+                static DateTime RpcDeadline() => DateTime.UtcNow.AddSeconds(15);
                 async Task Click(string id)
                 {
                     window.UpdateLayout();
-                    var tree = await client.GetSnapshotAsync(new GetSnapshotRequest(), headers, deadline, token);
+                    var tree = await client.GetSnapshotAsync(new GetSnapshotRequest(), headers, RpcDeadline(), token);
                     var node = Assert.Single(tree.Nodes, item => item.AutomationId == id && item.IsVisible && item.IsEnabled);
-                    var result = await client.InvokeClickAsync(new InvokeClickRequest { NodeId = node.Id }, headers, deadline, token);
+                    var result = await client.InvokeClickAsync(new InvokeClickRequest { NodeId = node.Id }, headers, RpcDeadline(), token);
                     Assert.True(result.Succeeded, result.Message);
                 }
                 async Task Settle(Func<bool> ready)

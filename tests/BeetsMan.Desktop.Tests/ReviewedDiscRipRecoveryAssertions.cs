@@ -251,14 +251,18 @@ internal static class ReviewedDiscRipRecoveryAssertions
 
     /// <summary>Compares cancellation to independently observed native file, retained subset and exact durable receipt.</summary>
     /// <remarks>2026-12-13: FR-MEDIAWORKFLOW-001#ac-rip-tagged-disc and TEST-MEDIAWORKFLOW-001#ac-mock-then-bind reuse the same active and idle settlement observations.</remarks>
+    internal const string OpticalReservationAtPauseGuard = "The uncommitted reservation must match the independently observed pause.";
+    internal const string OpticalReservationCleanupGuard = "An uncommitted cancellation must leave the destination empty.";
+
+    /// <remarks>2026-12-16: TEST-MEDIAWORKFLOW-001#ac-mock-then-bind separates the held Windows reservation from the settled destination.</remarks>
     internal static void VerifyOpticalSettlement(OpticalSettlement actual, bool active, CancelBoundary boundary,
-        OpticalDestination approved, OpticalFileReceipt other, string transferName, bool namedReservation = true)
+        OpticalDestination approved, OpticalFileReceipt other, bool namedReservationAtPause)
     {
         var moved = boundary != CancelBoundary.BeforeRename;
         Assert.True(actual.StaleRejected, StaleOpticalCancelGuard);
         Assert.Equal(active, actual.ActiveTokenSignalled);
         Assert.Equal(boundary != CancelBoundary.RenamedPrivateRemoved, actual.PrivateExistedAtCancel);
-        Assert.Equal(namedReservation && !moved, actual.TransferExistedAtCancel);
+        Assert.True(actual.TransferExistedAtCancel == (namedReservationAtPause && !moved), OpticalReservationAtPauseGuard);
         Assert.Equal("cancelled", actual.Phase);
         Assert.True(actual.TerminalRevision == actual.PreviousRevision + 1 &&
             actual.ReplayRevision == actual.TerminalRevision && actual.CheckpointWrites == 1, OpticalTerminalWriteGuard);
@@ -280,7 +284,7 @@ internal static class ReviewedDiscRipRecoveryAssertions
         else
         {
             Assert.Empty(actual.FinalFiles);
-            Assert.Equal(namedReservation ? [transferName] : [], actual.DestinationEntries);
+            Assert.True(actual.DestinationEntries.Length == 0, OpticalReservationCleanupGuard);
         }
     }
     internal const string OpticalProtectedCommitGuard = "The publication boundary must receive the independently verified open object.";

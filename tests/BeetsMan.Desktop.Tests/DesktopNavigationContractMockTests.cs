@@ -40,6 +40,75 @@ public sealed class DesktopNavigationContractMockTests
         Assert.Contains(expectedFailure, rejection.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>Exercises flat and grouped track destinations sharing one CQRS category.</summary>
+    /// <remarks>2026-12-15: FR-DESKTOPNAV-001#ac-latest-navigation keeps Albums' own accepted rows during a pending or failed refresh.</remarks>
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("AllTrackViewsShareCache", "Pending Albums must retain its own last accepted result.")]
+    [InlineData("DropRetainedIdentity", "Pending Albums must retain its own last accepted result.")]
+    [InlineData("AllowRetainedActions", "Pending and failed Albums must keep retained rows non-actionable.")]
+    [InlineData("HideCurrentFailure", "Failed Albums must expose its own scoped failure.")]
+    public async Task GroupedNavigationRetainsItsOwnAcceptedResult(string? defect, string? rejection)
+    {
+        using var fixture = new NavigationFixture(defect);
+        if (rejection is null)
+            await VerifyGroupedDestinationRetention(fixture);
+        else
+            Assert.Contains(rejection, (await Assert.ThrowsAnyAsync<XunitException>(() =>
+                VerifyGroupedDestinationRetention(fixture))).Message, StringComparison.Ordinal);
+    }
+
+    internal static async Task VerifyGroupedDestinationRetention(INavigationObservation navigation)
+    {
+        var album = await AcceptAsync(Destination.Albums, "Existing album").ConfigureAwait(false);
+        var flat = await AcceptAsync(Destination.Tracks, "Flat track").ConfigureAwait(false);
+        var artist = await AcceptAsync(Destination.Artists, "Artist track").ConfigureAwait(false);
+        Assert.NotEqual(album.ResultId, flat.ResultId);
+        Assert.NotEqual(album.ResultId, artist.ResultId);
+        Assert.NotEqual(flat.ResultId, artist.ResultId);
+
+        var refresh = await navigation.NavigateAsync(Destination.Albums).ConfigureAwait(false);
+        var pending = navigation.Observe();
+        Assert.True(pending.Selected == Destination.Albums && pending.Rows.SequenceEqual(album.Rows, StringComparer.Ordinal) &&
+            pending.ResultId == album.ResultId, "Pending Albums must retain its own last accepted result.");
+        Assert.Null(pending.Feedback);
+        Assert.False(pending.IsActionable, "Pending and failed Albums must keep retained rows non-actionable.");
+
+        await navigation.DeliverAsync(refresh, Unavailable).ConfigureAwait(false);
+        await navigation.DrainDispatcherAsync().ConfigureAwait(false);
+        var failed = navigation.Observe();
+        Assert.True(failed.Selected == Destination.Albums && failed.Rows.SequenceEqual(album.Rows, StringComparer.Ordinal) &&
+            failed.ResultId == album.ResultId, "Failed Albums must retain its own last accepted result.");
+        Assert.False(failed.IsActionable, "Pending and failed Albums must keep retained rows non-actionable.");
+        Assert.True(failed.Feedback == Unavailable, "Failed Albums must expose its own scoped failure.");
+        Assert.Equal(new Diagnostic(Destination.Albums, Unavailable.Code), Assert.Single(navigation.ObservedDiagnostics));
+
+        var retry = await navigation.RetryAsync().ConfigureAwait(false);
+        Assert.Equal(Destination.Albums, retry.Destination);
+        Assert.NotEqual(refresh.Id, retry.Id);
+        await navigation.DeliverAsync(retry, new RouteRows(["New album"])).ConfigureAwait(false);
+        await navigation.DrainDispatcherAsync().ConfigureAwait(false);
+        var recovered = navigation.Observe();
+        Assert.Equal(Destination.Albums, recovered.Selected);
+        Assert.Equal(new[] { "New album" }, recovered.Rows);
+        Assert.NotEqual(album.ResultId, recovered.ResultId);
+        Assert.True(recovered.IsActionable);
+        Assert.Null(recovered.Feedback);
+
+        async Task<Projection> AcceptAsync(Destination destination, string row)
+        {
+            var request = await navigation.NavigateAsync(destination).ConfigureAwait(false);
+            await navigation.DeliverAsync(request, new RouteRows([row])).ConfigureAwait(false);
+            await navigation.DrainDispatcherAsync().ConfigureAwait(false);
+            var accepted = navigation.Observe();
+            Assert.Equal(destination, accepted.Selected);
+            Assert.Equal(new[] { row }, accepted.Rows);
+            Assert.NotNull(accepted.ResultId);
+            Assert.True(accepted.IsActionable);
+            return accepted;
+        }
+    }
+
     /// <summary>Runs ordered requests and observes the accepted rows, feedback, cancellation and logging.</summary>
     internal static async Task VerifyLatestResult(INavigationObservation navigation, bool oldRequestFails)
     {
@@ -106,24 +175,26 @@ public sealed class DesktopNavigationContractMockTests
         IReadOnlyList<Diagnostic> ObservedDiagnostics { get; }
     }
 
-    internal enum Destination { Albums, Tracks }
+    internal enum Destination { Albums, Tracks, Artists }
 
     internal sealed record Request(Guid Id, Destination Destination, CancellationToken Cancellation);
     internal abstract record RouteRead;
     internal sealed record RouteRows(string[] Values) : RouteRead;
     internal sealed record RouteFailure(string Code) : RouteRead;
     internal sealed record Diagnostic(Destination Destination, string Code);
-    internal sealed record Projection(Destination Selected, string[] Rows, RouteFailure? Feedback);
+    internal sealed record Projection(Destination Selected, string[] Rows, RouteFailure? Feedback, Guid? ResultId = null,
+        bool IsActionable = false);
 
     private sealed class NavigationFixture(string? defect = null) : INavigationObservation, IDisposable
     {
-        private readonly Dictionary<Destination, string[]> accepted = [];
+        private readonly Dictionary<Destination, AcceptedResult> accepted = [];
         private readonly Queue<Action> dispatcher = [];
         private readonly DiagnosticSink logger = new();
         private CancellationTokenSource? pending;
         private Request? active;
         private Destination selected;
         private RouteFailure? feedback;
+        private bool isActionable;
 
         public IReadOnlyList<Diagnostic> ObservedDiagnostics => logger.Entries;
 
@@ -140,6 +211,7 @@ public sealed class DesktopNavigationContractMockTests
             pending = cancellation;
             selected = destination;
             feedback = null;
+            isActionable = false;
             var request = new Request(Guid.NewGuid(), destination, cancellation.Token);
             active = request;
             return Task.FromResult(request);
@@ -169,8 +241,9 @@ public sealed class DesktopNavigationContractMockTests
 
                 if (read is RouteRows rows)
                 {
-                    accepted[request.Destination] = rows.Values;
+                    accepted[CacheRoute(request.Destination)] = new(request.Id, rows.Values);
                     feedback = null;
+                    isActionable = true;
                 }
                 else if (read is RouteFailure failure)
                 {
@@ -191,9 +264,19 @@ public sealed class DesktopNavigationContractMockTests
             return Task.CompletedTask;
         }
 
-        public Projection Observe() => new(selected, accepted.GetValueOrDefault(selected) ?? [], feedback);
+        public Projection Observe()
+        {
+            var retained = accepted.GetValueOrDefault(CacheRoute(selected));
+            return new(selected, retained?.Rows ?? [], feedback, isActionable || defect != "DropRetainedIdentity" ? retained?.Id : null,
+                isActionable || defect == "AllowRetainedActions" && retained is not null);
+        }
+
+        private Destination CacheRoute(Destination destination) =>
+            defect == "AllTrackViewsShareCache" ? Destination.Tracks : destination;
 
         public void Dispose() => pending?.Dispose();
+
+        private sealed record AcceptedResult(Guid Id, string[] Rows);
     }
 
     private sealed class DiagnosticSink

@@ -69,9 +69,12 @@ internal sealed partial class MusicGridControl<TRow> : DataGrid where TRow : cla
         return column;
     }
 
+    /// <summary>Removes the displayed columns before projecting a different catalog schema.</summary>
+    /// <remarks>2026-12-15: FR-LIBRARY-001#ac-browse preserves Avalonia's internal group spacer when leaving grouped tracks for the artist or album list.</remarks>
     internal void ClearColumns()
     {
-        Columns.Clear();
+        while (Columns.Count > 0)
+            Columns.RemoveAt(Columns.Count - 1);
         ColumnLayout.Clear();
     }
 

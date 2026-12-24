@@ -51,6 +51,6 @@
     <!-- 2026-11-26: Match Avalonia Desktop's minimum portal transport for FR-SETTINGS-001#ac-shortcuts. -->
     <PackageReference Include="Tmds.DBus.Protocol" Version="0.94.1" />
     <!-- 2026-11-25: Read and write versioned local CLI data for TR-CLI-ARCH-001. -->
-    <PackageReference Include="YamlDotNet" Version="18.1.0" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 </Project>

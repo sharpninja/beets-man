@@ -13,6 +13,7 @@ public sealed partial class ReviewedDiscRipBindingTests
 
     /// <summary>Observes the same held verified object entering native commit and the first independent destination bytes.</summary>
     /// <remarks>2026-12-13: FR-MEDIAWORKFLOW-001#ac-rip-tagged-disc and TEST-MEDIAWORKFLOW-001#ac-mock-then-bind bind the exact candidate through its native effect.</remarks>
+    /// <remarks>2026-12-16: TEST-MEDIAWORKFLOW-001#ac-mock-then-bind observes the first Windows name with a read-only handle that shares the existing write and delete access.</remarks>
     [Fact]
     public async Task OpticalNativeCommitUsesExactProtectedObject()
     {
@@ -38,7 +39,25 @@ public sealed partial class ReviewedDiscRipBindingTests
                 File.WriteAllBytes(former, RetiredForeignContents);
             }
         };
-        fixture.AfterNativeMove = destination => firstVisible = ObserveNativeDestination(destination);
+        fixture.AfterNativeMove = destination =>
+        {
+            Assert.Equal(staged.Output.Path, destination);
+            if (!OperatingSystem.IsWindows())
+            {
+                firstVisible = ObserveNativeDestination(destination);
+                return;
+            }
+
+            const FileShare compatibleShare = FileShare.ReadWrite | FileShare.Delete;
+            using var witness = File.Open(destination, FileMode.Open, FileAccess.Read, compatibleShare);
+            var deniedWrite = Assert.Throws<IOException>(() =>
+            {
+                using var outsider = File.Open(destination, FileMode.Open, FileAccess.Write, compatibleShare);
+            });
+            Assert.Equal(unchecked((int)0x80070020), deniedWrite.HResult);
+            var identity = new NativeDiscPublicationFiles().ReadIdentity(witness);
+            firstVisible = new(new(Path.GetFileName(destination), Convert.ToHexString(SHA256.HashData(witness))), identity);
+        };
         var accepted = Success(await fixture.Send(new PublishVerifiedDiscTracks(ready.JobId, ready.Revision)));
         var protectedObject = Assert.IsType<OpticalDestination>(candidate);
         var visible = Assert.IsType<OpticalDestination>(firstVisible);

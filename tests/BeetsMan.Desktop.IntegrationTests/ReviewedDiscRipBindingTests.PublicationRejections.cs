@@ -159,6 +159,7 @@ public sealed partial class ReviewedDiscRipBindingTests
         internal int RejectedWriteAttempts { get; private set; }
         internal Action<string>? BeforeNativeMove { set => publicationFiles.BeforeMove = value; }
         internal Action<string>? AfterNativeMove { set => publicationFiles.AfterMove = value; }
+        internal Action<string>? BeforePublicationReceipt { set => owner.BeforePublicationReceipt = value; }
         internal int NativeRenames => publicationFiles.CompletedMoves;
         internal int RepositoryWrites => owner.WriteAttempts;
         internal (string Reservation, string Birth, string Digest)? CapturedCandidate => publicationFiles.CapturedCandidate;
@@ -404,6 +405,7 @@ public sealed partial class ReviewedDiscRipBindingTests
     private sealed class PublicationRepository(IMediaJobRepository durable) : IMediaJobRepository
     {
         internal string Interruption { get; set; } = "";
+        internal Action<string>? BeforePublicationReceipt { get; set; }
         internal int WriteAttempts { get; private set; }
         internal string? OrphanedStage { get; private set; }
 
@@ -413,6 +415,7 @@ public sealed partial class ReviewedDiscRipBindingTests
 
         public Task<Outcome<bool>> AddAsync(MediaJob job, CancellationToken cancellationToken) => durable.AddAsync(job, cancellationToken);
 
+        /// <remarks>2026-12-16: TEST-MEDIAWORKFLOW-001#ac-mock-then-bind observes the first owned output after native handles close and before the durable receipt.</remarks>
         public async Task<Outcome<bool>> AdvanceAsync(MediaJob job, long expectedRevision, CancellationToken cancellationToken)
         {
             WriteAttempts++;
@@ -420,12 +423,16 @@ public sealed partial class ReviewedDiscRipBindingTests
                 OrphanedStage = prepared.StagedPath;
             if (Interruption == "before-first-reservation" && job.PendingPublication is not null)
                 throw new IOException("Fixture stops after full capture approval but before a publication reservation.");
-            if (string.Equals(Interruption, "after-rename", StringComparison.Ordinal) &&
-                job.PendingPublication is null && !job.Published.IsEmpty)
+            if (job.PendingPublication is null && !job.Published.IsEmpty)
             {
-                // This branch independently supplies the legacy private-copy-absent checkpoint.
-                File.Delete(OrphanedStage ?? throw new InvalidOperationException("The fixture has no private stage to discard."));
-                throw new IOException("Fixture loses the publication acknowledgment after commit.");
+                var observe = BeforePublicationReceipt;
+                BeforePublicationReceipt = null;
+                observe?.Invoke(job.Published[^1].Path);
+                if (string.Equals(Interruption, "after-rename", StringComparison.Ordinal))
+                {
+                    File.Delete(OrphanedStage ?? throw new InvalidOperationException("The fixture has no private stage to discard."));
+                    throw new IOException("Fixture loses the publication acknowledgment after commit.");
+                }
             }
             var outcome = await durable.AdvanceAsync(job, expectedRevision, cancellationToken);
             if (job.PendingPublication is { } pending && outcome is Outcome<bool>.Success { Value: true } &&

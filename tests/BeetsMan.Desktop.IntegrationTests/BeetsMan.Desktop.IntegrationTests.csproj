@@ -18,6 +18,11 @@
     <Compile Include="../BeetsMan.Desktop.Tests/DesktopNavigationContractMockTests.cs" Link="Contracts/DesktopNavigationContractMockTests.cs" />
     <Compile Include="../BeetsMan.Desktop.Tests/MusicGridContractMockTests.cs" Link="Contracts/MusicGridContractMockTests.cs" />
     <Compile Include="../BeetsMan.Desktop.Tests/MusicGridBehaviorMockTests.cs" Link="Contracts/MusicGridBehaviorMockTests.cs" />
+    <!-- 2026-12-15: Bind the exact TEST-MUSICGRID-001 primary navigation fixture assertions to the mounted Library. -->
+    <Compile Include="../BeetsMan.Desktop.Tests/PrimaryLibraryGroupingMockTests.cs" Link="Contracts/PrimaryLibraryGroupingMockTests.cs" />
+    <Compile Include="../BeetsMan.Desktop.Tests/RetainedMusicDatasetAssertions.cs" Link="Contracts/RetainedMusicDatasetAssertions.cs" />
+    <!-- 2026-12-15: Bind the TEST-MUSICGRID-001 selection transition fixture to the mounted Library. -->
+    <Compile Include="../BeetsMan.Desktop.Tests/GroupingSelectionTransitionMockTests.cs" Link="Contracts/GroupingSelectionTransitionMockTests.cs" />
     <Compile Include="../BeetsMan.Desktop.Tests/ShortcutCaptureContractMockTests.cs" Link="Contracts/ShortcutCaptureContractMockTests.cs" />
     <Compile Include="../BeetsMan.Desktop.Tests/TrackRatingMockTests.cs" Link="Contracts/TrackRatingMockTests.cs" />
     <Compile Include="../BeetsMan.Desktop.Tests/RatingRetryContractTests.cs" Link="Contracts/RatingRetryContractTests.cs" />

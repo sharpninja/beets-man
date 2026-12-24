@@ -26,13 +26,22 @@ public sealed class DesktopNavigationBindingTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task RapidNavigationKeepsLatestResult(bool oldRequestFails)
+    public Task RapidNavigationKeepsLatestResult(bool oldRequestFails) =>
+        WithBindingAsync(oldRequestFails, false, binding => VerifyLatestResult(binding, oldRequestFails));
+
+    /// <summary>Visits three views backed by Tracks and revisits Albums through a failed refresh.</summary>
+    /// <remarks>2026-12-15: Bind TEST-DESKTOPNAV-001 and FR-DESKTOPNAV-001#ac-latest-navigation to the actual shared Toolkit commands.</remarks>
+    [Fact]
+    public Task GroupedNavigationRetainsItsOwnAcceptedResult() =>
+        WithBindingAsync(false, true, VerifyGroupedDestinationRetention);
+
+    private static async Task WithBindingAsync(bool oldRequestFails, bool useGroupingCommands, Func<INavigationObservation, Task> verify)
     {
         var token = TestContext.Current.CancellationToken;
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(RemoteControlTestApp).Assembly);
         await session.Dispatch(async () =>
         {
-            using var binding = new NavigationBinding(oldRequestFails);
+            using var binding = new NavigationBinding(oldRequestFails, useGroupingCommands);
             await RemoteControlIntegrationTests.WithRemoteWindowAsync(binding.Window, async (client, headers, _) =>
             {
                 binding.Click = async id =>
@@ -42,7 +51,7 @@ public sealed class DesktopNavigationBindingTests
                     var result = await client.InvokeClickAsync(new InvokeClickRequest { NodeId = target.Id }, headers, DateTime.UtcNow.AddSeconds(8), token);
                     Assert.True(result.Succeeded, result.Message);
                 };
-                await Task.Run(() => VerifyLatestResult(binding, oldRequestFails), token);
+                await Task.Run(() => verify(binding), token);
             }, token);
             return true;
         }, token);
@@ -56,13 +65,15 @@ public sealed class DesktopNavigationBindingTests
         private readonly LibraryViewModel view;
         private readonly PlaylistDraftViewModel draft;
         private readonly string evidenceVariant;
+        private readonly bool useGroupingCommands;
         private readonly Dictionary<Guid, PendingRead> requests = [];
         private readonly Queue<ScheduledRead> delivered = [];
         private int observation;
 
-        internal NavigationBinding(bool oldRequestFails)
+        internal NavigationBinding(bool oldRequestFails, bool useGroupingCommands)
         {
-            evidenceVariant = oldRequestFails ? "obsolete-failure" : "obsolete-success";
+            evidenceVariant = useGroupingCommands ? "grouped-destination" : oldRequestFails ? "obsolete-failure" : "obsolete-success";
+            this.useGroupingCommands = useGroupingCommands;
             var dispatcher = new RequestDispatcher.Builder().RegisterQuery<OpenMusicGrid, MusicGridResult>(catalog).Build();
             var services = new PresentationServices(dispatcher, scheduler, logger: log);
             var playback = new PlaybackPresentation(Guid.NewGuid());
@@ -86,12 +97,28 @@ public sealed class DesktopNavigationBindingTests
 
         private async Task<Request> StartAsync(string id, Destination? destination)
         {
-            await Click(id);
+            var grouping = destination switch
+            {
+                Destination.Artists => CatalogGrouping.Artist,
+                Destination.Albums => CatalogGrouping.Album,
+                _ => CatalogGrouping.None
+            };
+            if (useGroupingCommands && grouping != CatalogGrouping.None)
+                await Dispatcher.UIThread.InvokeAsync(() => view.NavigateLibraryGroupCommand.Execute(grouping));
+            else
+                await Click(id);
             var pending = await catalog.Calls.Reader.ReadAsync(TestContext.Current.CancellationToken);
+            if (useGroupingCommands && destination is not null)
+            {
+                Assert.Equal(CatalogCategory.Tracks, pending.Query.Category);
+                Assert.Equal(grouping, pending.Query.Sort.Grouping);
+            }
             var operation = Task.CompletedTask;
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
-                operation = destination switch
+                operation = grouping != CatalogGrouping.None && pending.Query.Sort.Grouping == grouping
+                    ? view.NavigateLibraryGroupCommand.ExecutionTask ?? Task.CompletedTask
+                    : destination switch
                 {
                     Destination.Tracks => view.NavigateLibraryTracksCommand.ExecutionTask ?? Task.CompletedTask,
                     Destination.Albums => view.OpenMusicGridCommand.ExecutionTask ?? Task.CompletedTask,
@@ -146,9 +173,10 @@ public sealed class DesktopNavigationBindingTests
             }
             var selectedTab = Assert.Single(Window.GetVisualDescendants().OfType<Button>(), button =>
                 button.IsEffectivelyVisible && button.Classes.Contains("workspace-navigation-selected") &&
-                AutomationProperties.GetAutomationId(button) is "Library.Albums" or "Library.Tracks");
+                AutomationProperties.GetAutomationId(button) is "Library.Artists" or "Library.Albums" or "Library.Tracks");
             var selected = AutomationProperties.GetAutomationId(selectedTab) switch
             {
+                "Library.Artists" => Destination.Artists,
                 "Library.Albums" => Destination.Albums,
                 "Library.Tracks" => Destination.Tracks,
                 var id => throw new InvalidOperationException($"Unexpected selected navigation item: {id}.")
@@ -163,7 +191,8 @@ public sealed class DesktopNavigationBindingTests
                     text.IsEffectivelyVisible && text.Text == ((LibraryView.LibraryDetail)row.DataContext!).Catalog.Title).Text!)
                 .ToArray();
             RemoteControlIntegrationTests.CaptureEvidence(Window, $"slice-002-navigation-{evidenceVariant}-{++observation}.png");
-            return new Projection(selected, rows, code is null ? null : new(status.Text!));
+            return new Projection(selected, rows, code is null ? null : new(status.Text!),
+                view.MusicResult?.ResultId, view.HasActionableMusicResult);
         });
 
         private T Find<T>(string id) where T : Control => Assert.Single(Window.GetVisualDescendants().OfType<T>(),
@@ -183,8 +212,10 @@ public sealed class DesktopNavigationBindingTests
                 var track = Guid.NewGuid();
                 return new MusicGridRow(new(track), new CatalogRow(track, title, [track]));
             }).ToImmutableArray();
+            ImmutableArray<MusicGridGroup> groups = query.Sort.Grouping == CatalogGrouping.None || rows.IsEmpty
+                ? [] : [new(0, query.Sort.Grouping.ToString(), 0, rows.Length)];
             return new Outcome<MusicGridResult>.Success(new(id, query.SurfaceId, query.Category, query.Filter,
-                query.Sort, 1, rows.Length, [], new(id, 0, rows), IsOffline: false));
+                query.Sort, 1, rows.Length, groups, new(id, 0, rows), IsOffline: false));
         }
     }
 
@@ -194,8 +225,14 @@ public sealed class DesktopNavigationBindingTests
 
         public Task<Outcome<MusicGridResult>> HandleAsync(OpenMusicGrid query, RequestContext context, CancellationToken cancellationToken)
         {
-            var request = new Request(context.CorrelationId, query.Category == CatalogCategory.Albums ? Destination.Albums : Destination.Tracks,
-                cancellationToken);
+            var destination = query.Sort.Grouping switch
+            {
+                CatalogGrouping.Artist => Destination.Artists,
+                CatalogGrouping.Album => Destination.Albums,
+                _ when query.Category == CatalogCategory.Albums => Destination.Albums,
+                _ => Destination.Tracks
+            };
+            var request = new Request(context.CorrelationId, destination, cancellationToken);
             var pending = new PendingRead(request, query, new(TaskCreationOptions.RunContinuationsAsynchronously), Task.CompletedTask);
             Assert.True(Calls.Writer.TryWrite(pending));
             return pending.Result.Task;

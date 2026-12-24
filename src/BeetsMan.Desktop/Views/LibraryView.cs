@@ -88,6 +88,8 @@ internal sealed partial class LibraryView : UserControl
     private bool projectingName;
     private CatalogCategory? displayedCategory;
     private MusicGridResult? displayedResult;
+    private (PresentationScope Scope, CatalogCategory Category, CatalogFilter Filter, ImmutableArray<MusicGridRowKey> Keys)? pendingGroupingSelection;
+    private CancellationTokenSource? selectionRestore;
     private Action? showLibrary;
     private Action? showQueue;
     private Action? showPlaylist;
@@ -187,6 +189,7 @@ internal sealed partial class LibraryView : UserControl
             queue.LoadPlaylistCommand.CanExecuteChanged += (_, _) => loadSavedIntoQueue.IsEnabled = queue.LoadPlaylistCommand.CanExecute(loadSavedIntoQueue.CommandParameter);
         }
         AutomationProperties.SetAutomationId(details, "Library.Details");
+        AutomationProperties.SetAutomationId(heading, "Library.CatalogHeading");
         retryCatalog = ButtonFor("Retry", "Library.RetryCatalog", null);
         retryCatalog.IsVisible = false;
         retryCatalog.Click += async (_, _) =>
@@ -616,6 +619,7 @@ internal sealed partial class LibraryView : UserControl
 
     /// <summary>Routes the main workspaces and restores Library when leaving the Sync directory.</summary>
     /// <remarks>2026-11-26: Gate the host-backed Sync entry point for FR-FILESYNC-001#ac-mirror.</remarks>
+    /// <remarks>2026-12-15: FR-MUSICGRID-001#ac-library-navigation-grouping opens grouped track rows on Artists and Albums. FR-LIBRARY-001#ac-browse retains separate entity list routes and their actions.</remarks>
     private Control Navigation(ShellViewModel? settingsNavigation, ShellViewModel? playbackNavigation,
         ShellViewModel? syncNavigation, bool hasSync, Control? settingsCategories, out Control catalogPane)
     {
@@ -645,31 +649,36 @@ internal sealed partial class LibraryView : UserControl
         }
 
         var list = new StackPanel().WithSpacing(margin: new Thickness(0, 6, 0, 0), gap: 3);
-        foreach (var item in new (string Name, CatalogCategory Category)[]
+        foreach (var item in new (string Name, string AutomationId, CatalogCategory Category, CatalogGrouping Grouping)[]
         {
-            ("Overview", CatalogCategory.Library), ("Artists", CatalogCategory.Artists), ("Albums", CatalogCategory.Albums),
-            ("Tracks", CatalogCategory.Tracks), ("Search", CatalogCategory.Search), ("Playlists", CatalogCategory.Playlists)
+            ("Overview", "Library.Library", CatalogCategory.Library, CatalogGrouping.None),
+            ("Artists", "Library.Artists", CatalogCategory.Tracks, CatalogGrouping.Artist),
+            ("Albums", "Library.Albums", CatalogCategory.Tracks, CatalogGrouping.Album),
+            ("Tracks", "Library.Tracks", CatalogCategory.Tracks, CatalogGrouping.None),
+            ("Search", "Library.Search", CatalogCategory.Search, CatalogGrouping.None),
+            ("Playlists", "Library.Playlists", CatalogCategory.Playlists, CatalogGrouping.None),
+            ("Artist list", "Library.ArtistList", CatalogCategory.Artists, CatalogGrouping.None),
+            ("Album list", "Library.AlbumList", CatalogCategory.Albums, CatalogGrouping.None),
+            ("Genres", "Library.Group.Genre", CatalogCategory.Tracks, CatalogGrouping.Genre),
+            ("Years", "Library.Group.Year", CatalogCategory.Tracks, CatalogGrouping.Year)
         })
         {
-            var tracks = item.Category == CatalogCategory.Tracks;
-            var nav = WorkspaceChrome.NavigationItem(item.Name, $"Library.{item.Category}",
-                tracks ? library.NavigateLibraryTracksCommand : library.OpenMusicGridCommand);
-            catalogNavigation.Add(item.Category, nav);
-            if (!tracks)
-                nav.CommandParameter = new MusicGridBrowseInput(item.Category, new(), DefaultSort);
-            nav.Click += async (_, _) =>
+            var grouped = item.Grouping != CatalogGrouping.None;
+            var tracks = !grouped && item.Category == CatalogCategory.Tracks;
+            ICommand command = grouped ? library.NavigateLibraryGroupCommand
+                : tracks ? library.NavigateLibraryTracksCommand : library.OpenMusicGridCommand;
+            var nav = WorkspaceChrome.NavigationItem(item.Name, item.AutomationId, command);
+            if (grouped)
             {
-                await LeaveSyncDirectory();
-                showLibrary?.Invoke();
-            };
-            list.Children.Add(nav);
-        }
-        foreach (var (label, group) in new[] { ("By artist", CatalogGrouping.Artist), ("By album", CatalogGrouping.Album),
-            ("Genres", CatalogGrouping.Genre), ("Years", CatalogGrouping.Year) })
-        {
-            var nav = WorkspaceChrome.NavigationItem(label, $"Library.Group.{group}", library.NavigateLibraryGroupCommand);
-            groupNavigation.Add(group, nav);
-            nav.CommandParameter = group;
+                groupNavigation.Add(item.Grouping, nav);
+                nav.CommandParameter = item.Grouping;
+            }
+            else
+            {
+                catalogNavigation.Add(item.Category, nav);
+                if (!tracks)
+                    nav.CommandParameter = new MusicGridBrowseInput(item.Category, new(), DefaultSort);
+            }
             nav.Click += async (_, _) =>
             {
                 await LeaveSyncDirectory();
@@ -865,6 +874,8 @@ internal sealed partial class LibraryView : UserControl
     /// <summary>Projects catalog rows and preserves selection where the same tracks remain visible.</summary>
     /// <remarks>2026-11-27: Share the independent online/cache caption for FR-LIBRARY-001#ac-offline.</remarks>
     /// <remarks>2026-11-27: Render group headings from the accepted filtered page for FR-LIBRARY-003#ac-music-grouping.</remarks>
+    /// <remarks>2026-12-15: FR-MUSICGRID-001#ac-library-navigation-grouping displays the requested Artists or Albums heading with the shared track columns.</remarks>
+    /// <remarks>2026-12-15: FR-MUSICGRID-001#ac-shared-control restores selected occurrences when the same filtered catalog finishes regrouping.</remarks>
     private void PresentCatalog()
     {
         var page = library.Page;
@@ -881,7 +892,7 @@ internal sealed partial class LibraryView : UserControl
                 ? title + (sort.Descending ? " ↓" : " ↑") : title;
         heading.Text = (library.RequestedMusicView?.Filter ?? page?.Filter)?.PlaylistId is { } playlistId
             ? visibleSaved.FirstOrDefault(item => item.Version.PlaylistId == playlistId)?.Name ?? "Playlist"
-            : category == CatalogCategory.Library ? "Library" : category.ToString();
+            : MusicGridBrowseInput.DestinationName(category, library.RequestedMusicView?.Sort.Grouping ?? CatalogGrouping.None);
         PresentCatalogStatus();
         var selection = visualSelection;
         ImmutableArray<MusicGridRowKey> restore = [];
@@ -894,10 +905,16 @@ internal sealed partial class LibraryView : UserControl
                     tracks[row.Catalog.Id] = row.Catalog;
             if (library.MusicResult is { } virtualResult && library.MusicRange is { } range)
             {
-                if (!selectedWholeGroup && displayedResult is { } previous && previous.ResultId != virtualResult.ResultId &&
+                if (library.HasActionableMusicResult && pendingGroupingSelection is { } pending)
+                {
+                    pendingGroupingSelection = null;
+                    if (pending.Scope == library.Scope && pending.Category == virtualResult.Category &&
+                        pending.Filter == virtualResult.Filter && virtualResult.NativeQuery is null)
+                        restore = pending.Keys;
+                }
+                if (restore.IsDefaultOrEmpty && !selectedWholeGroup && displayedResult is { } previous && previous.ResultId != virtualResult.ResultId &&
                     previous.Category == virtualResult.Category && previous.Filter == virtualResult.Filter)
-                    restore = [.. details.OrderedSelection().Where(row => row.IsLoaded)
-                        .Select(row => new MusicGridRowKey(row.Catalog.Id, row.Catalog.PlaylistEntryId))];
+                    restore = SelectedGridRowKeys();
                 if (displayedResult?.ResultId != virtualResult.ResultId)
                     selectedWholeGroup = false;
                 displayedResult = virtualResult;
@@ -939,6 +956,28 @@ internal sealed partial class LibraryView : UserControl
         PresentDraft();
     }
 
+    /// <summary>Remembers occurrence selection before an uncached grouping replaces the visible rows.</summary>
+    /// <remarks>2026-12-15: TEST-MUSICGRID-001 keeps occurrence identity while FR-DESKTOPNAV-001#ac-latest-navigation fences other results and actions.</remarks>
+    private void RememberGroupingSelection()
+    {
+        var requested = library.RequestedMusicView;
+        if (requested is null || pendingGroupingSelection is { } pending &&
+            (pending.Scope != library.Scope || pending.Category != requested.Category || pending.Filter != requested.Filter))
+            pendingGroupingSelection = null;
+        if (requested is null || pendingGroupingSelection is not null || selectedWholeGroup ||
+            displayedResult is not { NativeQuery: null } previous || previous.Category != requested.Category ||
+            previous.Filter != requested.Filter || previous.Sort.Grouping == requested.Sort.Grouping)
+            return;
+
+        var keys = SelectedGridRowKeys();
+        if (!keys.IsDefaultOrEmpty)
+            pendingGroupingSelection = (library.Scope, previous.Category, previous.Filter, keys);
+    }
+
+    private ImmutableArray<MusicGridRowKey> SelectedGridRowKeys() =>
+        [.. details.OrderedSelection().Where(row => row.IsLoaded)
+            .Select(row => new MusicGridRowKey(row.Catalog.Id, row.Catalog.PlaylistEntryId))];
+
     /// <summary>Resolves the current selected recordings and their revisions for catalog-only retagging.</summary>
     /// <remarks>2026-12-13: FR-NATIVELIBRARY-001#ac-import-retag sends only exact selected recording rows to the guided intake owner.</remarks>
     private async Task<ImmutableArray<NativeImportRetagTarget>> ResolveNativeRetagTracksAsync()
@@ -957,12 +996,31 @@ internal sealed partial class LibraryView : UserControl
             .Select(row => new NativeImportRetagTarget(row.Key.CatalogId, row.Record.NativeEntityRevision.GetValueOrDefault()))];
     }
 
+    /// <remarks>2026-12-15: FR-MUSICGRID-001#ac-shared-control honors explicit selection changes and FR-DESKTOPNAV-001#ac-latest-navigation fences superseded results.</remarks>
     private async Task RestoreGridSelectionAsync(Guid resultId, ImmutableArray<MusicGridRowKey> keys)
     {
-        if (await library.ResolveMusicSelectionAsync(new(resultId, keys, []), CancellationToken.None, preserveFailure: true)
-            is not { } selection || !IsCurrentMusicResult(resultId) || details.SelectedItems.Count > 0)
-            return;
-        PresentResolvedGridSelection(selection);
+        CancelSelectionRestore();
+        using var restore = new CancellationTokenSource();
+        selectionRestore = restore;
+        try
+        {
+            if (await library.ResolveMusicSelectionAsync(new(resultId, keys, []), restore.Token, preserveFailure: true)
+                is not { } selection || restore.IsCancellationRequested || !IsCurrentMusicResult(resultId) || details.SelectedItems.Count > 0)
+                return;
+            PresentResolvedGridSelection(selection);
+        }
+        finally
+        {
+            if (selectionRestore == restore)
+                selectionRestore = null;
+        }
+    }
+
+    private void CancelSelectionRestore()
+    {
+        var restore = selectionRestore;
+        selectionRestore = null;
+        restore?.Cancel();
     }
 
     /// <summary>Sorts the current grid through its Toolkit command and starts a new column in ascending order.</summary>
@@ -1073,6 +1131,12 @@ internal sealed partial class LibraryView : UserControl
     {
         if (replacingRows)
             return;
+        // The empty projection can raise SelectionChanged after its rows have been replaced.
+        if (displayedResult is not null)
+        {
+            pendingGroupingSelection = null;
+            CancelSelectionRestore();
+        }
         selectedWholeGroup = false;
         var ordered = details.OrderedSelection();
         UpdateSelection();
@@ -1227,7 +1291,16 @@ internal sealed partial class LibraryView : UserControl
     private void LibraryChanged(object? sender, PropertyChangedEventArgs args)
     {
         if (args.PropertyName == nameof(PresentationViewModel.Scope))
+        {
             tracks.Clear();
+            pendingGroupingSelection = null;
+            CancelSelectionRestore();
+        }
+        if (args.PropertyName == nameof(LibraryViewModel.RequestedMusicView))
+        {
+            CancelSelectionRestore();
+            RememberGroupingSelection();
+        }
         if (args.PropertyName is nameof(LibraryViewModel.Page) or nameof(LibraryViewModel.RequestedMusicView))
             PresentCatalog();
         if (args.PropertyName is nameof(LibraryViewModel.IsCatalogOffline) or nameof(PresentationViewModel.Failure))

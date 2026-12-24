@@ -316,6 +316,8 @@ internal static class FollowOnQueueScenario
     private static DiscLayout Disc(string drive, bool changedLayout = false) =>
         new(drive, [new(2, 18750), new(1, 150), new(3, 40100)], changedLayout ? 62400 : 62300);
 
+    /// <summary>Checks both full-screen projections through the reviewed visibility and reopen sequence.</summary>
+    /// <remarks>2026-12-24: FR-PLAYQUEUE-001#ac-fullscreen-queue and TEST-PLAYQUEUE-001 cover reopening the visualizer queue after checking an occurrence.</remarks>
     private static (Observations, Observations) Screens(Func<IFollowOnQueueScenarioOwner> createOwner, string name)
     {
         var fake = CatalogFixture(createOwner);
@@ -326,6 +328,9 @@ internal static class FollowOnQueueScenario
         fake.ObserveSurfaces();
         fake.ChangeQueueVisibility(Surface.NowPlaying, false);
         fake.Toggle(changedId, false);
+        fake.ChangeQueueVisibility(Surface.Visualizer, true);
+        fake.ObserveSurfaces();
+        fake.ChangeQueueVisibility(Surface.Visualizer, false);
         fake.ChangeQueueVisibility(Surface.Visualizer, true);
         fake.ObserveSurfaces();
         fake.ChangeQueueVisibility(Surface.Visualizer, false);
@@ -342,6 +347,8 @@ internal static class FollowOnQueueScenario
             View(Surface.NowPlaying, false, initial), View(Surface.Visualizer, false, initial), View(Surface.NowPlaying, true, initial),
             View(Surface.NowPlaying, true, initial), View(Surface.Visualizer, false, initial), View(Surface.NowPlaying, false, initial),
             View(Surface.Visualizer, true, after), View(Surface.NowPlaying, false, after), View(Surface.Visualizer, true, after),
+            View(Surface.Visualizer, false, after), View(Surface.Visualizer, true, after),
+            View(Surface.NowPlaying, false, after), View(Surface.Visualizer, true, after),
             View(Surface.Visualizer, false, after), View(Surface.NowPlaying, true, after),
             View(Surface.NowPlaying, true, after), View(Surface.Visualizer, false, after)
         ];

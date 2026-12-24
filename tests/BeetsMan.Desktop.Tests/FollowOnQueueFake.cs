@@ -19,6 +19,7 @@ internal sealed class FollowOnQueueFake : IFollowOnQueueScenarioOwner
     private State? manualState;
     private bool prematureTransport;
     private bool earlyStopped;
+    private bool visualizerQueueWasShown;
     private List<string> effects => evidence.Effects;
     private State state => liveQueue.Current;
 
@@ -291,11 +292,16 @@ internal sealed class FollowOnQueueFake : IFollowOnQueueScenarioOwner
         RecordFrame(surface);
     }
 
+    /// <summary>Changes the selected screen's queue visibility and observes its current projection.</summary>
+    /// <remarks>2026-12-24: FR-PLAYQUEUE-001#ac-fullscreen-queue and TEST-PLAYQUEUE-001 isolate a failed visualizer queue reopen.</remarks>
     public void ChangeQueueVisibility(Surface surface, bool visible)
     {
         var target = surfaces[surface];
         if (visible && surface == Surface.Visualizer)
         {
+            if (fault == "visualizer-stays-hidden-after-hide" && visualizerQueueWasShown)
+                visible = false;
+            visualizerQueueWasShown = true;
             if (fault == "separate-session")
                 target.Attach(new("visualizer-separate-session", liveQueue.Snapshot()));
             if (fault == "same-value-queue-decoy")
@@ -363,7 +369,7 @@ internal sealed class FollowOnQueueFake : IFollowOnQueueScenarioOwner
                 or "stop-before-final-uncheck" or "partition-native-album-by-catalog" or "persist-native-choice-by-occurrence"
                 or "omit-native-album-library" or "stale-surface" or "stale-now-playing" or "disable-play-control"
                 or "disable-pause-control" or "play-on-initial-uncheck" or "play-on-active-recheck" or "separate-session"
-                or "exit-fullscreen" or "same-value-queue-decoy" or "visualizer-exits-fullscreen":
+                or "exit-fullscreen" or "same-value-queue-decoy" or "visualizer-exits-fullscreen" or "visualizer-stays-hidden-after-hide":
                 return observed;
             default: throw new ArgumentOutOfRangeException(nameof(defect));
         }

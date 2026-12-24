@@ -140,6 +140,36 @@ internal static class NativeAudioPolicyScenario
         Assert.Equal(new AudioProfileReadback(AlbumProfile.Key, AudioProfileSource.Album), await owner.ResolveProfileAsync(Quiet, [" Rock "]));
     }
 
+    /// <summary>Reuses one named EQ profile for two track assignments and clears them independently.</summary>
+    /// <remarks>2026-12-24: FR-PLAYBACKPROFILE-001#ac-eq-profiles and TEST-PLAYBACKPROFILE-001 verify reuse, restart, album inheritance and unchanged media.</remarks>
+    internal static async Task SavedEqProfileSupportsIndependentTrackAssignments(INativeAudioPolicyScenario owner)
+    {
+        var originalMedia = await owner.ReadMediaDigestsAsync();
+        await owner.SaveProfileAsync(TrackProfile);
+        await owner.SaveProfileAsync(AlbumProfile);
+        await owner.AssignAlbumAsync(Quiet, AlbumProfile.Key);
+        await owner.AssignTrackAsync(Quiet, TrackProfile.Key);
+        await owner.AssignTrackAsync(Loud, TrackProfile.Key);
+
+        owner = await owner.ReopenAsync();
+        var trackProfile = new AudioProfileReadback(TrackProfile.Key, AudioProfileSource.Track);
+        Assert.True(await owner.ResolveProfileAsync(Quiet, []) == trackProfile,
+            "reusing one saved EQ on a second track preserves the first track assignment");
+        Assert.Equal(trackProfile, await owner.ResolveProfileAsync(Loud, []));
+        VerifyProfile(TrackProfile, Assert.IsType<AudioProfile>(await owner.ReadProfileAsync(TrackProfile.Key)));
+
+        await owner.AssignTrackAsync(Quiet, null);
+        owner = await owner.ReopenAsync();
+        Assert.Equal(new AudioProfileReadback(AlbumProfile.Key, AudioProfileSource.Album), await owner.ResolveProfileAsync(Quiet, []));
+        Assert.True(await owner.ResolveProfileAsync(Loud, []) == trackProfile,
+            "clearing one EQ assignment preserves the other track using the same saved profile");
+        VerifyProfile(TrackProfile, Assert.IsType<AudioProfile>(await owner.ReadProfileAsync(TrackProfile.Key)));
+        VerifyProfile(AlbumProfile, Assert.IsType<AudioProfile>(await owner.ReadProfileAsync(AlbumProfile.Key)));
+        var currentMedia = await owner.ReadMediaDigestsAsync();
+        Assert.Equal(originalMedia.OrderBy(item => item.Key, StringComparer.Ordinal),
+            currentMedia.OrderBy(item => item.Key, StringComparer.Ordinal));
+    }
+
     private static async Task VerifyPersistedAssignments(INativeAudioPolicyScenario owner)
     {
         VerifyProfile(TrackProfile, Assert.IsType<AudioProfile>(await owner.ReadProfileAsync(TrackProfile.Key)));

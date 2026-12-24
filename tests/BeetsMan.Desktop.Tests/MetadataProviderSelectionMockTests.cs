@@ -12,10 +12,12 @@ public sealed partial class MetadataProviderSelectionMockTests
     private static readonly Guid OtherListenerId = Guid.Parse("0d459ac3-25ee-4964-b9c5-04bdfd341aaf");
 
     /// <summary>Proves profile defaults, explicit selection, unsupported recovery, and zero remote requests for local media.</summary>
+    /// <remarks>2026-12-24: FR-MEDIAWORKFLOW-001#ac-explicit-provider and TEST-MEDIAWORKFLOW-001 exercise an explicitly configured DiscId source and reject wrong capability or preview attribution.</remarks>
     [Theory]
     [InlineData("disc", "default")]
     [InlineData("album", "default")]
     [InlineData("track", "default")]
+    [InlineData("disc", "configured")]
     [InlineData("album", "configured")]
     [InlineData("track", "configured")]
     [InlineData("disc", "embedded")]
@@ -41,6 +43,8 @@ public sealed partial class MetadataProviderSelectionMockTests
     [InlineData("track", "configured", "foreign-listener", "by listener")]
     [InlineData("album", "default", "mislabel-provider", "visible provider")]
     [InlineData("album", "configured", "wrong-capability-route", "required capability")]
+    [InlineData("disc", "configured", "wrong-capability-route", "required capability")]
+    [InlineData("disc", "configured", "mislabel-provider", "visible provider")]
     [InlineData("album", "unsupported", "hide-recovery", "show recovery choices")]
     [InlineData("disc", "unsupported", "unsupported-network", "Only authorized supported lookups")]
     [InlineData("track", "embedded", "embedded-network", "Embedded and unsupported paths must make zero calls")]
@@ -73,7 +77,7 @@ public sealed partial class MetadataProviderSelectionMockTests
     private static string PreferenceFor(Subject subject, string route) => route switch
     {
         "default" => MusicBrainz,
-        "configured" => AlbumAndTrack,
+        "configured" => subject.Consumer == Consumer.DiscIdentification ? DiscOnly : AlbumAndTrack,
         "embedded" => EmbeddedTags,
         "unsupported" or "recover-once" => subject.Consumer == Consumer.DiscIdentification ? AlbumAndTrack : DiscOnly,
         _ => throw new ArgumentOutOfRangeException(nameof(route))
@@ -96,6 +100,8 @@ public sealed partial class MetadataProviderSelectionMockTests
         Result[] attempts = route switch
         {
             "default" => [new(lookup, "MusicBrainz", Status.MatchForReview, "Open Water", [])],
+            "configured" when subject.Consumer == Consumer.DiscIdentification =>
+                [new(lookup, "Configured disc-only provider", Status.MatchForReview, "Open Water", [])],
             "configured" => [new(lookup, "Configured album and track provider", Status.MatchForReview, "Open Water", [])],
             "embedded" when subject.Consumer == Consumer.DiscIdentification =>
                 [new(lookup, "Embedded tags only", Status.Unsupported, null, available)],

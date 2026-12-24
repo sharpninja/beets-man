@@ -256,7 +256,7 @@ public sealed partial class MetadataProviderSelectionMockTests
             var query = Uri.UnescapeDataString(uri.Query);
             var payload = workflow switch
             {
-                Consumer.DiscIdentification => Disc(uri, query),
+                Consumer.DiscIdentification => Disc(uri),
                 Consumer.GuidedImport => Search(uri, query, "release", "releases"),
                 Consumer.TrackDetails => Search(uri, query, "recording", "recordings"),
                 _ => throw new InvalidOperationException("Unexpected metadata lookup in the recorded wire.")
@@ -274,10 +274,11 @@ public sealed partial class MetadataProviderSelectionMockTests
             return $$"""{"{{collection}}":[{"id":"c973b14b-6d70-4b6f-abe3-933271873e7a","title":"Open Water"}]}""";
         }
 
-        private static string Disc(Uri uri, string query)
+        /// <summary>Returns the exact matching medium after validating the production disc lookup request.</summary>
+        /// <remarks>2026-12-24: FR-MEDIAWORKFLOW-001#ac-explicit-provider and TEST-MEDIAWORKFLOW-001 reuse the independently tested request assertions.</remarks>
+        private static string Disc(Uri uri)
         {
-            Assert.Equal($"/ws/2/discid/{TestDiscId}", uri.AbsolutePath);
-            Assert.Contains("inc=recordings+artist-credits+discids", query, StringComparison.Ordinal);
+            MusicBrainzDiscRequestAssertions.Verify(uri, TestDiscId);
             return $$$"""
                 {"id":"{{{TestDiscId}}}","releases":[{"id":"c973b14b-6d70-4b6f-abe3-933271873e7a","title":"Open Water",
                   "artist-credit":[{"name":"Compilation Album Artist"}],

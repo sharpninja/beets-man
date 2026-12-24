@@ -164,6 +164,115 @@ public sealed class DesktopNavigationContractMockTests
         Assert.Equal(new[] { "Current track" }, navigation.Observe().Rows);
     }
 
+    /// <summary>Exercises native and ordinary views through one ordered navigation slot.</summary>
+    /// <remarks>2026-12-24: TEST-DESKTOPNAV-001 and FR-DESKTOPNAV-001#ac-latest-navigation require cancellation, exact retry and current-only feedback and diagnostics.</remarks>
+    [Theory]
+    [InlineData(false, null, null)]
+    [InlineData(true, null, null)]
+    [InlineData(false, "ApplyStaleSuccess", "ignore the obsolete native reply")]
+    [InlineData(true, "ApplyStaleFailure", "ignore the obsolete native reply")]
+    [InlineData(false, "RetryWrongRoute", "retry the exact native query")]
+    [InlineData(false, "AllTrackViewsShareCache", "must not borrow another native dataset")]
+    [InlineData(false, "DropCurrentLog", "log the current native failure once")]
+    [InlineData(false, "LeaveOlderRunning", "must cancel the superseded native request")]
+    [InlineData(false, "DiscardAcceptedRows", "must retain its last accepted rows")]
+    public async Task NativeNavigationFencesLateRepliesAndRetriesExactQuery(bool obsoleteFails, string? defect, string? rejection)
+    {
+        using var fixture = new NavigationFixture(defect);
+        if (rejection is null)
+            await VerifyNativeNavigation(fixture, obsoleteFails);
+        else
+            Assert.Contains(rejection, (await Assert.ThrowsAnyAsync<XunitException>(() =>
+                VerifyNativeNavigation(fixture, obsoleteFails))).Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>Shares the native navigation assertions with the mounted production adapter.</summary>
+    /// <remarks>2026-12-24: FR-DESKTOPNAV-001#ac-latest-navigation binds the same result IDs, routed inputs and correlation checks.</remarks>
+    internal static async Task VerifyNativeNavigation(INavigationObservation navigation, bool obsoleteFails)
+    {
+        await AcceptAsync(Destination.NativeCedar, "Cedar baseline").ConfigureAwait(false);
+        var obsolete = await navigation.NavigateAsync(Destination.NativeMaple).ConfigureAwait(false);
+        Assert.True(navigation.Observe().Rows.Length == 0, "Pending Maple must not borrow another native dataset.");
+        var ordinary = await AcceptAsync(Destination.Tracks, "Ordinary track").ConfigureAwait(false);
+        Assert.True(obsolete.Cancellation.IsCancellationRequested, "The ordinary route must cancel the superseded native request.");
+
+        RouteRead lateReply = obsoleteFails ? LateFailure : new RouteRows(["Obsolete Maple"]);
+        await navigation.DeliverAsync(obsolete, lateReply).ConfigureAwait(false);
+        await navigation.DrainDispatcherAsync().ConfigureAwait(false);
+        var afterLateReply = navigation.Observe();
+        Assert.True(afterLateReply.Selected == Destination.Tracks && afterLateReply.ResultId == ordinary.ResultId &&
+            afterLateReply.Rows.SequenceEqual(ordinary.Rows, StringComparer.Ordinal) && afterLateReply.Feedback is null &&
+            afterLateReply.IsActionable && navigation.ObservedDiagnostics.Count == 0,
+            "The ordinary view must ignore the obsolete native reply.");
+
+        var cedar = await AcceptAsync(Destination.NativeCedar, "Current Cedar").ConfigureAwait(false);
+        await VerifyNativeRetryAsync(navigation, cedar).ConfigureAwait(false);
+
+        async Task<Projection> AcceptAsync(Destination destination, string title)
+        {
+            var request = await navigation.NavigateAsync(destination).ConfigureAwait(false);
+            Assert.Equal(NativeRouteFor(destination), request.NativeInput);
+            await navigation.DeliverAsync(request, new RouteRows([title])).ConfigureAwait(false);
+            await navigation.DrainDispatcherAsync().ConfigureAwait(false);
+            var projection = navigation.Observe();
+            Assert.Equal(destination, projection.Selected);
+            Assert.Equal(new[] { title }, projection.Rows);
+            Assert.NotNull(projection.ResultId);
+            Assert.True(projection.IsActionable);
+            return projection;
+        }
+    }
+
+    /// <summary>Proves that a current native failure keeps the exact route and supports recovery.</summary>
+    /// <remarks>2026-12-24: TEST-DESKTOPNAV-001 requires current-only feedback, diagnostic attribution and retry.</remarks>
+    private static async Task VerifyNativeRetryAsync(INavigationObservation navigation, Projection cedar)
+    {
+        var current = await navigation.NavigateAsync(Destination.NativeCedar).ConfigureAwait(false);
+        var pending = navigation.Observe();
+        Assert.Equal(cedar.ResultId, pending.ResultId);
+        Assert.False(pending.IsActionable);
+        Assert.Null(pending.Feedback);
+
+        var fault = new RouteFailure("native-catalog-unavailable");
+        await navigation.DeliverAsync(current, fault).ConfigureAwait(false);
+        await navigation.DrainDispatcherAsync().ConfigureAwait(false);
+        var failed = navigation.Observe();
+        Assert.True(failed.Selected == Destination.NativeCedar && failed.ResultId == cedar.ResultId &&
+            failed.Rows.SequenceEqual(cedar.Rows, StringComparer.Ordinal), "Failed Cedar must retain its last accepted rows.");
+        Assert.Equal(fault, failed.Feedback);
+        Assert.False(failed.IsActionable);
+        var diagnostic = new Diagnostic(Destination.NativeCedar, fault.Code, current.Id);
+        Assert.True(navigation.ObservedDiagnostics.SequenceEqual([diagnostic]), "Navigation must log the current native failure once.");
+
+        var retry = await navigation.RetryAsync().ConfigureAwait(false);
+        Assert.True(retry.Destination == current.Destination && retry.NativeInput == NativeRouteFor(Destination.NativeCedar) &&
+            retry.NativeInput == current.NativeInput && retry.Id != current.Id, "Recovery must retry the exact native query with a fresh request.");
+        await navigation.DeliverAsync(retry, new RouteRows(["Recovered Cedar"])).ConfigureAwait(false);
+        await navigation.DrainDispatcherAsync().ConfigureAwait(false);
+        var recovered = navigation.Observe();
+        Assert.Equal(Destination.NativeCedar, recovered.Selected);
+        Assert.Equal(new[] { "Recovered Cedar" }, recovered.Rows);
+        Assert.NotNull(recovered.ResultId);
+        Assert.NotEqual(cedar.ResultId, recovered.ResultId);
+        Assert.True(recovered.IsActionable);
+        Assert.Null(recovered.Feedback);
+        Assert.Equal(diagnostic, Assert.Single(navigation.ObservedDiagnostics));
+    }
+
+    /// <summary>Creates deterministic owner, term and sort inputs shared by the mock and mounted test.</summary>
+    /// <remarks>2026-12-24: TEST-DESKTOPNAV-001 keeps independent expectations for native routing and retry.</remarks>
+    internal static NativeRoute? NativeRouteFor(Destination destination)
+    {
+        var term = destination switch
+        {
+            Destination.NativeCedar => "artist:Cedar",
+            Destination.NativeMaple => "artist:Maple",
+            _ => null
+        };
+        return term is null ? null : new(Guid.Parse("10000000-0000-0000-0000-000000000001"),
+            Guid.Parse("20000000-0000-0000-0000-000000000002"), 7, term, "Title", false);
+    }
+
     /// <summary>Supplies the navigation observations used by the mock and subsequent production binding.</summary>
     internal interface INavigationObservation
     {
@@ -175,13 +284,15 @@ public sealed class DesktopNavigationContractMockTests
         IReadOnlyList<Diagnostic> ObservedDiagnostics { get; }
     }
 
-    internal enum Destination { Albums, Tracks, Artists }
+    internal enum Destination { Albums, Tracks, Artists, NativeCedar, NativeMaple }
 
-    internal sealed record Request(Guid Id, Destination Destination, CancellationToken Cancellation);
+    internal sealed record NativeRoute(Guid Library, Guid Catalog, long Revision, string Term, string Sort, bool Descending);
+
+    internal sealed record Request(Guid Id, Destination Destination, CancellationToken Cancellation, NativeRoute? NativeInput = null);
     internal abstract record RouteRead;
     internal sealed record RouteRows(string[] Values) : RouteRead;
     internal sealed record RouteFailure(string Code) : RouteRead;
-    internal sealed record Diagnostic(Destination Destination, string Code);
+    internal sealed record Diagnostic(Destination Destination, string Code, Guid? Correlation = null);
     internal sealed record Projection(Destination Selected, string[] Rows, RouteFailure? Feedback, Guid? ResultId = null,
         bool IsActionable = false);
 
@@ -212,7 +323,7 @@ public sealed class DesktopNavigationContractMockTests
             selected = destination;
             feedback = null;
             isActionable = false;
-            var request = new Request(Guid.NewGuid(), destination, cancellation.Token);
+            var request = new Request(Guid.NewGuid(), destination, cancellation.Token, NativeRouteFor(destination));
             active = request;
             return Task.FromResult(request);
         }
@@ -252,7 +363,7 @@ public sealed class DesktopNavigationContractMockTests
                     if (defect is not "HideCurrentFailure")
                         feedback = failure;
                     if (defect is not "DropCurrentLog")
-                        logger.Log(new(request.Destination, failure.Code));
+                        logger.Log(new(request.Destination, failure.Code, request.NativeInput is null ? null : request.Id));
                 }
             }
         }

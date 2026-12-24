@@ -4,6 +4,9 @@
     <Project Path="src/BeetsMan.Desktop/BeetsMan.Desktop.csproj" />
     <Project Path="src/BeetsMan.Host.Contracts/BeetsMan.Host.Contracts.csproj" />
     <Project Path="src/BeetsMan.Host/BeetsMan.Host.csproj" />
+    <Project Path="src/BeetsMan.MediaSetup/BeetsMan.MediaSetup.csproj" />
+    <Project Path="src/BeetsMan.MediaSetup.Cli/BeetsMan.MediaSetup.Cli.csproj" />
+    <Project Path="src/BeetsMan.Native/BeetsMan.Native.csproj" />
     <Project Path="src/BeetsMan.Plugin.Protocol/BeetsMan.Plugin.Protocol.csproj" />
   </Folder>
   <Folder Name="/tests/">

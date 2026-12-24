@@ -25,11 +25,11 @@ public sealed partial class LiteDbDesktopPlaylistStore : IQueuePlaylistSaveStore
     /// <summary>Stores the checkpoint and original ordered queue save in the same transaction.</summary>
     /// <remarks>2026-11-30: Scope operation and predecessor keys for FR-PLAYER-001#ac-queue-autosave.</remarks>
     private Outcome<PlaybackCheckpoint> StageQueueSave(PlaybackCheckpoint checkpoint, long expectedRevision, PendingPlaylistSave operation,
-        DirectPeerCatalogTarget? directCatalog)
+        DirectPeerCatalogTarget? directCatalog, RegisteredNativePlaylistScope? registered = null)
     {
         if (operation.QueueSource is not { } source || operation.BasePlaylist is not { } playlist ||
             source.SessionId != checkpoint.SessionId || source.QueueRevision != checkpoint.QueueRevision ||
-            checkpoint.PlaylistBacking is not { } binding || binding.DirectCatalog != directCatalog || binding.Version != playlist || binding.Name != operation.Name ||
+            checkpoint.PlaylistBacking is not { } binding || binding.DirectCatalog != directCatalog || binding.RegisteredCatalog != registered || binding.Version != playlist || binding.Name != operation.Name ||
             binding.LastSave != operation.Key || operation.Status != PendingPlaylistSaveStatus.Pending ||
             operation.DraftId != Guid.Empty || operation.Key.OriginInstanceId == Guid.Empty || operation.Key.OperationId == Guid.Empty ||
             source.ExpectedRevisionPinned != (source.Predecessor is null) || !Corresponds(checkpoint.Queue, operation.Entries))
@@ -37,11 +37,11 @@ public sealed partial class LiteDbDesktopPlaylistStore : IQueuePlaylistSaveStore
 
         var operations = PendingRecords();
         var agreement = directCatalog?.AgreementId;
-        if (operations.FindById(PlaylistOperationKey(operation.Key, agreement)) is not null)
+        if (operations.FindById(PlaylistOperationKey(operation.Key, agreement, registered)) is not null)
             return new Outcome<PlaybackCheckpoint>.Conflict("operation-intent-mismatch", null);
         if (source.Predecessor is { } key)
         {
-            var prior = FindOperation(operations, key, agreement);
+            var prior = FindOperation(operations, key, agreement, registered);
             if (prior?.QueueSource is not { } from || from.SessionId != source.SessionId ||
                 from.QueueRevision >= source.QueueRevision || prior.BasePlaylist?.PlaylistId != playlist.PlaylistId)
                 return new Outcome<PlaybackCheckpoint>.Conflict("invalid-queue-save-predecessor", null);
@@ -49,7 +49,7 @@ public sealed partial class LiteDbDesktopPlaylistStore : IQueuePlaylistSaveStore
 
         var stored = SaveCheckpoint(checkpoint, expectedRevision);
         if (stored is Outcome<PlaybackCheckpoint>.Success)
-            operations.Insert(WriteOperation(operation, agreement));
+            operations.Insert(WriteOperation(operation, agreement, registered));
         return stored;
     }
 
@@ -73,9 +73,9 @@ public sealed partial class LiteDbDesktopPlaylistStore : IQueuePlaylistSaveStore
         InDirectCatalogAsync<ImmutableArray<PendingPlaylistSave>>(target, false, (_, _, _) =>
             new Outcome<ImmutableArray<PendingPlaylistSave>>.Success(ReadQueueSaves(sessionId, target.AgreementId)), token, CatalogEntityKind.Playlist);
 
-    private ImmutableArray<PendingPlaylistSave> ReadQueueSaves(Guid session, Guid? agreement) =>
+    private ImmutableArray<PendingPlaylistSave> ReadQueueSaves(Guid session, Guid? agreement, RegisteredNativePlaylistScope? registered = null) =>
         [.. PendingRecords().Find(Query.EQ("QueueSessionId", session)).Where(row =>
-            row["State"].AsString == nameof(PendingPlaylistSaveStatus.Pending) && IsPlaylistAgreement(row, agreement))
+            row["State"].AsString == nameof(PendingPlaylistSaveStatus.Pending) && IsPlaylistAgreement(row, agreement, registered))
             .Select(ReadOperation).OrderBy(operation => operation.QueueSource!.QueueRevision)];
 
     /// <inheritdoc />
@@ -89,10 +89,10 @@ public sealed partial class LiteDbDesktopPlaylistStore : IQueuePlaylistSaveStore
 
     /// <summary>Records a queue save result or replays the exact accepted standalone result.</summary>
     /// <remarks>2026-11-30: Share the queue receipt transaction with standalone commits for FR-PLAYER-001#ac-queue-autosave.</remarks>
-    private Outcome<PendingPlaylistSave> RecordQueueSave(PendingPlaylistSave operation, Guid? agreement = null)
+    private Outcome<PendingPlaylistSave> RecordQueueSave(PendingPlaylistSave operation, Guid? agreement = null, RegisteredNativePlaylistScope? registered = null)
     {
         var operations = database.GetCollection<BsonDocument>("pending_operations");
-        if (FindOperation(operations, operation.Key, agreement) is not { } current || current.QueueSource is not { } source ||
+        if (FindOperation(operations, operation.Key, agreement, registered) is not { } current || current.QueueSource is not { } source ||
             operation.QueueSource is not { } next ||
             next with { ExpectedRevisionPinned = source.ExpectedRevisionPinned } != source ||
             current.Name != operation.Name || !current.Entries.SequenceEqual(operation.Entries) ||
@@ -100,7 +100,7 @@ public sealed partial class LiteDbDesktopPlaylistStore : IQueuePlaylistSaveStore
             return new Outcome<PendingPlaylistSave>.Conflict("queue-save-intent-changed", null);
 
         if (current.Status != PendingPlaylistSaveStatus.Pending)
-            return (standalone || agreement is not null) && current.Status == PendingPlaylistSaveStatus.Accepted && operation.Status == current.Status &&
+            return (standalone || agreement is not null || registered is not null) && current.Status == PendingPlaylistSaveStatus.Accepted && operation.Status == current.Status &&
                 current.Receipt == operation.Receipt && source == next && current.BasePlaylist == operation.BasePlaylist
                 ? new Outcome<PendingPlaylistSave>.Success(current)
                 : new Outcome<PendingPlaylistSave>.Conflict("queue-save-intent-changed", null);
@@ -110,7 +110,7 @@ public sealed partial class LiteDbDesktopPlaylistStore : IQueuePlaylistSaveStore
             return new Outcome<PendingPlaylistSave>.Conflict("queue-save-revision-changed", null);
         if (!source.ExpectedRevisionPinned && next.ExpectedRevisionPinned)
         {
-            var prior = source.Predecessor is { } key ? FindOperation(operations, key, agreement) : null;
+            var prior = source.Predecessor is { } key ? FindOperation(operations, key, agreement, registered) : null;
             if (prior?.Receipt is not { } published || operation.BasePlaylist != new PlaylistVersion(published.PlaylistId, published.Revision))
                 return new Outcome<PendingPlaylistSave>.Conflict("queue-save-predecessor-unresolved", null);
         }
@@ -120,15 +120,18 @@ public sealed partial class LiteDbDesktopPlaylistStore : IQueuePlaylistSaveStore
             receipt.QueueSessionId != next.SessionId || receipt.PlaylistId != playlist.PlaylistId || receipt.Revision <= playlist.Revision))
             return new Outcome<PendingPlaylistSave>.Invalid([new("invalid-queue-save-receipt")]);
 
-        return operations.Update(WriteOperation(operation, agreement))
+        return operations.Update(WriteOperation(operation, agreement, registered))
             ? new Outcome<PendingPlaylistSave>.Success(operation)
             : new Outcome<PendingPlaylistSave>.Conflict("queue-save-intent-changed", null);
     }
 
-    private static PendingPlaylistSave? FindOperation(ILiteCollection<BsonDocument> operations, OperationKey key, Guid? agreement = null) =>
-        operations.FindById(PlaylistOperationKey(key, agreement)) is { } row && row["QueueSessionId"].IsGuid ? ReadOperation(row) : null;
+    private static PendingPlaylistSave? FindOperation(ILiteCollection<BsonDocument> operations, OperationKey key, Guid? agreement = null,
+        RegisteredNativePlaylistScope? registered = null) =>
+        operations.FindById(PlaylistOperationKey(key, agreement, registered)) is { } row && row["QueueSessionId"].IsGuid &&
+            IsPlaylistAgreement(row, agreement, registered) ? ReadOperation(row) : null;
 
     private static bool Corresponds(ImmutableArray<QueueEntry> queue, ImmutableArray<PlaylistEntry> playlist) =>
         !queue.IsDefault && !playlist.IsDefault && queue.Length == playlist.Length &&
-        queue.Zip(playlist).All(pair => pair.First.EntryId == pair.Second.EntryId && pair.First.TrackId == pair.Second.TrackId);
+        queue.Zip(playlist).All(pair => pair.First.EntryId == pair.Second.EntryId && pair.First.TrackId == pair.Second.TrackId &&
+            pair.First.AlbumContextId == pair.Second.AlbumContextId);
 }

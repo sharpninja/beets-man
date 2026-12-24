@@ -1,31 +1,36 @@
 using System.Text.RegularExpressions;
+using BeetsMan.Host.Testing;
 using Xunit;
 
 namespace BeetsMan.Host.IntegrationTests;
 
 /// <summary>Reconciles the C4 document shapes with role-specific production mapper scopes.</summary>
 /// <remarks>2026-11-26: Bind TEST-RECORDS-002 to TR-RECORDS-ARCH-001#ac-litedb-c4-entities. Complements the runtime BSON and replay tests.</remarks>
-public sealed class LiteDbC4EntityParityTests
+public sealed partial class LiteDbC4EntityParityTests
 {
     private const string Prefix = "LiteDbParity.";
-    private static readonly Regex Entities = new("""^\s*(\w+) = element "(Desktop|Host) / ([a-z_]+)" "LiteDB collection" "([^"\r\n]+)" """,
-        RegexOptions.Multiline);
-    private static readonly Regex Relationships = new("""^\s*(\w+) -> (\w+) "([^"\r\n]+)"\s*$""", RegexOptions.Multiline);
+    private static readonly Regex Entities = LiteDbMediaJobParityAssertions.Entities;
+    private static readonly Regex Relationships = LiteDbMediaJobParityAssertions.Relationships;
     private static readonly Regex MappedFields = new("""\["(\w+)"\]\s*=(?!=|>)""");
     private static readonly Regex CollectionNames = new("""
         (?:GetCollection<BsonDocument>\(\s*|CatalogEntityKind\.\w+ => |const string \w+ = )"([a-z]+_[a-z_]+)"
         """);
 
     /// <summary>Checks the collection inventories, scoped BSON writes, key construction, compatibility rules, and relationship witnesses.</summary>
+    /// <remarks>2026-12-05: TEST-RECORDS-002 adds separately verified follow-on collections to the complete observed inventory.</remarks>
+    /// <remarks>2026-12-13: TR-MEDIAWORKFLOW-ARCH-001#ac-contract and TEST-RECORDS-002 verify the owning media job mapping and native import reference.</remarks>
     [Fact]
     public void DesktopAndHostMappingsMatchDocumentedKeysFieldsAndRelationships()
     {
-        var resources = typeof(LiteDbC4EntityParityTests).Assembly.GetManifestResourceNames()
-            .Where(name => name.StartsWith(Prefix + "Desktop.", StringComparison.Ordinal) ||
-                           name.StartsWith(Prefix + "Host.", StringComparison.Ordinal))
-            .ToDictionary(name => name[Prefix.Length..], name => Read(name), StringComparer.Ordinal);
         var model = Read(Prefix + "Model") + ReadPersistedDirectPeerModel();
-        var failures = Compare(model, Read(Prefix + "Mappings"), Read(Prefix + "Relationships"), resources);
+        var additional = ReadSlice003Layer()
+            .Where(row => row.State == NativeMapperState.OwningWriter)
+            .Select(row => (row.Shape.Role, row.Shape.Name))
+            .Concat(ReadRegisteredAudioInventory())
+            .Append(ReadMediaJobInventory())
+            .Append(ReadNativeManagementReviewInventory())
+            .ToArray();
+        var failures = Compare(model, Read(Prefix + "Mappings"), Read(Prefix + "Relationships"), ReadProductionSources(), additional);
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
     }
 
@@ -84,7 +89,9 @@ public sealed class LiteDbC4EntityParityTests
     }
 
     /// <summary>Compares the model and mapper witnesses independently and reports every mismatch.</summary>
-    private static IReadOnlyList<string> Compare(string model, string mappings, string edges, IReadOnlyDictionary<string, string> repositories)
+    /// <remarks>2026-12-05: TEST-RECORDS-002 keeps all unmatched collections visible while checking the separately bound native layer.</remarks>
+    private static IReadOnlyList<string> Compare(string model, string mappings, string edges, IReadOnlyDictionary<string, string> repositories,
+        (string Role, string Collection)[]? additionalCollections = null)
     {
         var failures = new List<string>();
         var entities = Entities.Matches(model).ToDictionary(match => match.Groups[1].Value, StringComparer.Ordinal);
@@ -92,7 +99,8 @@ public sealed class LiteDbC4EntityParityTests
         {
             var actual = repositories.Where(repo => repo.Key.StartsWith(role + ".", StringComparison.Ordinal))
                 .SelectMany(repo => CollectionNames.Matches(repo.Value).Select(match => match.Groups[1].Value));
-            var documented = entities.Values.Where(entity => entity.Groups[2].Value == role).Select(entity => entity.Groups[3].Value).ToArray();
+            var documented = entities.Values.Where(entity => entity.Groups[2].Value == role).Select(entity => entity.Groups[3].Value)
+                .Concat((additionalCollections ?? []).Where(collection => collection.Role == role).Select(collection => collection.Collection)).ToArray();
             CompareSet(role + " collection inventory", documented, actual);
             if (documented.Length != documented.Distinct(StringComparer.Ordinal).Count())
                 failures.Add(role + " declares a collection more than once.");

@@ -6,6 +6,8 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Styling;
+using BeetsMan.Desktop.Bootstrap;
+using CommunityToolkit.Mvvm.Input;
 
 namespace BeetsMan.Desktop.Views;
 
@@ -18,7 +20,7 @@ internal sealed class StartupSplash : UserControl
     private readonly Bitmap logo;
 
     /// <summary>Builds a responsive startup surface with a keyboard-accessible GitHub link.</summary>
-    internal StartupSplash()
+    internal StartupSplash(Func<Uri, Task<bool>>? launchRepository = null, Action<Exception>? reportFailure = null)
     {
         using var source = AssetLoader.Open(Mark);
         logo = new Bitmap(source);
@@ -29,9 +31,10 @@ internal sealed class StartupSplash : UserControl
                 Text = "github.com/sharpninja/beets-man",
                 TextDecorations = new TextDecorationCollection { new TextDecoration { Location = TextDecorationLocation.Underline } }
             },
-            NavigateUri = new Uri("https://github.com/sharpninja/beets-man"),
+            CommandParameter = new Uri("https://github.com/sharpninja/beets-man"),
             HorizontalAlignment = HorizontalAlignment.Center
         };
+        repository.Command = new AsyncRelayCommand<Uri>(OpenRepositoryAsync);
         AutomationProperties.SetAutomationId(repository, "Startup.Repository");
         var contents = new StackPanel
         {
@@ -55,6 +58,23 @@ internal sealed class StartupSplash : UserControl
         };
         AutomationProperties.SetAutomationId(this, "Startup.Splash");
         DetachedFromVisualTree += (_, _) => logo.Dispose();
+
+        async Task OpenRepositoryAsync(Uri? target)
+        {
+            if (target is null)
+                return;
+            try
+            {
+                if (launchRepository is not null)
+                    repository.IsVisited = await launchRepository(target);
+                else if (TopLevel.GetTopLevel(this)?.Launcher is { } launcher)
+                    repository.IsVisited = await launcher.LaunchUriAsync(target);
+            }
+            catch (Exception error) when (DesktopFaults.IsRecoverable(error))
+            {
+                reportFailure?.Invoke(error);
+            }
+        }
     }
 
     /// <summary>Loads the same artwork for native window chrome.</summary>

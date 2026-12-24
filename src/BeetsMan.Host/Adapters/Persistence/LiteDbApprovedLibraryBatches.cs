@@ -162,6 +162,8 @@ public sealed partial class LiteDbHostPlaylistStore : IApprovedLibraryBatchStore
         {
             if (entry.Change is not ApprovedBatchChange.Playlist playlist)
                 continue;
+            if (!HostPlaylistOccurrencesResolve(database, library, playlist.Entries))
+                return new HostOutcome<PreparedBatchPlaylists>.Rejected("playlist-album-context-unavailable");
             SavedHostPlaylist? baseline = null;
             Guid playlistId;
             if (playlist.PlaylistId is { } existingId)

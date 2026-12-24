@@ -50,7 +50,10 @@ public sealed class AndroidDevicesScreenTests
     [InlineData("production Android Devices", false, null)]
     [InlineData("production compact list", true, null)]
     [Trait("Category", "Integration")]
-    public async Task DisplaysOnlyTheSelectedDeviceAndAcknowledgedProgress(string fixture, bool fromList, string? rejection)
+    public Task DisplaysOnlyTheSelectedDeviceAndAcknowledgedProgress(string fixture, bool fromList, string? rejection) =>
+        VerifySelectedDeviceAndAcknowledgedProgressAsync(fixture, fromList, rejection);
+
+    internal static async Task VerifySelectedDeviceAndAcknowledgedProgressAsync(string fixture, bool fromList, string? rejection)
     {
         var token = TestContext.Current.CancellationToken;
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(RemoteControlTestApp).Assembly);
@@ -110,7 +113,7 @@ public sealed class AndroidDevicesScreenTests
                         "Keep the review in its original workspace and wait for publication acknowledgment.");
                     port.ReleasePublish.TrySetResult();
                     await screen.Settle();
-                    Assert.True(PageVisible());
+                    Assert.True(PageVisible(), "The acknowledged publication must open Android Devices.");
                     var progress = Find<TextBlock>("Sync.Android.Transfer.Progress");
                     Assert.False(Find<Control>("Sync.ExportReview").IsEffectivelyVisible);
                     var nativeId = Find<TextBlock>(PeerButton(Device) + ".SyncthingId");
@@ -271,9 +274,17 @@ public sealed class AndroidDevicesScreenTests
             if (port.Fixture == "early publication route")
                 page.IsVisible = true;
             await port.PublishAsync(new(Plan, 12), TestContext.Current.CancellationToken);
-            list.IsVisible = false;
             review.IsVisible = false;
-            page.IsVisible = true;
+            var selectsBeforeActivation = port.Fixture == "activation resets Android selection";
+            if (selectsBeforeActivation)
+                page.IsVisible = true;
+            if (fromList)
+            {
+                list.IsVisible = false;
+                page.IsVisible = false;
+            }
+            if (!selectsBeforeActivation)
+                page.IsVisible = true;
         }
 
         static string Assignment(DeviceProfile profile) =>

@@ -19,6 +19,8 @@ public sealed partial class DirectPeerBaselineJournal(IWriteUnitOfWork<IDirectPe
         var state = repository.Find(request.AgreementId);
         if (state is null || OtherEndpoint(state, local) is null)
             return Unavailable<DirectPeerSyncAdmission>();
+        if (state.Transcript.Terms.IsCompleteNativeReplica)
+            return Invalid<DirectPeerSyncAdmission>("direct-peer-native-replica-requires-native-baseline");
         var previousKind = repository.ReadAdmissionKind(local.InstanceId, operationId);
         if (previousKind is not null)
         {
@@ -150,7 +152,8 @@ public sealed partial class DirectPeerBaselineJournal(IWriteUnitOfWork<IDirectPe
         DirectPeerPublicIdentity target, DirectPeerPublicIdentity source)
     {
         var state = repository.Find(manifest.AgreementId);
-        if (state is null || !state.AllowsPeer(manifest.AgreementId, target, source, state.TermsDigest))
+        if (state is null || state.Transcript.Terms.IsCompleteNativeReplica ||
+            !state.AllowsPeer(manifest.AgreementId, target, source, state.TermsDigest))
             return null;
         var terms = state.Transcript.Terms;
         return manifest.SourceId == source.InstanceId && manifest.TargetId == target.InstanceId && manifest.LibraryId == terms.LibraryId &&

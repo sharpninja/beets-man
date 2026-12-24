@@ -42,6 +42,9 @@ public static class LibraryHostStartup
         services.TryAddSingleton<TimeProvider>(TimeProvider.System);
         services.AddSingleton(provider => OpenStore(configured, provider.GetRequiredService<TimeProvider>()));
         services.AddSingleton<IHostDesktopActivity>(Store);
+        services.AddSingleton<IHostNativeReplicaEnrollment>(Store);
+        services.AddRegisteredNativeBaseline(configured);
+        services.AddRegisteredNativeEdits(configured);
         services.AddSingleton(new FileImportStage(configured.PrivateStageRoot));
         services.AddSingleton(provider => new HostImportIntake(Store(provider), provider.GetRequiredService<FileImportStage>(), Store(provider)));
         services.AddSingleton(provider => new HostImportReview(Store(provider)));
@@ -160,6 +163,9 @@ public static class LibraryHostStartup
         app.MapCatalogReplication();
         app.MapDesktopRegistration();
         app.MapBeetsLibrarySetup();
+        app.MapNativeReplicaEnrollment();
+        app.MapRegisteredNativeBaseline();
+        app.MapRegisteredNativeEdits();
         app.MapApprovedLibraryBatches();
         app.MapPlaylistPublication();
         app.MapDevicePlaylistStage();

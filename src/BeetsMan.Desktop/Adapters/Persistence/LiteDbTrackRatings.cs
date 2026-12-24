@@ -58,7 +58,12 @@ public sealed partial class LiteDbDesktopPlaylistStore : ITrackRatingReader, ITr
     /// <remarks>2026-11-27: Publish the final rating per track for FR-LIBRARY-003#ac-rating-batch and TEST-LIBRARY-005.</remarks>
     /// <remarks>2026-11-30: Publish the final playlist and favorite versions alongside ratings for FR-PEERSYNC-001#ac-committed-records.</remarks>
     internal Task<Outcome<LibraryBatchCommitReceipt>> PublishStandaloneBatchAsync(LibraryBatchScope scope, LibraryBatchReview review, Guid operation,
-        CancellationToken token) => OnLaneAsync(() => Transact<LibraryBatchCommitReceipt>(() =>
+        CancellationToken token) => OnLaneAsync(() => Transact(() => PublishStandaloneBatch(scope, review, operation, token), token), token);
+
+    /// <summary>Applies the verified ordinary subset on the enclosing desktop storage transaction.</summary>
+    /// <remarks>2026-12-13: FR-LIBRARY-002#ac-batch-commit shares atomic storage with native release for a mixed review.</remarks>
+    private Outcome<LibraryBatchCommitReceipt> PublishStandaloneBatch(LibraryBatchScope scope, LibraryBatchReview review, Guid operation,
+        CancellationToken token)
     {
         var operations = database.GetCollection<BsonDocument>("pending_operations");
         var operationKey = OperationId(new(scope.OriginInstanceId, operation));
@@ -148,7 +153,7 @@ public sealed partial class LiteDbDesktopPlaylistStore : ITrackRatingReader, ITr
             playlistReceipts.Count == 0 ? default : [.. playlistReceipts]);
         SaveRatingReceipt(operations, scope, operation, RatingBatchPublish, intent, accepted);
         return new Outcome<LibraryBatchCommitReceipt>.Success(accepted);
-    }, token), token);
+    }
 
     /// <summary>Fences a sealed standalone approval before clearing its private stages.</summary>
     /// <remarks>2026-11-27: Coordinate local approval and revert for FR-LIBRARY-003#ac-rating-batch and FR-LIBRARY-002#ac-batch-revert.</remarks>
@@ -222,8 +227,13 @@ public sealed partial class LiteDbDesktopPlaylistStore : ITrackRatingReader, ITr
 /// <summary>Publishes an approved standalone library batch through the existing review lifecycle.</summary>
 /// <remarks>2026-11-27: Route FR-LIBRARY-003#ac-rating-batch to the local catalog for TEST-LIBRARY-005.</remarks>
 /// <remarks>2026-11-30: Add standalone playlist and favorite batches for FR-PEERSYNC-001#ac-committed-records.</remarks>
-internal sealed class StandaloneLibraryBatchPublisher(LiteDbDesktopPlaylistStore store) : IApprovedLibraryBatchPublisher, IApprovedLibraryBatchWithdrawal
+internal sealed class StandaloneLibraryBatchPublisher(LiteDbDesktopPlaylistStore store) : IApprovedStandaloneBatchPublisher, IApprovedLibraryBatchWithdrawal
 {
+    /// <inheritdoc />
+    public bool Owns(LibraryBatchReview ordinary) => ordinary.Entries.All(entry => entry.Change is
+        LibraryBatchChange.TrackRating { Native: null } or LibraryBatchChange.Favorite { RegisteredNative: null } or
+        LibraryBatchChange.Playlist { RegisteredCatalog: null });
+
     /// <inheritdoc />
     public Task<Outcome<LibraryBatchCommitReceipt>> PublishAsync(LibraryBatchScope scope, LibraryBatchReview approved, Guid operationId,
         CancellationToken token) => approved.Entries.Any(entry => entry.Change is LibraryBatchChange.TrackRating or LibraryBatchChange.Playlist or LibraryBatchChange.Favorite)

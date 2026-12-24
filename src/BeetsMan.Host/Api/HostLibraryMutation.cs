@@ -14,9 +14,9 @@ internal static class HostLibraryMutation
     /// <remarks>2026-11-24: Allow a scoped job lookup to report absence for FR-BEETS-001#ac-import.</remarks>
     internal static async Task<IResult> RunAsync<TRequest, TResponse>(Guid libraryId, HttpContext context,
         IHostAccessTokenVerifier verifier, Func<Guid, AuthenticatedHostInstance, TRequest, CancellationToken, Task<HostOutcome<TResponse>>> execute,
-        string operation, CancellationToken token, string? notFoundCode = null) where TRequest : class
+        string operation, CancellationToken token, string? notFoundCode = null, bool observeActivity = true) where TRequest : class
     {
-        var (caller, failure) = await AuthorizeAsync(libraryId, context, verifier, operation, token).ConfigureAwait(false);
+        var (caller, failure) = await AuthorizeAsync(libraryId, context, verifier, operation, token, observeActivity).ConfigureAwait(false);
         if (failure is not null)
             return failure;
         if (!context.Request.HasJsonContentType())
@@ -37,7 +37,7 @@ internal static class HostLibraryMutation
     /// <remarks>2026-11-24: Preserve the shared registration boundary for FR-FILESYNC-001#ac-layouts and ac-playlist-drop.</remarks>
     /// <remarks>2026-11-25: Observe authenticated same-library activity for the SCR42 roster under FR-RECORDS-001#ac-register.</remarks>
     internal static async Task<(AuthenticatedHostInstance? Caller, IResult? Failure)> AuthorizeAsync(Guid libraryId, HttpContext context,
-        IHostAccessTokenVerifier verifier, string operation, CancellationToken token)
+        IHostAccessTokenVerifier verifier, string operation, CancellationToken token, bool observeActivity = true)
     {
         if (!context.Request.IsHttps)
             return (null, Problem("https-required", StatusCodes.Status426UpgradeRequired));
@@ -49,7 +49,7 @@ internal static class HostLibraryMutation
         }
         if (caller.LibraryId != libraryId)
             return (null, Problem($"{operation}-access-denied", StatusCodes.Status403Forbidden));
-        if (context.RequestServices.GetService<IHostDesktopActivity>() is { } activity)
+        if (observeActivity && context.RequestServices.GetService<IHostDesktopActivity>() is { } activity)
             await activity.ObserveAsync(libraryId, caller.InstanceId, token).ConfigureAwait(false);
         return (caller, null);
     }

@@ -92,6 +92,8 @@ public sealed partial class LiteDbDesktopPlaylistStore : ILibraryRecordOutboxSto
     /// <remarks>2026-11-30: Commit the standalone history event with its checkpoint for FR-PEERSYNC-001#ac-committed-records.</remarks>
     private Outcome<RecordedPlay> StageListenerPlay(LibraryRecordScope scope, Guid operation, RecordPlay command)
     {
+        if (TryWriteSelectedRegisteredPlay(scope, operation, command) is { } native)
+            return native;
         var intent = new LibraryRecordIntent.Play(command.PlayId, command.TrackId, command.PlayedAtUtc);
         var payload = SerializeIntent(intent);
         var result = new RecordedPlay(command.PlayId, command.TrackId, command.PlayedAtUtc, true);

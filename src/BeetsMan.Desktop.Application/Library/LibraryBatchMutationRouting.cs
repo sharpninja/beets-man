@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Security.Cryptography;
 using System.Text.Json;
 using BeetsMan.Desktop.Application.Dispatch;
+using BeetsMan.Host.Contracts.V1;
 
 namespace BeetsMan.Desktop.Application.Library;
 
@@ -83,6 +84,18 @@ public sealed partial class LibraryBatchHandlers
     /// <summary>Identifies the active batch and its ordered changes for one track.</summary>
     internal sealed record TrackBatchOverlay(Guid BatchId, ImmutableArray<LibraryBatchChange.TrackTags> Changes);
 
+    /// <summary>Reads ordered staged native edits only in the selected library and local catalog.</summary>
+    internal Task<Outcome<NativeTrackBatchOverlay?>> ReadNativeTrackChangesAsync(Guid trackId, RequestContext context, CancellationToken token) =>
+        Authorized(context) ? store.ExecuteAsync<NativeTrackBatchOverlay?>(repository =>
+        {
+            var state = repository.Read(scope);
+            return Success<NativeTrackBatchOverlay?>(state.BatchId is { } batchId
+                ? new(batchId, [.. repository.ReadEntries(scope, batchId).SelectMany(entry => entry.NativeEffects())
+                    .Where(intent => intent.TargetKind == NativeEntityKind.Item && intent.StableEntityId == trackId)]) : null);
+        }, token) : Denied<NativeTrackBatchOverlay?>();
+
+    internal sealed record NativeTrackBatchOverlay(Guid BatchId, ImmutableArray<NativeApplyIntent> Changes);
+
     private async Task<Outcome<TResult>> OnMutationLaneAsync<TResult>(Func<Task<Outcome<TResult>>> run, CancellationToken token)
     {
         try { await mutationLane.WaitAsync(token).ConfigureAwait(false); }
@@ -127,10 +140,14 @@ public sealed partial class LibraryBatchHandlers
         return Success<StagedMutation?>(new(stage.Receipt, entry.Change));
     }
 
+    /// <summary>Pins the typed staged change under the exact originating operation without executing the proposal.</summary>
+    /// <remarks>2026-12-05: FR-LIBRARY-002#ac-batch-local prevents a native proposal from being re-bound to another staged operation.</remarks>
+    /// <remarks>2026-12-13: FR-NATIVELIBRARY-001#ac-bulk-review and ac-import-retag require atomic review admission with a private stage.</remarks>
     private Task<Outcome<LibraryBatchStageReceipt>> StoreStageAsync(LibraryBatchChange change, Guid operationId, CancellationToken token,
         BatchStageTransaction? transaction = null)
     {
-        if (operationId == Guid.Empty || !ValidChange(change))
+        if (operationId == Guid.Empty || !ValidChange(change) || change.IsNativeManagement && transaction is null ||
+            change is LibraryBatchChange.NativeMetadata native && native.Intent.Key.OperationId != operationId)
             return Task.FromResult(Invalid<LibraryBatchStageReceipt>("invalid-library-batch-change"));
         if (change is LibraryBatchChange.TrackTags tags)
             change = tags with { Before = tags.Before.WithComparers(StringComparer.Ordinal), Changes = tags.Changes.WithComparers(StringComparer.Ordinal) };

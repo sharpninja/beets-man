@@ -107,8 +107,9 @@ internal sealed class SyncWorkspaceView : UserControl
     /// <remarks>2026-11-26: Keep the FR-FILESYNC-001#ac-mirror workspace and the Android export pane independent.</remarks>
     /// <remarks>2026-11-27: Expose the Instances tab only for a configured registry for FR-RECORDS-001#ac-register.</remarks>
     /// <remarks>2026-11-27: Carry both Records reviews through the existing Sync workspace for FR-RECORDS-001#ac-offline.</remarks>
-    internal SyncDirectoryView? CreateDirectory(ShellViewModel shell, RegisteredInstancesPanel? instances = null, ReplicaRecordsPanel? records = null) =>
-        HasMediaHost ? new(media, shell, list, export, instances, records) { IsVisible = false } : null;
+    internal SyncDirectoryView? CreateDirectory(ShellViewModel shell, RegisteredInstancesPanel? instances = null, ReplicaRecordsPanel? records = null,
+        DirectPeerSyncView? direct = null) =>
+        HasMediaHost || instances is not null ? new(media, shell, list, export, instances, records, direct, HasMediaHost) { IsVisible = false } : null;
 
     /// <summary>Loads the known devices when the operator opens Sync.</summary>
     internal Task OpenAsync() => HasMediaHost && media.State is null && media.LoadCommand.CanExecute(null)

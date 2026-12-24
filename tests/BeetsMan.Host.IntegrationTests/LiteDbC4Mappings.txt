@@ -85,7 +85,8 @@ code|desktopTrack|LiteDbCatalogReplica|static BsonValue Number(int?|private ILit
 code|desktopTrack|LiteDbCatalogReader|var album = row["AlbumId"]|void Add(string name|row.ContainsKey("TagAlbum") ? ReadText(row, "TagAlbum") : album is null ? null : ReadText(album, "Title")
 code|desktopTrack|LiteDbCatalogReader|var album = row["AlbumId"]|void Add(string name|row.ContainsKey("TagAlbumArtist") ? ReadText(row, "TagAlbumArtist") :
 map|desktopPlaylist|LiteDbCatalogReplica|var row = new BsonDocument|if (retainedRecord)|_id LibraryId SourceRevision
-map|desktopPlaylist|LiteDbCatalogReplica|case ReplicaPlaylist playlist:|case ReplicaFavorite favorite:|Name PlaylistRevision Entries EntryId TrackId
+map|desktopPlaylist|LiteDbCatalogReplica|case ReplicaPlaylist playlist:|case ReplicaFavorite favorite:|Name PlaylistRevision Entries
+map|desktopPlaylist|LiteDbDesktopPlaylistStore|var occurrence = new BsonDocument|if (albumContextId|EntryId TrackId
 code|desktopPlaylist|LiteDbCatalogReplica|var row = new BsonDocument|if (retainedRecord)|["_id"] = change.RecordId
 map|desktopListening|LiteDbCatalogReplica|var row = new BsonDocument|switch (change.Entity)|_id LibraryId SourceRevision Kind Deleted
 map|desktopListening|LiteDbCatalogReplica|case ReplicaFavorite favorite:|case ReplicaSharedDefault setting:|TrackId ListenerId PlayedAtUtcTicks
@@ -98,16 +99,27 @@ code|desktopSharedPreference|LiteDbPlaybackPreferences|IDesktopPreferenceStore.C
 code|desktopSharedPreference|LiteDbPlaybackPreferences|var value = (sharedRow["DurationTicks"], sharedRow["Flag"], sharedRow["Text"]) switch|shared = DecodePreference(value)|({ IsInt64: true } duration, { IsNull: true }, { IsNull: true }) => duration
 code|desktopSharedPreference|LiteDbPlaybackPreferences|var value = (sharedRow["DurationTicks"], sharedRow["Flag"], sharedRow["Text"]) switch|shared = DecodePreference(value)|({ IsNull: true }, { IsBoolean: true } flag, { IsNull: true }) => flag
 code|desktopSharedPreference|LiteDbPlaybackPreferences|var value = (sharedRow["DurationTicks"], sharedRow["Flag"], sharedRow["Text"]) switch|shared = DecodePreference(value)|({ IsNull: true }, { IsNull: true }, { IsString: true } text) => text
-map|desktopDraft|LiteDbDesktopPlaylistStore|private static BsonDocument WriteDraft|private static PlaylistDraft ReadDraft|_id PlaylistId ExpectedHostRevision DraftRevision ProposedName Entries
-map|desktopDraft|LiteDbDesktopPlaylistStore|private static BsonArray WriteEntries|private static ImmutableArray<PlaylistEntry> ReadEntries|EntryId TrackId
-code|desktopDraft|LiteDbDesktopPlaylistStore|private static BsonDocument WriteDraft|private static PlaylistDraft ReadDraft|["_id"] = PlaylistDraftKey(draft.DraftId, directAgreement)
+map|desktopDraft|LiteDbDesktopPlaylistStore|private static BsonDocument WriteDraft|if (draft.CatalogScope is { } owner)|_id PlaylistId ExpectedHostRevision DraftRevision ProposedName Entries
+map|desktopDraft|LiteDbDesktopPlaylistStore|var occurrence = new BsonDocument|if (albumContextId|EntryId TrackId
+code|desktopDraft|LiteDbDesktopPlaylistStore|private static BsonDocument WriteDraft|private static PlaylistDraft ReadDraft|["_id"] = PlaylistDraftKey(draft.DraftId, directAgreement, registered)
 code|desktopDraft|LiteDbDesktopPlaylistStore|private static BsonValue PlaylistDraftKey|private static string PlaylistOperationKey|$"direct/{direct:N}/{draft:N}"
 rule|desktopDraft||||direct/AgreementId/DraftId for a shared draft
+map|desktopDraft|LiteDbDesktopPlaylistStore|if (draft.CatalogScope is { } owner)|private static PlaylistDraft ReadDraft|LibraryId LocalCatalogId RegisteredPlaylistScope
+code|desktopDraft|LiteDbDesktopPlaylistStore|private static BsonValue PlaylistDraftKey|private static string PlaylistOperationKey|RegisteredPlaylistNamespace(scope)
+map|desktopDraft|LiteDbRegisteredPlaylistScope|private static BsonDocument WriteRegisteredPlaylistScope|private static RegisteredNativePlaylistScope? ReadRegisteredPlaylistScope|LibraryId AgreementId SnapshotId LocalCatalogId OriginInstanceId AgreementRevision ScopeDigest
 code|desktopDraft|LiteDbDesktopPlaylistStore|private static BsonDocument WriteDraft|private static PlaylistDraft ReadDraft|["PlaylistId"] = draft.BasePlaylist is { } saved ? saved.PlaylistId : BsonValue.Null
 code|desktopDraft|LiteDbDesktopPlaylistStore|private static BsonDocument WriteDraft|private static PlaylistDraft ReadDraft|["ExpectedHostRevision"] = draft.BasePlaylist is { } version ? version.Revision : BsonValue.Null
-map|desktopPlayback|LiteDbPlaybackCheckpoints|private static BsonDocument WriteCheckpoint|private static PlaybackCheckpoint ReadCheckpoint|_id CheckpointRevision QueueRevision PositionTicks ActiveEntryId Shuffle Repeat WasPlaying ActivePlay PlayId TrackId QueueEntryId PlaylistBacking PlaylistId Revision Name DirectCatalog AgreementId LocalCatalogId LastSave StagedSave OperationId BatchId Position Queue EntryId
+map|desktopPlayback|LiteDbPlaybackCheckpoints|private static BsonDocument WriteCheckpoint|private static PlaybackCheckpoint ReadCheckpoint|_id CheckpointRevision QueueRevision PositionTicks ActiveEntryId Shuffle Repeat WasPlaying ActivePlay PlayId TrackId QueueEntryId PlaylistBacking Queue PlaylistId Revision Name DirectCatalog AgreementId LocalCatalogId LastSave StagedSave OperationId BatchId Position RegisteredPlaylistScope
 code|desktopPlayback|LiteDbPlaybackCheckpoints|private static BsonDocument WriteCheckpoint|private static PlaybackCheckpoint ReadCheckpoint|["_id"] = checkpoint.SessionId
 code|desktopPlayback|LiteDbPlaybackCheckpoints|private static BsonDocument WriteCheckpoint|private static PlaybackCheckpoint ReadCheckpoint|["ActiveEntryId"] = checkpoint.ActiveEntryId is { } active ? active : BsonValue.Null
+rule|desktopPlayback||||An absent occurrence context is null for older checkpoints.
+map|desktopPlayback|LiteDbRegisteredPlaylistScope|private static BsonDocument WriteRegisteredPlaylistScope|private static RegisteredNativePlaylistScope? ReadRegisteredPlaylistScope|LibraryId AgreementId SnapshotId LocalCatalogId OriginInstanceId AgreementRevision ScopeDigest
+code|desktopPlayback|LiteDbPlaybackCheckpoints|private static BsonDocument WriteQueueBinding|private static PlaybackCheckpoint ReadCheckpoint|row["RegisteredPlaylistScope"] = WriteRegisteredPlaylistScope(scope)
+code|desktopPlayback|LiteDbDesktopPlaylistStore|private static BsonDocument WritePlaylistOccurrence|return occurrence;|if (albumContextId is { } album)
+code|desktopPlayback|LiteDbDesktopPlaylistStore|internal static PlaylistEntry ReadPlaylistOccurrence|private bool DesktopPlaylistOccurrencesResolve|context.IsNull || context.IsGuid && context.AsGuid != Guid.Empty
+code|desktopPlayback|LiteDbPlaybackCheckpoints|private static PlaybackCheckpoint ReadCheckpoint|private static PlaybackPlayOccurrence ReadActivePlay|ReadEntries(row["Queue"].AsArray).Select(entry => new QueueEntry(entry.EntryId, entry.TrackId, entry.AlbumContextId))
+map|desktopPlayback|LiteDbDesktopPlaylistStore|private static BsonDocument WritePlaylistOccurrence|return occurrence;|EntryId TrackId AlbumContextId
+code|desktopPlayback|LiteDbPlaybackCheckpoints|private static BsonDocument WriteCheckpoint|private static PlaybackCheckpoint ReadCheckpoint|WritePlaylistOccurrence(entry.EntryId, entry.TrackId, entry.AlbumContextId)
 code|desktopPlayback|LiteDbPlaybackCheckpoints|private static PlaybackCheckpoint ReadCheckpoint|private static PlaybackPlayOccurrence ReadActivePlay|row["WasPlaying"].IsBoolean && row["WasPlaying"].AsBoolean
 code|desktopPlayback|LiteDbPlaybackCheckpoints|private static PlaybackCheckpoint ReadCheckpoint|private static PlaybackPlayOccurrence ReadActivePlay|row["PlaylistBacking"].IsDocument ? ReadQueueBinding(row["PlaylistBacking"].AsDocument) : null
 code|desktopPlayback|LiteDbPlaybackCheckpoints|private static PlaybackCheckpoint ReadCheckpoint|private static PlaybackPlayOccurrence ReadActivePlay|row["ActivePlay"].IsDocument ? ReadActivePlay(row["ActivePlay"].AsDocument) : null
@@ -123,7 +135,7 @@ map|desktopPluginRegistry|LiteDbPluginRegistry|private static BsonDocument Write
 code|desktopPluginRegistry|LiteDbPluginRegistry|database.GetCollection<BsonDocument>(PluginRegistry).Upsert|return new Outcome<PluginRegistrySnapshot>|["_id"] = LocalPluginRegistry
 code|desktopPluginRegistry|LiteDbPluginRegistry|private const string LocalPluginRegistry|public Task<Outcome<PluginRegistrySnapshot>> ReadPluginsAsync|LocalPluginRegistry = "local"
 code|desktopPluginRegistry|LiteDbPluginRegistry|private static PluginContribution ReadContribution||item["Panel"].IsDocument ? item["Panel"].AsDocument : null
-map|desktopOperation|LiteDbDesktopPlaylistStore|private static BsonDocument WriteOperation|private static PendingPlaylistSave ReadOperation|_id OriginInstanceId OperationId DirectAgreementId CommandType State LibraryId ResolutionIntent ResolutionOperationId DraftId QueueSessionId ExpectedRevision Payload Version DraftRevision PlaylistId Name Entries CommittedPlaylistId CommittedRevision CommittedDraftRevision CommittedFeedRevision QueueSource QueueRevision IntentHash Predecessor ExpectedRevisionPinned ConflictCode ActualHostRevision Issues Code Field
+map|desktopOperation|LiteDbDesktopPlaylistStore|private static BsonDocument WriteOperation|private static PendingPlaylistSave ReadOperation|_id OriginInstanceId OperationId DirectAgreementId CommandType State LibraryId ResolutionIntent ResolutionOperationId DraftId QueueSessionId ExpectedRevision Payload Version DraftRevision PlaylistId Name Entries CommittedPlaylistId CommittedRevision CommittedDraftRevision CommittedFeedRevision QueueSource QueueRevision IntentHash Predecessor ExpectedRevisionPinned ConflictCode ActualHostRevision Issues Code Field RegisteredPlaylistScope
 map|desktopOperation|LiteDbLibraryRecordOutbox|private BsonDocument NewListenerOperation|private long NextListenerOrder|_id LibraryId OriginInstanceId ListenerScope ListenerRecordKey OperationId RecordId CommandType State Payload OriginalPayload Order
 map|desktopOperation|LiteDbLibraryRecordOutbox|var next = NewListenerOperation|PendingRecords().Insert(next)|Predecessor
 map|desktopOperation|LiteDbLibraryRecordOutbox|row["Payload"] = SerializeIntent(intent);|operations.Update(row)|Payload RevisionPinned
@@ -131,16 +143,20 @@ map|desktopOperation|LiteDbLibraryRecordOutbox|row["ReceiptRevision"] = receipt.
 map|desktopOperation|LiteDbLibraryRecordOutbox|private void SaveStandaloneListenerReceipt|PendingRecords().Insert(row)|State ReceiptRevision
 map|desktopOperation|LiteDbLibraryRecordConflicts|BsonDocument accepted;|operations.Update(row)|_id LibraryId OriginInstanceId OperationId CommandType State ResolutionIntent ResolutionOperationId
 map|desktopOperation|LiteDbTrackRatings|private static void SaveRatingReceipt|private static Outcome<T> MissingRating|_id LibraryId OriginInstanceId OperationId CommandType State RatingIntent RatingReceipt
-code|desktopOperation|LiteDbDesktopPlaylistStore|private static BsonDocument WriteOperation|private static PendingPlaylistSave ReadOperation|["_id"] = PlaylistOperationKey(operation.Key, directAgreement)
+code|desktopOperation|LiteDbDesktopPlaylistStore|private static BsonDocument WriteOperation|private static PendingPlaylistSave ReadOperation|["_id"] = PlaylistOperationKey(operation.Key, directAgreement, registered)
 code|desktopOperation|LiteDbDesktopPlaylistStore|private static string PlaylistOperationKey|private static BsonDocument WriteOperation|$"direct/{direct:N}/{OperationId(key)}"
+map|desktopOperation|LiteDbRegisteredNativePlaylistDelivery|var row = new BsonDocument|PendingRecords().Insert(row)|_id LibraryId AgreementId OriginInstanceId OperationId CommandType State RegisteredPlaylistScope IntentDigest Payload Version Position LocalRevision Delivery
+code|desktopOperation|LiteDbRegisteredNativePlaylistDelivery|original.Row["HostReceipt"] =|private Outcome<bool> ApplyRegisteredNativePlaylistPublication|original.Row["HostReceipt"] = JsonSerializer.Serialize(receipt, RegisteredNativePlaylistJson.Default.RegisteredNativePlaylistReceipt)
+map|desktopOperation|LiteDbRegisteredNativePlaylistConflicts|pending.Upsert(new BsonDocument|return new Outcome<ResolveRegisteredNativePlaylistCompetition>.Success(decision);|_id LibraryId AgreementId OriginInstanceId OperationId CommandType State IntentDigest RegisteredPlaylistScope Payload Version DecisionId Decision
+code|desktopOperation|LiteDbRegisteredNativePlaylistConflicts|row["State"] = "Settled";|internal Task<Outcome<bool>> RejectRegisteredPlaylistDecisionAsync|body["Settlement"] = JsonSerializer.Serialize(settlement, RegisteredNativePlaylistConflictJson.Default.RegisteredNativePlaylistSettlement)
 code|desktopOperation|LiteDbDesktopPlaylistStore|private static string OperationId|private static BsonDocument WriteOperation|$"{key.OriginInstanceId:N}/{key.OperationId:N}"
 code|desktopOperation|LiteDbLibraryRecordOutbox|private BsonDocument NewListenerOperation|private long NextListenerOrder|["_id"] = ListenerKey(scope, operation)
 code|desktopOperation|LiteDbLibraryRecordOutbox|private static string ListenerKey|private static string ListenerScope|OperationId(new(scope.OriginInstanceId, operation))
 map|desktopBatchMode|LiteDbLibraryBatchStore|public void Save(LibraryBatchScope|public ImmutableArray<LibraryBatchEntry> ReadEntries|_id LibraryId OriginInstanceId Payload
 code|desktopBatchMode|LiteDbLibraryBatchStore|public void Save(LibraryBatchScope|public ImmutableArray<LibraryBatchEntry> ReadEntries|["_id"] = ScopeKey(scope)
 code|desktopBatchMode|LiteDbLibraryBatchStore|private static string ScopeKey|private static string ScopedKey|$"{scope.LibraryId:N}/{scope.OriginInstanceId:N}"
-code|desktopBatchMode|LiteDbLibraryBatchStore|private static string ScopeKey|private static string ScopedKey|$"direct/{scope.LibraryId:N}/{scope.OriginInstanceId:N}"
-rule|desktopBatchMode||||Direct peer scopes prefix their keys with direct/ and use the AgreementId as LibraryId.
+code|desktopBatchMode|LiteDbLibraryBatchStore|private static string ScopeKey|private static string ScopedKey|$"direct/{scope.NativeDirectCatalog?.AgreementId ?? scope.LibraryId:N}/{scope.OriginInstanceId:N}"
+rule|desktopBatchMode||||Direct peer keys use the direct/ prefix with AgreementId and OriginInstanceId. Legacy Direct rows store AgreementId as LibraryId. Native Direct rows retain the logical LibraryId.
 map|desktopBatchEntry|LiteDbLibraryBatchStore|public void AddStage|public void RecordCommit|_id BatchKey OperationId Position Payload
 rule|desktopBatchEntry||||A favorite carries TrackId, expected record revision, and previous and proposed Boolean values.
 code|desktopBatchEntry|LiteDbLibraryBatchStore|public void AddStage|public void RecordCommit|["_id"] = EntryKey(batchKey, entry.Position)
@@ -190,7 +206,8 @@ code|hostTrack|LiteDbTrackTagWork|private bool ApplyTagProjection|private static
 code|hostTrack|LiteDbCatalogReplication|new ReplicaTrack(title, path|CatalogEntityKind.Playlist|Text(row, "SortTitle")
 code|hostTrack|LiteDbCatalogReplication|new ReplicaTrack(title, path|CatalogEntityKind.Playlist|Number("Rating")
 map|hostTrack|LiteDbHostTrackRatings|private static void ApplyRating||Rating
-map|hostPlaylist|LiteDbHostPlaylistStore|private static BsonDocument WritePlaylist|private static|_id LibraryId Revision Name Entries EntryId TrackId
+map|hostPlaylist|LiteDbHostPlaylistStore|private static BsonDocument WritePlaylist|private static|_id LibraryId Revision Name Entries
+map|hostPlaylist|LiteDbHostPlaylistStore|private static BsonDocument WriteHostPlaylistOccurrence|if (entry.AlbumContextId|EntryId TrackId
 code|hostPlaylist|LiteDbHostPlaylistStore|private static BsonDocument WritePlaylist|private static|["_id"] = playlist.PlaylistId
 map|hostListening|LiteDbLibraryRecords|var row = payload ?? new BsonDocument|table.Upsert(row)|_id Deleted LibraryId Kind Revision
 map|hostListening|LiteDbLibraryRecords|LibraryRecordIntent.Favorite favorite =>|LibraryRecordIntent.SharedDefault setting =>|TrackId ListenerId PlayedAtUtcTicks
@@ -266,6 +283,12 @@ code|hostRevision|LiteDbHostPlaylistStore|new BsonDocument { ["_id"] = libraryId
 map|hostChange|LiteDbHostPlaylistStore|db.GetCollection<BsonDocument>("revision_changes").Insert|var recipients|_id LibraryId Revision OriginInstanceId OperationId Changes
 code|hostChange|LiteDbHostPlaylistStore|db.GetCollection<BsonDocument>("revision_changes").Insert|var recipients|["_id"] = key
 code|hostChange|LiteDbHostPlaylistStore|private static string FeedId|private static BsonDocument ReadFeedHead|$"{libraryId:N}/{revision.ToString(CultureInfo.InvariantCulture)}"
+code|hostChange|LiteDbRegisteredNativePlaylists|var revision = revisions.FindById|savedReceipts.Insert|revision[RegisteredNativePlaylistFeedProof] = payload
+rule|hostChange||||NativePlaylistPublication: optional JSON typed approval proof
+map|hostReceipt|LiteDbRegisteredNativePlaylists|savedReceipts.Insert(new BsonDocument|return new HostOutcome<RegisteredNativePlaylistReceipt>.Success(receipt)|_id LibraryId AgreementId OriginInstanceId OperationId IntentFingerprint Receipt Type Version Result
+map|hostReceipt|LiteDbRegisteredNativePlaylistConflicts|operations.Insert(new BsonDocument|return new HostOutcome<RegisteredNativePlaylistCompetition>.Success(competition);|_id LibraryId AgreementId OriginInstanceId OperationId IntentFingerprint Type Version Result
+code|hostReceipt|LiteDbRegisteredNativePlaylistConflicts|["_id"] = decisionId|return operations.FindById(id)|["IntentFingerprint"] = settlement.DecisionDigest
+code|hostChange|LiteDbRegisteredNativePlaylistConflicts|private bool WriteRegisteredPlaylistSettlementFeed|private static string RegisteredPlaylistReviewId|AppendFeed(database, ReadFeedHead(database, library), position, author, effects)
 map|hostDelivery|LiteDbHostPlaylistStore|deliveries.Insert(new BsonDocument|private static string OperationId|_id LibraryId RecipientInstanceId Revision Status
 code|hostDelivery|LiteDbHostPlaylistStore|deliveries.Insert(new BsonDocument|private static string OperationId|["_id"] = $"{key}/{recipient:N}"
 map|hostSnapshot|LiteDbCatalogSnapshots|var header = new BsonDocument|headers.Upsert(header)|_id LibraryId RecipientInstanceId SnapshotId ExpectedCursor UpperRevision TotalCount

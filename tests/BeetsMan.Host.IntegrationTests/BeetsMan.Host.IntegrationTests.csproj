@@ -14,16 +14,35 @@
     <ProjectReference Include="../../src/BeetsMan.Desktop/BeetsMan.Desktop.csproj" />
     <!-- 2026-12-04: Reuse the accepted rating batch assertions at the authenticated peer publication boundary. -->
     <Compile Include="../BeetsMan.Desktop.Tests/TrackRatingMockTests.cs" Link="Contracts/TrackRatingMockTests.cs" />
+    <Compile Include="../BeetsMan.Desktop.Tests/MixedNativeBatchWireProjectionMockTests.cs" Link="Contracts/MixedNativeBatchWireProjectionMockTests.cs" />
+    <Compile Include="../BeetsMan.Desktop.Tests/NativeImportBatchHoldScenario.cs" Link="Contracts/NativeImportBatchHoldScenario.cs" />
     <Compile Include="../Shared/TrackRatingAssertions.cs" Link="Contracts/TrackRatingAssertions.cs" />
+    <!-- 2026-12-05: Bind the approved scoped native rating effect to both owning repositories. -->
+    <Compile Include="../Shared/Slice003RetainedMapperAssertions.cs" Link="Slice003RetainedMapperAssertions.cs" />
+    <Compile Include="../Shared/NativeReplicaMappingAssertions.cs" Link="Contracts/NativeReplicaMappingAssertions.cs" />
+    <Compile Include="../Shared/NativeReplicaAssertions.cs" Link="Contracts/NativeReplicaAssertions.cs" />
+    <Compile Include="../Shared/CompleteReplicaDeliveryAssertions.cs" Link="Contracts/CompleteReplicaDeliveryAssertions.cs" />
+    <Compile Include="../Shared/RegisteredHostNativeRecoveryAssertions.cs" Link="Contracts/RegisteredHostNativeRecoveryAssertions.cs" />
+    <Compile Include="../Shared/RegisteredHostRevocationFenceAssertions.cs" Link="Contracts/RegisteredHostRevocationFenceAssertions.cs" />
+    <Compile Include="../Shared/RegisteredConfiguredMetadataRepointAssertions.cs" Link="RegisteredConfiguredMetadataRepointAssertions.cs" />
     <!-- 2026-11-26: Keep C4 and production mapping inputs in the portable TEST-RECORDS-002 binary for TR-RECORDS-ARCH-001#ac-litedb-c4-entities. -->
     <EmbeddedResource Include="../../docs/architecture/litedb-entities.dsl" LogicalName="LiteDbParity.Model" />
     <EmbeddedResource Include="../../docs/architecture/direct-peer-entities.dsl" LogicalName="LiteDbParity.DirectPeerModel" />
     <EmbeddedResource Include="LiteDbC4Mappings.txt" LogicalName="LiteDbParity.Mappings" />
     <EmbeddedResource Include="LiteDbC4Relationships.txt" LogicalName="LiteDbParity.Relationships" />
+    <!-- 2026-12-05: Pin the Slice 003 projection to the approved C4 model, inventory and independent pre-code fixtures. -->
+    <EmbeddedResource Include="../../docs/architecture/follow-on-litedb-entities.dsl" LogicalName="LiteDbParity.Slice003Model" />
+    <EmbeddedResource Include="../../docs/architecture/follow-on-litedb-inventory.json" LogicalName="LiteDbParity.Slice003Inventory" />
+    <EmbeddedResource Include="../../docs/architecture/follow-on-views/FollowOnDesktopListenerEntities.svg" LogicalName="LiteDbParity.DesktopListenerView" />
+    <EmbeddedResource Include="../BeetsMan.Desktop.Tests/NativeReplicaC4ProjectionMockTests.cs" LogicalName="LiteDbParity.Slice003Mock" />
+    <EmbeddedResource Include="../../src/Shared/NativeApplyJournalStorage.cs" LogicalName="LiteDbParity.Shared.NativeApplyJournalStorage" />
     <!-- 2026-11-27: Bind the approved offline playlist decision checks to TEST-RECORDS-002. -->
     <Compile Include="../Shared/PlaylistConflictResolutionAssertions.cs" Link="PlaylistConflictResolutionAssertions.cs" />
     <EmbeddedResource Include="../../src/BeetsMan.Desktop/Adapters/Persistence/LiteDb*.cs" LogicalName="LiteDbParity.Desktop.%(Filename)" />
+    <EmbeddedResource Include="../../src/BeetsMan.Desktop/Adapters/Persistence/NativeInboundRecoveryEnvelope.cs" LogicalName="LiteDbParity.Desktop.NativeInboundRecoveryEnvelope" />
     <EmbeddedResource Include="../../src/BeetsMan.Host/Adapters/Persistence/LiteDb*.cs" LogicalName="LiteDbParity.Host.%(Filename)" />
+    <Compile Include="../Shared/LiteDbMediaJobParityAssertions.cs" Link="LiteDbMediaJobParityAssertions.cs" />
+    <Compile Include="../Shared/LiteDbMediaJobPublicationSemantics.cs" Link="LiteDbMediaJobPublicationSemantics.cs" />
     <Compile Include="../Shared/HostPlaylistAssertions.cs" Link="HostPlaylistAssertions.cs" />
     <Compile Include="../Shared/DesktopRegistrationAssertions.cs" Link="DesktopRegistrationAssertions.cs" />
     <Compile Include="../Shared/DesktopActivityAssertions.cs" Link="DesktopActivityAssertions.cs" />

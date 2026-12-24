@@ -23,13 +23,22 @@ public sealed partial class LiteDbDesktopPlaylistStore : IWriteUnitOfWork<ILibra
     /// <remarks>2026-11-24: Read the working catalog and its local revision atomically for FR-LIBRARY-002#ac-batch-local and ac-batch-revert.</remarks>
     internal LocalMaintenanceCatalog ReadLocalMaintenanceCatalog(LibraryBatchScope scope) => WithBatchRepository(repository =>
     {
+        var (mode, entries) = ReadLocalMaintenanceEntries(repository, scope);
+        return new LocalMaintenanceCatalog(scope.OriginInstanceId, mode.Revision, entries);
+    });
+
+    internal ImmutableArray<LibraryBatchEntry> ReadLocalMaintenanceEntries(LibraryBatchScope scope) =>
+        WithBatchRepository(repository => ReadLocalMaintenanceEntries(repository, scope).Entries);
+
+    private static (LibraryBatchRecord Mode, ImmutableArray<LibraryBatchEntry> Entries) ReadLocalMaintenanceEntries(
+        ILibraryBatchRepository repository, LibraryBatchScope scope)
+    {
         var mode = repository.Read(scope);
         var entries = mode.BatchId is { } batchId ? repository.ReadEntries(scope, batchId) : [];
         if (entries.Length != mode.ChangeCount)
             throw new InvalidDataException("The local batch does not contain all entries for its catalog projection.");
-        return new LocalMaintenanceCatalog(scope.OriginInstanceId, mode.Revision, entries);
-    });
-
+        return (mode, entries);
+    }
     /// <inheritdoc />
     Task<Outcome<TResult>> IWriteUnitOfWork<ILibraryBatchRepository>.ExecuteAsync<TResult>(Func<ILibraryBatchRepository, Outcome<TResult>> write,
         CancellationToken token) => OnLaneAsync(() => Transact(() => WithBatchRepository(write), token), token);
@@ -46,9 +55,10 @@ public sealed partial class LiteDbDesktopPlaylistStore : IWriteUnitOfWork<ILibra
         InDirectCatalogAsync(target, true, (_, _, _) => StageQueueBatchSave(checkpoint, expectedRevision, stage, target), token, CatalogEntityKind.Playlist);
 
     private Outcome<LibraryBatchStageReceipt> StageQueueBatchSave(PlaybackCheckpoint checkpoint, long expectedRevision,
-        Func<ILibraryBatchRepository, Outcome<LibraryBatchStageReceipt>> stage, DirectPeerCatalogTarget? target)
+        Func<ILibraryBatchRepository, Outcome<LibraryBatchStageReceipt>> stage, DirectPeerCatalogTarget? target,
+        RegisteredNativePlaylistScope? registered = null)
         {
-        if (checkpoint.PlaylistBacking is not { } binding || binding.DirectCatalog != target)
+        if (checkpoint.PlaylistBacking is not { } binding || binding.DirectCatalog != target || binding.RegisteredCatalog != registered)
                 return new Outcome<LibraryBatchStageReceipt>.Invalid([new("queue-has-no-playlist")]);
             var result = WithBatchRepository(stage);
             if (result is not Outcome<LibraryBatchStageReceipt>.Success { Value: var receipt })
@@ -65,12 +75,12 @@ public sealed partial class LiteDbDesktopPlaylistStore : IWriteUnitOfWork<ILibra
 
     private TResult WithBatchRepository<TResult>(Func<ILibraryBatchRepository, TResult> read)
     {
-        var repository = new BatchRepository(database);
+        var repository = new BatchRepository(database, this);
         try { return read(repository); }
         finally { repository.Close(); }
     }
 
-    private sealed class BatchRepository(ILiteDatabase database) : ILibraryBatchRepository
+    private sealed class BatchRepository(ILiteDatabase database, LiteDbDesktopPlaylistStore owner) : ILibraryBatchRepository
     {
         private readonly int activeThread = Environment.CurrentManagedThreadId;
         private bool closed;
@@ -110,8 +120,46 @@ public sealed partial class LiteDbDesktopPlaylistStore : IWriteUnitOfWork<ILibra
             WriteReceipt(scope, entry.OperationId, "Stage", stage);
         }
 
+        /// <inheritdoc />
+        public Outcome<LibraryBatchCommitReceipt> PublishStandaloneBatch(LibraryBatchScope scope, LibraryBatchReview ordinary,
+            Guid approvalOperation, CancellationToken token)
+        {
+            Check();
+            return owner.PublishStandaloneBatch(scope, ordinary, approvalOperation, token);
+        }
+
         public void RecordCommit(LibraryBatchScope scope, LibraryBatchCommitRecord committed) =>
             WriteReceipt(scope, committed.Seal.OperationId, "Commit", committed);
+
+        /// <summary>Allocates native delivery positions in the transaction that finalizes the owning batch.</summary>
+        /// <remarks>2026-12-05: FR-LIBRARY-002#ac-batch-commit preserves the complete ordered approval and withholds partial native effects from peers.</remarks>
+        public Outcome<bool> ReleaseNativeEdits(LibraryBatchScope scope, LibraryBatchCommitRecord committed)
+        {
+            Check();
+            var entries = ReadEntries(scope, committed.Receipt.Version.BatchId);
+            var management = owner.SettleManagementBatch(scope, committed.Receipt.Version.BatchId, entries, withdraw: false);
+            if (management is not Outcome<bool>.Success)
+                return management;
+            var playlists = owner.ReleaseDirectNativePlaylistBatch(scope, committed, entries);
+            if (playlists is not Outcome<bool>.Success)
+                return playlists;
+            var ratings = owner.ReleaseSelectedNativeTrackRatings(scope, committed, entries);
+            if (ratings is not Outcome<bool>.Success)
+                return ratings;
+            var favorites = owner.ReleaseRegisteredNativeFavorites(scope, committed, entries);
+            if (favorites is not Outcome<bool>.Success)
+                return favorites;
+            var registeredPlaylists = owner.ReleaseRegisteredNativePlaylists(scope, committed, entries);
+            return registeredPlaylists is Outcome<bool>.Success ? ReleaseOrderedNativeEdits(database, scope, committed, entries) : registeredPlaylists;
+        }
+
+        /// <inheritdoc />
+        /// <remarks>2026-12-13: FR-LIBRARY-002#ac-batch-revert cancels all exact private approvals before removing their entries.</remarks>
+        public Outcome<bool> WithdrawNativeManagement(LibraryBatchScope scope, Guid batchId)
+        {
+            Check();
+            return owner.SettleManagementBatch(scope, batchId, ReadEntries(scope, batchId), withdraw: true);
+        }
 
         /// <summary>Retains the published version on the original scoped queue stage for FR-PLAYER-001#ac-queue-autosave.</summary>
         public void RecordPublishedQueueSave(LibraryBatchScope scope, Guid operationId, PublishedBatchQueueSave published)
@@ -142,7 +190,17 @@ public sealed partial class LiteDbDesktopPlaylistStore : IWriteUnitOfWork<ILibra
         public void BindPublishedDraft(LibraryBatchScope scope, LibraryBatchChange.Playlist staged, PlaylistVersion published)
         {
             Check();
-            var repository = new Drafts(database, directAgreement: scope.IsDirectPeer ? scope.LibraryId : null);
+            var registered = staged.RegisteredCatalog;
+            if (registered is { } ownerScope && (scope.IsDirectPeer || ownerScope.LibraryId != scope.LibraryId ||
+                ownerScope.OriginInstanceId != scope.OriginInstanceId ||
+                owner.ReadSelectedRegisteredPlaylistScope(scope.LibraryId, scope.OriginInstanceId) is not
+                    Outcome<RegisteredNativePlaylistScope?>.Success { Value: var selected } || selected != ownerScope))
+                return;
+            var repository = new Drafts(database,
+                directAgreement: scope.NativeDirectCatalog?.AgreementId ?? (scope.IsDirectPeer ? scope.LibraryId : null),
+                nativeOwner: scope.NativeDirectCatalog is { } native ? new(scope.LibraryId, native.LocalCatalogId) :
+                    registered is { } nativeRegistered ? new(scope.LibraryId, nativeRegistered.LocalCatalogId) : null,
+                registered: registered);
             if (repository.Find(staged.DraftId) is not { } current || current.BasePlaylist != staged.BasePlaylist)
                 return;
             repository.TryReplace(current with { Revision = checked(current.Revision + 1), BasePlaylist = published,
@@ -177,7 +235,7 @@ public sealed partial class LiteDbDesktopPlaylistStore : IWriteUnitOfWork<ILibra
         /// <summary>Encodes an explicit namespace for direct agreement batch keys.</summary>
         /// <remarks>2026-11-30: Preserve private batch keys even when a selected agreement has the same ID for TR-PEERSYNC-ARCH-001#ac-scoped-effects.</remarks>
         private static string ScopeKey(LibraryBatchScope scope) => scope.IsDirectPeer
-            ? $"direct/{scope.LibraryId:N}/{scope.OriginInstanceId:N}"
+            ? $"direct/{scope.NativeDirectCatalog?.AgreementId ?? scope.LibraryId:N}/{scope.OriginInstanceId:N}"
             : $"{scope.LibraryId:N}/{scope.OriginInstanceId:N}";
 
         private static string ScopedKey(LibraryBatchScope scope, Guid id) => $"{ScopeKey(scope)}/{id:N}";

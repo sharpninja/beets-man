@@ -189,7 +189,7 @@ public sealed partial class HttpApprovedLibraryBatchPublisher(HttpClient client,
         LibraryBatchChange.Playlist playlist => new Wire.ApprovedBatchChange.Playlist(playlist.QueueSource is { } queue
             ? new(Wire.PlaylistSaveSourceKind.Queue, queue.SessionId) : new(Wire.PlaylistSaveSourceKind.Draft, playlist.DraftId),
             playlist.QueueSource?.QueueRevision ?? playlist.DraftRevision, playlist.BasePlaylist?.PlaylistId, playlist.BasePlaylist?.Revision, playlist.Name,
-            [.. playlist.Entries.Select(entry => new Wire.PlaylistEntryData(entry.EntryId, entry.TrackId))]),
+            [.. playlist.Entries.Select(entry => new Wire.PlaylistEntryData(entry.EntryId, entry.TrackId, entry.AlbumContextId))]),
         _ => null
     };
 }

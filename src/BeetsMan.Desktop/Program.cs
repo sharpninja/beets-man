@@ -10,9 +10,12 @@ using BeetsMan.Desktop.Adapters.Configuration;
 using BeetsMan.Desktop.Adapters.Host;
 using BeetsMan.Desktop.Application.Configuration;
 using BeetsMan.Desktop.Application.HostLibrary;
+using BeetsMan.Desktop.Application.MetadataProviders;
+using BeetsMan.Desktop.Application.NativeIntake;
 using BeetsMan.Desktop.Bootstrap;
 using BeetsMan.Desktop.Presentation;
 using BeetsMan.Desktop.Views;
+using BeetsMan.Native;
 
 namespace BeetsMan.Desktop;
 
@@ -26,6 +29,10 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        if (args is [NativeLibraryProcessClient.WorkerArgument])
+            return NativeLibraryWorker.RunAsync(Console.OpenStandardInput(), Console.OpenStandardOutput(), CancellationToken.None)
+                .GetAwaiter().GetResult();
+
         var faults = new DesktopLifetimeFaults();
         DiagnosticsLoggerProvider? earlyDiagnostics = null;
         try
@@ -73,7 +80,8 @@ internal static class Program
 /// <remarks>2026-11-26: Connect setup, the active Library and orderly closing for FR-CONFIG-001#ac-repair and FR-PLAYER-001#ac-resume-playback-after-restart.</remarks>
 /// <remarks>2026-11-28: Accept a caller-owned host binding in native fixtures for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
 internal sealed class DesktopApp(DesktopLifetimeFaults faults, BootstrapSettings defaults,
-    Func<DesktopHostProfile, IImportSourcePicker, DesktopHostBinding>? bindHost = null) : Avalonia.Application
+    Func<DesktopHostProfile, IImportSourcePicker, DesktopHostBinding>? bindHost = null,
+    IEnumerable<IMetadataNetworkProvider>? metadataProviders = null) : Avalonia.Application
 {
     private const string DesktopId = "io.github.sharpninja.BeetsMan";
     private DesktopStartup? workspace;
@@ -106,7 +114,7 @@ internal sealed class DesktopApp(DesktopLifetimeFaults faults, BootstrapSettings
             var picker = new AvaloniaImportSourcePicker(() => desktop.MainWindow);
             var host = registered is null ? null : bindHost?.Invoke(registered, picker) ??
                 BindRegisteredHost(registered, new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false }), picker);
-            var startup = CreateBoundStartup(defaults, registered, host);
+            var startup = CreateBoundStartup(defaults, registered, host, metadataProviders, picker);
             workspace = startup;
             var window = new DesktopWindow(startup, active => CreateWorkspace(active, startup.ActiveWorkspace?.PluginPackages,
                 startup.ActiveWorkspace?.Bootstrap.Effective, registered?.Endpoint.Host),
@@ -162,13 +170,15 @@ internal sealed class DesktopApp(DesktopLifetimeFaults faults, BootstrapSettings
     {
         ApplyWhitespace();
         var sync = new SyncWorkspaceView(presentation.Sync, presentation.SyncList, presentation.DeviceExport, presentation.HasMediaHost);
-        var directSync = presentation.HasMediaHost ? null : new DirectPeerSyncView(presentation.DirectPeerSync, presentation.Shell, presentation.Services.Logger);
+        var directSync = new DirectPeerSyncView(presentation.DirectPeerSync, presentation.Shell, presentation.Services.Logger);
         var view = new LibraryView(presentation.Library, presentation.PlaylistDraft, sync, presentation.Shell, presentation.Player,
             presentation.Queue, presentation.LibraryBatch, presentation.Settings, presentation.Extensions, presentation.CliPlayback,
             presentation.Diagnostics, pluginPackages is null ? null : owner => PluginsView.ChoosePackageAsync(owner, pluginPackages),
             presentation.Shortcuts, storage, hasHost: hostName is not null, importHost: hostName is null ? null : presentation.HostLibrary,
             hostName: hostName, tagEditor: hostName is null ? null : presentation.TagEdit, actionError: presentation.ActionError,
-            replica: presentation.Replica, registry: presentation.Registry, directSync: directSync);
+            replica: presentation.Replica, registry: presentation.Registry, directSync: directSync,
+            maintenanceHost: presentation.HostLibrary, mediaJobs: presentation.MediaJobs, mediaImportTarget: presentation.CurrentMediaImportTarget,
+            mediaLogger: presentation.Services.Logger, nativeLibraryModel: presentation.NativeLibrary, nativeIntakeModel: presentation.NativeIntake);
         view.AttachedToVisualTree += (_, _) =>
         {
             ApplyWhitespace();
@@ -223,14 +233,17 @@ internal sealed class DesktopApp(DesktopLifetimeFaults faults, BootstrapSettings
             new OperatingSystemDesktopHostCredentials(profile.LibraryId, profile.InstanceId, profile.CredentialReference), picker);
 
     /// <summary>Creates the same desktop composition for provisioned and standalone native launches.</summary>
-    private static DesktopStartup CreateBoundStartup(BootstrapSettings defaults, DesktopHostProfile? registered, DesktopHostBinding? host)
+    /// <remarks>2026-12-13: FR-NATIVELIBRARY-001#ac-import-retag supplies the same native source picker for both startup modes.</remarks>
+    private static DesktopStartup CreateBoundStartup(BootstrapSettings defaults, DesktopHostProfile? registered, DesktopHostBinding? host,
+        IEnumerable<IMetadataNetworkProvider>? metadataProviders = null, INativeImportSourcePicker? nativeImportPicker = null)
     {
         if (registered is not null)
             return new(defaults, registered.SharedRoots, registered.LibraryId, registered.InstanceId,
-                host: host, presentationScheduler: new AvaloniaUiScheduler());
+                host: host, presentationScheduler: new AvaloniaUiScheduler(), metadataProviders: metadataProviders, nativeImportPicker: nativeImportPicker);
         var profile = OperatingSystem.IsWindows() ? defaults.SettingsPath.ToUpperInvariant() : defaults.SettingsPath;
         return new(defaults, [], LocalIdentity(profile, "library"), LocalIdentity(profile, "desktop"),
-            presentationScheduler: new AvaloniaUiScheduler(), indexStandaloneMusic: true);
+            presentationScheduler: new AvaloniaUiScheduler(), indexStandaloneMusic: true, metadataProviders: metadataProviders,
+            nativeImportPicker: nativeImportPicker);
     }
 
     /// <summary>Displays a repair action when a provisioned connection cannot be opened.</summary>

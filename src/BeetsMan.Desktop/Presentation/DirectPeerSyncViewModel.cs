@@ -16,7 +16,7 @@ public sealed record DirectPeerConflictChoice(DirectPeerConflict Reviewed, Direc
 
 /// <summary>Owns the direct desktop Sync workspace and its Toolkit-generated commands.</summary>
 /// <remarks>2026-11-30: Preserve reviewed identities, choices, versions and progress for FR-PEERSYNC-001 and FR-DISPATCH-001#ac-responsive.</remarks>
-public sealed partial class DirectPeerSyncViewModel(PresentationServices services, Guid owner, Guid primaryCatalog)
+public sealed partial class DirectPeerSyncViewModel(PresentationServices services, Guid owner, Guid primaryCatalog, Func<Guid?>? nativeSourceCatalog = null)
     : PresentationViewModel(services, owner)
 {
     private const string WorkspaceRead = "direct-peer-workspace";
@@ -39,9 +39,14 @@ public sealed partial class DirectPeerSyncViewModel(PresentationServices service
     [ObservableProperty] private DirectPeerAudioTrackReview? audioReview;
     [ObservableProperty] private DirectPeerAudioAdmission? lastAudioAdmission;
     [ObservableProperty] private DirectPeerRevocationReceipt? lastRevocation;
+    [ObservableProperty] private Guid? nativeSourceCatalogId;
 
     /// <summary>Gets the current projection for the agreement selected in Sync.</summary>
     public DirectPeerAgreementProjection? SelectedAgreement => SelectedAgreementId is { } id ? Agreement(id) : null;
+
+    /// <summary>Identifies the currently admitted writable native owner for the selected Library catalog.</summary>
+    internal bool HasWritableNativeCatalog(DirectPeerCatalogTarget target) => SelectableCatalog(target.AgreementId) == target.LocalCatalogId &&
+        Agreement(target.AgreementId) is { IsRevoked: false, Terms.IsCompleteNativeReplica: true };
 
     /// <summary>Gets the desktop library that can supply a baseline or receive one when empty.</summary>
     /// <remarks>2026-11-30: Show the exact library in the direct Sync storage review for FR-PEERSYNC-001#ac-library-baseline.</remarks>
@@ -59,8 +64,11 @@ public sealed partial class DirectPeerSyncViewModel(PresentationServices service
     {
         var observedRoots = rootFence;
         return Task.WhenAll(
+            PostAsync(Scope, () => NativeSourceCatalogId = nativeSourceCatalog?.Invoke()),
             ReadWorkspaceAsync(token, preserveFailure),
-            ReadAsync(new GetDirectPeerReceivingRoots(), RootRead, roots => ReceivingRoots = roots, token, _ => observedRoots == rootFence, preserveFailure));
+            ReadAsync(new GetDirectPeerReceivingRoots(), RootRead, roots => ReceivingRoots = roots, token, _ => observedRoots == rootFence, preserveFailure),
+            NativeConflictTarget is { } target
+                ? ReadNativeConflictsAsync(target, token, preserveFailure: true) : Task.CompletedTask);
     }
 
     /// <summary>Refreshes the peer snapshot within the current workspace revision.</summary>
@@ -96,6 +104,7 @@ public sealed partial class DirectPeerSyncViewModel(PresentationServices service
     private bool CanCreateProposal(CreateDirectPeerProposal? request) => CanWrite && request is not null &&
         State is { Discovery.IsRunning: true, LocalIdentity: { } local } current && request.Terms is { } terms &&
         terms.BaselineSourceId == local.InstanceId && terms.LibraryId == primaryCatalog &&
+        terms.IsCompleteNativeReplica == NativeSourceCatalogId.HasValue &&
         current.Discovery.Candidates.Any(candidate => candidate.Id == request.CandidateId && candidate.Revision == request.ExpectedCandidateRevision);
 
     [RelayCommand(CanExecute = nameof(CanReviewProposal))]
@@ -172,11 +181,13 @@ public sealed partial class DirectPeerSyncViewModel(PresentationServices service
             request.ReceivingRootId is null && RequiresReceivingRoot(agreement, local.InstanceId))
             return false;
         return agreement.Terms.BaselineSourceId == local.InstanceId
-            ? request.CatalogChoice == DirectPeerCatalogChoice.UseSourceCatalog && request.LocalCatalogId == agreement.Terms.LibraryId
+            ? request.CatalogChoice == DirectPeerCatalogChoice.UseSourceCatalog &&
+                request.LocalCatalogId == (agreement.Terms.IsCompleteNativeReplica ? NativeSourceCatalogId : agreement.Terms.LibraryId)
             : request.CatalogChoice is DirectPeerCatalogChoice.UseEmptyCatalog or DirectPeerCatalogChoice.CreateSeparateCatalog;
     }
 
     private bool RequiresReceivingRoot(DirectPeerAgreementProjection agreement, Guid local) =>
+        agreement.Terms.IsCompleteNativeReplica ? agreement.Terms.BaselineSourceId != local :
         State?.Proposals.FirstOrDefault(proposal => proposal.ProposalId == agreement.AgreementId) is { } roles &&
         agreement.Terms.AudioDirections.HasFlag(roles.Initiator.InstanceId == local
             ? DirectPeerDirections.ResponderToInitiator : DirectPeerDirections.InitiatorToResponder);
@@ -192,11 +203,12 @@ public sealed partial class DirectPeerSyncViewModel(PresentationServices service
 
     [RelayCommand(CanExecute = nameof(CanLoadConflicts), AllowConcurrentExecutions = true)]
     private Task LoadConflictsAsync(string? cursor, CancellationToken token) => SelectedAgreement is { } agreement && CanLoadConflicts(cursor)
-        ? ReadAsync(new GetDirectPeerConflicts(agreement.AgreementId, cursor, 100), ConflictRead, page => Conflicts = page, token)
+        ? NativeConflictTarget is { } target ? ReadNativeConflictsAsync(target, token)
+            : ReadAsync(new GetDirectPeerConflicts(agreement.AgreementId, cursor, 100), ConflictRead, page => Conflicts = page, token)
         : Task.CompletedTask;
 
     private bool CanLoadConflicts(string? cursor) => IsActive && SelectedAgreementId is { } agreement && SelectableCatalog(agreement).HasValue &&
-        (cursor is null || string.Equals(cursor, Conflicts?.NextCursor, StringComparison.Ordinal));
+        (cursor is null || NativeConflictTarget is null && string.Equals(cursor, Conflicts?.NextCursor, StringComparison.Ordinal));
 
     [RelayCommand(CanExecute = nameof(CanResolveConflict))]
     private Task ResolveConflictAsync(DirectPeerConflictChoice? choice, CancellationToken token)
@@ -268,7 +280,8 @@ public sealed partial class DirectPeerSyncViewModel(PresentationServices service
 
     private DirectPeerAgreementProjection? Agreement(Guid id) => State?.Agreements.FirstOrDefault(item => item.AgreementId == id);
 
-    private Guid? SelectableCatalog(Guid id) => Agreement(id) is { SnapshotId: not null, SyncStage: DirectPeerSyncStage.Incremental or DirectPeerSyncStage.Revoked } agreement
+    private Guid? SelectableCatalog(Guid id) => Agreement(id) is { SnapshotId: not null } agreement &&
+        (agreement.SyncStage is DirectPeerSyncStage.Incremental or DirectPeerSyncStage.Revoked || agreement.NativeReplica is { MetadataReady: true })
         ? agreement.LocalCatalogId : null;
 
     private void StoreProposal(DirectPeerProposalReview proposal) => UpdateWorkspace(current => current with
@@ -303,6 +316,7 @@ public sealed partial class DirectPeerSyncViewModel(PresentationServices service
     {
         DiscardQuery(ConflictRead);
         DiscardQuery(AudioRead);
+        ClearNativeConflicts();
         Conflicts = null;
         AudioReview = null;
         LastResolution = null;
@@ -315,6 +329,11 @@ public sealed partial class DirectPeerSyncViewModel(PresentationServices service
     partial void OnReviewedProposalChanged(DirectPeerProposalReview? value) => DecideProposalCommand.NotifyCanExecuteChanged();
     partial void OnAudioReviewChanged(DirectPeerAudioTrackReview? value) => RequestAudioCommand.NotifyCanExecuteChanged();
     partial void OnReceivingRootsChanged(ImmutableArray<DirectPeerReceivingRoot> value) => StartSyncCommand.NotifyCanExecuteChanged();
+    partial void OnNativeSourceCatalogIdChanged(Guid? value)
+    {
+        CreateProposalCommand.NotifyCanExecuteChanged();
+        StartSyncCommand.NotifyCanExecuteChanged();
+    }
     partial void OnConflictsChanged(DirectPeerConflictPage? value)
     {
         LoadConflictsCommand.NotifyCanExecuteChanged();
@@ -333,6 +352,7 @@ public sealed partial class DirectPeerSyncViewModel(PresentationServices service
         SelectCatalogCommand.NotifyCanExecuteChanged();
         LoadConflictsCommand.NotifyCanExecuteChanged();
         ResolveConflictCommand.NotifyCanExecuteChanged();
+        ResolveNativeConflictCommand.NotifyCanExecuteChanged();
         ReviewAudioTrackCommand.NotifyCanExecuteChanged();
         RequestAudioCommand.NotifyCanExecuteChanged();
         RevokeAgreementCommand.NotifyCanExecuteChanged();

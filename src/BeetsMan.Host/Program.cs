@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using BeetsMan.Host.Bootstrap;
+using BeetsMan.Native;
 using Microsoft.Extensions.Hosting;
 
 namespace BeetsMan.Host;
@@ -12,6 +13,10 @@ internal static class Program
     /// <summary>Runs the configured HTTPS service or returns a nonzero startup status.</summary>
     public static async Task<int> Main(string[] args)
     {
+        if (args is [NativeLibraryProcessClient.WorkerArgument])
+            return await NativeLibraryWorker.RunAsync(Console.OpenStandardInput(), Console.OpenStandardOutput(), CancellationToken.None)
+                .ConfigureAwait(false);
+
         const string usage = "Usage: BeetsMan.Host --config <host-settings.json>";
         if (args is ["--help"])
         {

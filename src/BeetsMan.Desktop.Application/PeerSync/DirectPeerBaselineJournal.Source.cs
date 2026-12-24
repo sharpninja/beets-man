@@ -124,7 +124,8 @@ public sealed partial class DirectPeerBaselineJournal
         DirectPeerPublicIdentity source, DirectPeerPublicIdentity receiver)
     {
         var state = repository.Find(agreementId);
-        return state is not null && state.AllowsPeer(agreementId, source, receiver, digest) && state.Transcript.Terms.BaselineSourceId == source.InstanceId
+        return state is not null && !state.Transcript.Terms.IsCompleteNativeReplica &&
+            state.AllowsPeer(agreementId, source, receiver, digest) && state.Transcript.Terms.BaselineSourceId == source.InstanceId
             ? state.Transcript.Terms : null;
     }
 }

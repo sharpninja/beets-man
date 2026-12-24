@@ -72,7 +72,11 @@ public sealed partial class PlaylistDraftViewModel(PresentationServices services
         if (!CanCopyQueue() || playback.State?.Queue is not { } queue)
             return Task.CompletedTask;
         ShowDraft(queue.DirectCatalog);
-        return CreateAsync(new PlaylistDraftSource.QueueSnapshot(playback.SessionId, queue.QueueRevision, [.. queue.Entries.Select(entry => entry.TrackId)]), token);
+        return CreateAsync(new PlaylistDraftSource.QueueSnapshot(playback.SessionId, queue.QueueRevision,
+            [.. queue.Entries.Select(entry => entry.TrackId)])
+        {
+            AlbumContexts = [.. queue.Entries.Select(entry => entry.AlbumContextId)]
+        }, token);
     }
 
     [RelayCommand]
@@ -134,9 +138,10 @@ public sealed partial class PlaylistDraftViewModel(PresentationServices services
     }
 
     /// <summary>Clears feedback for a resolved batch while keeping the operator's editable draft.</summary>
-    internal void ReceiveBatchMode(LibraryBatchMode mode)
+    /// <remarks>2026-12-15: FR-LIBRARY-002#ac-batch-revert updates a staged playlist only when the batch belongs to its exact draft catalog.</remarks>
+    internal void ReceiveBatchMode(LibraryBatchMode mode, DirectPeerCatalogTarget? catalog)
     {
-        if ((draftCatalog?.AgreementId ?? primaryCatalog) is { } owningLibrary && mode.LibraryId != owningLibrary)
+        if (draftCatalog != catalog || catalog is null && primaryCatalog is { } library && mode.LibraryId != library)
             return;
         if (StagedSave is { } stage && mode.Revision > stage.Version.Revision && stage.Version.BatchId != mode.BatchId)
             StagedSave = null;

@@ -78,7 +78,8 @@ internal sealed class SettingsView : UserControl
     /// <remarks>2026-11-26: Compose SCR29 and its SCR35 overlay for FR-BEETS-001#ac-open.</remarks>
     internal SettingsView(SettingsViewModel model, ShellViewModel shell, CliPlaybackViewModel? cli = null, PlaybackViewModel? player = null,
         Func<Guid, CatalogRow?>? findTrack = null, DiagnosticsViewModel? diagnostics = null, PluginsView? plugins = null,
-        ShortcutsViewModel? shortcuts = null, BootstrapSettings? storage = null, bool hasHost = false, bool sharedNavigation = false)
+        ShortcutsViewModel? shortcuts = null, BootstrapSettings? storage = null, bool hasHost = false, bool sharedNavigation = false,
+        Action? openDiscLookup = null, Action? openGuidedImport = null, Action? openTrackLookup = null, Action? backToMediaSources = null)
     {
         this.model = model;
         this.shell = shell;
@@ -103,7 +104,7 @@ internal sealed class SettingsView : UserControl
         var categories = new List<Button>();
         if (storage is not null)
         {
-            library = new LibrarySettingsPanel(model, shell, storage, hasHost);
+            library = new LibrarySettingsPanel(model, shell, storage, hasHost, openDiscLookup, openGuidedImport, openTrackLookup, backToMediaSources);
             categories.Add(RouteButton("Library", Workspace.LibrarySettings));
         }
         categories.Add(CategoryButton("Playback", PlaybackPreferences.Category));
@@ -201,7 +202,11 @@ internal sealed class SettingsView : UserControl
         if (this.shortcuts is not null)
             dialogs.Add(this.shortcuts.ConflictDialog);
         if (library is not null)
+        {
             dialogs.Add(library.Setup);
+            dialogs.Add(library.NativeImportReview);
+            dialogs.Add(library.NativeSetupReview);
+        }
         Content = WorkspaceDialog.Attach(settingsLayout, [.. dialogs]);
 
         resume.Click += async (_, _) => await ChangeResumeAsync();

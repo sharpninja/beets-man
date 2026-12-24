@@ -18,7 +18,7 @@ namespace BeetsMan.Desktop.Views;
 /// <summary>Shows committed record delivery and reviews offline changes and expired-cursor recovery.</summary>
 /// <remarks>2026-11-27: Bind SCR45 through SCR47 in STB09 and STB19 for FR-RECORDS-001#ac-notify, ac-replicate and ac-offline.</remarks>
 /// <remarks>2026-11-27: Bind app-owned spacing to the accepted layout for TR-SETTINGS-ARCH-001#ac-ui-whitespace-layout.</remarks>
-internal sealed class ReplicaRecordsPanel : StackPanel
+internal sealed partial class ReplicaRecordsPanel : StackPanel
 {
     private readonly ReplicaViewModel model;
     private readonly ShellViewModel shell;
@@ -90,6 +90,7 @@ internal sealed class ReplicaRecordsPanel : StackPanel
         AddAt(summaries, 1, Panel(Heading("Pending edits", 14), pending, pendingSummary));
         AddAt(summaries, 2, Panel(Heading("Delivery acknowledgment", 14), acknowledged, delivery));
         Children.AddRange([Title("Records", refresh, retry), summaries, deliveryRows, feedback, result, Heading("Offline edits", 18), conflicts, Actions(openConflict)]);
+        AddRegisteredRatingReview();
 
         var versions = new Grid { ColumnDefinitions = new("*,*") }.WithSpacing(columnGap: 16);
         AddAt(versions, 0, Panel(Heading("Host version", 18), hostRevision, hostOrder));
@@ -313,6 +314,7 @@ internal sealed class ReplicaRecordsPanel : StackPanel
     /// <summary>Projects the committed cursor, independent acknowledgment, exact review and valid staging progress.</summary>
     private void Project()
     {
+        ProjectRegisteredRatingReview();
         var state = model.State;
         if (!ReferenceEquals(displayedState, state))
         {
@@ -352,7 +354,7 @@ internal sealed class ReplicaRecordsPanel : StackPanel
             snapshotFailure.Text = failure;
         }
         UpdateActions();
-        SetWait((working || model.IsInteractionBlocked) && (snapshotVisible || conflictVisible) && TopLevel.GetTopLevel(this) is not null);
+        SetWait((working || model.IsInteractionBlocked) && (snapshotVisible || conflictVisible || ratingConflictPanel.IsVisible) && TopLevel.GetTopLevel(this) is not null);
     }
 
     private void UpdateActions()

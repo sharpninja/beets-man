@@ -8,5 +8,7 @@
   <ItemGroup>
     <!-- 2026-11-24: Share the checked versioned catalog feed contract for FR-RECORDS-001#ac-replicate. -->
     <ProjectReference Include="../BeetsMan.Host.Contracts/BeetsMan.Host.Contracts.csproj" />
+    <!-- 2026-12-13: Log recoverable media job failures for TR-MEDIAWORKFLOW-ARCH-001#ac-contract. -->
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.14" />
   </ItemGroup>
 </Project>

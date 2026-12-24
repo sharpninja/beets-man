@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.HostLibrary;
 using BeetsMan.Desktop.Application.Library;
+using BeetsMan.Desktop.Application.Replication;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -47,16 +48,48 @@ public sealed partial class HostLibraryViewModel : PresentationViewModel
     private Guid organizeOperationId;
     private Guid removalOperationId;
     private readonly Guid libraryId;
+    private readonly Func<bool>? registeredNativeSelected;
+    private DirectPeerCatalogTarget? maintenanceCatalog;
+    private Guid? directRemovalJob;
+    private bool hasDirectNativeRemoval;
 
     /// <summary>Listens for the owning library's batch-mode projection alongside host results.</summary>
     /// <remarks>2026-11-25: Refresh offline command availability for FR-LIBRARY-002#ac-batch-local.</remarks>
-    public HostLibraryViewModel(PresentationServices services, Guid ownerId, Guid libraryId) : base(services, ownerId)
+    public HostLibraryViewModel(PresentationServices services, Guid ownerId, Guid libraryId, Func<bool>? registeredNativeSelected = null) : base(services, ownerId)
     {
         this.libraryId = libraryId;
+        this.registeredNativeSelected = registeredNativeSelected;
         services.BatchModeChanged += ApplyBatchMode;
     }
 
     protected override Guid WriteOwner => libraryId;
+    protected override DirectPeerCatalogTarget? CatalogForRequest(object request) => request switch
+    {
+        GetRemovalPlan or RemoveTracks => maintenanceCatalog,
+        GetLibraryJob job when job.JobId == directRemovalJob => maintenanceCatalog,
+        _ => null
+    };
+
+    /// <summary>Gets whether the selected replica has an owning local removal route.</summary>
+    public bool HasLocalNativeRemoval => maintenanceCatalog is null ? registeredNativeSelected?.Invoke() == true : hasDirectNativeRemoval;
+
+    private Guid RemovalLibrary => maintenanceCatalog?.LocalCatalogId ?? libraryId;
+
+    /// <summary>Switches the maintenance selection independently of the registered host's setup and import commands.</summary>
+    internal void SelectMaintenanceCatalog(DirectPeerCatalogTarget? target, bool nativeWritable)
+    {
+        if (maintenanceCatalog != target)
+        {
+            DiscardQuery("removal");
+            DiscardQuery("maintenance-job");
+            RemovalPlan = null;
+            directRemovalJob = null;
+        }
+        maintenanceCatalog = target;
+        hasDirectNativeRemoval = nativeWritable;
+        OnPropertyChanged(nameof(HasLocalNativeRemoval));
+        ConfirmRemovalCommand.NotifyCanExecuteChanged();
+    }
 
     [RelayCommand]
     private Task OpenLibraryAsync(CancellationToken token) => ReadAsync(new GetHostLibraryState(libraryId), "library",
@@ -263,21 +296,31 @@ public sealed partial class HostLibraryViewModel : PresentationViewModel
     {
         RemovalPlan = null;
         ClearFailure();
-        return ReadAsync(new GetRemovalPlan(libraryId, selection.Tracks.TrackIds, selection.Mode, selection.Tracks.CatalogRevision), "removal",
-            result => RemovalPlan = result, token, result => result.PlanId != Guid.Empty && result.LibraryId == libraryId && result.Mode == selection.Mode &&
+        var destination = RemovalLibrary;
+        var catalog = maintenanceCatalog;
+        return ReadAsync(new GetRemovalPlan(destination, selection.Tracks.TrackIds, selection.Mode, selection.Tracks.CatalogRevision), "removal",
+            result => RemovalPlan = result, token, result => maintenanceCatalog == catalog && result.PlanId != Guid.Empty &&
+                result.LibraryId == destination && result.Mode == selection.Mode &&
                 result.CatalogRevision == selection.Tracks.CatalogRevision && !result.TrackIds.IsDefault && result.TrackIds.SequenceEqual(selection.Tracks.TrackIds));
     }
 
     /// <summary>Confirms removal only for the displayed plan and the explicitly chosen mode.</summary>
     [RelayCommand(CanExecute = nameof(CanConfirmRemoval))]
-    private Task ConfirmRemovalAsync(RemovalApproval? approval, CancellationToken token) =>
-        CanConfirmRemoval(approval) && RemovalPlan is { } plan && approval is not null
-            ? WriteAsync(new RemoveTracks(plan.PlanId, plan.CatalogRevision, approval, plan), result =>
-            {
-                ApplyReceipt(result);
-                if (RemovalPlan == plan)
-                    RemovalPlan = null;
-            }, token, result => result.LibraryId == libraryId, operationId: removalOperationId) : Task.CompletedTask;
+    private Task ConfirmRemovalAsync(RemovalApproval? approval, CancellationToken token)
+    {
+        if (!CanConfirmRemoval(approval) || RemovalPlan is not { } plan || approval is null)
+            return Task.CompletedTask;
+        var destination = RemovalLibrary;
+        var catalog = maintenanceCatalog;
+        return WriteAsync(new RemoveTracks(plan.PlanId, plan.CatalogRevision, approval, plan), result =>
+        {
+            if (catalog is not null && result.JobId != Guid.Empty)
+                directRemovalJob = result.JobId;
+            ApplyReceipt(result);
+            if (RemovalPlan == plan)
+                RemovalPlan = null;
+        }, token, result => maintenanceCatalog == catalog && result.LibraryId == destination, operationId: removalOperationId);
+    }
 
     /// <summary>Applies background progress for the selected job and ignores another job's events.</summary>
     public Task ReceiveJobAsync(LibraryJobStatus incoming) => PostAsync(Scope, () =>
@@ -323,7 +366,8 @@ public sealed partial class HostLibraryViewModel : PresentationViewModel
         ? !BatchMode.IsCommitting : CanEdit);
     private bool CanConfirmMaintenance => CanWrite && (BatchMode is { IsEnabled: true } batch ? !batch.IsCommitting : CanEdit);
     private bool CanConfirmMoves() => CanConfirmMaintenance && OrganizePlan is { } plan && !plan.Moves.IsDefaultOrEmpty;
-    private bool CanConfirmRemoval(RemovalApproval? approval) => CanConfirmMaintenance && approval is not null &&
+    private bool CanConfirmRemoval(RemovalApproval? approval) => CanWrite && (HasLocalNativeRemoval
+        ? BatchMode is not { IsCommitting: true } : CanConfirmMaintenance) && approval is not null &&
         RemovalPlan is { } plan && plan.PlanId == approval.PlanId && plan.Mode == approval.Mode;
 
     /// <summary>Discards the current reviewed proposal and its confirmation identity.</summary>
@@ -339,14 +383,15 @@ public sealed partial class HostLibraryViewModel : PresentationViewModel
     /// <remarks>2026-11-27: Observe STB18 publication for FR-BEETS-001#ac-recover.</remarks>
     internal Task ObserveMaintenanceJobAsync(LibraryJobReceipt receipt, long minimumRevision, Action<LibraryJobStatus> observe,
         CancellationToken token) => ReadAsync(new GetLibraryJob(receipt.JobId), "maintenance-job", observe, token,
-        result => result.JobId == receipt.JobId && result.LibraryId == libraryId && result.Revision >= minimumRevision, preserveFailure: true);
+        result => result.JobId == receipt.JobId && result.LibraryId == receipt.LibraryId && result.Revision >= minimumRevision, preserveFailure: true);
 
     /// <summary>Applies the local batch setting whenever its scope receives an updated mode.</summary>
     public Task ReceiveBatchModeAsync(LibraryBatchMode incoming) => PostAsync(Scope, () => ApplyBatchMode(incoming));
 
-    private void ApplyBatchMode(LibraryBatchMode incoming)
+    /// <remarks>2026-12-15: FR-LIBRARY-002#ac-batch-local keeps the host mutation toggle in its ordinary scope when Direct shares its logical library ID.</remarks>
+    private void ApplyBatchMode(LibraryBatchMode incoming, DirectPeerCatalogTarget? catalog = null)
     {
-        if (!IsActive || incoming.LibraryId != libraryId || incoming.Revision < (BatchMode?.Revision ?? 0))
+        if (!IsActive || catalog.HasValue || incoming.LibraryId != libraryId || incoming.Revision < (BatchMode?.Revision ?? 0))
             return;
         BatchMode = incoming;
         if (StagedChange is { } staged && staged.Version.BatchId != incoming.BatchId)

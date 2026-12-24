@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using BeetsMan.Desktop.Application.Configuration;
 using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.Library;
 using CommunityToolkit.Mvvm.Input;
@@ -15,7 +16,12 @@ public sealed record MusicGridViewportInput(Guid ResultId, int Start, int Count)
 
 /// <summary>Identifies the rows and groups selected under the active result identity.</summary>
 /// <remarks>2026-12-04: Resolve complete ordered memberships for FR-MUSICGRID-001#ac-select-drag-group.</remarks>
-public sealed record MusicGridSelectionInput(Guid ResultId, ImmutableArray<MusicGridRowKey> RowKeys, ImmutableArray<int> GroupIds);
+public sealed record MusicGridSelectionInput(Guid ResultId, ImmutableArray<MusicGridRowKey> RowKeys, ImmutableArray<int> GroupIds)
+{
+    /// <summary>Resolves the complete filtered result when the listener explicitly selects it.</summary>
+    /// <remarks>2026-12-13: FR-NATIVELIBRARY-001#ac-native-query retains rows and Album members beyond the viewport.</remarks>
+    public bool EntireResult { get; init; }
+}
 
 public sealed partial class LibraryViewModel
 {
@@ -26,6 +32,7 @@ public sealed partial class LibraryViewModel
     private readonly Dictionary<Guid, CatalogRow> musicRatingMetadata = [];
     private CancellationTokenSource? musicNavigation;
     private MusicGridBrowseInput? requestedMusicView;
+    private OpenNativeMusicGrid? requestedNativeMusicView;
     private MusicGridResult? musicResult;
     private MusicGridRange? musicRange;
     private MusicGridSelection? musicSelection;
@@ -120,10 +127,16 @@ public sealed partial class LibraryViewModel
 
     /// <summary>Sorts the selected catalog view while retaining its filter and grouping.</summary>
     /// <remarks>2026-12-04: Replace the active result on a displayed column-sort gesture for FR-MUSICGRID-001.</remarks>
+    /// <remarks>2026-12-13: Keep the exact native filter and separate header order for FR-NATIVELIBRARY-001#ac-native-query.</remarks>
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private Task SortMusicGridAsync(CatalogSort sort, CancellationToken token) => requestedMusicView is { } current
-        ? NavigateMusicGridAsync(current with { Sort = sort with { Grouping = current.Sort.Grouping } }, token)
-        : Task.CompletedTask;
+    private Task SortMusicGridAsync(CatalogSort sort, CancellationToken token)
+    {
+        if (requestedNativeMusicView is { } native)
+            return NavigateNativeMusicGridAsync(native with { DisplaySort = sort }, token);
+        return requestedMusicView is { } current
+            ? NavigateMusicGridAsync(current with { Sort = sort with { Grouping = current.Sort.Grouping } }, token)
+            : Task.CompletedTask;
+    }
 
     /// <summary>Opens a Library grouping destination with the current filtered track result.</summary>
     /// <remarks>2026-12-04: Drive grouping through Library navigation for FR-MUSICGRID-001#ac-library-navigation-grouping.</remarks>
@@ -180,8 +193,8 @@ public sealed partial class LibraryViewModel
                 }
             }, token, incoming => actionableMusicResult == incoming.ResultId && incoming.Start == input.Start,
             preserveFailure: true, observe: result => stale = result is Outcome<MusicGridRange>.Conflict { Code: "stale-music-grid-result" });
-        if (stale && forViewport && actionableMusicResult == input.ResultId && requestedMusicView is { } view)
-            await NavigateMusicGridAsync(view, token, preserveFailure: true);
+        if (stale && forViewport && actionableMusicResult == input.ResultId)
+            await RefreshRequestedMusicGridAsync(token, preserveFailure: true);
         return read?.ResultId == actionableMusicResult ? read : null;
     }
 
@@ -192,25 +205,68 @@ public sealed partial class LibraryViewModel
 
     /// <summary>Returns the ordered selection accepted for a click or drag under the current result.</summary>
     /// <remarks>2026-12-04: Bind the actual destination payload to the resolved group for FR-MUSICGRID-001#ac-select-drag-group.</remarks>
+    /// <remarks>2026-12-13: FR-NATIVELIBRARY-001#ac-native-query and FR-LIBRARY-002#ac-batch-local reopen an invalidated result without replaying its selection.</remarks>
     internal async Task<MusicGridSelection?> ResolveMusicSelectionAsync(MusicGridSelectionInput input, CancellationToken token,
         bool preserveFailure = false)
     {
         if (actionableMusicResult != input.ResultId)
             return null;
         MusicGridSelection? resolved = null;
-        await ReadAsync(new ResolveMusicGridSelection(musicGridSurface, input.ResultId, input.RowKeys, input.GroupIds), "music-grid-selection",
+        var stale = false;
+        await ReadAsync(new ResolveMusicGridSelection(musicGridSurface, input.ResultId, input.RowKeys, input.GroupIds)
+        {
+            EntireResult = input.EntireResult
+        }, "music-grid-selection",
             value =>
             {
                 resolved = value;
                 RememberMusicRows(value.Rows);
                 SetProperty(ref musicSelection, value, nameof(MusicSelection));
                 SelectedIds = [.. value.Rows.Select(row => row.Key.CatalogId).Distinct()];
-            }, token, value => actionableMusicResult == value.ResultId, preserveFailure);
+            }, token, value => actionableMusicResult == value.ResultId, preserveFailure,
+            observe: result => stale = result is Outcome<MusicGridSelection>.Conflict { Code: "stale-music-grid-result" });
+        if (stale && actionableMusicResult == input.ResultId)
+            await RefreshRequestedMusicGridAsync(token, preserveFailure: true);
         return resolved?.ResultId == actionableMusicResult ? resolved : null;
     }
 
-    private Task<bool> NavigateMusicGridAsync(MusicGridBrowseInput input, CancellationToken token, long minimumRevision = 0,
+    /// <summary>Opens an ordered native result through the same continuous music surface as all Library destinations.</summary>
+    /// <remarks>2026-12-13: FR-NATIVELIBRARY-001#ac-native-query preserves range, sort, selection and activation ownership while native beets determines the result order.</remarks>
+    internal Task<bool> NavigateNativeMusicGridAsync(OpenNativeMusicGrid request, CancellationToken token, long minimumRevision = 0,
         bool preserveFailure = false)
+    {
+        var category = request.Kind == BeetsMan.Host.Contracts.V1.NativeEntityKind.Album ? CatalogCategory.Albums : CatalogCategory.Tracks;
+        var input = new MusicGridBrowseInput(category, new(), request.DisplaySort ?? new(CatalogSortKey.Title));
+        return NavigateMusicGridAsync(input, request with { SurfaceId = musicGridSurface }, result =>
+            result.Category == category && result.Sort == input.Sort && result.Revision >= minimumRevision &&
+            result.NativeQuery is { } query && query.Kind == request.Kind && query.DisplaySort == request.DisplaySort &&
+            query.Terms.SequenceEqual(request.Terms), token, preserveFailure);
+    }
+
+    /// <summary>Reopens the current result request through its existing native or ordinary owner.</summary>
+    /// <remarks>2026-12-13: FR-NATIVELIBRARY-001#ac-native-query retains exact native terms and header sort during viewport and catalog refresh.</remarks>
+    private Task<bool> RefreshRequestedMusicGridAsync(CancellationToken token, long minimumRevision = 0, bool preserveFailure = false) =>
+        requestedNativeMusicView is { } native ? NavigateNativeMusicGridAsync(native, token, minimumRevision, preserveFailure) :
+        requestedMusicView is { } view ? NavigateMusicGridAsync(view, token, minimumRevision, preserveFailure) : Task.FromResult(false);
+
+    /// <summary>Identifies the exact current result to use in a separate approved native review.</summary>
+    /// <remarks>2026-12-13: FR-NATIVELIBRARY-001#ac-bulk-review shares the native selection with the ordinary Library interaction owner.</remarks>
+    internal ResolveMusicGridSelection? CurrentNativeSelection(bool entire) =>
+        musicResult is { } current && actionableMusicResult == current.ResultId &&
+        (entire || musicSelection?.ResultId == current.ResultId)
+            ? new ResolveMusicGridSelection(musicGridSurface, current.ResultId,
+                entire ? [] : [.. musicSelection!.Rows.Select(row => row.Key)], []) { EntireResult = entire }
+            : null;
+
+    private Task<bool> NavigateMusicGridAsync(MusicGridBrowseInput input, CancellationToken token, long minimumRevision = 0,
+        bool preserveFailure = false) => NavigateMusicGridAsync(input, new OpenMusicGrid(musicGridSurface, input.Category, input.Filter, input.Sort),
+            result => result.Category == input.Category && result.Filter == input.Filter && result.Sort == input.Sort && result.Revision >= minimumRevision,
+            token, preserveFailure);
+
+    /// <summary>Fences ordinary and native grid requests under one cancellable navigation slot.</summary>
+    /// <remarks>2026-12-13: FR-NATIVELIBRARY-001#ac-native-query applies the chosen stock sequence under the existing shared music surface.</remarks>
+    private Task<bool> NavigateMusicGridAsync(MusicGridBrowseInput input, IQuery<MusicGridResult> query, Predicate<MusicGridResult> matches,
+        CancellationToken token, bool preserveFailure = false)
     {
         if (!IsActive || token.IsCancellationRequested)
             return Task.FromResult(false);
@@ -221,21 +277,21 @@ public sealed partial class LibraryViewModel
         DiscardQuery("music-grid-selection");
         musicRowsByTrack.Clear();
         SetActionableMusicResult(null);
+        requestedNativeMusicView = query as OpenNativeMusicGrid;
         SetProperty(ref requestedMusicView, input, nameof(RequestedMusicView));
         if (retainedMusicViews.TryGetValue(input.Category, out var retained))
             ApplyMusicRange(retained.Result, retained.Range, retain: false);
         else
             ClearMusicProjection();
 
-        return ReadAsync(new OpenMusicGrid(musicGridSurface, input.Category, input.Filter, input.Sort), "music-grid-navigation", result =>
+        return ReadAsync(query, "music-grid-navigation", result =>
         {
             SetActionableMusicResult(result.ResultId);
             SetProperty(ref musicSelection, null, nameof(MusicSelection));
             SelectedIds = [];
             SetProperty(ref availability, null, nameof(Availability));
             ApplyMusicRange(result, result.Initial);
-        }, musicNavigation.Token, result => requestedMusicView == input && result.SurfaceId == musicGridSurface &&
-            result.Category == input.Category && result.Filter == input.Filter && result.Sort == input.Sort && result.Revision >= minimumRevision,
+        }, musicNavigation.Token, result => requestedMusicView == input && result.SurfaceId == musicGridSurface && matches(result),
             preserveFailure, logNavigationFailure: true);
     }
 
@@ -300,6 +356,7 @@ public sealed partial class LibraryViewModel
         musicRowsByTrack.Clear();
         musicRatingMetadata.Clear();
         SetActionableMusicResult(null);
+        requestedNativeMusicView = null;
         SetProperty(ref requestedMusicView, null, nameof(RequestedMusicView));
         ClearMusicProjection();
     }

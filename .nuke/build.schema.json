@@ -27,12 +27,14 @@
         "Compile",
         "CompileWindows",
         "CompileWindowsDesktop",
+        "CompileWindowsSetup",
         "DeployOmarchy",
         "MigrationIntegrationTests",
         "NetworkIntegrationTests",
         "PublishAppImage",
         "PublishLinux",
         "PublishWindows",
+        "PublishWindowsInstaller",
         "Test",
         "TestGroups"
       ]
@@ -112,6 +114,18 @@
           "type": "string",
           "description": "Path to the appimagetool executable"
         },
+        "ffmpeg-bundle": {
+          "type": "string",
+          "description": "Approved FFmpeg archive for a bundled manifest"
+        },
+        "ffmpeg-manifest": {
+          "type": "string",
+          "description": "Exact Windows FFmpeg provisioning manifest"
+        },
+        "ffmpeg-manifest-sha256": {
+          "type": "string",
+          "description": "Approved SHA-256 of the FFmpeg provisioning manifest"
+        },
         "linux-artifacts": {
           "type": "string",
           "description": "Directory for a staged Linux publish"
@@ -135,9 +149,29 @@
           "type": "string",
           "description": "Artifact directory for the Windows x64 build"
         },
+        "windows-msi": {
+          "type": "string",
+          "description": "Output path for a Windows MSI"
+        },
+        "windows-msi-version": {
+          "type": "string",
+          "description": "Three-part version for the Windows MSI"
+        },
         "windows-publish": {
           "type": "string",
           "description": "Directory for a staged Windows publish"
+        },
+        "wix-tool": {
+          "type": "string",
+          "description": "Absolute path of the reviewed wix.exe"
+        },
+        "wix-tool-sha256": {
+          "type": "string",
+          "description": "Approved SHA-256 of the WiX executable"
+        },
+        "wix-version": {
+          "type": "string",
+          "description": "Exact first token reported by wix --version"
         }
       }
     },

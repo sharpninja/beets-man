@@ -3,11 +3,17 @@ using System.Collections.Immutable;
 using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.Persistence;
 
+using BeetsMan.Host.Contracts.V1;
+
 namespace BeetsMan.Desktop.Application.Library;
 
 /// <summary>Contains one published playlist available through the cached catalog.</summary>
 /// <remarks>2026-11-24: Define the source snapshot for FR-LIBRARY-001#ac-browse and FR-RECORDS-001#ac-offline.</remarks>
-public sealed record PublishedPlaylist(PlaylistVersion Version, string Name, ImmutableArray<PlaylistEntry> Entries);
+public sealed record PublishedPlaylist(PlaylistVersion Version, string Name, ImmutableArray<PlaylistEntry> Entries)
+{
+    /// <summary>Gets the accepted local owner when a Registered native playlist supplies the queue.</summary>
+    public RegisteredNativePlaylistScope? RegisteredCatalog { get; init; }
+}
 
 /// <summary>Reads saved playlist content from the current catalog projection.</summary>
 public interface IPublishedPlaylistReader
@@ -64,8 +70,11 @@ public sealed class PlaylistWorkspaceHandlers(IPlaylistDraftReader reader, IWrit
                 proposed = new(context.OperationId, 1, "", [], null);
                 break;
             case PlaylistDraftSource.QueueSnapshot snapshot when snapshot.SessionId != Guid.Empty && !snapshot.OrderedTrackIds.IsDefault &&
-                snapshot.OrderedTrackIds.All(id => id != Guid.Empty):
-                proposed = new(context.OperationId, 1, "", [.. snapshot.OrderedTrackIds.Select(id => new PlaylistEntry(Guid.NewGuid(), id))], null);
+                snapshot.OrderedTrackIds.All(id => id != Guid.Empty) &&
+                (snapshot.AlbumContexts.IsDefaultOrEmpty || snapshot.AlbumContexts.Length == snapshot.OrderedTrackIds.Length &&
+                    snapshot.AlbumContexts.All(context => context != Guid.Empty)):
+                proposed = new(context.OperationId, 1, "", [.. snapshot.OrderedTrackIds.Select((id, index) =>
+                    new PlaylistEntry(Guid.NewGuid(), id, snapshot.AlbumContexts.IsDefaultOrEmpty ? null : snapshot.AlbumContexts[index]))], null);
                 break;
             case PlaylistDraftSource.SavedPlaylist saved:
                 var lookup = await catalog.ReadAsync(saved.PlaylistId, token).ConfigureAwait(false);
@@ -84,12 +93,14 @@ public sealed class PlaylistWorkspaceHandlers(IPlaylistDraftReader reader, IWrit
             if (repositories.Drafts.Find(proposed.DraftId) is { } existing)
             {
                 if (existing.Revision == proposed.Revision && existing.BasePlaylist == proposed.BasePlaylist &&
-                    existing.Name == proposed.Name && existing.Entries.Select(entry => entry.TrackId).SequenceEqual(proposed.Entries.Select(entry => entry.TrackId)))
+                    existing.Name == proposed.Name && existing.Entries.Select(entry => (entry.TrackId, entry.AlbumContextId))
+                        .SequenceEqual(proposed.Entries.Select(entry => (entry.TrackId, entry.AlbumContextId))))
                     return new Outcome<PlaylistDraft>.Success(existing);
                 return new Outcome<PlaylistDraft>.Conflict("playlist-draft-already-created", existing.Revision);
             }
             repositories.Drafts.Add(proposed);
-            return new Outcome<PlaylistDraft>.Success(proposed);
+            return repositories.Drafts.Find(proposed.DraftId) is { CanModify: true } persisted
+                ? new Outcome<PlaylistDraft>.Success(persisted) : Invalid<PlaylistDraft>("playlist-draft-catalog-unavailable");
         }, token).ConfigureAwait(false);
     }
 
@@ -99,14 +110,16 @@ public sealed class PlaylistWorkspaceHandlers(IPlaylistDraftReader reader, IWrit
         {
             if (repositories.Drafts.Find(command.DraftId) is not { } current)
                 return Invalid<PlaylistDraft>("playlist-draft-not-found");
+            if (!current.CanModify)
+                return Invalid<PlaylistDraft>("playlist-draft-catalog-unavailable");
             if (current.Revision != command.ExpectedRevision)
                 return new Outcome<PlaylistDraft>.Conflict("stale-playlist-draft", current.Revision);
             var edited = ApplyEdit(current.Entries, command.Operation);
             if (edited.IsDefault)
                 return Invalid<PlaylistDraft>("invalid-playlist-entry-edit");
             var result = current with { Revision = checked(current.Revision + 1), Entries = edited };
-            return repositories.Drafts.TryReplace(result, current.Revision)
-                ? new Outcome<PlaylistDraft>.Success(result) : new Outcome<PlaylistDraft>.Conflict("stale-playlist-draft", null);
+            return repositories.Drafts.TryReplace(result, current.Revision) && repositories.Drafts.Find(result.DraftId) is { } persisted
+                ? new Outcome<PlaylistDraft>.Success(persisted) : new Outcome<PlaylistDraft>.Conflict("stale-playlist-draft", null);
         }, token);
 
     /// <inheritdoc />
@@ -143,11 +156,14 @@ public sealed class PlaylistWorkspaceHandlers(IPlaylistDraftReader reader, IWrit
             return CopyFailure<PlaylistDraft?, LibraryBatchChange.Playlist>(read);
         if (draft is null)
             return Invalid<LibraryBatchChange.Playlist>("playlist-draft-not-found");
+        if (!draft.CanModify)
+            return Invalid<LibraryBatchChange.Playlist>("playlist-draft-catalog-unavailable");
         if (draft.Revision != command.ExpectedDraftRevision)
             return new Outcome<LibraryBatchChange.Playlist>.Conflict("stale-playlist-draft", draft.Revision);
         if (draft.BasePlaylist?.Revision != command.ExpectedPlaylistRevision)
             return new Outcome<LibraryBatchChange.Playlist>.Conflict("stale-saved-playlist", draft.BasePlaylist?.Revision);
-        return new Outcome<LibraryBatchChange.Playlist>.Success(new(draft.DraftId, draft.Revision, draft.BasePlaylist, command.Name, draft.Entries));
+        return new Outcome<LibraryBatchChange.Playlist>.Success(new(draft.DraftId, draft.Revision, draft.BasePlaylist, command.Name, draft.Entries,
+            RegisteredCatalog: draft.RegisteredCatalog));
     }
 
     private async Task<Outcome<PlaylistSavedReceipt>> StageAndPublishAsync(SavePlaylist command, RequestContext request,
@@ -195,7 +211,13 @@ public sealed class PlaylistWorkspaceHandlers(IPlaylistDraftReader reader, IWrit
     private async Task<Outcome<bool>> ReplayAsync(OperationKey key, RequestContext request, CancellationToken token)
     {
         var current = await writes.ExecuteAsync<PendingPlaylistSave?>(
-            repositories => new Outcome<PendingPlaylistSave?>.Success(repositories.Operations.Find(key)), token).ConfigureAwait(false);
+            repositories =>
+            {
+                var staged = repositories.Operations.Find(key);
+                if (staged is not null && repositories.Drafts.Find(staged.DraftId) is { CanModify: false })
+                    staged = null;
+                return new Outcome<PendingPlaylistSave?>.Success(staged);
+            }, token).ConfigureAwait(false);
         if (current is not Outcome<PendingPlaylistSave?>.Success available)
             return CopyFailure<PendingPlaylistSave?, bool>(current);
         if (available.Value is not { QueueSource: null, Status: PendingPlaylistSaveStatus.Pending } pending)
@@ -246,13 +268,19 @@ public sealed class PlaylistWorkspaceHandlers(IPlaylistDraftReader reader, IWrit
     private static Outcome<PendingPlaylistSave> Stage(IPlaylistDraftWriteRepositories repositories, SavePlaylist command, OperationKey key)
     {
         if (repositories.Operations.Find(key) is { } matching)
+        {
+            if (matching.Receipt is null && repositories.Drafts.Find(matching.DraftId) is { CanModify: false })
+                return Invalid<PendingPlaylistSave>("playlist-draft-catalog-unavailable");
             return matching.QueueSource is null && matching.ResolutionIntent is null && matching.DraftId == command.DraftId && matching.DraftRevision == command.ExpectedDraftRevision &&
                 matching.BasePlaylist?.Revision == command.ExpectedPlaylistRevision && matching.Name == command.Name
                 ? new Outcome<PendingPlaylistSave>.Success(matching)
                 : new Outcome<PendingPlaylistSave>.Conflict("operation-intent-mismatch", null);
+        }
 
         if (repositories.Drafts.Find(command.DraftId) is not { } draft)
             return Invalid<PendingPlaylistSave>("playlist-draft-not-found");
+        if (!draft.CanModify)
+            return Invalid<PendingPlaylistSave>("playlist-draft-catalog-unavailable");
         if (draft.Revision != command.ExpectedDraftRevision)
             return new Outcome<PendingPlaylistSave>.Conflict("stale-playlist-draft", draft.Revision);
         if (draft.BasePlaylist?.Revision != command.ExpectedPlaylistRevision)

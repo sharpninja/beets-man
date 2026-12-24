@@ -215,7 +215,7 @@ public sealed class StartupExperienceTests
         Assert.Contains(view.GetVisualDescendants().OfType<TextBlock>(), item => item.Text == "Beets Man" && item.IsVisible);
         var link = Assert.Single(view.GetVisualDescendants().OfType<HyperlinkButton>(),
             item => AutomationProperties.GetAutomationId(item) == "Startup.Repository" && item.IsVisible && item.IsEnabled);
-        Assert.Equal(new Uri("https://github.com/sharpninja/beets-man"), link.NavigateUri);
+        Assert.Equal(new Uri("https://github.com/sharpninja/beets-man"), link.NavigateUri ?? Assert.IsType<Uri>(link.CommandParameter));
     }
 
     /// <summary>Applies the independently exercised SCR01 and SCR02 assertions to the rendered action.</summary>
@@ -249,7 +249,7 @@ public sealed class StartupExperienceTests
         Assert.True(measured.Pressed >= 4.5, "Button content requires 4.5:1 contrast in the pressed state.");
     }
 
-    private static (double Normal, double Hover, double Pressed) MeasureContrast(Button button)
+    internal static (double Normal, double Hover, double Pressed) MeasureContrast(Button button)
     {
         var states = (IPseudoClasses)button.Classes;
         var presenter = Assert.Single(button.GetVisualDescendants().OfType<ContentPresenter>());
@@ -269,11 +269,44 @@ public sealed class StartupExperienceTests
 
         double Sample()
         {
-            var foreground = Assert.IsAssignableFrom<ISolidColorBrush>(presenter.Foreground ?? button.Foreground);
-            var background = Assert.IsAssignableFrom<ISolidColorBrush>(presenter.Background);
-            var a = Luminance(foreground.Color);
-            var b = Luminance(background.Color);
+            var label = presenter.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(block => !string.IsNullOrWhiteSpace(block.Text));
+            var foreground = Assert.IsAssignableFrom<ISolidColorBrush>(label?.Foreground ?? presenter.Foreground ?? button.Foreground);
+            var brush = Assert.IsAssignableFrom<ISolidColorBrush>(presenter.Background ?? Brushes.Transparent);
+            var background = brush.Color.A == byte.MaxValue && brush.Opacity == 1
+                ? brush.Color : Flatten(brush, Backdrop());
+            Assert.Equal(byte.MaxValue, background.A);
+            var a = Luminance(Flatten(foreground, background));
+            var b = Luminance(background);
             return (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
+        }
+
+        Color Backdrop()
+        {
+            var background = Colors.Transparent;
+            foreach (var ancestor in button.GetVisualAncestors().Reverse())
+            {
+                var brush = ancestor switch
+                {
+                    Panel panel => panel.Background,
+                    Border border => border.Background,
+                    Avalonia.Controls.Primitives.TemplatedControl control => control.Background,
+                    _ => null
+                };
+                if (brush is ISolidColorBrush color)
+                    background = Flatten(color, background);
+            }
+            return background;
+        }
+
+        static Color Flatten(ISolidColorBrush brush, Color background)
+        {
+            var color = brush.Color;
+            var opacity = brush.Opacity * color.A / 255;
+            var backing = background.A / 255d * (1 - opacity);
+            var alpha = opacity + backing;
+            if (alpha == 0) return Colors.Transparent;
+            byte Mix(byte source, byte below) => (byte)Math.Round((source * opacity + below * backing) / alpha);
+            return Color.FromArgb((byte)Math.Round(alpha * 255), Mix(color.R, background.R), Mix(color.G, background.G), Mix(color.B, background.B));
         }
 
         static double Luminance(Color color) => 0.2126 * Linear(color.R) + 0.7152 * Linear(color.G) + 0.0722 * Linear(color.B);

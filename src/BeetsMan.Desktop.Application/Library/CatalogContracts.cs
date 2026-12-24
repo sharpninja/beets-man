@@ -50,6 +50,10 @@ public sealed record CatalogRow(Guid Id, string Title, ImmutableArray<Guid> Trac
     /// <remarks>2026-11-27: Pin the grid's rating edit to the displayed track for FR-LIBRARY-003#ac-track-rating.</remarks>
     public long TrackRevision { get; init; }
 
+    /// <summary>Gets the exact native mapping revision of a projected Item or Album.</summary>
+    /// <remarks>2026-12-13: FR-NATIVELIBRARY-001#ac-import-retag and ac-native-update-write pin the selected native entity independently of rating state.</remarks>
+    public long? NativeEntityRevision { get; init; }
+
     /// <summary>Gets the track's release year when known.</summary>
     /// <remarks>2026-11-27: Project nullable release year for FR-LIBRARY-003#ac-music-grouping.</remarks>
     public int? Year { get; init; }

@@ -4,6 +4,7 @@ using BeetsMan.Desktop.Application.Library;
 using BeetsMan.Desktop.Application.PeerSync;
 using BeetsMan.Desktop.Application.Playback;
 using BeetsMan.Desktop.Application.Replication;
+using BeetsMan.Desktop.Bootstrap;
 using BeetsMan.Host.Contracts.V1;
 using LiteDB;
 
@@ -11,13 +12,22 @@ namespace BeetsMan.Desktop.Adapters.Persistence;
 
 /// <summary>Connects the player to the verified local media and history of a selected shared catalog.</summary>
 /// <remarks>2026-11-30: Bind FR-PLAYER-001#ac-transport and FR-RECORDS-001#ac-offline without a private track ID fallback.</remarks>
-internal sealed class DirectCatalogPlayback(LiteDbDesktopPlaylistStore store, LiteDbCatalogReader primary, string musicRoot) : ISharedPlaybackCatalog
+internal sealed class DirectCatalogPlayback(LiteDbDesktopPlaylistStore store, LiteDbCatalogReader primary, string musicRoot,
+    DirectNativeCatalogViews? native = null) : ISharedPlaybackCatalog
 {
     private readonly LocalCatalogMedia media = new(musicRoot);
 
     /// <inheritdoc />
     public async Task<Outcome<SharedPlaybackMedia>> ResolveAsync(DirectPeerCatalogTarget target, Guid track, CancellationToken token)
     {
+        if (native is not null)
+        {
+            var nativeSelection = await store.ReadDirectNativeCatalogAsync(target, false, token).ConfigureAwait(false);
+            if (nativeSelection is not Outcome<SelectedDirectNativeCatalog?>.Success { Value: var selection })
+                return LiteDbDesktopPlaylistStore.DirectCatalogFailure<SelectedDirectNativeCatalog?, SharedPlaybackMedia>(nativeSelection);
+            if (selection is not null)
+                return await ResolveNativeAsync(native, target, selection, track, token).ConfigureAwait(false);
+        }
         var received = await store.ReadDirectReceivedAudioAsync(target, track, token).ConfigureAwait(false);
         if (received is not Outcome<DirectPeerReceivedAudio?>.Success { Value: var receipt })
             return LiteDbDesktopPlaylistStore.DirectCatalogFailure<DirectPeerReceivedAudio?, SharedPlaybackMedia>(received);
@@ -60,6 +70,52 @@ internal sealed class DirectCatalogPlayback(LiteDbDesktopPlaylistStore store, Li
         };
     }
 
+    private async Task<Outcome<SharedPlaybackMedia>> ResolveNativeAsync(DirectNativeCatalogViews views, DirectPeerCatalogTarget target,
+        SelectedDirectNativeCatalog selected, Guid track, CancellationToken token)
+    {
+        var view = await views.OpenAsync(target, selected, false, token).ConfigureAwait(false);
+        if (view is not Outcome<DirectNativeCatalogViews.CatalogView>.Success { Value: var opened })
+            return LiteDbDesktopPlaylistStore.DirectCatalogFailure<DirectNativeCatalogViews.CatalogView, SharedPlaybackMedia>(view);
+        var recordHistory = opened.Selection is { IsActive: true };
+        var relativePath = opened.Reader.NativeRelativePath(track);
+        if (selected.IsSource)
+        {
+            var generation = await store.ReadDirectNativeImportGenerationAsync(target, track, relativePath, token).ConfigureAwait(false);
+            if (generation is not Outcome<(bool HasGeneration, DirectPeerReceivedAudio? Receipt)>.Success { Value: var current })
+                return LiteDbDesktopPlaylistStore.DirectCatalogFailure<(bool, DirectPeerReceivedAudio?), SharedPlaybackMedia>(generation);
+            if (current.HasGeneration)
+                return ResolveVerifiedNativeAudio(current.Receipt, recordHistory);
+            var local = await opened.Reader.ResolveTrackAsync(track, token).ConfigureAwait(false);
+            return local switch
+            {
+                Outcome<(TrackAvailability, string?)>.Success { Value: (TrackAvailability.Downloaded, { } path) } =>
+                    new Outcome<SharedPlaybackMedia>.Success(new(path, recordHistory)),
+                Outcome<(TrackAvailability, string?)>.Success => Unavailable(),
+                _ => LiteDbDesktopPlaylistStore.DirectCatalogFailure<(TrackAvailability, string?), SharedPlaybackMedia>(local)
+            };
+        }
+
+        var received = await store.ReadDirectNativeReceivedAudioAsync(target, track, relativePath, token).ConfigureAwait(false);
+        if (received is not Outcome<DirectPeerReceivedAudio?>.Success { Value: var receipt })
+            return LiteDbDesktopPlaylistStore.DirectCatalogFailure<DirectPeerReceivedAudio?, SharedPlaybackMedia>(received);
+        return ResolveVerifiedNativeAudio(receipt, recordHistory);
+    }
+
+    /// <summary>Opens only the current recording with the accepted full content digest.</summary>
+    /// <remarks>2026-12-13: FR-LIBRARYREPLICA-001#ac-native-pending-track applies the same verification to either Direct enrollment role.</remarks>
+    private static Outcome<SharedPlaybackMedia> ResolveVerifiedNativeAudio(DirectPeerReceivedAudio? receipt, bool recordHistory)
+    {
+        if (receipt is null)
+            return Unavailable();
+        try
+        {
+            using var destination = DirectPeerAudioDestination.Open(receipt.Root, receipt.RelativePath, createDirectories: false);
+            return destination.CheckExisting(receipt.Content) == DirectPeerAudioStatus.Existing
+                ? new Outcome<SharedPlaybackMedia>.Success(new(destination.LocalPath, recordHistory && receipt.RecordHistory)) : Unavailable();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException) { return Unavailable(); }
+    }
+
     /// <inheritdoc />
     public Task<Outcome<SharedPlaybackCheckpoint>> SavePlayAsync(DirectPeerCatalogTarget target, PlaybackCheckpoint checkpoint, long revision,
         RecordPlay play, CancellationToken token) => store.SaveCheckpointWithDirectPlayAsync(target, checkpoint, revision, play, token);
@@ -85,6 +141,7 @@ public sealed partial class LiteDbDesktopPlaylistStore
 
     /// <summary>Commits the exact shared occurrence and local playback checkpoint in one transaction.</summary>
     /// <remarks>2026-11-30: Roll back a failed shared history write and recheck current consent for FR-RECORDS-001#ac-offline.</remarks>
+    /// <remarks>2026-12-05: FR-LIBRARYREPLICA-001#ac-durable-reconciliation reuses the accepted native play on checkpoint replay.</remarks>
     internal Task<Outcome<SharedPlaybackCheckpoint>> SaveCheckpointWithDirectPlayAsync(DirectPeerCatalogTarget target, PlaybackCheckpoint checkpoint,
         long expectedRevision, RecordPlay play, CancellationToken token) => OnLaneAsync(() => TransactPeerAgreement<SharedPlaybackCheckpoint>(repository =>
     {
@@ -92,30 +149,50 @@ public sealed partial class LiteDbDesktopPlaylistStore
             play.PlayedAtUtc.Offset != TimeSpan.Zero || play.PlayedAtUtc.UtcTicks == 0)
             return new Outcome<SharedPlaybackCheckpoint>.Invalid([new("invalid-playback-history")]);
 
+        if (repository.Find(target.AgreementId) is { Transcript.Terms.IsCompleteNativeReplica: true } agreement)
+        {
+            var native = ResolveDirectNativeCatalog(repository, target, true, token);
+            if (native is Outcome<SelectedDirectNativeCatalog?>.Conflict { Code: "direct-peer-agreement-revoked" })
+                return SaveUnrecordedDirectPlay(checkpoint, expectedRevision, play);
+            if (native is not Outcome<SelectedDirectNativeCatalog?>.Success { Value: { } selected })
+                return DirectCatalogFailure<SelectedDirectNativeCatalog?, SharedPlaybackCheckpoint>(native);
+            return SaveRecordedDirectPlay(checkpoint, expectedRevision, replay =>
+                RecordNativeDirectPlay(selected, agreement, play.PlayId, play, allowNew: !replay));
+        }
+
         var identity = database.GetCollection<BsonDocument>("direct_peer_identity").FindById("device");
         if (identity is null)
             return new Outcome<SharedPlaybackCheckpoint>.Invalid([new("direct-peer-catalog-unavailable")]);
         var local = ReadDirectIdentity(identity).Identity;
         var admitted = DirectPeerRecordJournal.ResolveCatalogInTransaction(repository, target, local, true, CatalogEntityKind.Play);
         if (admitted is not Outcome<DirectPeerBaselineProgress>.Success { Value: var progress })
-        {
-            // If consent changed after the backend started, keep local playback usable and suppress the unapproved write.
-            var localCheckpoint = checkpoint.ActivePlay?.PlayId == play.PlayId ? checkpoint with { ActivePlay = null } : checkpoint;
-            var localSave = SaveCheckpoint(localCheckpoint, expectedRevision);
-            return localSave is Outcome<PlaybackCheckpoint>.Success { Value: var kept }
-                ? new Outcome<SharedPlaybackCheckpoint>.Success(new(kept, false))
-                : DirectCatalogFailure<PlaybackCheckpoint, SharedPlaybackCheckpoint>(localSave);
-        }
+            return SaveUnrecordedDirectPlay(checkpoint, expectedRevision, play);
 
-        var saved = SaveCheckpoint(checkpoint, expectedRevision);
-        if (saved is not Outcome<PlaybackCheckpoint>.Success)
-        {
-            if (saved is not Outcome<PlaybackCheckpoint>.Conflict { Code: "stale-playback-checkpoint" } || !IsCommittedPlaybackCheckpoint(checkpoint))
-                return DirectCatalogFailure<PlaybackCheckpoint, SharedPlaybackCheckpoint>(saved);
-        }
         var scope = new LibraryBatchScope(target.AgreementId, local.InstanceId) { IsDirectPeer = true };
-        var record = RecordDirectPlay(repository, local, progress, target, scope, play.PlayId, play);
+        return SaveRecordedDirectPlay(checkpoint, expectedRevision, _ => RecordDirectPlay(repository, local, progress, target, scope, play.PlayId, play));
+    }, token), token);
+
+    private Outcome<SharedPlaybackCheckpoint> SaveRecordedDirectPlay(PlaybackCheckpoint checkpoint, long expectedRevision,
+        Func<bool, Outcome<RecordedPlay>> recordPlay)
+    {
+        var saved = SaveCheckpoint(checkpoint, expectedRevision);
+        var replay = saved is Outcome<PlaybackCheckpoint>.Conflict { Code: "stale-playback-checkpoint" } &&
+            IsCommittedPlaybackCheckpoint(checkpoint);
+        if (saved is not Outcome<PlaybackCheckpoint>.Success && !replay)
+            return DirectCatalogFailure<PlaybackCheckpoint, SharedPlaybackCheckpoint>(saved);
+        var record = recordPlay(replay);
         return record is Outcome<RecordedPlay>.Success ? new Outcome<SharedPlaybackCheckpoint>.Success(new(checkpoint, true)) :
             DirectCatalogFailure<RecordedPlay, SharedPlaybackCheckpoint>(record);
-    }, token), token);
+    }
+
+    private Outcome<SharedPlaybackCheckpoint> SaveUnrecordedDirectPlay(PlaybackCheckpoint checkpoint, long expectedRevision, RecordPlay play)
+    {
+        var localCheckpoint = checkpoint.ActivePlay?.PlayId == play.PlayId ? checkpoint with { ActivePlay = null } : checkpoint;
+        var saved = SaveCheckpoint(localCheckpoint, expectedRevision);
+        if (saved is Outcome<PlaybackCheckpoint>.Conflict { Code: "stale-playback-checkpoint" } && IsCommittedPlaybackCheckpoint(localCheckpoint))
+            return new Outcome<SharedPlaybackCheckpoint>.Success(new(localCheckpoint, false));
+        return saved is Outcome<PlaybackCheckpoint>.Success { Value: var kept }
+            ? new Outcome<SharedPlaybackCheckpoint>.Success(new(kept, false))
+            : DirectCatalogFailure<PlaybackCheckpoint, SharedPlaybackCheckpoint>(saved);
+    }
 }

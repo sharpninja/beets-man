@@ -2,8 +2,10 @@ using System.ComponentModel;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Threading;
 using BeetsMan.Desktop.Application.Configuration;
+using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.PresentationState;
 using BeetsMan.Desktop.Bootstrap;
 using BeetsMan.Desktop.Presentation;
@@ -19,6 +21,9 @@ internal sealed class DesktopWindow : Window
     private readonly Func<DesktopPresentation, Control> createWorkspace;
     private readonly BootstrapViewModel configuration;
     private readonly Action<Exception> reportFailure;
+    private readonly WaitCursorConverter startupCursor = new();
+    private readonly CancellationTokenSource lifetime = new();
+    private Task workspaceHandoff = Task.CompletedTask;
     private bool closed;
     private bool workspaceShown;
     private bool recoveryShown;
@@ -32,8 +37,13 @@ internal sealed class DesktopWindow : Window
     /// <remarks>2026-11-28: Give the native Settings fixture access to the existing activation for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
     internal DesktopStartup Startup => startup;
 
+    /// <summary>Provides an optional terminal picker for native setup in this desktop window.</summary>
+    /// <remarks>2026-12-05: TEST-NATIVELIBRARY-001 exercises the actual Configure and Browse actions without OS dialog input.</remarks>
+    internal Func<string, Task<string?>>? NativeSetupFilePicker { get; }
+
     /// <summary>Constructs the window with the current bootstrap owner and the active-workspace view factory.</summary>
-    internal DesktopWindow(DesktopStartup startup, Func<DesktopPresentation, Control> createWorkspace, Action<Exception>? reportFailure = null)
+    internal DesktopWindow(DesktopStartup startup, Func<DesktopPresentation, Control> createWorkspace, Action<Exception>? reportFailure = null,
+        Func<Uri, Task<bool>>? repositoryLauncher = null, Func<string, Task<string?>>? nativeSetupFilePicker = null)
     {
         this.startup = startup;
         this.createWorkspace = createWorkspace;
@@ -46,7 +56,8 @@ internal sealed class DesktopWindow : Window
         MinHeight = 480;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Icon = StartupSplash.CreateWindowIcon();
-        Content = new StartupSplash();
+        NativeSetupFilePicker = nativeSetupFilePicker;
+        Content = new StartupSplash(repositoryLauncher, this.reportFailure);
         configuration.PropertyChanged += ConfigurationChanged;
     }
 
@@ -55,6 +66,7 @@ internal sealed class DesktopWindow : Window
     protected override async void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
+        Cursor = (Cursor?)startupCursor.Convert(true, typeof(Cursor), null, System.Globalization.CultureInfo.InvariantCulture);
         StartupReady = OpenAsync();
         await StartupReady;
     }
@@ -72,6 +84,7 @@ internal sealed class DesktopWindow : Window
             if (!closed && configuration.State?.Status == BootstrapStatus.Ready && startup.ActiveWorkspace is null)
                 await configuration.RetryCommand.ExecuteAsync(null);
             TryOpenWorkspace();
+            await workspaceHandoff;
             if (!closed && !workspaceShown && !recoveryShown)
                 Content = new StartupView(configuration);
         }
@@ -79,12 +92,19 @@ internal sealed class DesktopWindow : Window
         {
             ShowRecovery(error);
         }
+        finally
+        {
+            ClearValue(CursorProperty);
+            startupCursor.Dispose();
+        }
     }
 
     /// <summary>Cancels view-owned commands and detaches the window from the bootstrap projection.</summary>
     protected override void OnClosed(EventArgs e)
     {
         closed = true;
+        lifetime.Cancel();
+        lifetime.Dispose();
         configuration.PropertyChanged -= ConfigurationChanged;
         configuration.LoadCommand.Cancel();
         configuration.RetryCommand.Cancel();
@@ -119,15 +139,51 @@ internal sealed class DesktopWindow : Window
     {
         try
         {
-            Content = createWorkspace(active);
             workspaceShown = true;
-            if (wasRepairing)
-                active.Shell.NavigateCommand.Execute(new WorkspaceRoute(Workspace.Diagnostics));
+            workspaceHandoff = DisplayWorkspaceAsync(active, lifetime.Token);
         }
         catch (Exception error) when (DesktopFaults.IsRecoverable(error))
         {
             ShowRecovery(error);
         }
+    }
+
+    /// <summary>Completes the startup destination while the splash remains visible, then reveals the real workspace.</summary>
+    /// <remarks>2026-12-05: FR-NATIVELIBRARY-001#ac-startup-experience avoids a transient Library view when startup requires repair.</remarks>
+    private async Task DisplayWorkspaceAsync(DesktopPresentation active, CancellationToken token)
+    {
+        try
+        {
+            if (!wasRepairing && startup.ActiveWorkspace is { } state)
+                await OpenNativeStartupDestinationAsync(active, state, token);
+            if (closed || token.IsCancellationRequested)
+                return;
+            Content = createWorkspace(active);
+            if (wasRepairing)
+                active.Shell.NavigateCommand.Execute(new WorkspaceRoute(Workspace.Diagnostics));
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception error) when (DesktopFaults.IsRecoverable(error))
+        {
+            workspaceShown = false;
+            ShowRecovery(error);
+        }
+    }
+
+    /// <summary>Opens the existing Library Settings destination when this window's local native profile still needs setup or recovery.</summary>
+    /// <remarks>2026-12-05: FR-NATIVELIBRARY-001#ac-startup-experience and ac-legacy-selection preserve explicit native selection and both recoverable startup paths.</remarks>
+    private async Task OpenNativeStartupDestinationAsync(DesktopPresentation active, DesktopStartupState state, CancellationToken token)
+    {
+        var native = (state.NativeLibrary as Outcome<NativeLibraryActivation>.Success)?.Value;
+        var failure = (state.NativeLibrary as Outcome<NativeLibraryActivation>.DependencyFailure)?.Code;
+        var recovery = native?.RequiresMigration == true || failure == "native-catalog-unavailable" ||
+            NativeConfigurationRepairErrors.IsRepairable(failure);
+        if (!recovery && !state.NeedsNativeSelection)
+            return;
+        if ((recovery && !await active.Settings.BeginNativeStartupRecoveryAsync(native, failure, token)) || token.IsCancellationRequested)
+            return;
+        if (active.Shell.State?.Route.Workspace == Workspace.Library)
+            await active.Shell.NavigateCommand.ExecuteAsync(new WorkspaceRoute(Workspace.LibrarySettings));
     }
 
     /// <summary>Lets the user reopen the active workspace or return to local setup after a recoverable startup exception.</summary>

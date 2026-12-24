@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -22,6 +23,7 @@ namespace BeetsMan.Desktop.IntegrationTests;
 public sealed class TrackRatingScreenTests
 {
     /// <summary>Rates a track, handles a concurrent change, clears the rating and reviews a local stage.</summary>
+    /// <remarks>2026-12-13: FR-LIBRARY-003#ac-rating-batch verifies retained selection when the asynchronous catalog refresh settles.</remarks>
     [Fact]
     [Trait("Category", "Integration")]
     public async Task StarsSetClearAndReloadTheExactVisibleTrack()
@@ -146,10 +148,26 @@ public sealed class TrackRatingScreenTests
                 await FinishAsync(batch.OpenReviewCommand.ExecutionTask);
                 Assert.Contains("Rating: 4 stars → 1 star", Control<TextBlock>("Library.Batch.Change.1").Text, StringComparison.Ordinal);
                 RemoteControlIntegrationTests.CaptureEvidence(window, "stb03-runtime-rating-batch-review.png");
-                await ClickAsync("Library.Batch.Revert");
-                await FinishAsync(batch.RevertCommand.ExecutionTask);
-                Assert.Equal(4, await ReadRatingAsync());
-                // A batch refresh can replace the visual rows during the independent storage check.
+                var previousResult = Assert.IsType<MusicGridResult>(library.MusicResult).ResultId;
+                var restoredResult = new TaskCompletionSource<Guid>(TaskCreationOptions.RunContinuationsAsynchronously);
+                void ObserveRestoredResult(object? sender, PropertyChangedEventArgs args)
+                {
+                    if (args.PropertyName == nameof(LibraryViewModel.Page) && library.HasActionableMusicResult &&
+                        library.MusicResult is { Category: CatalogCategory.Tracks, ResultId: var result } && result != previousResult)
+                        restoredResult.TrySetResult(result);
+                }
+                library.PropertyChanged += ObserveRestoredResult;
+                try
+                {
+                    await ClickAsync("Library.Batch.Revert");
+                    await FinishAsync(batch.RevertCommand.ExecutionTask);
+                    Assert.Equal(4, await ReadRatingAsync());
+                    Assert.Equal(await restoredResult.Task.WaitAsync(TimeSpan.FromSeconds(12), token), library.MusicResult?.ResultId);
+                }
+                finally
+                {
+                    library.PropertyChanged -= ObserveRestoredResult;
+                }
                 window.UpdateLayout();
                 Assert.Equal("★", Star(4).Content);
                 Assert.Equal([Track], library.SelectedIds);

@@ -15,7 +15,17 @@ public sealed partial class DirectPeerWorkspaceHandlers : ICommandHandler<StartD
     public Task<Outcome<DirectPeerSyncAdmission>> HandleAsync(StartDirectPeerSync command, CommandContext context, CancellationToken token) =>
         context.Request.CorrelationId == Guid.Empty
             ? Task.FromResult<Outcome<DirectPeerSyncAdmission>>(new Outcome<DirectPeerSyncAdmission>.Invalid([new("direct-peer-baseline-admission-invalid")]))
-            : WithLocalIdentityAsync(local => baseline.AdmitAsync(local, command, context.OperationId, token), token);
+            : WithLocalIdentityAsync(async local =>
+            {
+                var scope = await agreements.ReadAsync(command.AgreementId, token).ConfigureAwait(false);
+                if (scope is not Outcome<DirectPeerAgreementState?>.Success scoped)
+                    return LibraryBatchHandlers.CopyFailure<DirectPeerAgreementState?, DirectPeerSyncAdmission>(scope);
+                if (scoped.Value?.Transcript.Terms.IsCompleteNativeReplica != true)
+                    return await baseline.AdmitAsync(local, command, context.OperationId, token).ConfigureAwait(false);
+                return nativeBaseline is null
+                    ? new Outcome<DirectPeerSyncAdmission>.DependencyFailure("direct-peer-native-baseline-unavailable", true)
+                    : await nativeBaseline.AdmitAsync(local, command, context.OperationId, token).ConfigureAwait(false);
+            }, token);
 
     /// <inheritdoc />
     public Task<Outcome<ImmutableArray<CatalogSnapshotRecord>>> HandleAsync(GetDirectPeerCatalogPage query, RequestContext context, CancellationToken token) =>

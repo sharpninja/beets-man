@@ -41,6 +41,7 @@ public static class DirectPeerAgreementProof
     private const DirectPeerDirections BothDirections = DirectPeerDirections.InitiatorToResponder | DirectPeerDirections.ResponderToInitiator;
     private const DirectPeerRecordKinds AllRecords = DirectPeerRecordKinds.Catalog | DirectPeerRecordKinds.Playlist |
         DirectPeerRecordKinds.Favorite | DirectPeerRecordKinds.ListeningHistory;
+    private const DirectPeerRecordKinds CompleteRecords = AllRecords | DirectPeerRecordKinds.CompleteNativeReplicaV1;
 
     /// <summary>Verifies the shape of an offered transcript before it can be stored or shown.</summary>
     public static bool IsValid(DirectPeerProposalTranscript transcript) =>
@@ -52,8 +53,13 @@ public static class DirectPeerAgreementProof
         transcript.InitiatorNonce.Length == DigestBytes && transcript.ResponderNonce.Length == DigestBytes &&
         !transcript.InitiatorNonce.AsSpan().SequenceEqual(transcript.ResponderNonce.AsSpan()) &&
         (transcript.Terms.BaselineSourceId == initiator.InstanceId || transcript.Terms.BaselineSourceId == responder.InstanceId) &&
-        transcript.Terms.RecordKinds != DirectPeerRecordKinds.None && (transcript.Terms.RecordKinds & ~AllRecords) == DirectPeerRecordKinds.None &&
-        transcript.Terms.RecordDirections == BothDirections && (transcript.Terms.AudioDirections & ~BothDirections) == DirectPeerDirections.None;
+        ValidScope(transcript.Terms);
+
+    private static bool ValidScope(DirectPeerTerms terms) =>
+        terms.RecordDirections == BothDirections && (terms.IsCompleteNativeReplica
+            ? terms.RecordKinds == CompleteRecords && terms.AudioDirections == BothDirections
+            : terms.RecordKinds != DirectPeerRecordKinds.None && (terms.RecordKinds & ~AllRecords) == DirectPeerRecordKinds.None &&
+                (terms.AudioDirections & ~BothDirections) == DirectPeerDirections.None);
 
     /// <summary>Returns the full fingerprint that both peers independently compute and display.</summary>
     public static string GetTermsDigest(DirectPeerProposalTranscript transcript)

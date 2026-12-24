@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.Json.Serialization;
 
 namespace BeetsMan.Host.Contracts.V1;
 
@@ -10,7 +11,9 @@ public enum PlaylistSaveSourceKind { Draft = 1, Queue = 2 }
 public sealed record PlaylistSaveSource(PlaylistSaveSourceKind Kind, Guid SourceId);
 
 /// <summary>Identifies one ordered appearance of a track in a saved playlist.</summary>
-public sealed record PlaylistEntryData(Guid EntryId, Guid TrackId);
+/// <remarks>2026-12-05: TR-RECORDS-ARCH-001#ac-litedb-c4-entities carries explicit Album context while retaining historical V1 payload fingerprints when absent.</remarks>
+public sealed record PlaylistEntryData(Guid EntryId, Guid TrackId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? AlbumContextId = null);
 
 /// <summary>Submits a versioned ordered playlist save and its durable client operation identity.</summary>
 public sealed record PlaylistSaveRequest(Guid OriginInstanceId, Guid OperationId, PlaylistSaveSource Source,

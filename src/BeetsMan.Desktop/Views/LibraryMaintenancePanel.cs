@@ -24,6 +24,7 @@ internal sealed class LibraryMaintenancePanel
     private readonly HostLibraryViewModel host;
     private readonly LibraryViewModel library;
     private readonly ShellViewModel shell;
+    private readonly bool hasHost;
     private readonly TextBlock heading = new() { FontSize = 24, FontWeight = FontWeight.SemiBold };
     private readonly TextBlock selection = Named(Text(), "Library.Maintenance.Selection");
     private readonly TextBlock effect = Named(Text(), "Library.Maintenance.Effect");
@@ -53,11 +54,12 @@ internal sealed class LibraryMaintenancePanel
     private bool following;
 
     /// <summary>Creates the Library toolbar actions and their shared review dialog.</summary>
-    internal LibraryMaintenancePanel(HostLibraryViewModel host, LibraryViewModel library, ShellViewModel shell)
+    internal LibraryMaintenancePanel(HostLibraryViewModel host, LibraryViewModel library, ShellViewModel shell, bool hasHost)
     {
         this.host = host;
         this.library = library;
         this.shell = shell;
+        this.hasHost = hasHost;
         Organize = Action("Organize files", "Library.OrganizeTracks", OrganizeGlyph, () => OpenAsync(true));
         Remove = Action("Remove music", "Library.RemoveTracks", RemoveGlyph, () => OpenAsync(false));
         confirmMoves = Action("Confirm moves", "SCR40.C01", SettingsView.CheckGlyph, ConfirmAsync);
@@ -138,7 +140,8 @@ internal sealed class LibraryMaintenancePanel
             await shell.OpenOverlayAsync(host.Scope.OwnerId, new OverlayIntent.ReviewMaintenance(organize, current.Tracks.TrackIds, current.Tracks.CatalogRevision), active.Token);
             if (CurrentOverlay() is null || active.IsCancellationRequested)
                 return;
-            await host.RefreshJobAccessAsync(active.Token);
+            if (organize || !host.HasLocalNativeRemoval)
+                await host.RefreshJobAccessAsync(active.Token);
             if (organize)
                 await host.PreviewOrganizeCommand.ExecuteAsync(current.Tracks);
             else
@@ -190,7 +193,7 @@ internal sealed class LibraryMaintenancePanel
                     $"{intent.TrackIds.Length} catalog records and their audio removed";
                 observedJob = null;
                 pending = (receipt, result);
-                Status.Text = "Maintenance accepted. Waiting for the host job.";
+                Status.Text = "Maintenance accepted. Waiting for the job.";
             }
             else
                 return;
@@ -242,7 +245,7 @@ internal sealed class LibraryMaintenancePanel
                 pending = null;
             }
             else if (state.Phase == LibraryJobPhase.Running)
-                Status.Text = "Maintenance is running on the host.";
+                Status.Text = "Maintenance is in progress.";
         }
         finally { following = false; Project(); }
     }
@@ -255,10 +258,13 @@ internal sealed class LibraryMaintenancePanel
         var organizing = overlay is { Organize: true };
         var removing = overlay is { Organize: false };
         var audio = removing && mode == RemovalMode.CatalogAndAudio;
-        var available = selected is not null && !busy && !host.IsWriting && pending is null && host.IsActive &&
-            (host.BatchMode is { IsEnabled: true, IsCommitting: false } || !library.IsCatalogOffline && host.Library is not { CanEdit: false });
-        Organize.IsVisible = Remove.IsVisible = selected is not null;
-        Organize.IsEnabled = Remove.IsEnabled = available;
+        var available = selected is not null && !busy && !host.IsWriting && pending is null && host.IsActive;
+        var canUseHost = hasHost && (host.BatchMode is { IsEnabled: true, IsCommitting: false } ||
+            !library.IsCatalogOffline && host.Library is not { CanEdit: false });
+        Organize.IsVisible = selected is not null && hasHost && !host.HasLocalNativeRemoval;
+        Remove.IsVisible = selected is not null && (hasHost || host.HasLocalNativeRemoval);
+        Organize.IsEnabled = available && canUseHost;
+        Remove.IsEnabled = available && (canUseHost || host.HasLocalNativeRemoval && host.BatchMode is not { IsCommitting: true });
         Status.IsVisible = !string.IsNullOrEmpty(Status.Text);
         Dialog.IsVisible = overlay is not null;
         if (overlay is null)

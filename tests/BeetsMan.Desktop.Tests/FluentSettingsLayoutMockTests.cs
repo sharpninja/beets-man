@@ -8,6 +8,20 @@ namespace BeetsMan.Desktop.Tests;
 /// <remarks>2026-11-28: Prove the layout assertions for TEST-SETTINGS-002#ac-fluent-settings-desktop before binding new screen observations.</remarks>
 public sealed class FluentSettingsLayoutMockTests
 {
+    /// <summary>Proves the new review owns initial keyboard focus once its Cancel action can receive it.</summary>
+    /// <remarks>2026-12-12: TEST-SETTINGS-002#ac-fluent-settings-desktop rejects a dismissed review, a blocked action, missing focus and focus left on the previous surface.</remarks>
+    [Fact]
+    public void ImportReviewFocusRejectsNoninteractiveOrForeignTargets()
+    {
+        const string cancel = "Settings.Library.Native.Cancel";
+        Contract.VerifyImportReviewInitialFocus(true, true, cancel);
+        Assert.ThrowsAny<XunitException>(() => Contract.VerifyImportReviewInitialFocus(false, true, cancel));
+        Assert.ThrowsAny<XunitException>(() => Contract.VerifyImportReviewInitialFocus(true, false, cancel));
+        Assert.ThrowsAny<XunitException>(() => Contract.VerifyImportReviewInitialFocus(true, true, null));
+        Assert.ThrowsAny<XunitException>(() => Contract.VerifyImportReviewInitialFocus(true, true, "Settings.Library.Native.Review"));
+        Assert.ThrowsAny<XunitException>(() => Contract.VerifyImportReviewInitialFocus(true, true, "Settings.Reset.Cancel"));
+    }
+
     /// <summary>Checks that both trust decisions remain visible when the review body needs scrolling.</summary>
     /// <remarks>2026-11-30: Prove the compact trust-dialog regression check for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
     [Fact]

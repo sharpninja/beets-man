@@ -12,29 +12,40 @@ public sealed partial class LiteDbCatalogReader : IQueryHandler<OpenMusicGrid, M
     private readonly MusicGridCatalogIndex musicGrid = new();
 
     /// <inheritdoc />
-    public Task<Outcome<MusicGridResult>> HandleAsync(OpenMusicGrid query, RequestContext context, CancellationToken token)
+    public async Task<Outcome<MusicGridResult>> HandleAsync(OpenMusicGrid query, RequestContext context, CancellationToken token)
     {
         if (!MusicGridCatalogIndex.IsValid(query))
-            return Task.FromResult<Outcome<MusicGridResult>>(new Outcome<MusicGridResult>.Invalid([new("invalid-music-grid-criteria")]));
+            return new Outcome<MusicGridResult>.Invalid([new("invalid-music-grid-criteria")]);
 
         var attempt = musicGrid.BeginOpen(query.SurfaceId, context.OriginInstanceId);
-        return store.ReadAsync<MusicGridResult>(database =>
+        if (await RefreshRegisteredReadAsync<MusicGridResult>(token).ConfigureAwait(false) is { } failure)
+            return failure;
+        return await store.ReadAsync<MusicGridResult>(database =>
         {
             var local = ReadLocalMaintenance(context.OriginInstanceId);
-            return OpenGrid(musicGrid, query, context.OriginInstanceId, attempt, GridRevision(database, local), isOffline(),
-                CatalogDocuments.FromStore(database, libraryId, local), LocalGridAvailability, token);
-        }, token);
+            var native = Volatile.Read(ref nativeCatalog);
+            return OpenGrid(musicGrid, query, context.OriginInstanceId, attempt, GridRevision(database, local, native), isOffline(),
+                ReadCatalogDocuments(database, local, native), Availability(native), token);
+        }, token).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
     public Task<Outcome<MusicGridRange>> HandleAsync(ReadMusicGridRange query, RequestContext context, CancellationToken token) =>
-        store.ReadAsync<MusicGridRange>(database => musicGrid.Read(query, context.OriginInstanceId,
-            GridRevision(database, ReadLocalMaintenance(context.OriginInstanceId)), LocalGridAvailability, token), token);
+        store.ReadAsync<MusicGridRange>(database =>
+        {
+            var native = Volatile.Read(ref nativeCatalog);
+            return musicGrid.Read(query, context.OriginInstanceId, GridRevision(database, ReadLocalMaintenance(context.OriginInstanceId), native),
+                Availability(native), token);
+        }, token);
 
     /// <inheritdoc />
     public Task<Outcome<MusicGridSelection>> HandleAsync(ResolveMusicGridSelection query, RequestContext context, CancellationToken token) =>
-        store.ReadAsync<MusicGridSelection>(database => musicGrid.Resolve(query, context.OriginInstanceId,
-            GridRevision(database, ReadLocalMaintenance(context.OriginInstanceId)), LocalGridAvailability, token), token);
+        store.ReadAsync<MusicGridSelection>(database =>
+        {
+            var native = Volatile.Read(ref nativeCatalog);
+            return musicGrid.Resolve(query, context.OriginInstanceId, GridRevision(database, ReadLocalMaintenance(context.OriginInstanceId), native),
+                Availability(native), token);
+        }, token);
 
     internal static Outcome<MusicGridResult> OpenSharedGrid(MusicGridCatalogIndex index, OpenMusicGrid query, Guid? origin, Guid attempt,
         DirectCatalogBrowseState state, IReadOnlyDictionary<CatalogCategory, Dictionary<Guid, BsonDocument>> rows,
@@ -45,10 +56,11 @@ public sealed partial class LiteDbCatalogReader : IQueryHandler<OpenMusicGrid, M
     internal static MusicGridCatalogRevision SharedGridRevision(DirectCatalogBrowseState state) =>
         new(state.CatalogId, state.Revision, state.Local.Origin, state.Local.Revision, state.AgreementId, state.SnapshotId);
 
-    private MusicGridCatalogRevision GridRevision(ILiteDatabase database, LocalMaintenanceCatalog local) =>
-        new(libraryId, Revision(database), local.Origin, local.Revision);
+    private MusicGridCatalogRevision GridRevision(ILiteDatabase database, LocalMaintenanceCatalog local, NativeCatalogState? native) =>
+        new(libraryId, CatalogRevision(database, native), local.Origin, local.Revision, native?.Agreement, native?.Snapshot ?? native?.Rows.Binding.LocalCatalogId);
 
-    private TrackAvailability LocalGridAvailability(Guid _, string? committedPath) => media.Resolve(committedPath).Availability;
+    private MusicGridAvailability Availability(NativeCatalogState? native) =>
+        (id, path) => ResolveNativeMedia(native, id, path).Availability;
 
     private static Outcome<MusicGridResult> OpenGrid(MusicGridCatalogIndex index, OpenMusicGrid request, Guid? origin, Guid attempt,
         MusicGridCatalogRevision revision, bool offline, CatalogDocuments documents, MusicGridAvailability availability, CancellationToken token)

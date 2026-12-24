@@ -23,6 +23,9 @@ internal sealed class LibrarySettingsPanel
         new("review-suggested-matches", "Review suggested matches")
     ];
     private readonly SettingsViewModel settings;
+    private readonly MetadataSourcesSettingsPanel metadataSources;
+    private readonly NativeImportSettingsPanel nativeImports;
+    private readonly NativeCatalogSetupPanel nativeSetup;
     private readonly ShellViewModel shell;
     private readonly HostLibraryViewModel? host;
     private readonly TextBlock import = Named(new TextBlock { TextWrapping = TextWrapping.Wrap }, "Settings.Library.ImportBehavior");
@@ -52,7 +55,8 @@ internal sealed class LibrarySettingsPanel
     private Cursor? wait;
 
     /// <summary>Creates the panel using the active workspace's effective paths and optional host owner.</summary>
-    internal LibrarySettingsPanel(SettingsViewModel settings, ShellViewModel shell, BootstrapSettings storage, bool hasHost)
+    internal LibrarySettingsPanel(SettingsViewModel settings, ShellViewModel shell, BootstrapSettings storage, bool hasHost,
+        Action? openDiscLookup = null, Action? openGuidedImport = null, Action? openTrackLookup = null, Action? backToMediaSources = null)
     {
         this.settings = settings;
         this.shell = shell;
@@ -91,7 +95,15 @@ internal sealed class LibrarySettingsPanel
                 WorkspaceChrome.SettingCard("Host beets configuration", "Settings.Library.HostConfigurationCard", view, hostConfiguration)
             }
         }.WithSpacing(gap: 8);
-        Pane = Named(new StackPanel { IsVisible = false, Children = { PageTitle, local, hostImport } }.WithSpacing(gap: 14), "Settings.Library.Pane");
+        nativeImports = new NativeImportSettingsPanel(settings);
+        nativeSetup = new NativeCatalogSetupPanel(settings, storage.MusicRoot);
+        metadataSources = new(settings, shell, openDiscLookup, openGuidedImport, openTrackLookup, backToMediaSources);
+        Pane = Named(new StackPanel
+        {
+            IsVisible = false,
+            Children = { PageTitle, metadataSources.Card, local, nativeSetup.Card, nativeImports.Card, hostImport }
+        }.WithSpacing(gap: 14),
+            "Settings.Library.Pane");
 
         open = Action("Open library", "SCR35.C01", SettingsView.CheckGlyph, OpenExistingAsync);
         initialize = Action("Initialize library", "SCR35.C02", "M 6,1 H 9 V 6 H 14 V 9 H 9 V 14 H 6 V 9 H 1 V 6 H 6 Z", InitializeAsync);
@@ -121,10 +133,15 @@ internal sealed class LibrarySettingsPanel
 
     /// <summary>Gets the window-owned setup review.</summary>
     internal Border Setup { get; }
+    internal Border NativeImportReview => nativeImports.Review;
+    internal Border NativeSetupReview => nativeSetup.Review;
 
     /// <summary>Projects the current route and refreshes the summary on entry.</summary>
     internal void SetActive(bool active)
     {
+        metadataSources.SetActive(active);
+        nativeImports.SetActive(active);
+        nativeSetup.SetActive(active);
         if (Pane.IsVisible != active)
         {
             Pane.IsVisible = active;

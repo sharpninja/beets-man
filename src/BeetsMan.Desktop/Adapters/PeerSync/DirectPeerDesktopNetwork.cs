@@ -14,7 +14,8 @@ namespace BeetsMan.Desktop.Adapters.PeerSync;
 /// <remarks>2026-11-30: Drain the durable audio worker with discovery for FR-PEERSYNC-001#ac-missing-audio.</remarks>
 internal sealed partial class DirectPeerDesktopNetwork(string displayName, DirectPeerDiscoveryIndex index, DirectPeerIdentityService identities,
     DirectPeerAgreementJournal agreements, DirectPeerBaselineJournal baseline, DirectPeerRecordJournal records, DirectPeerAudioSource audio,
-    TimeProvider clock, ILogger logger)
+    TimeProvider clock, ILogger logger, DirectNativeBaselineSource? nativeSource = null, DirectNativeBaselineWorkspace? nativeBaseline = null,
+    DirectNativeMediaSource? nativeMedia = null, DirectNativeMetadataReconciler? nativeEdits = null, DirectNativeMetadataKeepLocal? nativeResolutions = null)
     : IDirectPeerDiscoveryNetwork
 {
     private const string ListenPortSetting = "BEETSMAN_DIRECT_SYNC_TCP_PORT";
@@ -47,8 +48,8 @@ internal sealed partial class DirectPeerDesktopNetwork(string displayName, Direc
             listener.Start(SocketBacklog);
             var port = checked((ushort)((IPEndPoint)listener.LocalEndpoint).Port);
             discovery = DirectPeerLanDiscovery.Start(displayName, port, index, clock, logger);
-            active = new(listener, discovery, acquired.Value, agreements, baseline, records, audio, clock, logger, RunControlDispatchAsync,
-                RunAudioDispatchAsync);
+            active = new(listener, discovery, acquired.Value, agreements, baseline, records, audio, nativeSource, nativeMedia, nativeEdits, nativeResolutions, clock, logger,
+                RunControlDispatchAsync, RunAudioDispatchAsync, RunNativeEditDispatchAsync);
             return new Outcome<bool>.Success(true);
         }
         catch (Exception failure) when (DesktopFaults.IsRecoverable(failure) && failure is not OperationCanceledException)
@@ -109,19 +110,26 @@ internal sealed partial class DirectPeerDesktopNetwork(string displayName, Direc
         private readonly DirectPeerBaselineJournal baseline;
         private readonly DirectPeerRecordJournal records;
         private readonly DirectPeerAudioSource audio;
+        private readonly DirectNativeBaselineSource? nativeSource;
+        private readonly DirectNativeMediaSource? nativeMedia;
+        private readonly DirectNativeMetadataReconciler? nativeEdits;
+        private readonly DirectNativeMetadataKeepLocal? nativeResolutions;
         private readonly TimeProvider clock;
         private readonly ILogger logger;
         private readonly CancellationTokenSource stop = new();
         private readonly Task serving;
         private readonly Task delivering;
         private readonly Task receivingAudio;
+        private readonly Task receivingNativeEdits;
 
         internal DirectPeerIdentityLease Identity => identity;
 
         internal Activation(TcpListener listener, DirectPeerLanDiscovery discovery, DirectPeerIdentityLease identity,
             DirectPeerAgreementJournal agreements, DirectPeerBaselineJournal baseline, DirectPeerRecordJournal records, DirectPeerAudioSource audio,
-            TimeProvider clock, ILogger logger,
-            Func<DirectPeerIdentityLease, CancellationToken, Task> dispatch, Func<DirectPeerIdentityLease, CancellationToken, Task> receiveAudio)
+            DirectNativeBaselineSource? nativeSource, DirectNativeMediaSource? nativeMedia, DirectNativeMetadataReconciler? nativeEdits,
+            DirectNativeMetadataKeepLocal? nativeResolutions, TimeProvider clock,
+            ILogger logger, Func<DirectPeerIdentityLease, CancellationToken, Task> dispatch, Func<DirectPeerIdentityLease, CancellationToken, Task> receiveAudio,
+            Func<DirectPeerIdentityLease, CancellationToken, Task> receiveNativeEdits)
         {
             this.listener = listener;
             this.discovery = discovery;
@@ -130,11 +138,16 @@ internal sealed partial class DirectPeerDesktopNetwork(string displayName, Direc
             this.baseline = baseline;
             this.records = records;
             this.audio = audio;
+            this.nativeSource = nativeSource;
+            this.nativeMedia = nativeMedia;
+            this.nativeEdits = nativeEdits;
+            this.nativeResolutions = nativeResolutions;
             this.clock = clock;
             this.logger = logger;
             serving = Task.Run(AcceptAsync);
             delivering = Task.Run(() => DesktopFaults.ObserveBackgroundAsync(() => dispatch(identity, stop.Token), logger, stop.Token));
             receivingAudio = Task.Run(() => DesktopFaults.ObserveBackgroundAsync(() => receiveAudio(identity, stop.Token), logger, stop.Token));
+            receivingNativeEdits = Task.Run(() => DesktopFaults.ObserveBackgroundAsync(() => receiveNativeEdits(identity, stop.Token), logger, stop.Token));
         }
 
         private async Task AcceptAsync()
@@ -193,7 +206,11 @@ internal sealed partial class DirectPeerDesktopNetwork(string displayName, Direc
                     var session = await DirectPeerPairingSession.OpenAsync(channel, agreements, identity.Identity, expectedPeer: null, token)
                         .ConfigureAwait(false);
                     var first = await channel.ReadAsync(token).ConfigureAwait(false);
-                    if (first is { Kind: DirectPeerControlKind.BaselinePull or DirectPeerControlKind.OperationsPull or DirectPeerControlKind.AudioDescribe })
+                    if (first is { Kind: DirectPeerControlKind.BaselinePull or DirectPeerControlKind.OperationsPull or DirectPeerControlKind.AudioDescribe
+                        or DirectPeerControlKind.NativeBaselinePull or DirectPeerControlKind.NativeMediaManifestPull or DirectPeerControlKind.NativeMediaFileOpen
+                        or DirectPeerControlKind.NativeEditPoll or DirectPeerControlKind.NativePlaylistPoll or DirectPeerControlKind.NativeRatingPoll
+                        or DirectPeerControlKind.NativeResolutionOfferHeader or DirectPeerControlKind.NativeAppResolutionOfferHeader
+                        or DirectPeerControlKind.NativeRatingResolutionOffer })
                     {
                         using var transfer = CancellationTokenSource.CreateLinkedTokenSource(stopToken);
                         transfer.CancelAfter(DataSessionDeadline);
@@ -203,8 +220,26 @@ internal sealed partial class DirectPeerDesktopNetwork(string displayName, Direc
                                 await session.ServeBaselineAsync(first, baseline, transfer.Token, stopToken).ConfigureAwait(false);
                             else if (first.Kind == DirectPeerControlKind.OperationsPull)
                                 await session.ServeOperationsAsync(first, records, transfer.Token, stopToken).ConfigureAwait(false);
-                            else
+                            else if (first.Kind == DirectPeerControlKind.AudioDescribe)
                                 await session.ServeAudioAsync(first, audio, transfer.Token).ConfigureAwait(false);
+                            else if (first.Kind == DirectPeerControlKind.NativeBaselinePull && nativeSource is not null)
+                                await session.ServeNativeBaselineAsync(first, nativeSource, transfer.Token, stopToken).ConfigureAwait(false);
+                            else if (first.Kind == DirectPeerControlKind.NativeMediaManifestPull && nativeMedia is not null)
+                                await session.ServeNativeMediaManifestAsync(first, nativeMedia, transfer.Token).ConfigureAwait(false);
+                            else if (first.Kind == DirectPeerControlKind.NativeMediaFileOpen && nativeMedia is not null)
+                                await session.ServeNativeMediaFileAsync(first, nativeMedia, transfer.Token).ConfigureAwait(false);
+                            else if (first.Kind == DirectPeerControlKind.NativeEditPoll && nativeEdits is not null)
+                                await session.ServeNativeEditAsync(first, nativeEdits, transfer.Token).ConfigureAwait(false);
+                            else if (first.Kind == DirectPeerControlKind.NativePlaylistPoll && nativeEdits is not null)
+                                await session.ServeNativePlaylistAsync(first, audio.Store, transfer.Token).ConfigureAwait(false);
+                            else if (first.Kind == DirectPeerControlKind.NativeRatingPoll && nativeEdits is not null)
+                                await session.ServeNativeRatingAsync(first, audio.Store, transfer.Token).ConfigureAwait(false);
+                            else if (first.Kind == DirectPeerControlKind.NativeResolutionOfferHeader && nativeResolutions is not null)
+                                await session.ServeNativeLocalResolutionAsync(first, nativeResolutions, transfer.Token).ConfigureAwait(false);
+                            else if (first.Kind == DirectPeerControlKind.NativeAppResolutionOfferHeader && nativeEdits is not null)
+                                await session.ServeNativeAppResolutionAsync(first, audio.Store, transfer.Token).ConfigureAwait(false);
+                            else if (first.Kind == DirectPeerControlKind.NativeRatingResolutionOffer && nativeEdits is not null)
+                                await session.ServeNativeRatingResolutionAsync(first, audio.Store, transfer.Token).ConfigureAwait(false);
                         }
                         catch (OperationCanceledException) when (transfer.IsCancellationRequested) { }
                     }
@@ -224,7 +259,7 @@ internal sealed partial class DirectPeerDesktopNetwork(string displayName, Direc
             try
             {
                 await stop.CancelAsync().ConfigureAwait(false);
-                await Task.WhenAll(serving, delivering, receivingAudio).ConfigureAwait(false);
+                await Task.WhenAll(serving, delivering, receivingAudio, receivingNativeEdits).ConfigureAwait(false);
             }
             finally
             {

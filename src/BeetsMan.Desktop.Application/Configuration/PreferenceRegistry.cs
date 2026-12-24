@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using BeetsMan.Desktop.Application.Dispatch;
+using BeetsMan.Desktop.Application.MetadataProviders;
 using BeetsMan.Host.Contracts.V1;
 
 namespace BeetsMan.Desktop.Application.Configuration;
@@ -41,6 +42,7 @@ public sealed record PreferenceDefinition(string Key, string Category, Preferenc
         {
             AppearancePreferences.Theme => SharedLibraryDefaults.IsTheme(text.Value),
             AppearancePreferences.Whitespace => text.Value is AppearancePreferences.Minimal or AppearancePreferences.Normal or AppearancePreferences.Spacious,
+            MetadataProviderPreferences.Source => MetadataProviderPreferences.IsProviderId(text.Value),
             _ => false
         },
         _ => false
@@ -61,7 +63,8 @@ public static class PreferenceRegistry
         new(AppearancePreferences.Whitespace, AppearancePreferences.Category, new PreferenceValue.Text(AppearancePreferences.Normal)),
         new(NotificationPreferences.SyncCompleted, NotificationPreferences.Category, new PreferenceValue.Flag(true), Shareable: true),
         new(NotificationPreferences.PeerNeedsAttention, NotificationPreferences.Category, new PreferenceValue.Flag(true)),
-        new(NotificationPreferences.PlaybackErrors, NotificationPreferences.Category, new PreferenceValue.Flag(true))
+        new(NotificationPreferences.PlaybackErrors, NotificationPreferences.Category, new PreferenceValue.Flag(true)),
+        new(MetadataProviderPreferences.Source, MetadataProviderPreferences.Category, new PreferenceValue.Text(MetadataProviderPreferences.MusicBrainz))
     ];
 
     /// <summary>Looks up a single registered preference by exact key.</summary>

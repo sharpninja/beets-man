@@ -32,6 +32,11 @@ internal sealed partial class DirectPeerDesktopNetwork
                 foreach (var request in requests.Value)
                     await DeliverDataAsync(identity, request.Peer, (session, wire) => session.PullBaselineAsync(request.Pull, baseline, wire, token), token)
                         .ConfigureAwait(false);
+            if (nativeBaseline is not null &&
+                await nativeBaseline.ReadPendingAsync(identity.Identity, token).ConfigureAwait(false) is Outcome<IReadOnlyList<DirectNativeBaselineJob>>.Success native)
+                foreach (var job in native.Value)
+                    await DeliverDataAsync(identity, job.Source, (session, wire) => nativeBaseline.TransferAsync(session, job, wire, token), token)
+                        .ConfigureAwait(false);
             var recordReceivers = await records.PendingReceivesAsync(identity.Identity, token).ConfigureAwait(false);
             if (recordReceivers is Outcome<IReadOnlyList<DirectPeerPendingRecords>>.Success streams)
                 foreach (var stream in streams.Value)

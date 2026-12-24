@@ -34,12 +34,24 @@ public interface IDirectPeerDiscoveryNetwork
     ValueTask StopAsync();
 }
 
+/// <summary>Admits the native data plane under the same signed Direct workspace consent.</summary>
+/// <remarks>2026-12-05: FR-LIBRARYREPLICA-001#ac-mutual-enrollment selects complete native enrollment independently of the legacy catalog projection.</remarks>
+public interface IDirectNativeBaselineWorkspace
+{
+    /// <summary>Retains the local destination and exact approved scope for resume.</summary>
+    Task<Outcome<DirectPeerSyncAdmission>> AdmitAsync(DirectPeerPublicIdentity local, StartDirectPeerSync request, Guid operationId,
+        CancellationToken token);
+
+    /// <summary>Reads retained metadata and audio progress for the selected signed agreement.</summary>
+    Task<Outcome<DirectNativeReplicaProgress?>> ReadProgressAsync(Guid agreementId, DirectPeerPublicIdentity local, CancellationToken token);
+}
+
 /// <summary>Routes hostless discovery and consent reads through the normal CQRS workspace.</summary>
 /// <remarks>2026-11-29: Separate saved choice, current observations and authenticated consent for FR-PEERSYNC-001.</remarks>
 /// <remarks>2026-11-30: Expose durable requests and progress for FR-PEERSYNC-001#ac-missing-audio.</remarks>
 public sealed partial class DirectPeerWorkspaceHandlers(IDirectPeerDiscoveryPreferences preferences, IDirectPeerDiscoveryNetwork network,
     DirectPeerDiscoveryIndex index, DirectPeerIdentityService identities, DirectPeerAgreementJournal agreements, DirectPeerBaselineJournal baseline,
-    DirectPeerRecordJournal records, TimeProvider clock, IDirectPeerAudioWorkspace? audio = null)
+    DirectPeerRecordJournal records, TimeProvider clock, IDirectPeerAudioWorkspace? audio = null, IDirectNativeBaselineWorkspace? nativeBaseline = null)
     : IQueryHandler<GetDirectPeerState, DirectPeerState>, ICommandHandler<SetPeerDiscoveryEnabled, DirectPeerDiscoveryState>,
     ICommandHandler<CreateDirectPeerProposal, DirectPeerProposalReview>, IAsyncDisposable
 {
@@ -136,10 +148,40 @@ public sealed partial class DirectPeerWorkspaceHandlers(IDirectPeerDiscoveryPref
             var read = await records.ReadWorkspaceAsync(query.AgreementId, token).ConfigureAwait(false);
             if (read is not Outcome<IReadOnlyList<DirectPeerWorkspaceEntry>>.Success committed)
                 return LibraryBatchHandlers.CopyFailure<IReadOnlyList<DirectPeerWorkspaceEntry>, DirectPeerState>(read);
-            return await AttachAudioTransfersAsync(Describe(discovery, local.Value.Identity, committed.Value, query.AgreementId),
-                local.Value.Identity.InstanceId, query.AgreementId, token).ConfigureAwait(false);
+            var state = await AttachNativeProgressAsync(Describe(discovery, local.Value.Identity, committed.Value, query.AgreementId),
+                local.Value.Identity, token).ConfigureAwait(false);
+            return await AttachAudioTransfersAsync(state, local.Value.Identity.InstanceId, query.AgreementId, token).ConfigureAwait(false);
         }
         finally { lane.Release(); }
+    }
+
+    private async Task<Outcome<DirectPeerState>> AttachNativeProgressAsync(Outcome<DirectPeerState> result, DirectPeerPublicIdentity local,
+        CancellationToken token)
+    {
+        if (nativeBaseline is null || result is not Outcome<DirectPeerState>.Success { Value: var state })
+            return result;
+        var entries = state.Agreements.ToBuilder();
+        for (var index = 0; index < entries.Count; index++)
+        {
+            var agreement = entries[index];
+            if (!agreement.Terms.IsCompleteNativeReplica)
+                continue;
+            var read = await nativeBaseline.ReadProgressAsync(agreement.AgreementId, local, token).ConfigureAwait(false);
+            if (read is not Outcome<DirectNativeReplicaProgress?>.Success { Value: var progress })
+                return LibraryBatchHandlers.CopyFailure<DirectNativeReplicaProgress?, DirectPeerState>(read);
+            if (progress is not null)
+                entries[index] = agreement with
+                {
+                    LocalCatalogId = progress.LocalCatalogId,
+                    SnapshotId = progress.SnapshotId,
+                    VerifiedBaselineRows = progress.MetadataRows,
+                    TotalBaselineRows = progress.MetadataReady ? progress.MetadataRows : null,
+                    SyncStage = agreement.IsRevoked ? DirectPeerSyncStage.Revoked : progress.Stage,
+                    BaselinePeerConfirmed = progress.PeerConfirmed,
+                    NativeReplica = progress
+                };
+        }
+        return new Outcome<DirectPeerState>.Success(state with { Agreements = entries.ToImmutable() });
     }
 
     private Outcome<DirectPeerState> Describe(DirectPeerDiscoveryState discovery, DirectPeerPublicIdentity local,

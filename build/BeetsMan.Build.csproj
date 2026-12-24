@@ -8,6 +8,7 @@
     <NukeTelemetryVersion>1</NukeTelemetryVersion>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../src/BeetsMan.MediaSetup/BeetsMan.MediaSetup.csproj" />
     <PackageReference Include="Nuke.Common" Version="10.1.0" />
     <PackageReference Include="NuGet.Packaging" Version="7.9.0" PrivateAssets="all" />
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.14" PrivateAssets="all" />

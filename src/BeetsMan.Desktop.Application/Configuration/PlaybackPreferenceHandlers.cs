@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.Library;
+using BeetsMan.Desktop.Application.MetadataProviders;
 using BeetsMan.Desktop.Application.Playback;
 using BeetsMan.Desktop.Application.Replication;
 using BeetsMan.Host.Contracts.V1;
@@ -24,7 +25,8 @@ public static class PlaybackPreferences
 /// <remarks>2026-11-25: Implement the local restart toggle and shareable fade duration for FR-PLAYER-001 and FR-SETTINGS-001.</remarks>
 /// <remarks>2026-11-25: Bind typed notification preferences and generic category resets for FR-SETTINGS-001.</remarks>
 /// <remarks>2026-11-25: Replicate a shared Appearance default and preserve the inherited source for FR-SETTINGS-001#ac-precedence.</remarks>
-public sealed partial class PlaybackPreferenceHandlers(Guid library, IDesktopPreferenceStore store, ILibraryRecordHost? host = null) :
+public sealed partial class PlaybackPreferenceHandlers(Guid library, IDesktopPreferenceStore store, ILibraryRecordHost? host = null,
+    Func<string, bool>? canSelectMetadataProvider = null) :
     IPlaybackRestartPreference, IPlaybackFadePreference, IQueryHandler<GetPreference, EffectivePreference>, IQueryHandler<GetPreferenceCategory, PreferenceCategorySnapshot>,
     ICommandHandler<SetLocalOverride, EffectivePreference>, ICommandHandler<ClearLocalOverride, EffectivePreference>,
     ICommandHandler<SetLocalPreferences, PreferenceCategorySnapshot>, ICommandHandler<SetSharedPreferences, PreferenceCategorySnapshot>
@@ -72,7 +74,8 @@ public sealed partial class PlaybackPreferenceHandlers(Guid library, IDesktopPre
     {
         if (command.ExpectedRevision < 0 || command.Changes is not { Count: > 0 } ||
             command.Changes.Any(pair => pair.Value is null ||
-                PreferenceRegistry.Find(pair.Key) is not { } definition || definition.Category != command.CategoryId || !definition.Accepts(pair.Value)))
+                PreferenceRegistry.Find(pair.Key) is not { } definition ||
+                !string.Equals(definition.Category, command.CategoryId, StringComparison.Ordinal) || !AcceptsLocal(definition, pair.Value)))
             return Invalid<PreferenceCategorySnapshot>("invalid-playback-preferences");
         var changed = command.Changes.ToImmutableDictionary(pair => pair.Key, pair => (PreferenceValue?)pair.Value, StringComparer.Ordinal);
         return Project(await store.WritePreferencesAsync(library, command.CategoryId, command.ExpectedRevision, changed, token).ConfigureAwait(false), Category);
@@ -106,12 +109,17 @@ public sealed partial class PlaybackPreferenceHandlers(Guid library, IDesktopPre
 
     private async Task<Outcome<EffectivePreference>> PatchOneAsync(string key, PreferenceValue? value, long expected, CancellationToken token)
     {
-        if (PreferenceRegistry.Find(key) is not { } definition || !definition.Accepts(value) || expected < 0)
+        if (PreferenceRegistry.Find(key) is not { } definition || !AcceptsLocal(definition, value) || expected < 0)
             return Invalid<EffectivePreference>("invalid-playback-preference");
         var patch = ImmutableDictionary<string, PreferenceValue?>.Empty.Add(key, value);
         return Project(await store.WritePreferencesAsync(library, definition.Category, expected, patch, token).ConfigureAwait(false),
             values => FindEffective(values, key));
     }
+
+    private bool AcceptsLocal(PreferenceDefinition definition, PreferenceValue? value) => definition.Accepts(value) &&
+        (!string.Equals(definition.Key, MetadataProviderPreferences.Source, StringComparison.Ordinal) ||
+            value is not PreferenceValue.Text selection ||
+            canSelectMetadataProvider?.Invoke(selection.Value) == true);
 
     private PreferenceCategorySnapshot Category(StoredPreferences values) => new(values.Category, values.Revision,
         values.SharedRevision, [.. values.Preferences.Select(item => Effective(item, values.Revision))]);

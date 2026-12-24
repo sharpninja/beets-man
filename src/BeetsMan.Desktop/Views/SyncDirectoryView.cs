@@ -25,6 +25,14 @@ internal sealed class SyncDirectoryView : UserControl
     private readonly MediaSyncViewModel media;
     private readonly ShellViewModel shell;
     private readonly DeviceExportViewModel export;
+    private readonly bool hasMediaHost;
+    private readonly DirectPeerSyncView? directPane;
+    private readonly Button directTab = new() { Content = "Direct Sync" };
+    private readonly ScrollViewer directoryScroll;
+    private readonly Control defaultPage;
+    private ExportReviewScope? exportReview;
+    private Func<bool>? selectPublishedAndroid;
+    private long selectionVersion;
     private readonly StackPanel peers = new StackPanel().WithSpacing(gap: 10);
     private readonly Dictionary<Guid, Button> peerRows = [];
     private readonly StackPanel overviewActions;
@@ -57,11 +65,13 @@ internal sealed class SyncDirectoryView : UserControl
     /// <remarks>2026-11-27: Add the approved Instances tab beside media shares for FR-RECORDS-001#ac-register.</remarks>
     /// <remarks>2026-11-27: Add the approved Records tab for FR-RECORDS-001#ac-notify, ac-replicate and ac-offline.</remarks>
     internal SyncDirectoryView(MediaSyncViewModel media, ShellViewModel shell, SyncListViewModel list, DeviceExportViewModel export,
-        RegisteredInstancesPanel? instances = null, ReplicaRecordsPanel? records = null)
+        RegisteredInstancesPanel? instances = null, ReplicaRecordsPanel? records = null, DirectPeerSyncView? direct = null, bool hasMediaHost = true)
     {
         this.media = media;
         this.shell = shell;
         this.export = export;
+        this.hasMediaHost = hasMediaHost;
+        directPane = direct;
         instancesPane = instances;
         recordsPane = records;
         AutomationProperties.SetAutomationId(this, "Sync.Directory");
@@ -88,7 +98,9 @@ internal sealed class SyncDirectoryView : UserControl
         overviewPane = new StackPanel() { Children = { Heading("Sync", 28), Heading("Devices", 18), peers, shareStatus, transfer, receivingFolder, lastVerified, overviewActions } }.WithSpacing(gap: 12);
         mirrorsPane = new StackPanel() { Children = { Heading("PC mirrors", 28), emptyMirrors, mirrors } }.WithSpacing(gap: 12);
         androidPane = new(media, list, export);
-        var tabs = new StackPanel { Orientation = Orientation.Horizontal, Children = { overviewTab, mirrorsTab, androidTab } }.WithSpacing(gap: 8);
+        var tabs = new WrapPanel().WithSpacing(itemGap: 8, lineGap: 6);
+        if (hasMediaHost)
+            tabs.Children.AddRange([overviewTab, mirrorsTab, androidTab]);
         var content = new StackPanel { Children = { feedback, overviewPane, mirrorsPane, androidPane } }.WithSpacing(gap: 12);
         if (instances is not null)
         {
@@ -104,9 +116,22 @@ internal sealed class SyncDirectoryView : UserControl
             content.Children.Add(records);
             recordsTab.Click += (_, _) => ShowPage(records);
         }
-        var scroll = new ScrollViewer { Content = content };
-        Grid.SetRow(scroll, 1);
-        Content = new Grid { RowDefinitions = new("Auto,*"), Children = { tabs, scroll } }.WithSpacing(margin: new Thickness(20), rowGap: 15);
+        directoryScroll = new ScrollViewer { Content = content };
+        Grid.SetRow(directoryScroll, 1);
+        var layout = new Grid { RowDefinitions = new("Auto,*"), Children = { tabs, directoryScroll } }
+            .WithSpacing(margin: new Thickness(20), rowGap: 15);
+        if (direct is not null)
+        {
+            AutomationProperties.SetAutomationId(directTab, "Sync.Direct");
+            tabs.Children.Add(directTab);
+            directTab.Click += (_, _) => ShowPage(direct);
+            if (instances is not null)
+                direct.BindRegisteredEnrollment(() => ShowPage(instances));
+            Grid.SetRow(direct, 1);
+            layout.Children.Add(direct);
+        }
+        defaultPage = hasMediaHost ? overviewPane : (Control?)direct ?? (Control?)instances ?? overviewPane;
+        Content = layout;
         overviewTab.Click += (_, _) => ShowPage(overviewPane);
         mirrorsTab.Click += (_, _) => ShowPage(mirrorsPane);
         androidTab.Click += (_, _) => ShowPage(androidPane);
@@ -124,6 +149,8 @@ internal sealed class SyncDirectoryView : UserControl
             media.OpenDirectoryDeviceCommand.PropertyChanged -= OpenDeviceChanged;
             media.SelectDirectoryAndroidCommand.PropertyChanged -= OpenDeviceChanged;
             export.PropertyChanged -= ExportChanged;
+            exportReview = null;
+            selectPublishedAndroid = null;
             media.SetDirectoryVisible(false);
             mirrors.Cursor = null;
             overviewActions.Cursor = null;
@@ -131,7 +158,8 @@ internal sealed class SyncDirectoryView : UserControl
             wait?.Dispose();
             wait = null;
         };
-        ShowPage(overviewPane);
+        IsVisible = false;
+        ShowPage(defaultPage);
     }
 
     /// <summary>Gets the owned SCR51 dialog that sits above the entire workspace.</summary>
@@ -145,10 +173,13 @@ internal sealed class SyncDirectoryView : UserControl
         if (IsVisible == active)
             return;
         IsVisible = active;
-        media.SetDirectoryVisible(active);
+        media.SetDirectoryVisible(active && hasMediaHost);
         if (active)
         {
-            if (media.OpenMirrorsCommand.CanExecute(null))
+            var selectExport = selectPublishedAndroid;
+            selectPublishedAndroid = null;
+            ShowPage(selectExport?.Invoke() == true ? androidPane : defaultPage);
+            if (hasMediaHost && media.OpenMirrorsCommand.CanExecute(null))
                 media.OpenMirrorsCommand.Execute(null);
         }
         else
@@ -156,7 +187,7 @@ internal sealed class SyncDirectoryView : UserControl
             media.OpenMirrorsCommand.Cancel();
             media.OpenDirectoryDeviceCommand.Cancel();
             media.SelectDirectoryAndroidCommand.Cancel();
-            ShowPage(overviewPane);
+            ShowPage(defaultPage);
         }
     }
 
@@ -164,7 +195,11 @@ internal sealed class SyncDirectoryView : UserControl
     /// <remarks>2026-11-27: Load the roster when SCR42 is selected for FR-RECORDS-001#ac-register.</remarks>
     private void ShowPage(Control page)
     {
-        overviewPane.IsVisible = page == overviewPane;
+        selectionVersion++;
+        var direct = page == directPane;
+        directoryScroll.IsVisible = !direct;
+        directPane?.SetActive(IsVisible && direct);
+        overviewPane.IsVisible = hasMediaHost && page == overviewPane;
         mirrorsPane.IsVisible = page == mirrorsPane;
         androidPane.IsVisible = page == androidPane;
         instancesPane?.SetActive(page == instancesPane);
@@ -174,6 +209,7 @@ internal sealed class SyncDirectoryView : UserControl
         androidTab.FontWeight = androidPane.IsVisible ? FontWeight.SemiBold : FontWeight.Normal;
         instancesTab.FontWeight = instancesPane?.IsVisible == true ? FontWeight.SemiBold : FontWeight.Normal;
         recordsTab.FontWeight = recordsPane?.IsVisible == true ? FontWeight.SemiBold : FontWeight.Normal;
+        directTab.FontWeight = direct ? FontWeight.SemiBold : FontWeight.Normal;
         ProjectFeedback();
     }
 
@@ -181,29 +217,61 @@ internal sealed class SyncDirectoryView : UserControl
     /// <remarks>2026-11-26: Keep STB10 and STB20 on the same receiver and revision for FR-FILESYNC-001#ac-safety.</remarks>
     private void ExportChanged(object? sender, PropertyChangedEventArgs args)
     {
-        if (args.PropertyName != nameof(DeviceExportViewModel.Publication) ||
-            export.Publication is not { TransferId: not null } publication || media.SelectedPeerId is not { } device ||
-            shell.State?.Route is not { Workspace: Workspace.Library or Workspace.Sync } origin)
-            return;
-
-        Dispatcher.UIThread.Post(() =>
+        if (args.PropertyName == nameof(DeviceExportViewModel.PreviewResult))
         {
-            if (TopLevel.GetTopLevel(this) is null || export.Publication != publication ||
-                media.SelectedPeerId != device || shell.State?.Route != origin)
-                return;
-            var destination = new WorkspaceRoute(Workspace.Sync);
-            if (IsVisible)
-                ShowPage(androidPane);
-            else if (shell.NavigateCommand.CanExecute(destination))
-            {
-                ShowPage(androidPane);
-                shell.NavigateCommand.Execute(destination);
-            }
-        }, DispatcherPriority.Default);
+            exportReview = export.PreviewResult?.Plan is { PlanId: { } plan, PlanRevision: { } revision } reviewed &&
+                media.SelectedPeerId == reviewed.DeviceId &&
+                shell.State is { Route.Workspace: Workspace.Library or Workspace.Sync } origin
+                ? new(plan, revision, reviewed.DeviceId, origin, selectionVersion) : null;
+        }
+        else if (args.PropertyName == nameof(DeviceExportViewModel.Publication) &&
+            export.Publication is { TransferId: not null } publication && exportReview is { } current &&
+            publication.PlanId == current.Plan && publication.PlanRevision >= current.Revision)
+        {
+            Dispatcher.UIThread.Post(() => RoutePublishedTransfer(current, publication), DispatcherPriority.Default);
+        }
     }
+
+    private void RoutePublishedTransfer(ExportReviewScope review, ExportPublicationReceipt publication)
+    {
+        if (shell.State != review.Origin || !IsCurrentExport(review, publication))
+            return;
+        if (IsVisible)
+            ShowPage(androidPane);
+        else if (shell.NavigateCommand.CanExecute(new WorkspaceRoute(Workspace.Sync)))
+            _ = ActivatePublishedTransferAsync(review, publication);
+    }
+
+    private async Task ActivatePublishedTransferAsync(ExportReviewScope review, ExportPublicationReceipt publication)
+    {
+        var destination = new WorkspaceRoute(Workspace.Sync);
+        bool SelectAfterActivation() => IsCurrentExport(review, publication) &&
+            shell.State is { } state && state.Route == destination && state.Revision == review.Origin.Revision + 1;
+
+        // The route activates this directory and selects its tab in the same shell projection.
+        Func<bool> selection = SelectAfterActivation;
+        selectPublishedAndroid = selection;
+        try
+        {
+            await shell.NavigateCommand.ExecuteAsync(destination).ConfigureAwait(true);
+        }
+        finally
+        {
+            if (ReferenceEquals(selectPublishedAndroid, selection))
+                selectPublishedAndroid = null;
+        }
+    }
+
+    private bool IsCurrentExport(ExportReviewScope review, ExportPublicationReceipt publication) =>
+        TopLevel.GetTopLevel(this) is not null && export.Publication == publication &&
+        media.SelectedPeerId == review.Device && selectionVersion == review.SelectionVersion;
+
+    private sealed record ExportReviewScope(Guid Plan, long Revision, Guid Device, ShellState Origin, long SelectionVersion);
 
     private void ModelChanged(object? sender, PropertyChangedEventArgs args)
     {
+        if (args.PropertyName == nameof(MediaSyncViewModel.SelectedPeerId))
+            selectionVersion++;
         if (args.PropertyName == nameof(MediaSyncViewModel.State))
             ProjectState();
         else if (args.PropertyName == nameof(MediaSyncViewModel.PairingReceipt) && media.PairingReceipt is { } receipt)

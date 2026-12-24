@@ -3,6 +3,8 @@ using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.Library;
 using BeetsMan.Desktop.Application.Replication;
 
+using BeetsMan.Host.Contracts.V1;
+
 namespace BeetsMan.Desktop.Application.Playback;
 
 /// <summary>Preserves queue order and position by queue occurrence across restarts.</summary>
@@ -24,6 +26,10 @@ public sealed record PlaylistQueueBinding(PlaylistVersion Version, string Name, 
     /// <summary>Gets the verified shared catalog that owns the exact saved playlist.</summary>
     /// <remarks>2026-11-30: Restore shared queue ownership for FR-PLAYER-001#ac-queue-autosave and TR-PEERSYNC-ARCH-001#ac-scoped-effects.</remarks>
     public DirectPeerCatalogTarget? DirectCatalog { get; init; }
+
+    /// <summary>Gets the exact accepted Registered local playlist workspace behind this queue.</summary>
+    /// <remarks>2026-12-05: FR-PLAYER-001#ac-queue-autosave preserves the original accepted baseline across close and replay.</remarks>
+    public RegisteredNativePlaylistScope? RegisteredCatalog { get; init; }
 }
 
 /// <summary>Reads and commits detached, versioned playback checkpoints.</summary>

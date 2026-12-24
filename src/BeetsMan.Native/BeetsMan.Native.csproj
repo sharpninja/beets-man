@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../BeetsMan.Host.Contracts/BeetsMan.Host.Contracts.csproj" />
+    <InternalsVisibleTo Include="BeetsMan.Desktop" />
+    <InternalsVisibleTo Include="BeetsMan.Host" />
+    <InternalsVisibleTo Include="BeetsMan.Desktop.IntegrationTests" />
+    <InternalsVisibleTo Include="BeetsMan.Host.IntegrationTests" />
+  </ItemGroup>
+</Project>

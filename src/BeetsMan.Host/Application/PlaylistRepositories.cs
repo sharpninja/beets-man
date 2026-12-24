@@ -17,6 +17,10 @@ public sealed record SavedHostPlaylistOperation(string IntentFingerprint, Playli
 public interface ISavedHostPlaylistRepository
 {
     SavedHostPlaylist? Find(Guid libraryId, Guid playlistId);
+    /// <summary>Verifies explicit Item and Album context within the owning library.</summary>
+    /// <remarks>2026-12-05: TR-RECORDS-ARCH-001#ac-litedb-c4-entities retains legacy absence and requires independent keys for explicit context.</remarks>
+    bool ResolvesOccurrenceContexts(Guid libraryId, ImmutableArray<PlaylistEntryData> entries) =>
+        entries.All(entry => entry.AlbumContextId is null);
     void Add(SavedHostPlaylist playlist);
     bool TryReplace(SavedHostPlaylist playlist, long expectedRevision);
 }

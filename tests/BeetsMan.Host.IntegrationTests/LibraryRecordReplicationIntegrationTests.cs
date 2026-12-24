@@ -94,6 +94,7 @@ public sealed partial class PlaylistHttpsIntegrationTests
             Assert.Equal(track, database.GetCollection<BsonDocument>("listening_records").FindById(favorited.RecordId)["TrackId"].AsGuid);
             var cached = database.GetCollection<BsonDocument>("shared_preference_cache").FindById(configured.RecordId);
             Assert.Equal(TimeSpan.FromSeconds(4).Ticks, cached["DurationTicks"].AsInt64);
+            VerifyRetainedRecordTargets(database, online, favorited.RecordId, first.PlayId, second.PlayId, configured.RecordId);
         }
 
         var unmark = new LibraryRecordIntent.Favorite(track, false, favorited.RecordRevision);

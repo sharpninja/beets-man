@@ -1,13 +1,19 @@
 {
-  "checkedAt": "2026-12-04T09:48:13.9778764-06:00",
+  "checkedAt": "2026-12-15T18:43:15.3712446-06:00",
   "command": [
     "docker",
     "run",
     "--rm",
+    "--pull",
+    "never",
     "--network",
     "none",
-    "-v",
-    "/home/sharpninja/github/beets-man/docs/architecture:/workspace:ro",
+    "--hostname",
+    "beets-c4",
+    "--add-host",
+    "beets-c4:127.0.0.1",
+    "--mount",
+    "type=bind,source=/mnt/dev/beets-man-slice-003-external/task4-c4-reviewed-88/model,target=/workspace,readonly",
     "structurizr/structurizr@sha256:a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84",
     "validate",
     "-workspace",
@@ -15,116 +21,151 @@
   ],
   "image": "structurizr/structurizr@sha256:a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84",
   "input": "docs/architecture/follow-on.dsl",
-  "inputGitBlob": "af6142cf95f886b102e772fd8751b0de4e1c9d0e",
-  "inputSha256": "7A328718F5BE5ACB0FC043090188A11458115CF0646523380F40F5BF66F1A8DD",
+  "inputGitBlob": "a5c52380f90d122dccf0e7b0b15909b7e6c1dfa7",
+  "inputSha256": "1B55E9CB30745ABA04CF3108E3BF068FB047C35A5A9B6333089ACCB180D7EE79",
   "exitCode": 0,
   "stdout": null,
   "stderr": null,
-  "modelDigest": "A2530385608FCA0A3F52F47EB9D8AF0597A0647EE7ED4AD02E927BCA79C3E261",
+  "modelDigest": "A0C6FC7A3F8AC7F1C5F4B3F3EA1A3B05613FFC4481F2FB078C646AF2A0C6AF41",
   "inputs": [
     {
       "path": "docs/architecture/follow-on.dsl",
-      "gitBlob": "af6142cf95f886b102e772fd8751b0de4e1c9d0e",
-      "sha256": "7A328718F5BE5ACB0FC043090188A11458115CF0646523380F40F5BF66F1A8DD"
+      "gitBlob": "a5c52380f90d122dccf0e7b0b15909b7e6c1dfa7",
+      "sha256": "1B55E9CB30745ABA04CF3108E3BF068FB047C35A5A9B6333089ACCB180D7EE79"
     },
     {
       "path": "docs/architecture/follow-on-litedb-entities.dsl",
-      "gitBlob": "d22bf7f8b9f669825f148bebaa7e2b70fa5d1507",
-      "sha256": "4F3D5DF1CE0322B700C610053825ADECD0E6CA639847015CFA508E400FCFCF66"
+      "gitBlob": "e3bd511d25a87eb47b8532d01d859fc4a8c0cb56",
+      "sha256": "2CE91EE586DAFD0C1871E46C53D2EB03294EC9C96CA92FB97CDCBDFDC8AC8EC1"
     },
     {
       "path": "docs/architecture/follow-on-litedb-views.dsl",
-      "gitBlob": "0542cd27161c4ab43418333b9ba846d0953b690d",
-      "sha256": "BCDE228E9076A3153B1642A0FF712C8FC172F853ABFC273861194F35DC3A8CB9"
+      "gitBlob": "bbd30338ee70aa9a5d754f9bdd968f0a6ab414c8",
+      "sha256": "E24FDACC03D0A2DD8FC4B389B89DFB98FEC2BFAC8FBE9DE62974DAEECA47451C"
     },
     {
       "path": "docs/architecture/follow-on-litedb-inventory.json",
-      "gitBlob": "89c13c0c0897dda784bbd60a63723c17c0ccc803",
-      "sha256": "A7BA24C593D2D14B307B1B2C75A175EE21FC2EBB04CC16BFA7C1133E1C920BC4"
+      "gitBlob": "6de2705d77e90b8f33497457fd8ff91612eb3a37",
+      "sha256": "A4CC656BED87E1864403E71F693710F8D8A83EEB6BB20C25F527CC060FCBC967"
     }
   ],
   "views": [
     {
       "path": "ContinuousMusicGrid.svg",
-      "sha256": "D60C75561439AFB98DF45654D8BD22109371AA5F59B5DC5478675CCBAF3A87ED"
+      "sha256": "4491E7479A33FE8EE7C86954C4952D5F63AABD01FABD8A4433A7D949F3CF5695",
+      "renderedSha256": "4491E7479A33FE8EE7C86954C4952D5F63AABD01FABD8A4433A7D949F3CF5695",
+      "modelChanged": false
     },
     {
       "path": "FollowOnContainers.svg",
-      "sha256": "41CED2786E5C4A117B9052FF86FF2B560BCC6CA8C673B151DDBD621734A237C2"
+      "sha256": "159AFE640262D4D4A4631236A53DA7E2AE9F2756C068C5024CD3293E69CD2A83",
+      "renderedSha256": "159AFE640262D4D4A4631236A53DA7E2AE9F2756C068C5024CD3293E69CD2A83",
+      "modelChanged": false
     },
     {
       "path": "FollowOnContext.svg",
-      "sha256": "8ADF1F0803665D2F845988FA1BA87EC23713E06D597DFB5127194246005B2122"
+      "sha256": "8ADF1F0803665D2F845988FA1BA87EC23713E06D597DFB5127194246005B2122",
+      "renderedSha256": "9ACAFCDBCA947B1A56302EF92DADFD84CED23397CB087F0468E581D202CBB292",
+      "modelChanged": false
     },
     {
       "path": "FollowOnDesktopComponents.svg",
-      "sha256": "8CEDFDEA746F7F27DE4649963EBD4782BFAE9B8E9ADB1FB9B449010A789A6257"
+      "sha256": "8A251CDACFF9BC1AC85A02B56563E67F5E796F9B6D7AEA814EA887FE5A0BABCA",
+      "renderedSha256": "8A251CDACFF9BC1AC85A02B56563E67F5E796F9B6D7AEA814EA887FE5A0BABCA",
+      "modelChanged": false
     },
     {
       "path": "FollowOnDesktopListenerEntities.svg",
-      "sha256": "B5558B20EAC7B91A2AB6BA7AC203BE4155775991532595C60DB8255874FA6211"
+      "sha256": "4ECDC1FB45F90A82E87A1BF225790791BCC55DCD8E21524124D497AB5FB80179",
+      "renderedSha256": "17D3E156F47153260D1B5690E5C8EEFBEE3D40DBCC1E56343D8390AB975039EE",
+      "modelChanged": false
     },
     {
       "path": "FollowOnDesktopReplicaEntities.svg",
-      "sha256": "DED87395ECCFBF3BBD5E051AE263BBFD643015154EC71D36AF6F2C9E503A9140"
+      "sha256": "22466C524D61F103E318B48C9A79A2221DB2CC315E17018A24DEB79A70CB207B",
+      "renderedSha256": "B5F18EA7A818658B5FDE55CA473E955807DB53FF5B62A219DA6FBEAFAA3A9547",
+      "modelChanged": false
     },
     {
       "path": "FollowOnHostMediaEntities.svg",
-      "sha256": "CDE2FF7B154D97E7C43741AE601E80789BF470BC8FD36E50E1117CA42E877C08"
+      "sha256": "08E20A358005D97C182CEC4ED3E7B5A909AE8416A1BDF34B0E655B68B4448EBC",
+      "renderedSha256": "6660911ECBB8EA9D48837E6F1E86471C91A629502B9ED96606635C392341682D",
+      "modelChanged": false
     },
     {
       "path": "FollowOnHostRecordEntities.svg",
-      "sha256": "A7D23EE245587E5B68C274E414D3B3A6EE73A8F9615EE48E5E77E205B678FD62"
+      "sha256": "863058FACBD358939A47C0376E058A6939CA2E32D1E0B31B829232B392AAAF68",
+      "renderedSha256": "E1D0F913DA703B85BE4C42B6D86399E3AC49DDB8BF6ED46FA4199AB2A4A142B1",
+      "modelChanged": false
+    },
+    {
+      "path": "MixedLibraryBatchPublication.svg",
+      "sha256": "E974CA78C35067E1E0C82FF09F0F8D517A8A44A79BF414F96351BAAFCA53855F",
+      "renderedSha256": "E974CA78C35067E1E0C82FF09F0F8D517A8A44A79BF414F96351BAAFCA53855F",
+      "modelChanged": true
     },
     {
       "path": "NativeReplicaApply.svg",
-      "sha256": "B6619CF1181B154751B230FEE66DDB901A807C3F3F5A95D5690940B93802B4EE"
+      "sha256": "03ACEC88DA6760ECAEBCFA82A7096865B431751C2FDD2055DD06B6D6718251A4",
+      "renderedSha256": "03ACEC88DA6760ECAEBCFA82A7096865B431751C2FDD2055DD06B6D6718251A4",
+      "modelChanged": false
     },
     {
       "path": "RegisteredHostComponents.svg",
-      "sha256": "EBF1CDB567A8271615000FA602816A932C211585D0849B6C586F0055357A8D2B"
+      "sha256": "90E41DC604025BFAC183D97EA23D8814E548E3DB754B27CFC65D828D56DB9E8B",
+      "renderedSha256": "90E41DC604025BFAC183D97EA23D8814E548E3DB754B27CFC65D828D56DB9E8B",
+      "modelChanged": false
     },
     {
       "path": "RegisteredReplicaPublish.svg",
-      "sha256": "7EDF95EADCB9C513D98F19406A2F8201A7207C8E8FCDE2AD4F4DCDDE44C0E206"
+      "sha256": "D97FCD898B8144D8F0064E52796D6F1A6333B37BBE3BC38CA655FDAEA96F73AB",
+      "renderedSha256": "D97FCD898B8144D8F0064E52796D6F1A6333B37BBE3BC38CA655FDAEA96F73AB",
+      "modelChanged": false
     },
     {
       "path": "SharedMetadataSelection.svg",
-      "sha256": "F30076607CD3493A349306582940779E27A3AF195C6A3766E15FC80F8E82E70E"
+      "sha256": "135F2DB107B74D97603934ED09B6A6777FAFA3C5B3D54023034672261B0D145C",
+      "renderedSha256": "135F2DB107B74D97603934ED09B6A6777FAFA3C5B3D54023034672261B0D145C",
+      "modelChanged": false
     },
     {
       "path": "VideoExtensionRecovery.svg",
-      "sha256": "0CBE869B081D3051EA99E5928D0304CAB25553A17A22DEB37ACF829B9B824F2B"
+      "sha256": "0CBE869B081D3051EA99E5928D0304CAB25553A17A22DEB37ACF829B9B824F2B",
+      "renderedSha256": "19CC14FF68D1CDC3D0F96B198146330BD0C8FFB2CB0E4A588BD7E222190FE48C",
+      "modelChanged": false
     }
   ],
   "plantUmlSha256": "30A66B81A16127FD3EC560992F31964FE9AE3F1233C614EF4558A4558A21489E",
   "renderedEntityCoverage": {
-    "collections": 71,
-    "expectedRelationships": 110,
-    "distinctRenderedRelationships": 110,
+    "collections": 77,
+    "distinctRenderedCollections": 77,
+    "missingCollections": [],
+    "expectedRelationships": 126,
+    "distinctRenderedRelationships": 126,
     "missing": [],
     "extra": [],
     "views": [
       {
         "path": "FollowOnDesktopListenerEntities.svg",
-        "entities": 24,
-        "arrows": 33
+        "entities": 27,
+        "arrows": 41
       },
       {
         "path": "FollowOnDesktopReplicaEntities.svg",
-        "entities": 20,
-        "arrows": 25
+        "entities": 24,
+        "arrows": 35
       },
       {
         "path": "FollowOnHostMediaEntities.svg",
-        "entities": 14,
-        "arrows": 22
+        "entities": 16,
+        "arrows": 25
       },
       {
         "path": "FollowOnHostRecordEntities.svg",
         "entities": 23,
-        "arrows": 36
+        "arrows": 37
       }
     ]
-  }
+  },
+  "approvedPlanModelDigest": "A2530385608FCA0A3F52F47EB9D8AF0597A0647EE7ED4AD02E927BCA79C3E261"
 }

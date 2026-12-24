@@ -30,6 +30,9 @@ public sealed partial class LiteDbHostPlaylistStore : IHostLibraryRecordStore
             return Text(prior, "IntentFingerprint") == fingerprint && Text(stored, "Type") == LibraryRecordReceiptType && stored["Version"].AsInt32 == 1
                 ? new HostOutcome<LibraryRecordReceipt>.Success(ReadStored<LibraryRecordReceipt>(stored["Result"])) : Conflict("operation-intent-mismatch");
         }
+        if (request.Change is LibraryRecordIntent.Favorite or LibraryRecordIntent.Play &&
+            HasRegisteredNativeListenerBaseline(library, caller.InstanceId))
+            return new HostOutcome<LibraryRecordReceipt>.Forbidden();
 
         var (kind, id, expected, payload) = DescribeLibraryRecord(library, request.Change);
         var table = database.GetCollection<BsonDocument>(kind == CatalogEntityKind.SharedDefault ? SharedPreferences : ListeningRecords);

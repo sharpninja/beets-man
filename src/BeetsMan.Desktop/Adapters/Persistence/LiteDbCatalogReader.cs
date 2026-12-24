@@ -4,6 +4,7 @@ using System.Text.Json;
 using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.HostLibrary;
 using BeetsMan.Desktop.Application.Library;
+using BeetsMan.Host.Contracts.V1;
 using LiteDB;
 using JsonSerializer = System.Text.Json.JsonSerializer;
 
@@ -33,7 +34,8 @@ public sealed partial class LiteDbCatalogReader : IQueryHandler<BrowseCatalog, C
         ArgumentOutOfRangeException.ThrowIfGreaterThan(pageSize, 500);
         if (libraryId == Guid.Empty || !Path.IsPathFullyQualified(musicRoot))
             throw new ArgumentException("A library ID and an absolute music root are required.");
-        if (batchScope is { } scope && (scope.LibraryId != libraryId || scope.OriginInstanceId == Guid.Empty))
+        if (batchScope is { } scope && (scope.LibraryId == Guid.Empty || scope.OriginInstanceId == Guid.Empty ||
+            !scope.IsDirectPeer && scope.LibraryId != libraryId))
             throw new ArgumentException("The local batch must belong to this library and an identified desktop.", nameof(batchScope));
         this.store = store;
         this.libraryId = libraryId;
@@ -44,24 +46,35 @@ public sealed partial class LiteDbCatalogReader : IQueryHandler<BrowseCatalog, C
     }
 
     /// <inheritdoc />
-    public Task<Outcome<CatalogPage>> HandleAsync(BrowseCatalog query, RequestContext context, CancellationToken token) =>
-        store.ReadAsync(database => Browse(query, new(libraryId, Revision(database), ReadLocalMaintenance(context.OriginInstanceId), isOffline()),
-            scope => CatalogDocuments.FromStore(database, scope.LibraryId, scope.Local), (_, path) => media.Resolve(path).Availability,
-            pageSize, token), token);
+    public async Task<Outcome<CatalogPage>> HandleAsync(BrowseCatalog query, RequestContext context, CancellationToken token)
+    {
+        if (await RefreshRegisteredReadAsync<CatalogPage>(token).ConfigureAwait(false) is { } failure)
+            return failure;
+        return await store.ReadAsync(database =>
+        {
+            var native = Volatile.Read(ref nativeCatalog);
+            var local = ReadLocalMaintenance(context.OriginInstanceId);
+            return Browse(query, new(libraryId, CatalogRevision(database, native), local, isOffline(), native?.Agreement,
+                    native?.Snapshot ?? native?.Rows.Binding.LocalCatalogId),
+                _ => ReadCatalogDocuments(database, local, native), (id, path) => ResolveNativeMedia(native, id, path).Availability,
+                pageSize, token);
+        }, token).ConfigureAwait(false);
+    }
 
     /// <inheritdoc />
     public Task<Outcome<TrackAvailabilitySnapshot>> HandleAsync(GetTrackAvailability query, RequestContext context, CancellationToken token) =>
         store.ReadAsync<TrackAvailabilitySnapshot>(database =>
         {
-            var tracks = database.GetCollection<BsonDocument>("catalog_tracks");
+            var native = Volatile.Read(ref nativeCatalog);
             var local = ReadLocalMaintenance(context.OriginInstanceId);
+            var catalog = ReadCatalogDocuments(database, local, native);
             var result = ImmutableDictionary.CreateBuilder<Guid, TrackAvailability>();
             foreach (var id in query.TrackIds.IsDefault ? [] : query.TrackIds.Distinct())
             {
                 token.ThrowIfCancellationRequested();
-                result.Add(id, ResolveMedia(tracks, local, id).Availability);
+                result.Add(id, ResolveMedia(catalog, native, id).Availability);
             }
-            return new Outcome<TrackAvailabilitySnapshot>.Success(new(Revision(database), result.ToImmutable()));
+            return new Outcome<TrackAvailabilitySnapshot>.Success(new(CatalogRevision(database, native), result.ToImmutable()));
         }, token);
 
     /// <inheritdoc />
@@ -79,7 +92,7 @@ public sealed partial class LiteDbCatalogReader : IQueryHandler<BrowseCatalog, C
     public Task<Outcome<TrackTagSnapshot>> ReadCachedTrackTagsAsync(Guid trackId, CancellationToken token) =>
         store.ReadAsync<TrackTagSnapshot>(database =>
         {
-            var projection = CatalogDocuments.FromStore(database, libraryId, LocalMaintenanceCatalog.Unscoped);
+            var projection = ReadCatalogDocuments(database, LocalMaintenanceCatalog.Unscoped, Volatile.Read(ref nativeCatalog));
             var row = projection.Lookup(CatalogCategory.Tracks, trackId);
             if (row is null || !row["SourceRevision"].IsNumber || row["SourceRevision"].AsInt64 <= 0)
                 return new Outcome<TrackTagSnapshot>.Invalid([new("cached-track-tags-unavailable")]);
@@ -95,7 +108,7 @@ public sealed partial class LiteDbCatalogReader : IQueryHandler<BrowseCatalog, C
             AddNumber("track", "TrackNumber");
             AddNumber("disc", "DiscNumber");
             AddNumber("year", "Year");
-            return new Outcome<TrackTagSnapshot>.Success(new(trackId, row["SourceRevision"].AsInt64, tags.ToImmutable()));
+            return new Outcome<TrackTagSnapshot>.Success(new(trackId, projection.TrackRevision(trackId, row["SourceRevision"].AsInt64), tags.ToImmutable()));
 
             void Add(string name, string? value)
             {
@@ -112,14 +125,20 @@ public sealed partial class LiteDbCatalogReader : IQueryHandler<BrowseCatalog, C
 
     /// <summary>Resolves playback for a visible track from its committed media path.</summary>
     public Task<Outcome<(TrackAvailability Availability, string? FullPath)>> ResolveTrackAsync(Guid trackId, CancellationToken token) =>
-        store.ReadAsync<(TrackAvailability, string?)>(database => new Outcome<(TrackAvailability, string?)>.Success(
-            ResolveMedia(database.GetCollection<BsonDocument>("catalog_tracks"), ReadLocalMaintenance(batchScope?.OriginInstanceId), trackId)), token);
+        store.ReadAsync<(TrackAvailability, string?)>(database =>
+        {
+            var native = Volatile.Read(ref nativeCatalog);
+            var catalog = ReadCatalogDocuments(database, ReadLocalMaintenance(batchScope?.OriginInstanceId), native);
+            return new Outcome<(TrackAvailability, string?)>.Success(ResolveMedia(catalog, native, trackId, verifyContent: true));
+        }, token);
 
     private LocalMaintenanceCatalog ReadLocalMaintenance(Guid? origin) => batchScope is { } scope && origin == scope.OriginInstanceId
         ? store.ReadLocalMaintenanceCatalog(scope) : LocalMaintenanceCatalog.Unscoped;
 
-    private (TrackAvailability Availability, string? FullPath) ResolveMedia(ILiteCollection<BsonDocument> tracks, LocalMaintenanceCatalog local, Guid trackId) =>
-        local.Includes(trackId) && Find(tracks, trackId) is { } track ? media.Resolve(ReadText(track, "RelativePath")) : (TrackAvailability.Unknown, null);
+    private (TrackAvailability Availability, string? FullPath) ResolveMedia(CatalogDocuments catalog, NativeCatalogState? native, Guid trackId,
+        bool verifyContent = false) =>
+        catalog.IncludesTrack(trackId) && catalog.Lookup(CatalogCategory.Tracks, trackId) is { } track
+            ? ResolveNativeMedia(native, trackId, ReadText(track, "RelativePath"), verifyContent) : (TrackAvailability.Unknown, null);
 
     /// <summary>Initializes the library and grouping lookups at store open.</summary>
     internal static void EnsureIndexes(ILiteDatabase database)
@@ -185,12 +204,20 @@ public sealed partial class LiteDbCatalogReader : IQueryHandler<BrowseCatalog, C
             (query.Sort.PreservePlaylistOccurrences || query.Sort.Grouping != CatalogGrouping.None)
             ? GetPlaylistRows(documents, query.Filter, token)
             : GetRows(documents, query.Category, query.Filter, token);
-        var key = query.Category is CatalogCategory.Artists or CatalogCategory.Albums or CatalogCategory.Playlists && query.Sort.Key == CatalogSortKey.TrackNumber
-            ? CatalogSortKey.Title : query.Sort.Key;
+        return OrderProjectedRows(candidates, static row => row, query.Category, query.Sort);
+    }
+
+    /// <summary>Applies the same shared column comparers to the entire ordinary or native result.</summary>
+    /// <remarks>2026-12-13: FR-NATIVELIBRARY-001#ac-native-query and FR-MUSICGRID-001#ac-continuous-scroll sort projected rows before viewport ranges exist.</remarks>
+    private static IEnumerable<T> OrderProjectedRows<T>(IEnumerable<T> candidates, Func<T, Row> project, CatalogCategory category, CatalogSort order)
+    {
+        var key = category is CatalogCategory.Artists or CatalogCategory.Albums or CatalogCategory.Playlists && order.Key == CatalogSortKey.TrackNumber
+            ? CatalogSortKey.Title : order.Key;
         var sort = SortValue(key);
-        var ordered = query.Sort.Descending
-            ? candidates.OrderByDescending(sort, CatalogValueComparer.Instance) : candidates.OrderBy(sort, CatalogValueComparer.Instance);
-        return ordered.ThenBy(item => item.Id);
+        var ordered = order.Descending
+            ? candidates.OrderByDescending(row => sort(project(row)), CatalogValueComparer.Instance)
+            : candidates.OrderBy(row => sort(project(row)), CatalogValueComparer.Instance);
+        return ordered.ThenBy(row => project(row).Id);
     }
 
     /// <summary>Places tracks in ascending groups with missing values last, retaining row order within each group.</summary>
@@ -301,6 +328,7 @@ public sealed partial class LiteDbCatalogReader : IQueryHandler<BrowseCatalog, C
     /// <summary>Projects catalog metadata, cached availability, and the revision of a saved playlist.</summary>
     /// <remarks>2026-11-26: Use the stored playlist revision for STB03 and FR-LIBRARY-001#ac-browse while retaining the occurrence order.</remarks>
     /// <remarks>2026-11-27: Carry the track's release year for FR-LIBRARY-003#ac-music-grouping.</remarks>
+    /// <remarks>2026-12-13: FR-NATIVELIBRARY-001#ac-native-update-write carries exact mapped native Item or Album revisions for scoped previews.</remarks>
     private static CatalogRow Materialize(CatalogDocuments documents, CatalogCategory category, Row row, Func<Guid, string?, TrackAvailability> resolve)
     {
         var trackIds = category switch
@@ -319,7 +347,10 @@ public sealed partial class LiteDbCatalogReader : IQueryHandler<BrowseCatalog, C
         {
             SavedPlaylist = savedRevision.IsNumber && savedRevision.AsInt64 > 0 ? new(row.Id, savedRevision.AsInt64) : null,
             PlaylistEntryId = row.PlaylistEntryId,
-            TrackRevision = isTrack && row.Document["SourceRevision"].IsNumber ? row.Document["SourceRevision"].AsInt64 : 0,
+            TrackRevision = isTrack && row.Document["SourceRevision"].IsNumber
+                ? documents.TrackRevision(row.Id, row.Document["SourceRevision"].AsInt64) : 0,
+            NativeEntityRevision = (isTrack || category == CatalogCategory.Albums) && documents.IsNative &&
+                row.Document["SourceRevision"].IsNumber ? row.Document["SourceRevision"].AsInt64 : null,
             Year = isTrack ? row.Year : null
         };
     }
@@ -339,7 +370,7 @@ public sealed partial class LiteDbCatalogReader : IQueryHandler<BrowseCatalog, C
         collection.FindById(id) is { } row && HasId(row["LibraryId"], libraryId) ? row : null;
 
     private static ImmutableArray<PlaylistEntry> PlaylistEntries(BsonDocument? doc) => doc?["Entries"].IsArray == true
-        ? [.. doc["Entries"].AsArray.Select(value => new PlaylistEntry(value.AsDocument["EntryId"].AsGuid, value.AsDocument["TrackId"].AsGuid))] : [];
+        ? [.. doc["Entries"].AsArray.Select(LiteDbDesktopPlaylistStore.ReadPlaylistOccurrence)] : [];
 
     private static string? ReadText(BsonDocument doc, string field) => doc[field].IsString ? doc[field].AsString : null;
     private static int? ReadInt(BsonDocument doc, string field) => doc[field].IsNumber ? doc[field].AsInt32 : null;
@@ -390,10 +421,15 @@ public sealed partial class LiteDbCatalogReader : IQueryHandler<BrowseCatalog, C
     }
 
     private sealed class CatalogDocuments(LocalMaintenanceCatalog local, Func<CatalogCategory, Guid, BsonDocument?> lookup,
-        Func<CatalogCategory, string?, Guid, IEnumerable<BsonDocument>> match, bool sharedSnapshot = false)
+        Func<CatalogCategory, string?, Guid, IEnumerable<BsonDocument>> match, bool sharedSnapshot = false,
+        Func<Guid, NativeTrackRatingSnapshot?>? nativeRatings = null)
     {
         private readonly Dictionary<Guid, string?> artistNames = [];
         private readonly Dictionary<Guid, string?> albumTitles = [];
+
+        /// <summary>Identifies the mapped native snapshot that supplies its own entity revisions.</summary>
+        /// <remarks>2026-12-13: FR-NATIVELIBRARY-001#ac-native-update-write differentiates native scope from legacy catalog snapshots.</remarks>
+        internal bool IsNative => nativeRatings is not null;
 
         internal static CatalogDocuments FromStore(ILiteDatabase database, Guid libraryId, LocalMaintenanceCatalog local)
         {
@@ -412,9 +448,10 @@ public sealed partial class LiteDbCatalogReader : IQueryHandler<BrowseCatalog, C
         }
 
         internal static CatalogDocuments FromSnapshot(IReadOnlyDictionary<CatalogCategory, Dictionary<Guid, BsonDocument>> rows,
-            LocalMaintenanceCatalog local) => new(local, (kind, id) => rows.GetValueOrDefault(kind)?.GetValueOrDefault(id),
+            LocalMaintenanceCatalog local, Func<Guid, NativeTrackRatingSnapshot?>? nativeRatings = null) => new(local,
+                (kind, id) => rows.GetValueOrDefault(kind)?.GetValueOrDefault(id),
                 (kind, field, id) => (rows.GetValueOrDefault(kind)?.Values ?? Enumerable.Empty<BsonDocument>())
-                    .Where(doc => field is null || HasId(doc[field], id)), sharedSnapshot: true);
+                    .Where(doc => field is null || HasId(doc[field], id)), sharedSnapshot: true, nativeRatings);
 
         internal BsonDocument? Lookup(CatalogCategory kind, Guid id) => lookup(kind, id);
         internal IEnumerable<BsonDocument> Match(CatalogCategory kind, string? field, Guid id) => match(kind, field, id);
@@ -429,7 +466,12 @@ public sealed partial class LiteDbCatalogReader : IQueryHandler<BrowseCatalog, C
         public string? TrackPath(Guid trackId, string? committed) => local.RelativePath(trackId, committed);
 
         /// <summary>Reads the effective rating before ordering rows for FR-LIBRARY-003#ac-rating-batch.</summary>
-        public int? TrackRating(Guid trackId, int? committed) => local.Rating(trackId, committed);
+        public int? TrackRating(Guid trackId, int? committed) =>
+            local.Rating(trackId, nativeRatings is null ? committed : nativeRatings(trackId)?.Accepted?.Rating);
+
+        /// <summary>Gets the current app-owned native precondition for a displayed track.</summary>
+        /// <remarks>2026-12-05: FR-LIBRARY-003#ac-track-rating shows the newest accepted native mapping revision.</remarks>
+        public long TrackRevision(Guid trackId, long committed) => nativeRatings?.Invoke(trackId)?.CurrentTrackRevision ?? committed;
 
         public ImmutableArray<Guid> TracksFor(string field, Guid id) =>
             [.. Match(CatalogCategory.Tracks, field, id)

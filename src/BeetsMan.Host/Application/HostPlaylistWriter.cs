@@ -32,6 +32,8 @@ public sealed class HostPlaylistWriter(IHostPlaylistUnitOfWork writes)
             return previous.IntentFingerprint == fingerprint && previous.Receipt is { } recorded
                 ? new HostOutcome<PlaylistSaveResponse>.Success(recorded)
                 : new HostOutcome<PlaylistSaveResponse>.Rejected("operation-intent-mismatch", Conflict: true);
+        if (!repositories.Playlists.ResolvesOccurrenceContexts(libraryId, command.Entries))
+            return new HostOutcome<PlaylistSaveResponse>.Rejected("playlist-album-context-unavailable");
 
         SavedHostPlaylist playlist;
         if (command.PlaylistId is { } playlistId)
@@ -63,7 +65,8 @@ public sealed class HostPlaylistWriter(IHostPlaylistUnitOfWork writes)
         Enum.IsDefined(command.Source.Kind) && !string.IsNullOrWhiteSpace(command.Name) && !command.Entries.IsDefault &&
         (command.PlaylistId is { } playlistId ? playlistId != Guid.Empty && command.ExpectedRevision is > 0 : !command.ExpectedRevision.HasValue) &&
         (command.Source.Kind != PlaylistSaveSourceKind.Queue || command.PlaylistId.HasValue) &&
-        command.Entries.All(entry => entry is not null && entry.EntryId != Guid.Empty && entry.TrackId != Guid.Empty) &&
+        command.Entries.All(entry => entry is not null && entry.EntryId != Guid.Empty && entry.TrackId != Guid.Empty &&
+            entry.AlbumContextId != Guid.Empty) &&
         command.Entries.Select(entry => entry.EntryId).Distinct().Count() == command.Entries.Length;
 
     private static string Fingerprint(Guid libraryId, PlaylistSaveRequest command)

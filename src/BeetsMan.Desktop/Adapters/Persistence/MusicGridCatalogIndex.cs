@@ -8,7 +8,7 @@ namespace BeetsMan.Desktop.Adapters.Persistence;
 /// <remarks>2026-12-04: Fence virtual ranges and complete group selections for TR-MUSICGRID-ARCH-001#ac-contract.</remarks>
 internal sealed class MusicGridCatalogIndex
 {
-    private const int MaximumRange = 512;
+    internal const int MaximumRange = 512;
     private readonly Lock gate = new();
     private readonly Dictionary<(Guid Surface, Guid? Origin), ActiveResult> surfaces = [];
 
@@ -84,13 +84,19 @@ internal sealed class MusicGridCatalogIndex
         }
     }
 
+    /// <summary>Resolves a current result's explicit members or complete ordered row set.</summary>
+    /// <remarks>2026-12-13: FR-NATIVELIBRARY-001#ac-bulk-review retains exact all-filtered intent without using realized viewport rows.</remarks>
     internal Outcome<MusicGridSelection> Resolve(ResolveMusicGridSelection query, Guid? origin, MusicGridCatalogRevision revision,
         MusicGridAvailability availability, CancellationToken token)
     {
-        if (query.SurfaceId == Guid.Empty || query.ResultId == Guid.Empty)
+        if (query.SurfaceId == Guid.Empty || query.ResultId == Guid.Empty ||
+            query.EntireResult && (!query.RowKeys.IsDefaultOrEmpty || !query.GroupIds.IsDefaultOrEmpty))
             return new Outcome<MusicGridSelection>.Invalid([new("invalid-music-grid-selection")]);
         if (Find(query.SurfaceId, origin, query.ResultId, revision) is not { } snapshot)
             return new Outcome<MusicGridSelection>.Conflict("stale-music-grid-result", revision.CatalogRevision);
+        if (query.EntireResult)
+            return new Outcome<MusicGridSelection>.Success(new(snapshot.Id,
+                MaterializeRange(snapshot, 0, snapshot.Rows.Length, availability, token).Rows));
 
         var positions = new SortedSet<int>();
         foreach (var key in query.RowKeys.IsDefault ? [] : query.RowKeys)

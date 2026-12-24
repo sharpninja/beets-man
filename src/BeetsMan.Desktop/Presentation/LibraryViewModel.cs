@@ -241,8 +241,9 @@ public sealed partial class LibraryViewModel(PresentationServices services, Guid
 
     /// <summary>Refreshes displayed rows after visiting Direct Sync while retaining the accepted browse criteria.</summary>
     /// <remarks>2026-11-30: Show newly verified local media on return for FR-PEERSYNC-001#ac-missing-audio.</remarks>
-    internal Task RefreshAfterDirectSyncAsync(CancellationToken token) => RequestedMusicView is { } currentView
-        ? NavigateMusicGridAsync(currentView, token, preserveFailure: true)
+    /// <remarks>2026-12-13: Preserve the requested native owner, terms and column sort for FR-NATIVELIBRARY-001#ac-native-query.</remarks>
+    internal Task RefreshAfterDirectSyncAsync(CancellationToken token) => RequestedMusicView is not null
+        ? RefreshRequestedMusicGridAsync(token, preserveFailure: true)
         : page is { } current ? LoadAsync(current.Category, current.Filter, current.Sort, null, token, preserveFailure: true) : Task.CompletedTask;
 
     /// <summary>Refreshes the current track browse when the host job's revision is available locally.</summary>
@@ -253,8 +254,8 @@ public sealed partial class LibraryViewModel(PresentationServices services, Guid
             return Task.FromResult(false);
         if (current.Revision >= revision)
             return Task.FromResult(true);
-        if (RequestedMusicView is { } view)
-            return NavigateMusicGridAsync(view, token, minimumRevision: revision, preserveFailure: true);
+        if (RequestedMusicView is not null)
+            return RefreshRequestedMusicGridAsync(token, minimumRevision: revision, preserveFailure: true);
         return ReadAsync(new BrowseCatalog(current.Category, current.Filter, current.Sort), "maintenance-catalog", ApplyCatalog, token,
             result => ReferenceEquals(page, current) && result.Category == current.Category && result.Filter == current.Filter &&
                 result.Sort == current.Sort && result.Revision >= revision, preserveFailure: true);

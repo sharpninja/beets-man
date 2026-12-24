@@ -141,6 +141,18 @@ public sealed partial class LiteDbDesktopPlaylistStore : IWriteUnitOfWork<IDirec
             proposals.Upsert(WriteDirectProposal(state));
             if (state.HasReciprocalConsent)
                 agreements.Upsert(WriteDirectAgreement(state, agreements.FindById(state.Transcript.ProposalId)));
+            if (state.Revocation is not null && state.Transcript.Terms.IsCompleteNativeReplica)
+            {
+                var replicas = database.GetCollection<BsonDocument>(NativeReplicaBindings);
+                var id = NativeReplicaEnrollmentId(state.Transcript.Terms.LibraryId, state.Transcript.ProposalId);
+                if (replicas.FindById(id) is { } replica)
+                {
+                    replica["State"] = "Revoked";
+                    replica["ApprovalRevision"] = state.Revision;
+                    if (!replicas.Update(replica))
+                        throw new InvalidDataException("The native replica consent could not be revoked.");
+                }
+            }
             return true;
         }
 

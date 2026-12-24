@@ -8,11 +8,30 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../build/LanTestPrerequisites.cs" Link="LanTestPrerequisites.cs" />
+    <Compile Include="../Shared/NativeFfmpegCaseInputs.cs" Link="NativeFfmpegCaseInputs.cs" />
+    <Compile Include="../Shared/FfmpegPairReadinessAssertions.cs" Link="FfmpegPairReadinessAssertions.cs" />
+    <Compile Include="../Shared/FfmpegFormatAdmissionContract.cs" Link="FfmpegFormatAdmissionContract.cs" />
+    <!-- 2026-12-05: Share the TEST-NATIVELIBRARY-001#ac-mock-then-bind, TEST-LIBRARYREPLICA-001#ac-mock-then-bind and TR-RECORDS-ARCH-001#ac-litedb-c4-entities assertions. -->
+    <Compile Include="../Shared/NativeLibraryEntryAssertions.cs" Link="NativeLibraryEntryAssertions.cs" />
+    <Compile Include="../Shared/NativeConfigurationRepairAssertions.cs" Link="NativeConfigurationRepairAssertions.cs" />
+    <Compile Include="../Shared/NativeReplicaAssertions.cs" Link="NativeReplicaAssertions.cs" />
+    <Compile Include="../Shared/CompleteReplicaDeliveryAssertions.cs" Link="CompleteReplicaDeliveryAssertions.cs" />
+    <Compile Include="../Shared/RegisteredHostNativeRecoveryAssertions.cs" Link="RegisteredHostNativeRecoveryAssertions.cs" />
+    <Compile Include="../Shared/RegisteredConfiguredMetadataRepointAssertions.cs" Link="RegisteredConfiguredMetadataRepointAssertions.cs" />
+    <Compile Include="../Shared/Slice003RetainedMapperAssertions.cs" Link="Slice003RetainedMapperAssertions.cs" />
+    <Compile Include="../Shared/NativeReplicaMappingAssertions.cs" Link="NativeReplicaMappingAssertions.cs" />
+    <EmbeddedResource Include="../../docs/architecture/follow-on-litedb-inventory.json" LogicalName="NativeReplica.C4Inventory" />
+    <EmbeddedResource Include="../../build/windows-installer/BeetsMan.wxs" LogicalName="BeetsMan.Installer.Authoring" />
+    <Compile Include="../../build/WindowsInstallerAuthoring.cs" Link="WindowsInstallerAuthoring.cs" />
     <!-- 2026-11-29: Use the same TEST-PEERSYNC-001 control-channel assertions in the mock and TLS-bound tests. -->
     <Compile Include="../Shared/DirectPeerControlAssertions.cs" Link="DirectPeerControlAssertions.cs" />
     <Compile Include="../Shared/DirectPeerPairingAssertions.cs" Link="DirectPeerPairingAssertions.cs" />
     <Compile Include="../Shared/DirectPeerIdentityAssertions.cs" Link="DirectPeerIdentityAssertions.cs" />
     <Compile Include="../Shared/DirectPeerLanAssertions.cs" Link="DirectPeerLanAssertions.cs" />
+    <Compile Include="../Shared/DirectOwnedPartialRevisionAssertions.cs" Link="DirectOwnedPartialRevisionAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerAddressChangeAssertions.cs" Link="DirectPeerAddressChangeAssertions.cs" />
+    <Compile Include="../Shared/DirectMixedBatchDispositionAssertions.cs" Link="DirectMixedBatchDispositionAssertions.cs" />
+    <Compile Include="../Shared/RegisteredHostRevocationFenceAssertions.cs" Link="RegisteredHostRevocationFenceAssertions.cs" />
     <Compile Include="../Shared/DirectPeerActivationAssertions.cs" Link="DirectPeerActivationAssertions.cs" />
     <Compile Include="../Shared/DirectPeerDiscoveryPresentationAssertions.cs" Link="DirectPeerDiscoveryPresentationAssertions.cs" />
     <Compile Include="../Shared/DirectPeerScreenAssertions.cs" Link="DirectPeerScreenAssertions.cs" />
@@ -60,12 +79,15 @@
     <!-- 2026-11-27: Check offline playlist recovery choices for TEST-RECORDS-001. -->
     <Compile Include="../Shared/PlaylistConflictResolutionAssertions.cs" Link="PlaylistConflictResolutionAssertions.cs" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.10.1" />
+    <!-- 2026-12-05: Exercise the existing mounted spacing resolver for TEST-SETTINGS-002#ac-ui-whitespace-desktop. -->
+    <PackageReference Include="Avalonia.Headless" Version="12.1.5" />
     <PackageReference Include="xunit.v3" Version="3.2.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/BeetsMan.Desktop/BeetsMan.Desktop.csproj" />
     <ProjectReference Include="../../src/BeetsMan.Host/BeetsMan.Host.csproj" />
+    <ProjectReference Include="../../src/BeetsMan.MediaSetup/BeetsMan.MediaSetup.csproj" />
     <Compile Include="../Shared/TransactionAssertions.cs" Link="TransactionAssertions.cs" />
     <Compile Include="../Shared/PlaylistWorkspaceAssertions.cs" Link="PlaylistWorkspaceAssertions.cs" />
     <Compile Include="../Shared/BootstrapAssertions.cs" Link="BootstrapAssertions.cs" />
@@ -101,6 +123,11 @@
     <Compile Include="../Shared/DesktopAlertAssertions.cs" Link="DesktopAlertAssertions.cs" />
     <Compile Include="../Shared/AppearancePreferenceAssertions.cs" Link="AppearancePreferenceAssertions.cs" />
     <Compile Include="../Shared/DesktopImportAssertions.cs" Link="DesktopImportAssertions.cs" />
+    <Compile Include="../Shared/NativeImportModeAssertions.cs" Link="NativeImportModeAssertions.cs" />
+    <Compile Include="../Shared/NativeMixedArchiveMountAssertions.cs" Link="NativeMixedArchiveMountAssertions.cs" />
+    <!-- 2026-12-13: TEST-LIBRARYREPLICA-001#ac-mock-then-bind pins authored import media generations. -->
+    <Compile Include="../Shared/NativeImportReplicaMediaAssertions.cs" Link="NativeImportReplicaMediaAssertions.cs" />
+    <Compile Include="../Shared/NativeUpdateWriteAssertions.cs" Link="NativeUpdateWriteAssertions.cs" />
     <None Include="../../docs/architecture/ui-commands.md" Link="ui-commands.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

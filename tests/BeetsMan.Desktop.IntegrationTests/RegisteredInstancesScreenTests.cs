@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.MediaSync;
+using BeetsMan.Desktop.Application.PeerSync;
 using BeetsMan.Desktop.Application.PresentationState;
 using BeetsMan.Desktop.Application.Replication;
 using BeetsMan.Desktop.Presentation;
@@ -60,7 +61,9 @@ public sealed class RegisteredInstancesScreenMockTests
                 .RegisterQuery<GetRegisteredInstances, RegisteredInstancesSnapshot>(port)
                 .RegisterCommand<RegisterInstance, RegistrationReceipt>(port)
                 .RegisterCommand<RevokeInstance, RegisteredInstancesSnapshot>(port)
-                .RegisterQuery<GetMediaSyncState, MediaSyncState>(port));
+                .RegisterQuery<GetMediaSyncState, MediaSyncState>(port)
+                .RegisterQuery<GetDirectPeerState, DirectPeerState>(port)
+                .RegisterQuery<GetDirectPeerReceivingRoots, ImmutableArray<DirectPeerReceivingRoot>>(port));
             var services = new PresentationServices(routes.Build(), new AvaloniaUiScheduler(), port.Origin);
             using var shell = new ShellViewModel(services, windowId, initial);
             using var replica = new ReplicaViewModel(services, Guid.NewGuid(), Library, port.Origin, shell);
@@ -70,9 +73,10 @@ public sealed class RegisteredInstancesScreenMockTests
             var playback = new PlaybackPresentation(initial.PlaybackSessionId);
             using var library = new LibraryViewModel(services, Guid.NewGuid(), playback);
             using var draft = new PlaylistDraftViewModel(services, Guid.NewGuid(), playback);
+            using var direct = new DirectPeerSyncViewModel(services, Guid.NewGuid(), Library);
             var production = binding == "production";
             var root = production ? new LibraryView(library, draft, new SyncWorkspaceView(media, list, export, hasMediaHost: true),
-                shell, replica: replica, registry: new(Host, Selection)) : Fixture(port, binding, token);
+                shell, replica: replica, registry: new(Host, Selection), directSync: new DirectPeerSyncView(direct, shell)) : Fixture(port, binding, token);
             var window = new Window { Width = 1120, Height = 690, Content = root };
             await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, deadline) =>
             {
@@ -103,7 +107,17 @@ public sealed class RegisteredInstancesScreenMockTests
 
                 async Task Check()
                 {
-                    await Click("Sync.Instances");
+                    if (production && route == "register")
+                    {
+                        await Click("Sync.Direct");
+                        Assert.True(Find<DirectPeerSyncView>("DirectSync.Workspace").IsEffectivelyVisible);
+                        await Click("DirectSync.EnrollRegisteredHost");
+                        Assert.False(Find<DirectPeerSyncView>("DirectSync.Workspace").IsEffectivelyVisible);
+                    }
+                    else
+                    {
+                        await Click("Sync.Instances");
+                    }
                     await Settle(() => port.Reads > 0 && (route == "register" || Rows().Length == 3));
                     var grid = Find<DataGrid>("Instances.Roster");
                     var register = Find<Button>("SCR42.C01");
@@ -275,7 +289,8 @@ public sealed class RegisteredInstancesScreenMockTests
     /// <summary>Provides a revision-pinned registry without any credential value or external mutation.</summary>
     private sealed class RegistryPort(string route) : IQueryHandler<GetRegisteredInstances, RegisteredInstancesSnapshot>,
         ICommandHandler<RegisterInstance, RegistrationReceipt>, ICommandHandler<RevokeInstance, RegisteredInstancesSnapshot>,
-        IQueryHandler<GetMediaSyncState, MediaSyncState>
+        IQueryHandler<GetMediaSyncState, MediaSyncState>, IQueryHandler<GetDirectPeerState, DirectPeerState>,
+        IQueryHandler<GetDirectPeerReceivingRoots, ImmutableArray<DirectPeerReceivingRoot>>
     {
         private bool enrolled;
         private bool revoked;
@@ -286,6 +301,12 @@ public sealed class RegisteredInstancesScreenMockTests
 
         public Task<Outcome<MediaSyncState>> HandleAsync(GetMediaSyncState query, RequestContext context, CancellationToken token) =>
             Success(new MediaSyncState(1, [], []));
+
+        public Task<Outcome<DirectPeerState>> HandleAsync(GetDirectPeerState query, RequestContext context, CancellationToken token) =>
+            Success(new DirectPeerState(new(false, false, 1, 1, []), [], [], []));
+
+        public Task<Outcome<ImmutableArray<DirectPeerReceivingRoot>>> HandleAsync(GetDirectPeerReceivingRoots query,
+            RequestContext context, CancellationToken token) => Success(ImmutableArray<DirectPeerReceivingRoot>.Empty);
 
         public Task<Outcome<RegisteredInstancesSnapshot>> HandleAsync(GetRegisteredInstances query, RequestContext context, CancellationToken token)
         {

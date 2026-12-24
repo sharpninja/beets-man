@@ -34,7 +34,7 @@ public interface ICatalogReplicaStore
 /// <remarks>2026-11-24: Recover expired cursors without rewriting local drafts for FR-RECORDS-001#ac-replicate and ac-offline.</remarks>
 /// <remarks>2026-11-25: Serialize automatic refresh with manual recovery and acknowledge each confirmed cursor for FR-RECORDS-001#ac-notify.</remarks>
 public sealed class CatalogReplicaHandlers(Guid library, Guid instance, ICatalogReplicaHost host, ICatalogReplicaStore store,
-    LibraryRecordHandlers? records = null) :
+    LibraryRecordHandlers? records = null, IRegisteredNativeCatalogReconciler? registeredNative = null) :
     IQueryHandler<GetReplicationStatus, ReplicationState>, IQueryHandler<GetReplicaPlaylistReplay, ReplicaPlaylistReplay>, ICommandHandler<ResumeReplication, ReplicationState>,
     ICommandHandler<RefreshReplication, ReplicationState>
 {
@@ -86,6 +86,8 @@ public sealed class CatalogReplicaHandlers(Guid library, Guid instance, ICatalog
         finally { resumeLane.Release(); }
     }
 
+    /// <summary>Resumes the authorized native owner after baseline activation or the existing projected replica before activation.</summary>
+    /// <remarks>2026-12-05: FR-LIBRARYREPLICA-001#ac-durable-reconciliation keeps authenticated and committed Host positions distinct.</remarks>
     private async Task<Outcome<ReplicationState>> ResumeAsync(long? expectedCursor, Guid? operation, CancellationToken token)
     {
         var current = await store.ReadReplicaAsync(library, instance, token).ConfigureAwait(false);
@@ -96,6 +98,17 @@ public sealed class CatalogReplicaHandlers(Guid library, Guid instance, ICatalog
         // An older request can safely resume forward after the desktop committed a page and lost its acknowledgement.
         if (expectedCursor > state.Cursor)
             return new Outcome<ReplicationState>.Conflict("stale-replica-cursor", state.Cursor);
+        if (registeredNative is not null)
+        {
+            var refreshed = await registeredNative.RefreshAsync(state, token).ConfigureAwait(false);
+            if (refreshed is not Outcome<RegisteredNativeCatalogRefresh?>.Success { Value: var native })
+                return Failure(refreshed);
+            if (native is not null)
+            {
+                Interlocked.Exchange(ref latestObservedThrough, Math.Max(latestObservedThrough, native.LatestHostPosition));
+                return await AcknowledgeCommittedAsync(native.State, operation, token).ConfigureAwait(false);
+            }
+        }
         var replay = await ReplayRecordsAsync(token).ConfigureAwait(false);
         if (replay is not Outcome<bool>.Success)
             return Failure(replay);
@@ -121,11 +134,21 @@ public sealed class CatalogReplicaHandlers(Guid library, Guid instance, ICatalog
         return await AcknowledgeCommittedAsync(state, operation, token).ConfigureAwait(false);
     }
 
+    /// <summary>Runs projected recovery only when no independently approved owning native baseline is active.</summary>
+    /// <remarks>2026-12-05: FR-LIBRARYREPLICA-001#ac-baseline-resume prevents a projected snapshot from replacing the cursor of the actual writable native library.</remarks>
     private async Task<Outcome<ReplicationState>> ReplaceSnapshotAsync(long expectedCursor, Guid snapshot, CancellationToken token)
     {
         var current = await store.ReadReplicaAsync(library, instance, token).ConfigureAwait(false);
         if (current is not Outcome<ReplicationState>.Success { Value: var state })
             return current;
+        if (registeredNative is not null)
+        {
+            var baseline = await registeredNative.HasBaselineAsync(token).ConfigureAwait(false);
+            if (baseline is not Outcome<bool>.Success { Value: var native })
+                return Failure(baseline);
+            if (native)
+                return new Outcome<ReplicationState>.Conflict("registered-native-replica-baseline-required", state.Cursor);
+        }
         if (state.RecoveryOperationId == snapshot)
             return await AcknowledgeCommittedAsync(state, snapshot, token).ConfigureAwait(false);
         if (state.Cursor != expectedCursor)

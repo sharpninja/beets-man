@@ -21,9 +21,17 @@ public interface ILibraryMaintenanceHost
     Task<Outcome<LibraryJobReceipt>> ConfirmAsync(RemoveTracks command, CommandContext context, CancellationToken token);
 }
 
+/// <summary>Routes a selected enrolled desktop replica to its own native removal handlers.</summary>
+public interface IRegisteredNativeRemoval
+{
+    Task<Outcome<RemovalPlan>?> TryPreviewRemovalAsync(GetRemovalPlan query, RequestContext context, CancellationToken token);
+    Task<Outcome<LibraryJobReceipt>?> TryRemoveAsync(RemoveTracks command, CommandContext context, CancellationToken token);
+}
+
 /// <summary>Dispatches maintenance previews and directs confirmations to the host or the local batch.</summary>
 /// <remarks>2026-11-24: Bind STB18 for FR-BEETS-001#ac-edit and ac-recover and FR-LIBRARY-002#ac-batch-local, ac-batch-review and ac-batch-revert.</remarks>
-public sealed class LibraryMaintenanceHandlers(LibraryBatchScope scope, ILibraryMaintenanceHost host, LibraryBatchHandlers batches) :
+public sealed class LibraryMaintenanceHandlers(LibraryBatchScope scope, ILibraryMaintenanceHost host, LibraryBatchHandlers batches,
+    IRegisteredNativeRemoval? nativeRemoval = null) :
     IQueryHandler<GetOrganizePlan, OrganizePlan>, IQueryHandler<GetRemovalPlan, RemovalPlan>,
     ICommandHandler<OrganizeTracks, LibraryJobReceipt>, ICommandHandler<RemoveTracks, LibraryJobReceipt>
 {
@@ -49,6 +57,8 @@ public sealed class LibraryMaintenanceHandlers(LibraryBatchScope scope, ILibrary
     /// <inheritdoc />
     public async Task<Outcome<RemovalPlan>> HandleAsync(GetRemovalPlan query, RequestContext context, CancellationToken token)
     {
+        if (nativeRemoval is not null && await nativeRemoval.TryPreviewRemovalAsync(query, context, token).ConfigureAwait(false) is { } local)
+            return local;
         if (!CanPreview(query.LibraryId, query.CatalogRevision, query.TrackIds, context) || !Enum.IsDefined(query.Mode))
             return Invalid<RemovalPlan>("invalid-library-maintenance-selection");
         var result = await host.PreviewAsync(query, context, token).ConfigureAwait(false);
@@ -74,19 +84,21 @@ public sealed class LibraryMaintenanceHandlers(LibraryBatchScope scope, ILibrary
     }
 
     /// <inheritdoc />
-    public Task<Outcome<LibraryJobReceipt>> HandleAsync(RemoveTracks command, CommandContext context, CancellationToken token)
+    public async Task<Outcome<LibraryJobReceipt>> HandleAsync(RemoveTracks command, CommandContext context, CancellationToken token)
     {
+        if (nativeRemoval is not null && await nativeRemoval.TryRemoveAsync(command, context, token).ConfigureAwait(false) is { } local)
+            return local;
         if (!CanConfirm(command.PlanId, command.ExpectedCatalogRevision, context) || command.Approval is not { } approval ||
             approval.PlanId != command.PlanId || !Enum.IsDefined(approval.Mode))
-            return Task.FromResult(Invalid<LibraryJobReceipt>("invalid-library-maintenance-approval"));
+            return Invalid<LibraryJobReceipt>("invalid-library-maintenance-approval");
         var reviewed = command.ReviewedPlan;
         if (reviewed is not null && (!Matches(reviewed.PlanId, reviewed.CatalogRevision, command.PlanId, command.ExpectedCatalogRevision) ||
             !ValidRemoval(reviewed) || reviewed.Mode != approval.Mode))
-            return Task.FromResult(Invalid<LibraryJobReceipt>("invalid-library-maintenance-approval"));
-        return StageOrConfirm<LibraryBatchChange.Remove>(context, reviewed is null ? null : new(reviewed, approval),
+            return Invalid<LibraryJobReceipt>("invalid-library-maintenance-approval");
+        return await StageOrConfirm<LibraryBatchChange.Remove>(context, reviewed is null ? null : new(reviewed, approval),
             prior => prior.Approval == approval && Matches(prior.Plan.PlanId, prior.Plan.CatalogRevision, command.PlanId, command.ExpectedCatalogRevision) &&
                 (reviewed is null || (reviewed.TrackIds.SequenceEqual(prior.Plan.TrackIds) && reviewed.AudioPaths.SequenceEqual(prior.Plan.AudioPaths))),
-            ct => host.ConfirmAsync(command, context, ct), token);
+            ct => host.ConfirmAsync(command, context, ct), token).ConfigureAwait(false);
     }
 
     private Task<Outcome<LibraryJobReceipt>> StageOrConfirm<TChange>(CommandContext context, TChange? change, Predicate<TChange> matchesReplay,

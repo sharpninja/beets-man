@@ -29,8 +29,11 @@ public sealed partial class LibraryBatchHandlers
     public Task<Outcome<bool>> RecoverPrivateImportCopiesAsync(CancellationToken token) => importFiles is null
         ? Task.FromResult(Success(false)) : OnMutationLaneAsync(() => ReleasePrivateImportCopiesAsync(token), token);
 
-    /// <summary>Confirms any sealed approval is withdrawn before clearing local entries or their private copies.</summary>
+    private sealed record RevertPreparation(LibraryBatchSeal? Seal, bool RequiresWithdrawal);
+
+    /// <summary>Reverts still-private native approvals locally and confirms withdrawal for sealed ordinary work.</summary>
     /// <remarks>2026-11-25: Preserve the local review while a withdrawal is uncertain for FR-LIBRARY-002#ac-batch-revert.</remarks>
+    /// <remarks>2026-12-15: The native-entry marker distinguishes preflight from publisher entry for FR-LIBRARY-002#ac-batch-revert.</remarks>
     private async Task<Outcome<LibraryBatchMode>> RevertAndReleaseCopiesAsync(RevertLibraryBatch command, CancellationToken token)
     {
         await publicationLane.WaitAsync(token).ConfigureAwait(false);
@@ -39,12 +42,18 @@ public sealed partial class LibraryBatchHandlers
             var pending = await store.ExecuteAsync(repository =>
             {
                 var current = repository.Read(scope);
-                return current.BatchId == command.Version.BatchId && current.Revision == command.Version.Revision
-                    ? Success(current.Seal) : Conflict<LibraryBatchSeal?>("stale-library-batch-review", current.Revision);
+                if (current.BatchId != command.Version.BatchId || current.Revision != command.Version.Revision)
+                    return Conflict<RevertPreparation>("stale-library-batch-review", current.Revision);
+                // 2026-12-13: FR-LIBRARY-002#ac-batch-revert rejects entered work before any remote withdrawal.
+                if (current.NativeManagementStarted)
+                    return Conflict<RevertPreparation>("library-batch-commit-in-progress", current.Revision);
+
+                return Success(new RevertPreparation(current.Seal, current.Seal is not null &&
+                    !repository.ReadEntries(scope, command.Version.BatchId).Any(entry => entry.Change.IsNativeManagement)));
             }, token).ConfigureAwait(false);
-            if (pending is not Outcome<LibraryBatchSeal?>.Success { Value: var seal })
-                return CopyFailure<LibraryBatchSeal?, LibraryBatchMode>(pending);
-            if (seal is not null)
+            if (pending is not Outcome<RevertPreparation>.Success { Value: var preparation })
+                return CopyFailure<RevertPreparation, LibraryBatchMode>(pending);
+            if (preparation is { RequiresWithdrawal: true, Seal: { } seal })
             {
                 if (publisher is not IApprovedLibraryBatchWithdrawal withdrawal)
                     return Conflict<LibraryBatchMode>("library-batch-commit-in-progress", command.Version.Revision);
@@ -58,7 +67,7 @@ public sealed partial class LibraryBatchHandlers
             }
             return await OnMutationLaneAsync(async () =>
             {
-                var reverted = await store.ExecuteAsync(repository => Revert(repository, command, seal), token).ConfigureAwait(false);
+                var reverted = await store.ExecuteAsync(repository => Revert(repository, command, preparation.Seal), token).ConfigureAwait(false);
                 if (reverted is not Outcome<LibraryBatchMode>.Success { Value: var mode } || importFiles is null)
                     return reverted;
                 var cleanup = await ReleasePrivateImportCopiesAsync(CancellationToken.None).ConfigureAwait(false);

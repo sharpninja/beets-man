@@ -14,14 +14,20 @@
     <AvaloniaResource Include="Assets/io.github.sharpninja.BeetsMan.png" />
     <!-- 2026-11-25: Resolve registration credentials from the shared OS lookup for FR-RECORDS-001#ac-register. -->
     <Compile Include="../Shared/OperatingSystemCredentialLookup.cs" Link="Adapters/Host/OperatingSystemCredentialLookup.cs" />
+    <Compile Include="../Shared/NativeApplyJournalStorage.cs" Link="Adapters/Persistence/NativeApplyJournalStorage.cs" />
     <!-- 2026-11-25: Bind the Win32 API seam in the TEST-SETTINGS-002 harness without exporting it to callers. -->
     <InternalsVisibleTo Include="BeetsMan.Desktop.IntegrationTests" />
+    <!-- 2026-12-05: Bind the actual Desktop and Host native apply journals together for TEST-LIBRARYREPLICA-001. -->
+    <InternalsVisibleTo Include="BeetsMan.Host.IntegrationTests" />
     <!-- 2026-11-27: Start the same application on the native platform for TEST-SETTINGS-002#ac-ui-whitespace-desktop. -->
     <InternalsVisibleTo Include="BeetsMan.Desktop.NativeFixture" />
     <!-- 2026-11-26: Verify the startup display decision without starting a compositor for FR-CONFIG-001#ac-defaults. -->
     <InternalsVisibleTo Include="BeetsMan.Desktop.Tests" />
     <ProjectReference Include="../BeetsMan.Desktop.Application/BeetsMan.Desktop.Application.csproj" />
     <ProjectReference Include="../BeetsMan.Host.Contracts/BeetsMan.Host.Contracts.csproj" />
+    <!-- 2026-12-13: Share the FFmpeg discovery contract for FR-MEDIAWORKFLOW-001#ac-runtime-capabilities and ac-wix-ffmpeg. -->
+    <ProjectReference Include="../BeetsMan.MediaSetup/BeetsMan.MediaSetup.csproj" />
+    <ProjectReference Include="../BeetsMan.Native/BeetsMan.Native.csproj" />
     <ProjectReference Include="../BeetsMan.Plugin.Protocol/BeetsMan.Plugin.Protocol.csproj" />
     <PackageReference Include="Avalonia" Version="12.1.5" />
     <!-- 2026-11-26: Render approved desktop controls and the Details grid for FR-CONFIG-001#ac-defaults and FR-LIBRARY-001#ac-browse. -->

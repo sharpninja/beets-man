@@ -14,7 +14,16 @@ public enum DirectPeerControlKind : byte
     Hello = 1, Proposal = 2, Decision = 3, ControlState = 4, OfferChallenge = 5, OfferTicket = 6, OfferReceipt = 7, ControlReceipt = 8,
     BaselinePull = 9, BaselineManifest = 10, BaselineRow = 11, BaselineApplied = 12,
     OperationsPull = 13, OperationsPage = 14, OperationRow = 15, OperationsAcknowledgment = 16,
-    AudioDescribe = 17, AudioOffer = 18, AudioRead = 19, AudioRange = 20
+    AudioDescribe = 17, AudioOffer = 18, AudioRead = 19, AudioRange = 20,
+    NativeBaselinePull = 21, NativeBaselineManifest = 22, NativeBaselineChunk = 23, NativeBaselineApplied = 24,
+    NativeMediaManifestPull = 25, NativeMediaManifest = 26, NativeMediaManifestChunk = 27,
+    NativeMediaFileOpen = 28, NativeMediaFileReady = 29, NativeMediaRead = 30, NativeMediaRange = 31,
+    NativeEditPoll = 32, NativeEditHeader = 33, NativeEditChunk = 34, NativeEditAcknowledgment = 35,
+    NativePlaylistPoll = 36, NativePlaylistHeader = 37, NativePlaylistChunk = 38, NativePlaylistAcknowledgment = 39,
+    NativeRatingPoll = 40, NativeRatingDelivery = 41, NativeRatingAcknowledgment = 42,
+    NativeResolutionOfferHeader = 43, NativeResolutionOfferChunk = 44, NativeResolutionResultHeader = 45, NativeResolutionResultChunk = 46,
+    NativeAppResolutionOfferHeader = 47, NativeAppResolutionOfferChunk = 48, NativeAppResolutionResultHeader = 49, NativeAppResolutionResultChunk = 50,
+    NativeRatingResolutionOffer = 51, NativeRatingResolutionResult = 52
 }
 
 /// <summary>Contains the addressed version 1 control message and its bounded payload.</summary>
@@ -132,6 +141,34 @@ public sealed class DirectPeerControlChannel : IAsyncDisposable
             DirectPeerControlKind.AudioRead => scope != Guid.Empty && length == DirectPeerAudioWire.ReadLength,
             DirectPeerControlKind.AudioRange => scope != Guid.Empty && length is > DirectPeerAudioWire.RangeHeader and
                 <= DirectPeerAudioWire.RangeHeader + DirectPeerAudioWire.ChunkBytes,
+            DirectPeerControlKind.NativeBaselinePull => scope != Guid.Empty && length == DirectNativeBaselineWire.PullLength,
+            DirectPeerControlKind.NativeBaselineManifest => scope != Guid.Empty && length == DirectNativeBaselineWire.HeaderLength,
+            DirectPeerControlKind.NativeBaselineChunk => scope != Guid.Empty && length is > DirectNativeBaselineWire.ChunkPrefix and
+                <= DirectNativeBaselineWire.ChunkPrefix + DirectNativeBaselineWire.ChunkBytes,
+            DirectPeerControlKind.NativeBaselineApplied => scope != Guid.Empty && length == DirectNativeBaselineWire.ReceiptLength,
+            DirectPeerControlKind.NativeMediaManifestPull => scope != Guid.Empty && length == DirectNativeMediaWire.ManifestPullLength,
+            DirectPeerControlKind.NativeMediaManifest => scope != Guid.Empty && length == DirectNativeMediaWire.ManifestHeaderLength,
+            DirectPeerControlKind.NativeMediaManifestChunk => scope != Guid.Empty && length is > DirectNativeMediaWire.ManifestChunkPrefix and
+                <= DirectNativeMediaWire.ManifestChunkPrefix + DirectNativeMediaWire.ChunkBytes,
+            DirectPeerControlKind.NativeMediaFileOpen => scope != Guid.Empty && length == DirectNativeMediaWire.FileOpenLength,
+            DirectPeerControlKind.NativeMediaFileReady => scope != Guid.Empty && length == DirectNativeMediaWire.FileReadyLength,
+            DirectPeerControlKind.NativeMediaRead => scope != Guid.Empty && length == DirectNativeMediaWire.ReadLength,
+            DirectPeerControlKind.NativeMediaRange => scope != Guid.Empty && length is > DirectNativeMediaWire.RangeHeader and
+                <= DirectNativeMediaWire.RangeHeader + DirectNativeMediaWire.ChunkBytes,
+            DirectPeerControlKind.NativeEditPoll or DirectPeerControlKind.NativeEditAcknowledgment or
+            DirectPeerControlKind.NativePlaylistPoll or DirectPeerControlKind.NativePlaylistAcknowledgment or
+            DirectPeerControlKind.NativeRatingPoll or DirectPeerControlKind.NativeRatingDelivery or DirectPeerControlKind.NativeRatingAcknowledgment or
+            DirectPeerControlKind.NativeRatingResolutionOffer or DirectPeerControlKind.NativeRatingResolutionResult =>
+                scope != Guid.Empty && length <= DirectNativeEditExchangeJson.MaximumControlBytes,
+            DirectPeerControlKind.NativeEditHeader or DirectPeerControlKind.NativePlaylistHeader or
+            DirectPeerControlKind.NativeResolutionOfferHeader or DirectPeerControlKind.NativeResolutionResultHeader or
+            DirectPeerControlKind.NativeAppResolutionOfferHeader or DirectPeerControlKind.NativeAppResolutionResultHeader =>
+                scope != Guid.Empty && length == DirectNativeBaselineWire.HeaderLength,
+            DirectPeerControlKind.NativeEditChunk or DirectPeerControlKind.NativePlaylistChunk or
+            DirectPeerControlKind.NativeResolutionOfferChunk or DirectPeerControlKind.NativeResolutionResultChunk or
+            DirectPeerControlKind.NativeAppResolutionOfferChunk or DirectPeerControlKind.NativeAppResolutionResultChunk =>
+                scope != Guid.Empty && length is > DirectNativeBaselineWire.ChunkPrefix and
+                <= DirectNativeBaselineWire.ChunkPrefix + DirectNativeBaselineWire.ChunkBytes,
             _ => false
         });
 

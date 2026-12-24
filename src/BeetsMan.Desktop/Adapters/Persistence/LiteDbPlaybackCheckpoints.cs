@@ -21,7 +21,7 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
         {
             var row = database.GetCollection<BsonDocument>("playback_sessions").FindById(sessionId);
             var checkpoint = row is null ? null : ReadCheckpoint(row);
-            return ValidQueueCatalog(checkpoint?.PlaylistBacking?.DirectCatalog) ? new Outcome<PlaybackCheckpoint?>.Success(checkpoint) :
+            return ValidQueueCatalog(checkpoint?.PlaylistBacking) ? new Outcome<PlaybackCheckpoint?>.Success(checkpoint) :
                 new Outcome<PlaybackCheckpoint?>.Invalid([new("invalid-playback-checkpoint")]);
         }, cancellationToken);
 
@@ -57,9 +57,15 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
     private bool IsCommittedPlaybackPlay(PlaybackCheckpoint checkpoint, LibraryRecordScope scope, RecordPlay play)
     {
         var record = PendingRecords().FindById(ListenerKey(scope, play.PlayId));
-        return record is not null &&
-            MatchesIntent(record, scope, SerializeIntent(new LibraryRecordIntent.Play(play.PlayId, play.TrackId, play.PlayedAtUtc))) &&
-            IsCommittedPlaybackCheckpoint(checkpoint);
+        if (!IsCommittedPlaybackCheckpoint(checkpoint))
+            return false;
+        if (record is not null)
+            return MatchesIntent(record, scope, SerializeIntent(new LibraryRecordIntent.Play(play.PlayId, play.TrackId, play.PlayedAtUtc)));
+        return ReadSelectedRegisteredNativeReplica(scope.LibraryId, scope.OriginInstanceId) is
+            Outcome<SelectedRegisteredNativeReplica?>.Success { Value: { } selected } &&
+            NativeListenerTrackExists(scope.LibraryId, selected.Binding.LocalCatalogId, play.TrackId) &&
+            ReadNativeListenerEdition(scope.LibraryId, CatalogEntityKind.Play, play.PlayId) is { Entity: ReplicaPlay owned } &&
+            owned.TrackId == play.TrackId && owned.PlayedAtUtc == play.PlayedAtUtc;
     }
 
     /// <summary>Matches the exact committed checkpoint for a retried atomic history write.</summary>
@@ -79,7 +85,7 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
             proposed.CheckpointRevision != expectedRevision + 1 || proposed.QueueRevision < 0 ||
             proposed.Position < TimeSpan.Zero || (proposed.ActiveEntryId is null && proposed.Position != TimeSpan.Zero) ||
             !Enum.IsDefined(proposed.Repeat) || !ValidQueue(proposed.Queue, proposed.ActiveEntryId) || !ValidActivePlay(proposed) ||
-            !ValidQueueCatalog(proposed.PlaylistBacking?.DirectCatalog))
+            !ValidQueueCatalog(proposed.PlaylistBacking))
             return new Outcome<PlaybackCheckpoint>.Invalid([new("invalid-playback-checkpoint")]);
 
         var sessions = database.GetCollection<BsonDocument>("playback_sessions");
@@ -100,7 +106,7 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
         if (items.IsDefault)
             return false;
         var ids = new HashSet<Guid>();
-        return items.All(entry => entry.TrackId != Guid.Empty && entry.EntryId != Guid.Empty && ids.Add(entry.EntryId)) &&
+        return items.All(entry => entry.TrackId != Guid.Empty && entry.EntryId != Guid.Empty && entry.AlbumContextId != Guid.Empty && ids.Add(entry.EntryId)) &&
             (active is null || ids.Contains(active.Value));
     }
 
@@ -118,7 +124,14 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
         ["WasPlaying"] = checkpoint.WasPlaying,
         ["ActivePlay"] = checkpoint.ActivePlay is { } play ? new BsonDocument { ["PlayId"] = play.PlayId, ["TrackId"] = play.TrackId,
             ["QueueEntryId"] = play.QueueEntryId!.Value } : BsonValue.Null,
-        ["PlaylistBacking"] = checkpoint.PlaylistBacking is { } backing ? new BsonDocument
+        ["PlaylistBacking"] = checkpoint.PlaylistBacking is { } backing ? WriteQueueBinding(backing) : BsonValue.Null,
+        ["Queue"] = new BsonArray(checkpoint.Queue.Select(entry =>
+            (BsonValue)WritePlaylistOccurrence(entry.EntryId, entry.TrackId, entry.AlbumContextId)))
+    };
+
+    private static BsonDocument WriteQueueBinding(PlaylistQueueBinding backing)
+    {
+        var row = new BsonDocument
         {
             ["PlaylistId"] = backing.Version.PlaylistId, ["Revision"] = backing.Version.Revision, ["Name"] = backing.Name,
             ["DirectCatalog"] = backing.DirectCatalog is { } direct ? new BsonDocument
@@ -129,15 +142,16 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
                 ["OperationId"] = staged.OperationId, ["BatchId"] = staged.Version.BatchId,
                 ["Revision"] = staged.Version.Revision, ["Position"] = staged.Position
             } : BsonValue.Null
-        } : BsonValue.Null,
-        ["Queue"] = new BsonArray(checkpoint.Queue.Select(entry =>
-            (BsonValue)new BsonDocument { ["EntryId"] = entry.EntryId, ["TrackId"] = entry.TrackId }))
-    };
+        };
+        if (backing.RegisteredCatalog is { } scope)
+            row["RegisteredPlaylistScope"] = WriteRegisteredPlaylistScope(scope);
+        return row;
+    }
 
     private static PlaybackCheckpoint ReadCheckpoint(BsonDocument row) => new(
         row["_id"].AsGuid, row["CheckpointRevision"].IsNumber ? row["CheckpointRevision"].AsInt64 : 0,
         row["QueueRevision"].AsInt64,
-        [.. row["Queue"].AsArray.Select(item => new QueueEntry(item.AsDocument["EntryId"].AsGuid, item.AsDocument["TrackId"].AsGuid))],
+        [.. ReadEntries(row["Queue"].AsArray).Select(entry => new QueueEntry(entry.EntryId, entry.TrackId, entry.AlbumContextId))],
         row["ActiveEntryId"].IsGuid ? row["ActiveEntryId"].AsGuid : null, TimeSpan.FromTicks(row["PositionTicks"].AsInt64),
         row["Shuffle"].IsBoolean && row["Shuffle"].AsBoolean,
         row["Repeat"].IsString ? Enum.Parse<RepeatMode>(row["Repeat"].AsString) : RepeatMode.Off,
@@ -150,7 +164,7 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
     private static PlaylistQueueBinding ReadQueueBinding(BsonDocument backing) =>
         new(new(backing["PlaylistId"].AsGuid, backing["Revision"].AsInt64), backing["Name"].AsString, ReadOperationKey(backing["LastSave"]),
             backing["StagedSave"].IsDocument ? ReadQueueBatchSave(backing["StagedSave"].AsDocument) : null)
-            { DirectCatalog = ReadQueueCatalog(backing["DirectCatalog"]) };
+            { DirectCatalog = ReadQueueCatalog(backing["DirectCatalog"]), RegisteredCatalog = ReadRegisteredPlaylistScope(backing["RegisteredPlaylistScope"]) };
 
     /// <summary>Distinguishes older private checkpoints from an invalid shared catalog binding.</summary>
     /// <remarks>2026-11-30: Reject a malformed saved scope for TR-PEERSYNC-ARCH-001#ac-scoped-effects.</remarks>
@@ -158,8 +172,9 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
         value.IsDocument && value.AsDocument["AgreementId"].IsGuid && value.AsDocument["LocalCatalogId"].IsGuid
             ? new(value.AsDocument["AgreementId"].AsGuid, value.AsDocument["LocalCatalogId"].AsGuid) : new(Guid.Empty, Guid.Empty);
 
-    private static bool ValidQueueCatalog(DirectPeerCatalogTarget? catalog) => catalog is null ||
-        catalog.Value.AgreementId != Guid.Empty && catalog.Value.LocalCatalogId != Guid.Empty;
+    private static bool ValidQueueCatalog(PlaylistQueueBinding? backing) => backing?.DirectCatalog is { } direct
+        ? backing.RegisteredCatalog is null && direct.AgreementId != Guid.Empty && direct.LocalCatalogId != Guid.Empty
+        : backing?.RegisteredCatalog is not { } registered || registered.IsValid();
 
     private static LibraryBatchStageReceipt ReadQueueBatchSave(BsonDocument row) =>
         new(row["OperationId"].AsGuid, new(row["BatchId"].AsGuid, row["Revision"].AsInt64), row["Position"].AsInt32);

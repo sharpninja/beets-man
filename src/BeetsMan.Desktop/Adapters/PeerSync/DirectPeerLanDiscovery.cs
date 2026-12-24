@@ -13,7 +13,6 @@ namespace BeetsMan.Desktop.Adapters.PeerSync;
 internal sealed partial class DirectPeerLanDiscovery : IAsyncDisposable
 {
     private const int DiscoveryPort = 5353;
-    private const int MaximumObservations = 256;
     private static readonly IPAddress MulticastGroup = IPAddress.Parse("224.0.0.251");
     private static readonly IPEndPoint MulticastEndpoint = new(MulticastGroup, DiscoveryPort);
     private static readonly IPEndPoint AnySender = new(IPAddress.Any, 0);
@@ -27,9 +26,8 @@ internal sealed partial class DirectPeerLanDiscovery : IAsyncDisposable
     private readonly long session;
     private readonly CancellationTokenSource stop = new();
     private readonly Dictionary<int, Link> links = [];
-    private readonly Dictionary<(Guid Id, int Link), DirectPeerAdvertisement> observations = [];
+    private readonly DirectPeerLanObservations observations;
     private readonly Task worker;
-    private long sequence;
     private int stopping;
 
     private DirectPeerLanDiscovery(Socket socket, Guid observationId, string displayName, ushort peerPort,
@@ -43,6 +41,7 @@ internal sealed partial class DirectPeerLanDiscovery : IAsyncDisposable
         this.logger = logger;
         LocalObservationId = observationId;
         session = index.BeginSession();
+        observations = new(index, session, observationId, clock);
         worker = Task.Run(RunAsync);
     }
 
@@ -124,7 +123,7 @@ internal sealed partial class DirectPeerLanDiscovery : IAsyncDisposable
                         foreach (var (interfaceIndex, link) in links)
                             Announce(interfaceIndex, link, goodbye: false);
 
-                    RemoveExpired();
+                    observations.RemoveExpired();
                     tick = timer.WaitForNextTickAsync(token).AsTask();
                 }
                 else
@@ -182,28 +181,7 @@ internal sealed partial class DirectPeerLanDiscovery : IAsyncDisposable
             return;
         }
 
-        if (!DirectPeerDnsSdPacket.TryReadAnnouncement(bytes, sender.Address, out var announcement) || announcement.Id == LocalObservationId)
-            return;
-
-        var key = (announcement.Id, interfaceIndex);
-        var address = sender.Address.ToString();
-        var previous = observations.GetValueOrDefault(key);
-        if (announcement.Ttl == 0)
-        {
-            if (previous is not null && string.Equals(previous.Address, address, StringComparison.Ordinal) && previous.Port == announcement.Port)
-            {
-                observations[key] = previous with { ExpiresAtUtc = previous.ExpiresAtUtc <= now.AddSeconds(1) ? previous.ExpiresAtUtc : now.AddSeconds(1) };
-                Publish();
-            }
-            return;
-        }
-
-        if (previous is null && observations.Count >= MaximumObservations)
-            return;
-
-        observations[key] = new(announcement.Id, announcement.Label, interfaceIndex.ToString(CultureInfo.InvariantCulture),
-            address, announcement.Port, 1, now.AddSeconds(announcement.Ttl));
-        Publish();
+        observations.Receive(interfaceIndex, sender.Address, bytes, now);
     }
 
     private void RefreshLinks()
@@ -223,9 +201,7 @@ internal sealed partial class DirectPeerLanDiscovery : IAsyncDisposable
             Announce(interfaceIndex, link, goodbye: true);
             ChangeMembership(interfaceIndex, link, SocketOptionName.DropMembership);
             links.Remove(interfaceIndex);
-            foreach (var key in observations.Keys.Where(key => key.Link == interfaceIndex).ToArray())
-                observations.Remove(key);
-            Publish();
+            observations.RemoveLink(interfaceIndex);
         }
 
         foreach (var (interfaceIndex, link) in active)
@@ -296,24 +272,6 @@ internal sealed partial class DirectPeerLanDiscovery : IAsyncDisposable
         {
             LogInterfaceFailure(logger, interfaceIndex, error);
         }
-    }
-
-    private void RemoveExpired()
-    {
-        var now = clock.GetUtcNow();
-        var expired = observations.Where(entry => entry.Value.ExpiresAtUtc <= now).Select(entry => entry.Key).ToArray();
-        foreach (var key in expired)
-            observations.Remove(key);
-        if (expired.Length > 0)
-            Publish();
-    }
-
-    private void Publish()
-    {
-        var now = clock.GetUtcNow();
-        var current = observations.Where(entry => entry.Value.ExpiresAtUtc > now)
-            .OrderBy(entry => entry.Key.Link).DistinctBy(entry => entry.Key.Id).Select(entry => entry.Value);
-        index.ApplySnapshot(session, ++sequence, [.. current]);
     }
 
     private static bool IsLinkAddress(IPAddress source, IPAddress local, int prefixLength)

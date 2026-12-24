@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using BeetsMan.Desktop.Application.Library;
+using BeetsMan.Host.Contracts.V1;
 
 namespace BeetsMan.Desktop.Adapters.Persistence;
 
@@ -36,12 +37,24 @@ internal sealed class LocalMaintenanceCatalog
                     proposedRatings[rating.TrackId] = rating.Rating;
                     break;
                 case LibraryBatchChange.TrackTags tags:
-                    proposedTags[tags.TrackId] = proposedTags.TryGetValue(tags.TrackId, out var previous)
-                        ? previous.SetItems(tags.Changes) : tags.Changes;
+                    AddTags(tags.TrackId, tags.Changes);
+                    break;
+                case LibraryBatchChange.NativeMetadata { Intent: { TargetKind: NativeEntityKind.Item, Before: not null, Accepted: null } } removal:
+                    removed.Add(removal.Intent.StableEntityId);
+                    break;
+                case LibraryBatchChange.NativeMetadata { Intent: { TargetKind: NativeEntityKind.Item, Before: { } before, Accepted: { } after } edit }:
+                    var baseline = NativeReplicaTrackTagPatch.Visible(before);
+                    var accepted = NativeReplicaTrackTagPatch.Visible(after);
+                    AddTags(edit.StableEntityId, baseline.Keys.Union(accepted.Keys, StringComparer.Ordinal)
+                        .Where(field => !string.Equals(baseline.GetValueOrDefault(field), accepted.GetValueOrDefault(field), StringComparison.Ordinal))
+                        .ToImmutableSortedDictionary(field => field, field => accepted.GetValueOrDefault(field), StringComparer.Ordinal));
                     break;
             }
         }
     }
+
+    private void AddTags(Guid trackId, ImmutableSortedDictionary<string, string?> changes) =>
+        proposedTags[trackId] = proposedTags.TryGetValue(trackId, out var previous) ? previous.SetItems(changes) : changes;
 
     /// <summary>Identifies the desktop scope used when issuing a page cursor.</summary>
     public Guid? Origin { get; }
@@ -62,4 +75,7 @@ internal sealed class LocalMaintenanceCatalog
     /// <summary>Returns the final value of each field staged for one track in the active batch.</summary>
     /// <remarks>2026-11-30: Preview the shared Library edits locally for FR-LIBRARY-002#ac-batch-local.</remarks>
     internal ImmutableSortedDictionary<string, string?>? Tags(Guid trackId) => proposedTags.GetValueOrDefault(trackId);
+
+    /// <summary>Lists tag edits that need to be projected onto a native snapshot.</summary>
+    internal IReadOnlyDictionary<Guid, ImmutableSortedDictionary<string, string?>> TagEdits => proposedTags;
 }

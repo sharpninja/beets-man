@@ -37,7 +37,7 @@
     "symbol": "desktopDraft",
     "role": "Desktop",
     "collection": "playlist_drafts",
-    "documentShape": "_id: DraftId (Guid) for a private draft or direct/AgreementId/DraftId for a shared draft. PlaylistId: Guid?. LibraryId and LocalCatalogId: Guid pair recorded when a private or shared native draft is created. Direct shared drafts carry the catalog pair bound to their agreement. Legacy draft records may resolve the pair only from their uniquely identified original profile; otherwise retain the draft unresolved. ExpectedHostRevision: Int64?. DraftRevision: Int64. ProposedName: string. Entries: ordered { EntryId: Guid, TrackId: Guid, AlbumContextId: Guid? } list. An absent occurrence context is null for older records.",
+    "documentShape": "_id: DraftId (Guid) for a private draft or direct/AgreementId/DraftId for a shared draft. PlaylistId: Guid?. LibraryId and LocalCatalogId: Guid pair recorded when a private or shared native draft is created. Direct shared drafts carry the catalog pair bound to their agreement. Legacy draft records may resolve the pair only from their uniquely identified original profile; otherwise retain the draft unresolved. ExpectedHostRevision: Int64?. DraftRevision: Int64. ProposedName: string. Entries: ordered { EntryId: Guid, TrackId: Guid, AlbumContextId: Guid? } list. An absent occurrence context is null for older records. RegisteredPlaylistScope is present for a Registered native draft and carries LibraryId, AgreementId, SnapshotId, LocalCatalogId and OriginInstanceId: Guid, AgreementRevision: Int64, and ScopeDigest: string. The Registered key includes the full owning scope and DraftId.",
     "status": "retained",
     "relationships": [
       {
@@ -58,7 +58,7 @@
     "symbol": "desktopPlayback",
     "role": "Desktop",
     "collection": "playback_sessions",
-    "documentShape": "_id: SessionId (Guid). CheckpointRevision, QueueRevision and PositionTicks: Int64. ActiveEntryId: Guid?. WasPlaying: Boolean, absent on older checkpoints and then read as false. ActivePlay: optional {PlayId, TrackId, QueueEntryId} for the open primary occurrence. Shuffle: Boolean. Repeat: string enum. Mode: Album, Playlist or Queue. LibraryId and LocalCatalogId: Guid pair for native-backed sessions. Direct replicas carry the pair for their selected local native catalog. Optical-only sessions may omit the pair. A legacy native session may restore only when its original profile uniquely resolves the pair. Source: optional discriminated NativeAlbum, AudioDisc, SavedPlaylist or ManualSession identity. NativeAlbum uses StableAlbumId; AudioDisc uses DiscLayoutDigest; SavedPlaylist uses PlaylistId; ManualSession uses SessionId. Queue: ordered distinct EntryId (Guid) occurrences with optional AlbumContextId (stable native album Guid). Recording reference is either native TrackId (Guid) or AudioDisc { DiscLayoutDigest, TrackNumber }; media byte availability is rechecked on resume. ManualChecked: Boolean? per EntryId for Queue mode; absent in older checkpoints means checked. Playlist checked state is load-local and starts checked. An absent occurrence context is null for older checkpoints and does not infer an album from the queued track. The source identity supplies album context for Album mode. PlaylistBacking: optional { PlaylistId: Guid, Revision: Int64, Name: string, DirectCatalog: optional {AgreementId: Guid, LocalCatalogId: Guid}, LastSave: direct operation key?, StagedSave: optional { OperationId and BatchId: Guid, Revision: Int64, Position: Int32 } }.",
+    "documentShape": "_id: SessionId (Guid). CheckpointRevision, QueueRevision and PositionTicks: Int64. ActiveEntryId: Guid?. WasPlaying: Boolean, absent on older checkpoints and then read as false. ActivePlay: optional {PlayId, TrackId, QueueEntryId} for the open primary occurrence. Shuffle: Boolean. Repeat: string enum. Mode: Album, Playlist or Queue. LibraryId and LocalCatalogId: Guid pair for native-backed sessions. Direct replicas carry the pair for their selected local native catalog. Optical-only sessions may omit the pair. A legacy native session may restore only when its original profile uniquely resolves the pair. Source: optional discriminated NativeAlbum, AudioDisc, SavedPlaylist or ManualSession identity. NativeAlbum uses StableAlbumId; AudioDisc uses DiscLayoutDigest; SavedPlaylist uses PlaylistId; ManualSession uses SessionId. Queue: ordered distinct EntryId (Guid) occurrences with optional AlbumContextId (stable native album Guid). Recording reference is either native TrackId (Guid) or AudioDisc { DiscLayoutDigest, TrackNumber }; media byte availability is rechecked on resume. ManualChecked: Boolean? per EntryId for Queue mode; absent in older checkpoints means checked. Playlist checked state is load-local and starts checked. An absent occurrence context is null for older checkpoints and does not infer an album from the queued track. The source identity supplies album context for Album mode. PlaylistBacking: optional { PlaylistId: Guid, Revision: Int64, Name: string, DirectCatalog: optional {AgreementId: Guid, LocalCatalogId: Guid}, LastSave: direct operation key?, StagedSave: optional { OperationId and BatchId: Guid, Revision: Int64, Position: Int32 } }. Registered native PlaylistBacking optionally stores RegisteredPlaylistScope: LibraryId, AgreementId, SnapshotId, LocalCatalogId and OriginInstanceId: Guid, AgreementRevision: Int64, and ScopeDigest: string. Its save key is pinned to the original accepted baseline.",
     "status": "retained",
     "relationships": [
       {
@@ -91,12 +91,25 @@
     "symbol": "desktopOverride",
     "role": "Desktop",
     "collection": "preference_overrides",
-    "documentShape": "_id: PreferenceKey (string). RegistryVersion: Int32. LocalRevision: Int64. Value: typed preference. The playback restart toggle is Boolean and local only. Automatic fade duration uses Int64 ticks. Appearance theme and desktop-local whitespace use canonical text. The direct-peer.discoveryEnabled Boolean has its own compare-and-set revision. Null retains the local revision after an override is cleared.",
+    "documentShape": "_id: PreferenceKey (string). RegistryVersion: Int32. LocalRevision: Int64. Value: typed preference. The playback restart toggle is Boolean and local only. Automatic fade duration uses Int64 ticks. Appearance theme and desktop-local whitespace use canonical text. The direct-peer.discoveryEnabled Boolean has its own compare-and-set revision. metadata.source stores the stable selected provider ID as desktop-local text. Null retains the local revision after an override is cleared.",
     "status": "retained",
     "relationships": [
       {
         "to": "desktopSharedPreference",
         "meaning": "Resolves the next preference source by key"
+      }
+    ]
+  },
+  {
+    "symbol": "desktopMediaJob",
+    "role": "Desktop",
+    "collection": "media_jobs",
+    "documentShape": "_id: JobId (Guid). SchemaVersion: Int32. Revision: Int64. Snapshot: versioned MediaJob JSON. The snapshot identifies the reviewed source, optional disc provider and release, selected runtime and encoding, optional owning native import target, verified staging, publication admission and verified final files. A pending publication carries a staged path and exact output digest. An optional disc transfer records Path and BirthIdentity before publication. Linux Path is a logical reservation locator for an anonymous same-volume file published by first link from the verified descriptor. Windows Path names the actual same-volume temporary file, and publication renames the verified held handle. Legacy named transfers retain their actual scoped temporary path. Older rows omit the optional transfer.",
+    "status": "planned",
+    "relationships": [
+      {
+        "to": "desktopNativeBinding",
+        "meaning": "Optional LibraryId and LocalCatalogId identify the exact proposed native import owner"
       }
     ]
   },
@@ -120,7 +133,7 @@
     "symbol": "desktopOperation",
     "role": "Desktop",
     "collection": "pending_operations",
-    "documentShape": "_id: (OriginInstanceId, OperationId), both Guid. A shared playlist save prefixes that key with direct/AgreementId and stores a nullable Guid DirectAgreementId. CommandType and State: string. State index supports pending named saves. SavePlaylist adds DraftId and QueueSessionId: Guid?, ExpectedRevision: Int64?, and BSON Payload with Version: Int32, DraftRevision: Int64, PlaylistId: Guid?, Name: string, Entries: ordered EntryId, TrackId and optional AlbumContextId records, CommittedPlaylistId: Guid?, CommittedRevision, CommittedDraftRevision and CommittedFeedRevision: Int64?. QueueSource optionally holds QueueRevision: Int64, IntentHash: string, Predecessor: operation key?, and ExpectedRevisionPinned: Boolean. ConflictCode: string?, ActualHostRevision: Int64?, and Issues: { Code: string, Field: string? } list. Listener operations use LibraryId and RecordId: Guid, Predecessor: Guid?, indexed ListenerScope and ListenerRecordKey: string, Order and optional ReceiptRevision: Int64, optional RevisionPinned: Boolean, immutable OriginalPayload and pinned Payload JSON. Named playlist and listener conflict resolutions use LibraryId, optional JSON ResolutionIntent and optional Guid ResolutionOperationId. Standalone ratings, shared rating, metadata and listener edits, and local batch approval or withdrawal use LibraryId and optional RatingIntent and RatingReceipt JSON strings. Shared record receipts carry the exact agreement and local catalog selection in the intent. A shared tag edit or catalog-only removal stores its published job and resulting revision in RatingReceipt. An absent occurrence context is null for older records.",
+    "documentShape": "_id: (OriginInstanceId, OperationId), both Guid. A shared playlist save prefixes that key with direct/AgreementId and stores a nullable Guid DirectAgreementId. CommandType and State: string. State index supports pending named saves. SavePlaylist adds DraftId and QueueSessionId: Guid?, ExpectedRevision: Int64?, and BSON Payload with Version: Int32, DraftRevision: Int64, PlaylistId: Guid?, Name: string, Entries: ordered EntryId, TrackId and optional AlbumContextId records, CommittedPlaylistId: Guid?, CommittedRevision, CommittedDraftRevision and CommittedFeedRevision: Int64?. QueueSource optionally holds QueueRevision: Int64, IntentHash: string, Predecessor: operation key?, and ExpectedRevisionPinned: Boolean. ConflictCode: string?, ActualHostRevision: Int64?, and Issues: { Code: string, Field: string? } list. Listener operations use LibraryId and RecordId: Guid, Predecessor: Guid?, indexed ListenerScope and ListenerRecordKey: string, Order and optional ReceiptRevision: Int64, optional RevisionPinned: Boolean, immutable OriginalPayload and pinned Payload JSON. Named playlist and listener conflict resolutions use LibraryId, optional JSON ResolutionIntent and optional Guid ResolutionOperationId. Standalone ratings, shared rating, metadata and listener edits, and local batch approval or withdrawal use LibraryId and optional RatingIntent and RatingReceipt JSON strings. Shared record receipts carry the exact agreement and local catalog selection in the intent. A shared tag edit or catalog-only removal stores its published job and resulting revision in RatingReceipt. An absent occurrence context is null for older records. RegisteredNativeReplicaBaseline uses LibraryId, AgreementId, OriginInstanceId and OperationId as exact scope. IntentDigest identifies the approved scope. Versioned Payload retains AgreementRevision, SourceInstanceId, LocalCatalogId, ReceivingRootId and MusicRoot. Accepted BaselineReceipt retains Version, StartingCheckpoint, ManifestDigest, ApprovalDigest and CatalogSha256. The receipt and matching checkpoint identify the locally activated replica even after agreement revocation. DirectNativePlaylistBatch uses the exact LibraryId, DirectAgreementId, OriginInstanceId and OperationId. Its versioned Payload retains ScopeDigest, ApprovalRevision, LocalCatalogId, SnapshotId, BatchId, BatchRevision, ReviewId and the complete ordered ReviewDigest. Pinned Playlists retain the prior source revision and ordered contextual occurrences. Receipts map every approved playlist entry to the final saved version. State is Prepared until the owning playlist and native delivery transaction finalizes the batch, or Held when a native child has a terminal outcome. An optional NativeHold document retains Version: Int32, NativeOperationId and StableEntityId: Guid, ApprovedIntentDigest and Code: string, ExpectedRevision and ObservedRevision: nullable Int64, and ObservedNative: nullable independent native readback. A held row keeps earlier accepted child readbacks private and prevents the exact sealed review from attempting that child again. DirectNativePlaylistDelivery uses the same scope plus PlaylistId. Its Deliverable payload retains the exact active approval, recipient, snapshot, local catalog, catalog revision, previous and current playlist revisions, PreviousSha256 for the exact previous edition, name and ordered occurrences. DirectNativePlaylistReceived and DirectNativePlaylistAcknowledged use an ordered-position receipt scoped by LibraryId, AgreementId, SnapshotId, AuthorInstanceId and RecipientInstanceId. Result retains PreviousRevision, CatalogRevision and FrameSha256. An unresolved DirectNativePlaylistConflict retains StableEntityId, IntentDigest, the exact offered group in Payload and the competing local edition in Result without advancing receipt progress. A DirectNativePlaylistConflict retains ResolutionOperationId and the approval lifecycle (AwaitingAuthor, Competing or Resolved) after its exact whole group is reviewed. Competing retains the newer author group and requires a fresh review pinned to its digest. ResolveDirectNativeAppRecordConflict pins the original author position, complete local owning editions and frame digest, and retains its separately verified AuthorResult for a Keep Local replacement or newer author competition. An independently absent playlist uses owner revision zero. Retained favorites use tombstone revisions. DirectNativeAppResolutionAuthorReceipt retains the exact offered group digest, original revision and independent author outcome. DirectNativePlaylistOwnerLink relates each author edition and digest to the actual local owning revision and full edition digest. DirectNativePlaylistReceived and DirectNativePlaylistAcknowledged may hold a typed Supersession instead of an apply acknowledgment. DirectNativeMetadataKeepLocal pins LibraryId, DirectAgreementId, OriginInstanceId, OperationId and SnapshotId, stores the exact approved local Offer and author Result as bytes, and uses Prepared, Competing or Superseded. The original Direct native metadata receipt records SupersessionConflictId only with a verified author confirmation. SetSelectedNativeTrackRating uses LibraryId, OriginInstanceId and OperationId with a native rating receipt key scoped by the Direct agreement when selected. State is Accepted. RatingIntent and RatingReceipt retain the exact binding, original command or sealed batch, and accepted value. A replica publication adds AgreementId and RatingDelivery JSON. RatingDelivery holds Version, the scoped source operation, AuthorCatalogId, SnapshotId, RecipientInstanceId, StableTrackId, Position, AgreementRevision, ScopeDigest, nullable Before, explicit Accepted, and optional PredecessorOperationId. RegisteredRatingAcknowledgment stores the exact typed Host receipt. DirectRatingAcknowledgment stores the approved delivery SHA-256. DirectNativeRatingReceipt holds LibraryId, AgreementId, OriginInstanceId, OperationId, RecipientInstanceId, SnapshotId, LocalCatalogId, Position, IntentDigest, OriginalRating and nullable ObservedRating. Held retains the offered rating and originally observed sidecar without advancing. RatingResolutionOperationId records an exact reviewed operation. ResolveDirectNativeRatingConflict pins the recipient, local catalog, original author position and delivery digest, current app-owned rating and Item revision, and optional competing author digest. Its AuthorResult retains the separately verified replacement or competing outcome. DirectNativeRatingAuthorResolution stores that outcome under the original author position with exact scope and operation identity. DirectRatingSupersession is separate from DirectRatingAcknowledgment. Only independently accepted or specifically superseded slots form contiguous progress. The current accepted sidecar and explicit clear stay distinct from absence. DirectNativeListenerDelivery uses the agreement, origin, operation, entity kind and record ID in its key. ExpectedRevision is Int64. Its immutable Payload JSON retains the snapshot, recipient, local catalog, exact approval, catalog revision, TrackId and typed Before and Change effects. Favorite changes and playlist editions from a sealed batch use one catalog revision and one receipt. Plays are immutable by play ID and may be committed with playback_sessions before delivery. A held app-owned group records EntityKind and preserves its competing favorite, play or playlist in Result. Registered native draft and queue saves use RegisteredPlaylistScope plus the original OperationId. RegisteredNativePlaylistDelivery contains the exact scoped versioned group in Payload with Position and LocalRevision: Int64 and Delivery: JSON. IntentDigest authenticates that group and HostReceipt retains its acknowledgement. RegisteredNativePlaylistBatch records prepared and finalized review identities. RegisteredNativePlaylistConflict retains competing versions at the original Host position. RegisteredNativeListenerDelivery retains immutable ListenerDelivery JSON with the exact library, agreement, author operation, local catalog, snapshot, author position, local revision and typed listener intent. ListenerAcknowledgment retains the verified Host receipt. RegisteredNativeListenerConflict holds the exact authenticated competing and local evidence without advancing the catalog checkpoint. Its optional FavoriteResolutionRequest and FavoriteResolutionReceipt preserve the staged choice and durable result across restart. The original operation retains ListenerResolvedProof. RegisteredNativeRatingConflict retains the local catalog, snapshot, stable Item, exact original author slot or foreign Host publication, observed nullable owner, and current Host review in a versioned Payload. RatingResolutionRequest and RatingResolutionReceipt preserve an explicit decision and verified outcome. RegisteredRatingSupersession settles only the linked original author rating slot. RegisteredNativePlaylistDecision retains the original author operation key, IntentDigest, precise RegisteredPlaylistScope and Prepared, Rejected or Settled state. Payload records Version: Int32, DecisionId: Guid, immutable Decision JSON and optional Settlement JSON. An authenticated settlement changes the local accepted group and resolves the exact author slot together. An accepted Direct NativeBaselineReceipt or Registered BaselineReceipt can contain RetiredItemIds: ordered Guid array and RetiredItemIdsDigest: SHA-256 string. The digest binds the verified source manifest digest, library, local catalog, agreement, snapshot, recipient and exact retired identifiers. These identifiers preserve ordered playlist occurrences and are not live native keys, ratings, listening records or audio membership. NativeRemovalPreview pins the selected exact Item editions, mode and optional independent local file identities. NativeRemoval pins its ordinary approval and ordered catalog proof, with positive VerifiedAudio and optional held issue code and retryability. Both use the retained exact local binding and snapshot. RegisteredNativePlaylistRecipientConflict pins the exact RegisteredPlaylistScope, foreign OperationId and IntentDigest. Its versioned Payload retains HostPosition, Source JSON, complete Publication JSON, IsReplacement: Boolean, and ordered nullable Observed owner editions. ResolutionRequest and ResolutionReceipt retain the exact approved choice and independently verified outcome. Held, AwaitingFeed and Reconciled preserve the normal cursor. Lineage stores the ordered Host editions until the chosen group and exact final position verify together. RegisteredNativeMetadataSettlement uses a private key scoped by LibraryId, AgreementId, recipient OriginInstanceId and ConflictId. Its independently approved OperationId, IntentDigest and Prepared or Completed State retain an exact choice in Payload. Payload has Version, SnapshotId, LocalCatalogId, BindingRevision, Decision JSON, nullable NativeApprovalDigest, optional LocalProof JSON and optional Result JSON. RegisteredNativeMetadataSuccessor uses the same authorized library and agreement with the source OriginInstanceId and OperationId in its key. Versioned Payload binds LocalCatalogId, SnapshotId, RecipientInstanceId, HostPosition and PublicationDigest with optional Conflict JSON. A Held successor keeps the ordinary Host cursor. Accepted or Resolved follows proof for the exact position. A recipient Decision may pin native metadata lineage inside its existing Decision JSON. The lineage stores the original Host position and publication digest plus ordered same-entity Host positions, source operation and origin, publication digest and accepted native edition digest. Later positions consume the retained exact approved local proof one at a time; intervening unrelated positions follow the normal feed. DirectNativeMetadataEdit pins the exact ordered Direct scope and SourceFrameDigest in Prepared state. An optional root InboundRecovery holds the canonical original Direct frame. RegisteredNativeEdit pins the exact ordered Host position, snapshot, recipient, PublicationDigest and OriginalApprovalDigest in its versioned Admitted Payload. Its optional Payload.InboundRecovery holds the canonical original Registered page. Each InboundRecovery holds Version: Int32, Body: BSON binary, BodyDigest: SHA-256 string, LocalCatalogId: Guid, BindingRevision: Int64, and ConfigPath, CatalogPath and MusicRoot: strings from the exact recipient binding. Recovery rechecks current authority, next cursor and original source proof before opening the owner journal. Older hash-only operations require the same authorized original retry. No credentials are stored. The journal remains separate and the accepted receipt and checkpoint still require independently attributed local readback. NativeImportAudioGeneration uses a scoped string key with LibraryId, LocalCatalogId and StableEntityId. It retains the exact source AgreementId, OriginInstanceId, OperationId, Route, Position, MusicRoot, State and Media. Media carries RelativePath, Length, Sha256 and optional PreviousSha256 from the verified Item effect. An available or pending generation fences older same-path media receipts under the selected local catalog. A verified Predecessor documents Path, Length, Sha256 and FileIdentity and may be inherited from an exact accepted chain while intermediate bytes are pending. VerifiedBytes and VerifiedPrefixDigest resume the current import. CleanupComplete is set only after durable availability and exact verified predecessor cleanup. Pending, Conflict and Available separate metadata readiness from actual audio and prevent old files from being counted as current. RegisteredEditMediaUpload and RegisteredEditMediaReceive are Pending or Complete. Their scope keys contain kind, LocalCatalogId, local OriginInstanceId, AgreementId and deterministic transfer ID. LibraryId, LocalCatalogId, OriginInstanceId, AgreementId, SnapshotId and typed JSON Reference pin the acknowledged original author upload or the committed Host position for receive.",
     "status": "retained",
     "relationships": [
       {
@@ -134,6 +147,35 @@
       {
         "to": "desktopCheckpoint",
         "meaning": "Allocates the listener operation order in the staging transaction"
+        },
+        {
+          "to": "desktopNativeOutbox",
+          "meaning": "Registered import upload follows the exact acknowledged author position"
+        },
+        {
+          "to": "desktopNativeKey",
+          "meaning": "Native import audio generation identifies the accepted stable Item"
+      }
+    ]
+  },
+  {
+    "symbol": "desktopNativeManagementReview",
+    "role": "Desktop",
+    "collection": "native_management_reviews",
+    "documentShape": "_id: (LibraryId, LocalCatalogId, OriginInstanceId, AgreementId, Workflow, ReviewId). Identifiers are Guid, with absent AgreementId for the private standalone owner. Version: Int32. SnapshotId: Guid? and BindingRevision: Int64 pin the selected owner. Revision: Int64 is assigned by the owning compare-and-swap. State: Int32 enum Draft, Staged, Applying, Completed, Cancelled or Superseded. Workflow: Int32 enum Maintenance, Import, TagEffect, ImportSelection or ImportCurrent. The current intake record pins its active review with an atomic admission check. OperationId and BatchId: Guid? pin admitted work. Payload: BSON binary with the exact typed local selection, approval and retained owner results. Guided intake can retain optional per-member auxiliary path, generation identity, byte count and digest in its execution payload for replay-safe cleanup. PayloadSha256: SHA-256 string. Optional CatalogOperationIds is the ordered Guid array of stock-proven children, written with the completed review and owning outbox state. An empty array records that the completed group made no catalog changes. This private workflow record omits credentials and does not travel to peers.",
+    "status": "planned",
+    "relationships": [
+      {
+        "to": "desktopNativeBinding",
+        "meaning": "Exact local catalog and binding revision select the authorized owner"
+      },
+      {
+        "to": "desktopBatchEntry",
+        "meaning": "The original operation and batch identify the private staged review"
+      },
+      {
+        "to": "desktopNativeOutbox",
+        "meaning": "Verified committed catalog effects retain the original operation lineage"
       }
     ]
   },
@@ -141,7 +183,7 @@
     "symbol": "desktopBatchMode",
     "role": "Desktop",
     "collection": "library_batch_modes",
-    "documentShape": "_id: (LibraryId, OriginInstanceId). Both IDs: Guid. Direct peer scopes prefix their keys with direct/ and use the AgreementId as LibraryId. Payload JSON: BatchId and ReviewId: Guid?, Revision: Int64, ChangeCount: Int32, and optional Seal with the approved Command and commit OperationId.",
+    "documentShape": "_id: (LibraryId, OriginInstanceId). Both IDs: Guid. Direct peer keys use the direct/ prefix with AgreementId and OriginInstanceId. Legacy Direct rows store AgreementId as LibraryId. Native Direct rows retain the logical LibraryId. Payload JSON: BatchId and ReviewId: Guid?, Revision: Int64, ChangeCount: Int32, and optional Seal with the approved Command and commit OperationId. Optional NativeManagementStarted Boolean pins the entered publication lane for recovery.",
     "status": "retained",
     "relationships": [
       {
@@ -154,7 +196,7 @@
     "symbol": "desktopBatchEntry",
     "role": "Desktop",
     "collection": "library_batch_entries",
-    "documentShape": "_id: (LibraryId, OriginInstanceId, BatchId, Position). BatchKey: scope and BatchId. OperationId: Guid. Position: Int32. Payload JSON: typed tag, rating, favorite, import, organize, remove, or playlist change in review order. A rating carries TrackId, expected track revision, previous nullable rating and proposed nullable rating. A favorite carries TrackId, expected record revision, and previous and proposed Boolean values. Maintenance retains the plan ID, ordered track IDs, catalog revision and exact paths, with explicit removal mode when applicable.",
+    "documentShape": "_id: (LibraryId, OriginInstanceId, BatchId, Position). BatchKey: scope and BatchId. OperationId: Guid. Position: Int32. Payload JSON: typed tag, rating, favorite, import, organize, remove, or playlist change in review order. A rating carries TrackId, expected track revision, previous nullable rating and proposed nullable rating. A favorite carries TrackId, expected record revision, and previous and proposed Boolean values. Maintenance retains the plan ID, ordered track IDs, catalog revision and exact paths, with explicit removal mode when applicable. A Registered native playlist change carries its exact local RegisteredCatalog scope in the reviewed payload. A native Remove retains the exact selected binding and optional separately approved audio fingerprint under its staged operation. Typed native-intake, maintenance and tag-effect entries retain the exact private selected approval and original operation. No private source paths are sent to peer delivery.",
     "status": "retained",
     "relationships": [
       {
@@ -394,7 +436,7 @@
     "symbol": "hostReceipt",
     "role": "Host",
     "collection": "operation_receipts",
-    "documentShape": "_id: (OriginInstanceId, OperationId). Both IDs: Guid. IntentFingerprint: string. Receipt: BSON document with Type: string, Version: Int32, and operation-specific fields. Result is JSON for receipt types that store a serialized outcome. PlaylistSaved carries SourceKind: Int32, SourceId and PlaylistId: Guid, and PlaylistRevision and FeedRevision: Int64.",
+    "documentShape": "_id: (OriginInstanceId, OperationId). Both IDs: Guid. IntentFingerprint: string. Receipt: BSON document with Type: string, Version: Int32, and operation-specific fields. Result is JSON for receipt types that store a serialized outcome. PlaylistSaved carries SourceKind: Int32, SourceId and PlaylistId: Guid, and PlaylistRevision and FeedRevision: Int64. NativeReplicaEnrollmentDecision retains LibraryId, AgreementId, InstanceId, SourceNativeCatalogId and the complete versioned transition in Result. RegisteredNativeReplicaBaseline pins SourceInstanceId, AgreementRevision, ScopeDigest, StartingCheckpoint, Length, Digest and ordered RangeDigests. RegisteredNativeReplicaAudio pins SnapshotId, SourceInstanceId, AgreementRevision, ScopeDigest, LocalCatalogId, SourceManifestDigest, MetadataApprovalDigest and FileCount. Both registered receipt kinds bind LibraryId and AgreementId to the authenticated recipient. Audio IntentFingerprint identifies the retained media manifest. RegisteredNativeRating is keyed by the original authenticated origin and operation. LibraryId and AgreementId preserve the active scope. IntentFingerprint stores the original rating delivery SHA-256. Receipt Version 1 Result JSON retains the exact original author delivery, prior Host sidecar value, accepted Host sidecar value, author position and Host feed position. RegisteredNativePlaylist receipts carry LibraryId and AgreementId: Guid and the complete accepted publication with independent AuthorPosition and HostPosition in Result. RegisteredNativeListener binds the original listener operation, current enrolled snapshot, author position and owning favorite or play receipt. RegisteredNativeFavoriteResolution stores the exact reviewed resolution in a separate receipt. RegisteredNativeRatingCompetition retains the independently observed Host edition and exact original rating scope. RegisteredNativeRatingDecision records the separately approved operation and both owning positions. RegisteredNativeRatingSuperseded preserves the exact original author slot with a validating decision receipt and no original apply acknowledgment. ResolutionOperationId links an accepted or superseded author slot to that approved decision. RegisteredNativePlaylistCompetitionReview keeps a versioned immutable Result with both the current Host position and its edition vector. RegisteredNativePlaylistDecision stores the separately approved decision key and exact original author-slot settlement. Keep Host consumes that slot using the already observed Host position. Keep Local records a newly verified publication position. RegisteredNativePlaylistRecipientReview retains the ordered Host incumbent proof under the recipient, agreement and source publication digest. RegisteredNativePlaylistRecipientDecision records a separate decision OperationId with exact IntentFingerprint and versioned Receipt Result. It does not occupy the original author position. RegisteredNativeMetadataSettlement pins LibraryId, AgreementId, the authenticated OriginInstanceId, its separate OperationId and exact IntentFingerprint. Its Version 1 Receipt has Prepared or Completed State, nullable NativeApprovalDigest and optional typed Result JSON. The Result separates SettledAuthorPosition, SettledHostPosition and optional PublishedHostPosition. RegisteredNativeEditMedia retains the author scope, deterministic transfer operation, media SHA-256 IntentFingerprint and the exact committed Host position. Its BSON Receipt version 1 has FileIdentity, packed SHA-256 RangeDigests and typed JSON Progress with Reference, VerifiedBytes, PrefixSha256 and Complete. The Reference pairs the exact RegisteredNativeEditReceipt with StableItemId and NativeImportedMedia.",
     "status": "retained",
     "relationships": [
       {
@@ -412,6 +454,10 @@
       {
         "to": "hostChange",
         "meaning": "Feed revision in a playlist save receipt"
+        },
+        {
+          "to": "hostChange",
+          "meaning": "Registered import media pins the exact original published Host position"
       },
       {
         "to": "hostExport",
@@ -451,7 +497,7 @@
     "symbol": "hostChange",
     "role": "Host",
     "collection": "revision_changes",
-    "documentShape": "_id: (LibraryId, Revision). LibraryId, OriginInstanceId and OperationId: Guid. Revision: Int64. Changes: versioned entity updates or tombstones. A Track Delete payload identifies _id, LibraryId and removal Revision.",
+    "documentShape": "_id: (LibraryId, Revision). LibraryId, OriginInstanceId and OperationId: Guid. Revision: Int64. Changes: versioned entity updates or tombstones. A Track Delete payload identifies _id, LibraryId and removal Revision. A NativeRating change uses version 1 and Upsert with LibraryId and Publication JSON. Publication retains the original authorized rating delivery, prior Host sidecar value, accepted native rating and both positions. NativeRatingResolution publishes an independently observed prior owner and verified accepted replacement under its own decision and Host position. A null accepted rating object means the sidecar is absent. Revision is the Host transport position. NativePlaylistPublication: optional JSON proof with the whole authenticated ordered Registered playlist group. Changes retains its canonical Playlist effects for ordinary consumers. NativeListener identifies an authenticated Registered favorite or play publication. Keeping the Host favorite consumes its rejected author slot without a new feed row. Keeping the reviewed local favorite adds one verified Host effect. An approved playlist resolution publishes once at the decision OperationId and keeps the original author operation in its stored proof. NativePlaylistRecipientPublication optionally retains the exact separate recipient decision and complete ordered playlist effects. The typed proof matches every generic saved playlist effect at the same new Host position. NativeMetadataSettlement uses version 1 Upsert with a LibraryId and typed Publication JSON. The publication binds the separate settlement operation, exact elected native edition and previous edition, independent HostPosition, RequestDigest and positive owner approval/readback or explicit observation proof. It retains no audio-file action.",
     "status": "retained",
     "relationships": [
       {
@@ -476,7 +522,7 @@
     "symbol": "hostDelivery",
     "role": "Host",
     "collection": "notification_deliveries",
-    "documentShape": "_id: (LibraryId, Revision, RecipientInstanceId). Both IDs: Guid. Revision: Int64. Status: Pending or Acknowledged.",
+    "documentShape": "_id: (LibraryId, Revision, RecipientInstanceId). Both IDs: Guid. Revision: Int64. Status: Pending or Acknowledged. Registered native rating delivery requires the recipient to have its own retained native baseline and current active enrollment. The originating Desktop is excluded.",
     "status": "retained",
     "relationships": [
       {
@@ -680,7 +726,7 @@
     "symbol": "directAdmission",
     "role": "Desktop",
     "collection": "direct_peer_admissions",
-    "documentShape": "_id: (LocalInstanceId, OperationId) as two string UUIDs. RequestKind selects the command. ProposalId: Guid. Existing agreement commands store an IntentDigest and typed Result. Offer Result contains Delivered (Boolean), CandidateId (Guid), CandidateRevision (Int64) and ResponderTicket (bytes). Decision and revocation Result contains Delivered, LocallyApproved and RemotelyApproved (Boolean), ProofKind and Status (Int32), and Revision (Int64). Sync start Result contains JobId (Guid). Conflict resolution Result contains VersionOperationId (Guid). An audio request retains TrackId, VersionOriginId, VersionOperationId (Guid), ExpectedRevision (Int64) and an optional terminal FailureCode. GetRemovalPlan stores its reviewed local catalog, catalog revision and ordered track IDs in Result.",
+    "documentShape": "_id: (LocalInstanceId, OperationId) as two string UUIDs. RequestKind selects the command. ProposalId: Guid. Existing agreement commands store an IntentDigest and typed Result. Offer Result contains Delivered (Boolean), CandidateId (Guid), CandidateRevision (Int64) and ResponderTicket (bytes). Decision and revocation Result contains Delivered, LocallyApproved and RemotelyApproved (Boolean), ProofKind and Status (Int32), and Revision (Int64). Sync start Result contains JobId (Guid). Conflict resolution Result contains VersionOperationId (Guid). An audio request retains TrackId, VersionOriginId, VersionOperationId (Guid), ExpectedRevision (Int64) and an optional terminal FailureCode. GetRemovalPlan stores its reviewed local catalog, catalog revision and ordered track IDs in Result. A native media manifest admission stores Result.NativeReplica with LibraryId, AgreementId, SourceInstanceId, SnapshotId and LocalCatalogId (Guid), and ConsentDigest, SourceManifestDigest, MetadataApprovalDigest and MediaManifestDigest (SHA-256). Its Result also stores ApprovedRoot (normalized local path), FileCount and AvailableCount (Int32).",
     "status": "retained",
     "relationships": [
       {
@@ -778,7 +824,7 @@
     "symbol": "directTransfer",
     "role": "Desktop",
     "collection": "direct_peer_transfers",
-    "documentShape": "_id: (AgreementId, TransferId). AgreementId, TransferId, LibraryId, SourceInstanceId, TrackId, VersionOriginId, VersionOperationId and ReceivingRootId: Guid. RelativePath and PendingFileKey: validated receiver scope. ReceivingRootPath: local approved pathname once publishing starts. ContentDigest and VerifiedPrefixDigest: SHA-256. TotalBytes and VerifiedBytes: Int64. State: Offered, Staging, Publishing, Available or DestinationConflict. PublishedAs: Available or Existing.",
+    "documentShape": "_id: (AgreementId, TransferId). AgreementId, TransferId, LibraryId, SourceInstanceId, TrackId, VersionOriginId, VersionOperationId and ReceivingRootId: Guid. RelativePath and PendingFileKey: validated receiver scope. ReceivingRootPath: local approved pathname once publishing starts. ContentDigest and VerifiedPrefixDigest: SHA-256. TotalBytes and VerifiedBytes: Int64. State: Offered, Staging, Publishing, Available or DestinationConflict. PublishedAs: Available or Existing. NativeReplica is optional and contains Scope (the admitted native media scope), FileId (Guid), StableItemIds (ordered Guid array), ManifestAdmissionId (string) and Ordinal (Int32). Native transfer IDs are derived from their approved scope and file, and the receiving root is pinned at media manifest admission. VerifiedBytes and VerifiedPrefixDigest describe the private staged prefix even when matching resident audio is reused.",
     "status": "retained",
     "relationships": [
       {
@@ -799,7 +845,7 @@
     "symbol": "directFile",
     "role": "Desktop",
     "collection": "direct_peer_files",
-    "documentShape": "_id: (AgreementId, TrackId). AgreementId, TrackId, TransferId, LibraryId, ReceivingRootId, VersionOriginId and VersionOperationId: Guid. ReceivingRootPath and LocalPathKey: verified local root and relative file path. TotalBytes: Int64. ContentDigest: SHA-256. State: Available.",
+    "documentShape": "_id: (AgreementId, TrackId). AgreementId, TrackId, TransferId, LibraryId, ReceivingRootId, VersionOriginId and VersionOperationId: Guid. ReceivingRootPath and LocalPathKey: verified local root and relative file path. TotalBytes: Int64. ContentDigest: SHA-256. State: Available. NativeReplica is optional and contains Scope (the admitted native media scope) and FileId (Guid). A published native file has one scoped receipt for each stable item member.",
     "status": "retained",
     "relationships": [
       {
@@ -847,10 +893,82 @@
     ]
   },
   {
+    "symbol": "desktopRegisteredAudioAdmission",
+    "role": "Desktop",
+    "collection": "registered_native_media_admissions",
+    "documentShape": "_id: (LibraryId, AgreementId, SnapshotId, DesktopInstanceId, LocalCatalogId). All IDs: Guid. Version: Int32. SourceInstanceId and ReceivingRootId: Guid. AgreementRevision: Int64. ScopeDigest, SourceManifestDigest, MetadataApprovalDigest and ManifestDigest: SHA-256. MusicRoot: normalized approved local path. FileCount: Int32.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "desktopNativeAgreement",
+        "meaning": "Current registered grant and exact local native catalog"
+      },
+      {
+        "to": "desktopOperation",
+        "meaning": "Exact accepted metadata snapshot and approval digests"
+      },
+      {
+        "to": "directAudioRoot",
+        "meaning": "Owner-approved receiving root"
+      }
+    ]
+  },
+  {
+    "symbol": "desktopRegisteredAudioTransfer",
+    "role": "Desktop",
+    "collection": "registered_native_media_transfers",
+    "documentShape": "_id: (Owner, FileId). Owner contains the exact admission key. FileId: Guid. Identity: { Owner, ManifestDigest: SHA-256, FileId: Guid, Ordinal: Int32, RelativePath: portable path, Length: Int64, Sha256: SHA-256, StableItemIds: ordered Guid array }. State: Staging or Available. VerifiedBytes: Int64. VerifiedPrefixDigest: SHA-256.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "desktopRegisteredAudioAdmission",
+        "meaning": "Owner and manifest digest identify each original file admission"
+      },
+      {
+        "to": "desktopNativeKey",
+        "meaning": "Every stable Item belongs to the exact local native catalog"
+      }
+    ]
+  },
+  {
+    "symbol": "desktopRegisteredAudioFile",
+    "role": "Desktop",
+    "collection": "registered_native_media_files",
+    "documentShape": "_id: (LibraryId, LocalCatalogId, StableItemId). All IDs: Guid. Owner: exact admission key. FileId and ReceivingRootId: Guid. ManifestDigest and Sha256: SHA-256. RelativePath: portable path. Length: Int64. Persisted after independent destination readback.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "desktopRegisteredAudioTransfer",
+        "meaning": "File identity binds independently verified local bytes"
+      },
+      {
+        "to": "desktopNativeKey",
+        "meaning": "Exact stable Item selects the local playback receipt"
+      }
+    ]
+  },
+  {
+    "symbol": "hostRegisteredAudioSource",
+    "role": "Host",
+    "collection": "registered_native_media_sources",
+    "documentShape": "_id: (Owner, FileId). Owner: { LibraryId: Guid, AgreementId: Guid, SnapshotId: Guid, RecipientInstanceId: Guid, ManifestDigest: SHA-256 }. FileId: Guid. Ordinal: Int32. RelativePath: portable path within the approved source music root. Length: Int64. Sha256: SHA-256. StableItemIds: ordered Guid array. RangeDigests: packed sequential SHA-256 digests for 32 KiB ranges. Optional EditedSource pins the original committed import Reference and the sealed host spool FileIdentity for later enrolled baselines.",
+    "status": "retained",
+    "relationships": [
+      {
+        "to": "hostReceipt",
+          "meaning": "Exact authenticated metadata acknowledgment or sealed edited media receipt"
+      },
+      {
+        "to": "hostNativeAgreement",
+        "meaning": "Verifies current mutual enrollment before every source range"
+      }
+    ]
+  },
+  {
     "symbol": "desktopApply",
     "role": "Desktop",
     "collection": "native_apply_journal",
-    "documentShape": "_id: (LibraryId, AgreementId, OriginInstanceId, OperationId). All IDs: Guid. TargetKind and StableEntityId identify the owning record. ApprovedIntentVersion: Int32. ApprovedIntent: immutable typed BSON with local catalog binding, scoped record IDs, expected revision or before values, intended accepted fields, and exact approved file effects and readback predicates. ApprovedIntentDigest: SHA-256 of canonical intent. State: Prepared, Applied or Conflict. VerifiedOutcome: versioned outcome and readback digest.",
+    "documentShape": "_id: (LibraryId, AgreementId, OriginInstanceId, OperationId). All IDs: Guid. TargetKind and StableEntityId identify the owning record. ApprovedIntentVersion: Int32. ApprovedIntent: immutable typed BSON with local catalog binding, scoped record IDs, expected revision or before values, intended accepted fields, and exact approved file effects and readback predicates. ApprovedIntentDigest: SHA-256 of canonical intent. State: Prepared, Applied, Conflict, Resolved or Superseded. VerifiedOutcome: versioned outcome and readback digest on the owning applied operation. Optional ResolutionOperation stores the full scoped key of the independently applied local Keep Peer operation on a resolved original journal, or the original author’s verified new operation on a Keep Local superseded journal. ApprovedIntent may carry a Restoration BSON fence with RetiredNativeKey and RetiredNativeRevision as Int64 and RetiredIdentityDigest as SHA-256. RegisteredLocalSettlement verification binds its recipient and SnapshotId while keeping equal current and expected transport positions. Configuration is an optional BSON document. It holds ConfigurationDigest: SHA-256 string, DefaultPathOverride: nullable string and ImportModeOverride: nullable string. An approved import override is copy or inplace. The policy is under ApprovedIntent and VerifiedOutcome.Mutation when the source write has one. The worker readback repeats the policy for this owning operation. A reconstructed receiver approval and its readback omit the source policy. ApprovedIntent.RegisteredSourceApprovalDigest is an optional SHA-256 string identifying the exact independently verified configured source approval for a Registered Item path change. The receiving worker checks its own old and accepted paths before making the catalog-only mutation.",
     "status": "planned",
     "relationships": [
       {
@@ -867,7 +985,7 @@
     "symbol": "desktopNativeOutbox",
     "role": "Desktop",
     "collection": "native_edit_outbox",
-    "documentShape": "_id: (LibraryId, OriginInstanceId, OperationId). All IDs: Guid. StableEntityId, ReviewId and BatchId: Guid. ApprovedBaselineRevision: Int64. Intent: versioned reviewed native change. DeliveryState records the target agreement positions.",
+    "documentShape": "_id: (LibraryId, OriginInstanceId, OperationId). All IDs: Guid. StableEntityId, ReviewId and BatchId: Guid. ApprovedBaselineRevision: Int64. Intent: versioned reviewed native change. Optional NativeDirectCatalog and DirectLocalApproval flags select the original agreement-scoped batch or one explicit local edit. DeliveryState records the target agreement positions. An individual target optionally pins SupersessionOfferDigest and binary SupersessionResult with the exact author-owned applied or competing disposition, independently of AcknowledgedNativeRevision. NativeRemovalParentOperationId binds an ordinary removal child to the private reviewed parent before any delivery. NativeBatchLocalAudioProof retains the independently verified local file fingerprint for an accepted removal in a sealed batch. An individual Registered target may store RegisteredMetadataAuthorDisposition as typed settlement receipt JSON. It marks only the original author slot terminal independently of AcknowledgedNativeRevision. Intent.Operation.Configuration and DeliveryState.Readback.Configuration use the configured Item policy and repeat it on verified source readback. Configuration is an optional BSON document. It holds ConfigurationDigest: SHA-256 string, DefaultPathOverride: nullable string and ImportModeOverride: nullable string. An approved import override is copy or inplace. Intent.ConfiguredItemReview is optional private typed JSON. It retains ReviewId, Binding, StableItemId, NativeRevision, Plan and ImportDefaultsRevision. Plan carries the before and proposed records, redacted effective options and owning policy. The review can reopen the original local approval without being sent as a peer effect. Intent.NativeManagementParentOperationId and Intent.NativeManagementReviewId are optional Guid references joining an attributed stock group child to its completed private owner. A batched child becomes deliverable only with its exact original batch approval. Intent.NativeImportMedia is an optional BSON document for a verified guided-import Item. RelativePath is a safe path string, Length is Int64, Sha256 is the approved SHA-256, and PreviousSha256 is the approved predecessor SHA-256 for a replacement. The enclosing child operation and stable entity bind the media generation to the accepted catalog effect.",
     "status": "planned",
     "relationships": [
       {
@@ -897,7 +1015,7 @@
     "symbol": "desktopRating",
     "role": "Desktop",
     "collection": "accepted_track_ratings",
-    "documentShape": "_id: (LibraryId, StableTrackId), both Guid. Rating: Int32? (1 through 5; null is an accepted clear). AcceptedTrackRevision: Int64. Recorded separately from the pending batch overlay. Track revision is compared using the current native entity mapping; write the accepted rating, mapped revision and operation receipt atomically.",
+    "documentShape": "_id: (LibraryId, StableTrackId), both Guid. Rating: Int32? (1 through 5; null is an accepted clear). AcceptedTrackRevision: Int64. Recorded separately from the pending batch overlay. Track revision is compared using the current native entity mapping; write the accepted rating, mapped revision and operation receipt atomically. The accepted native revision is independent of the transport positions acknowledged for Registered Host or Direct delivery.",
     "status": "planned",
     "relationships": [
       {
@@ -1020,7 +1138,7 @@
     "symbol": "hostNativeApply",
     "role": "Host",
     "collection": "native_apply_journal",
-    "documentShape": "_id: (LibraryId, AgreementId, OriginInstanceId, OperationId). All IDs: Guid. TargetKind and StableEntityId identify the owning record. ApprovedIntentVersion: Int32. ApprovedIntent: immutable typed BSON with host catalog binding, scoped record IDs, expected revision or before values, intended accepted fields, and exact approved file effects and readback predicates. ApprovedIntentDigest: SHA-256 of canonical intent. State: Prepared, Applied or Conflict. VerifiedOutcome: native record and applicable file verification.",
+    "documentShape": "_id: (LibraryId, AgreementId, OriginInstanceId, OperationId). All IDs: Guid. TargetKind and StableEntityId identify the owning record. ApprovedIntentVersion: Int32. ApprovedIntent: immutable typed BSON with host catalog binding, scoped record IDs, expected revision or before values, intended accepted fields, and exact approved file effects and readback predicates. ApprovedIntentDigest: SHA-256 of canonical intent. State: Prepared, Applied or Conflict. VerifiedOutcome: native record and applicable file verification. ApprovedIntent may carry a BSON Restoration fence with RetiredNativeKey, RetiredIdentityDigest and RetiredNativeRevision. An original held Registered author entry may link its exact separate completed receipt by RegisteredMetadataSettledAuthor: Guid while retaining the original Conflict state and proof. Configuration is an optional BSON document. It holds ConfigurationDigest: SHA-256 string, DefaultPathOverride: nullable string and ImportModeOverride: nullable string. An approved import override is copy or inplace. The shared codec supports this policy under ApprovedIntent and VerifiedOutcome.Mutation for configured source writes. A Registered Host receiver constructs its own intent and readback without the author's policy. Source policy can be retained as original publication evidence. The receiving worker never re-resolves the author's settings. ApprovedIntent.RegisteredSourceApprovalDigest is an optional SHA-256 string identifying the exact independently verified configured source approval for a Registered Item path change. The receiving worker checks its own old and accepted paths before making the catalog-only mutation. RegisteredNativeEditProof.SourceEnvelope is optional, with Version: Int32 and CanonicalSource: BSON binary containing the exact original authorized submission. Recovery rechecks the retained source fingerprint, current admission and existing baseline claim. RegisteredNativeEditProof.PhysicalOwner is optional and records the original fully qualified ConfigurationPath, CatalogPath and MusicRoot as strings. Recovery holds a Prepared row without matching physical owner proof before any native worker call.",
     "status": "planned",
     "relationships": [
       {
@@ -1050,7 +1168,7 @@
     "symbol": "hostRating",
     "role": "Host",
     "collection": "accepted_track_ratings",
-    "documentShape": "_id: (LibraryId, StableTrackId), both Guid. Rating: Int32? (1 through 5 or null for an accepted clear). AcceptedTrackRevision: Int64. Commit with the scoped mapped track revision, operation receipt, and authorized feed publication.",
+    "documentShape": "_id: (LibraryId, StableTrackId), both Guid. Rating: Int32? (1 through 5 or null for an accepted clear). AcceptedTrackRevision: Int64. Commit with the scoped mapped track revision, operation receipt, and authorized feed publication. Registered native rating acceptance derives its revision from the owning Host mapping and independently advances the next authenticated feed position.",
     "status": "planned",
     "relationships": [
       {

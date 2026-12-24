@@ -79,12 +79,22 @@ public enum DirectPeerDirections { None = 0, InitiatorToResponder = 1, Responder
 /// <summary>Defines the record families permitted under a direct agreement.</summary>
 /// <remarks>2026-11-29: Scope committed operations for FR-PEERSYNC-001#ac-committed-records.</remarks>
 [Flags]
-public enum DirectPeerRecordKinds { None = 0, Catalog = 1, Playlist = 2, Favorite = 4, ListeningHistory = 8 }
+public enum DirectPeerRecordKinds
+{
+    None = 0, Catalog = 1, Playlist = 2, Favorite = 4, ListeningHistory = 8,
+    CompleteNativeReplicaV1 = 16
+}
 
 /// <summary>Specifies the reviewed origin library and the exact allowed data families and directions.</summary>
 /// <remarks>2026-11-29: Bind proposal terms for FR-PEERSYNC-001#ac-mutual-agreement.</remarks>
 public sealed record DirectPeerTerms(Guid LibraryId, Guid BaselineSourceId, DirectPeerRecordKinds RecordKinds,
-    DirectPeerDirections RecordDirections, DirectPeerDirections AudioDirections);
+    DirectPeerDirections RecordDirections, DirectPeerDirections AudioDirections)
+{
+    /// <summary>Indicates that the reviewed scope requires a writable native catalog and all library audio.</summary>
+    /// <remarks>2026-12-05: FR-LIBRARYREPLICA-001#ac-mutual-enrollment binds the new capability to the signed record scope.</remarks>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsCompleteNativeReplica => (RecordKinds & DirectPeerRecordKinds.CompleteNativeReplicaV1) != 0;
+}
 
 /// <summary>Reports the currently visible discovery metadata without conferring access.</summary>
 /// <remarks>2026-11-29: Give duplicate labels independent candidate IDs for FR-PEERSYNC-001#ac-discovery.</remarks>
@@ -133,6 +143,11 @@ public sealed record DirectPeerSyncAdmission(Guid JobId, Guid LocalCatalogId, Di
 /// <remarks>2026-11-29: Separate local durable effects and peer acknowledgment for FR-PEERSYNC-001#ac-committed-records.</remarks>
 public sealed record DirectPeerCheckpoint(Guid OriginId, long ReceivedThrough, long PeerAcknowledgedThrough);
 
+/// <summary>Separates available native metadata from retained, verified audio transfer progress.</summary>
+/// <remarks>2026-12-05: FR-LIBRARYREPLICA-001#ac-native-pending-track exposes a usable catalog before all audio is present.</remarks>
+public sealed record DirectNativeReplicaProgress(Guid LocalCatalogId, Guid? SnapshotId, DirectPeerSyncStage Stage,
+    bool MetadataReady, bool PeerConfirmed, int MetadataRows, int? AvailableAudioFiles, int? TotalAudioFiles);
+
 /// <summary>Exposes effective agreement and sync state from each desktop's own repository.</summary>
 /// <remarks>2026-11-29: Report durable state for FR-PEERSYNC-001#ac-mutual-agreement and ac-library-baseline.</remarks>
 public sealed record DirectPeerAgreementProjection(Guid AgreementId, DirectPeerIdentity Peer, DirectPeerTerms Terms, long Revision,
@@ -141,6 +156,9 @@ public sealed record DirectPeerAgreementProjection(Guid AgreementId, DirectPeerI
 {
     /// <summary>Gets whether the authenticated peer durably observed the exact applied baseline.</summary>
     public bool BaselinePeerConfirmed { get; init; }
+
+    /// <summary>Gets native replication progress when complete native replication was agreed.</summary>
+    public DirectNativeReplicaProgress? NativeReplica { get; init; }
 }
 
 /// <summary>Provides the immutable direct sync workspace projection.</summary>
@@ -188,11 +206,6 @@ public abstract record DirectPeerResolution
 /// <summary>Returns the committed resolution and any remaining conflict.</summary>
 /// <remarks>2026-11-29: Keep a durable operation identity for FR-PEERSYNC-001#ac-committed-records.</remarks>
 public sealed record DirectPeerResolutionReceipt(Guid OperationId, DirectPeerVersionId Version, DirectPeerConflict? RemainingConflict);
-
-/// <summary>Reports the outcome of admission or durable file publication.</summary>
-/// <remarks>2026-11-29: Distinguish reuse, transfer, and local conflict for FR-PEERSYNC-001#ac-missing-audio.</remarks>
-/// <remarks>2026-11-30: Distinguish a terminal request failure from a retry for FR-PEERSYNC-001#ac-missing-audio.</remarks>
-public enum DirectPeerAudioStatus { Existing, Queued, Staging, Publishing, Available, DestinationConflict, Cancelled, Failed }
 
 /// <summary>Returns a transfer identity and resumable progress, or a receipt for already available bytes.</summary>
 /// <remarks>2026-11-29: Preserve verified offsets and exact content identity for FR-PEERSYNC-001#ac-missing-audio.</remarks>

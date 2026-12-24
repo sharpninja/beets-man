@@ -65,6 +65,7 @@ public sealed partial class LiteDbHostPlaylistStore : IHostPlaylistUnitOfWork, I
             EnsureDeviceExportIndexes(database);
             EnsurePublicationIndexes(database);
             EnsureExportScanIndexes(database);
+            EnsureNativeRatingIndex(database);
             return new(database, activityClock ?? TimeProvider.System);
         }
         catch
@@ -167,16 +168,58 @@ public sealed partial class LiteDbHostPlaylistStore : IHostPlaylistUnitOfWork, I
         playlists.FindById(id) is { } row && row["LibraryId"].AsGuid == libraryId ? ReadPlaylist(row) : null;
 
     private static SavedHostPlaylist ReadPlaylist(BsonDocument row) => new(row["LibraryId"].AsGuid, row["_id"].AsGuid, row["Revision"].AsInt64,
-        row["Name"].AsString, [.. row["Entries"].AsArray.Select(item => new PlaylistEntryData(item.AsDocument["EntryId"].AsGuid, item.AsDocument["TrackId"].AsGuid))]);
+        row["Name"].AsString, [.. row["Entries"].AsArray.Select(ReadHostPlaylistOccurrence)]);
 
     private static BsonDocument WritePlaylist(SavedHostPlaylist playlist) => new()
     {
         ["_id"] = playlist.PlaylistId, ["LibraryId"] = playlist.LibraryId, ["Revision"] = playlist.Revision, ["Name"] = playlist.Name,
-        ["Entries"] = new BsonArray(playlist.Entries.Select(entry => (BsonValue)new BsonDocument
-        {
-            ["EntryId"] = entry.EntryId, ["TrackId"] = entry.TrackId
-        }))
+        ["Entries"] = new BsonArray(playlist.Entries.Select(entry => (BsonValue)WriteHostPlaylistOccurrence(entry)))
     };
+
+    /// <summary>Preserves the playlist's exact ordered occurrence payload across host storage and publication.</summary>
+    /// <remarks>2026-12-05: TR-RECORDS-ARCH-001#ac-litedb-c4-entities leaves a legacy absent context absent and publishes an explicit context by its exact Album identity.</remarks>
+    private static BsonDocument WriteHostPlaylistOccurrence(PlaylistEntryData entry)
+    {
+        var row = new BsonDocument { ["EntryId"] = entry.EntryId, ["TrackId"] = entry.TrackId };
+        if (entry.AlbumContextId is { } album)
+            row["AlbumContextId"] = album;
+        return row;
+    }
+
+    private static bool IsHostPlaylistOccurrence(BsonValue value) => value.IsDocument &&
+        value.AsDocument["EntryId"].IsGuid && value.AsDocument["TrackId"].IsGuid &&
+        (value.AsDocument["AlbumContextId"].IsNull ||
+            value.AsDocument["AlbumContextId"].IsGuid && value.AsDocument["AlbumContextId"].AsGuid != Guid.Empty);
+
+    private static PlaylistEntryData ReadHostPlaylistOccurrence(BsonValue value)
+    {
+        if (!IsHostPlaylistOccurrence(value))
+            throw new IOException("A host playlist occurrence contains an invalid identity.");
+        var row = value.AsDocument;
+        return new(row["EntryId"].AsGuid, row["TrackId"].AsGuid, row["AlbumContextId"].IsGuid ? row["AlbumContextId"].AsGuid : null);
+    }
+
+    /// <summary>Uses separate native Item and Album keys in the exact host library for an explicit occurrence context.</summary>
+    /// <remarks>2026-12-05: TR-RECORDS-ARCH-001#ac-litedb-repositories does not substitute an Item's file album for a selected Album.</remarks>
+    private static bool HostPlaylistOccurrencesResolve(ILiteDatabase database, Guid libraryId, ImmutableArray<PlaylistEntryData> entries)
+    {
+        var keys = database.GetCollection<BsonDocument>(NativeRatingKeyCollection);
+        return entries.All(entry => entry.AlbumContextId is not { } album ||
+            HasScopedKey(NativeEntityKind.Item, entry.TrackId) && HasScopedKey(NativeEntityKind.Album, album));
+
+        bool HasScopedKey(NativeEntityKind kind, Guid stable)
+        {
+            var kindName = kind.ToString();
+            var key = new BsonDocument { ["LibraryId"] = libraryId, ["EntityKind"] = kindName, ["StableEntityId"] = stable };
+            var row = keys.FindById(key);
+            return row is not null && row["LibraryId"].IsGuid && row["LibraryId"].AsGuid == libraryId &&
+                row["StableEntityId"].IsGuid && row["StableEntityId"].AsGuid == stable &&
+                string.Equals(Text(row, "EntityKind"), kindName, StringComparison.Ordinal) &&
+                row["NativeKey"].IsInt64 && row["NativeKey"].AsInt64 > 0 && row["PublishedRevision"].IsInt64 &&
+                row["PublishedRevision"].AsInt64 > 0 && Text(row, "NativeIdentityDigest") is { Length: 64 } digest &&
+                digest.All(char.IsAsciiHexDigit);
+        }
+    }
 
     private static string FeedId(Guid libraryId, long revision) => $"{libraryId:N}/{revision.ToString(CultureInfo.InvariantCulture)}";
 
@@ -190,7 +233,9 @@ public sealed partial class LiteDbHostPlaylistStore : IHostPlaylistUnitOfWork, I
         { ["Version"] = 1, ["Kind"] = kind, ["Operation"] = "Upsert", ["Payload"] = payload };
 
     /// <summary>Appends a revision and the current active delivery recipients in the owning transaction.</summary>
-    private static void AppendFeed(ILiteDatabase db, BsonDocument head, long revision, HostOperationKey origin, BsonArray updates)
+    /// <remarks>2026-12-05: FR-LIBRARYREPLICA-001#ac-mutual-enrollment permits native publications to limit notifications to baseline-approved replicas.</remarks>
+    private static void AppendFeed(ILiteDatabase db, BsonDocument head, long revision, HostOperationKey origin, BsonArray updates,
+        Func<Guid, bool>? allowedRecipient = null)
     {
         var libraryId = head["_id"].AsGuid;
         head["CurrentRevision"] = revision;
@@ -203,7 +248,7 @@ public sealed partial class LiteDbHostPlaylistStore : IHostPlaylistUnitOfWork, I
         });
         var recipients = db.GetCollection<BsonDocument>("registered_instances").Find(Query.EQ("LibraryId", libraryId))
             .Where(row => Text(row, "Status") == "Active").Select(row => row["_id"].AsGuid)
-            .Where(id => id != origin.OriginInstanceId).ToArray();
+            .Where(id => id != origin.OriginInstanceId && (allowedRecipient is null || allowedRecipient(id))).ToArray();
         var deliveries = db.GetCollection<BsonDocument>("notification_deliveries");
         foreach (var recipient in recipients)
         {
@@ -249,6 +294,13 @@ public sealed partial class LiteDbHostPlaylistStore : IHostPlaylistUnitOfWork, I
 
         public bool TryReplace(SavedHostPlaylist playlist, long expectedRevision) =>
             Find(playlist.LibraryId, playlist.PlaylistId)?.Revision == expectedRevision && playlists.Update(WritePlaylist(playlist));
+
+        /// <inheritdoc />
+        public bool ResolvesOccurrenceContexts(Guid libraryId, ImmutableArray<PlaylistEntryData> entries)
+        {
+            Check();
+            return HostPlaylistOccurrencesResolve(database, libraryId, entries);
+        }
 
         public bool IsActive(Guid libraryId, Guid instanceId)
         {

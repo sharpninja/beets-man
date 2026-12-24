@@ -18,6 +18,8 @@ internal sealed partial class DirectPeerDesktopNetwork
             var available = index.Read(true, 0);
             if (!available.IsRunning || available.Candidates.IsEmpty)
                 continue;
+            if (nativeMedia is not null)
+                await ReceiveNativeAudioAsync(identity, token).ConfigureAwait(false);
             var pending = await audio.Store.PendingAudioRequestsAsync(identity.Identity, token).ConfigureAwait(false);
             if (pending is not Outcome<ImmutableArray<DirectPeerPendingAudio>>.Success current)
                 continue;

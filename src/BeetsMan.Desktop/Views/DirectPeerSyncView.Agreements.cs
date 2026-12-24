@@ -19,6 +19,7 @@ internal sealed partial class DirectPeerSyncView
     private readonly TextBlock agreementTerms = Text();
     private readonly TextBlock storagePath = Text();
     private readonly TextBlock revokeStatus = Text();
+    private readonly TextBlock nativeProgress = Text();
     private readonly RadioButton separate = new() { Content = "Create a separate shared library", GroupName = "DirectSync.Destination" };
     private readonly RadioButton empty = new() { Content = "Use this desktop’s empty library", GroupName = "DirectSync.Destination" };
     private readonly ComboBox roots = new();
@@ -62,6 +63,7 @@ internal sealed partial class DirectPeerSyncView
         Identity(empty, "EmptyCatalog");
         Identity(roots, "ReceivingFolder", "Approved receiving folder");
         Identity(baseline, "BaselineProgress");
+        Identity(nativeProgress, "NativeReplicaProgress");
         var revokeActions = new WrapPanel().WithSpacing(itemGap: 8, lineGap: 6);
         revokeActions.Children.AddRange([revoke, cancelRevoke]);
         revocation.Children.AddRange([Text("This stops further sync under this agreement. The local catalog and received audio remain available."), revokeStatus, revokeActions]);
@@ -70,7 +72,7 @@ internal sealed partial class DirectPeerSyncView
         var navigation = new WrapPanel().WithSpacing(itemGap: 8, lineGap: 6);
         navigation.Children.AddRange([openCatalog, primaryLibrary]);
         agreementDetails.Children.AddRange([back, Heading("Shared library"), agreementStatus, agreementTerms, destination,
-            audioFolders, storagePath, start, baseline, navigation, BuildAudio(), BuildConflicts(), reviewRevoke, revocation]);
+            audioFolders, storagePath, start, baseline, nativeProgress, navigation, BuildAudio(), BuildConflicts(), reviewRevoke, revocation]);
         agreementCard = WorkspaceChrome.Card(agreementDetails).WithSpacing(padding: new Thickness(16));
         return agreementCard;
     }
@@ -116,7 +118,8 @@ internal sealed partial class DirectPeerSyncView
         agreementStatus.Text = AgreementLabel(agreement);
         agreementTerms.Text = TermsText(agreement.Terms, local, initiating);
         destination.IsVisible = settingUp && agreement.Terms.BaselineSourceId != local;
-        audioFolders.IsVisible = settingUp && AllowsIncomingAudio(agreement, initiating);
+        audioFolders.IsVisible = settingUp && AllowsIncomingAudio(agreement, initiating) &&
+            (!agreement.Terms.IsCompleteNativeReplica || agreement.Terms.BaselineSourceId != local);
         start.IsVisible = settingUp;
         ProjectFolders();
         ProjectStart();
@@ -167,6 +170,7 @@ internal sealed partial class DirectPeerSyncView
             empty.IsChecked == true ? DirectPeerCatalogChoice.UseEmptyCatalog : (DirectPeerCatalogChoice?)null;
         var target = choice switch
         {
+            DirectPeerCatalogChoice.UseSourceCatalog when agreement.Terms.IsCompleteNativeReplica => model.NativeSourceCatalogId ?? Guid.Empty,
             DirectPeerCatalogChoice.UseSourceCatalog => agreement.Terms.LibraryId,
             DirectPeerCatalogChoice.UseEmptyCatalog => model.PrimaryCatalogId,
             DirectPeerCatalogChoice.CreateSeparateCatalog => separateCatalogId,
@@ -181,10 +185,15 @@ internal sealed partial class DirectPeerSyncView
 
     private void ProjectProgress(DirectPeerAgreementProjection agreement)
     {
-        baseline.IsVisible = agreement.SyncStage is DirectPeerSyncStage.Admitted or DirectPeerSyncStage.StagingBaseline or DirectPeerSyncStage.VerifiedBaseline;
+        var metadataReady = agreement.NativeReplica is { MetadataReady: true };
+        baseline.IsVisible = !metadataReady &&
+            agreement.SyncStage is DirectPeerSyncStage.Admitted or DirectPeerSyncStage.StagingBaseline or DirectPeerSyncStage.VerifiedBaseline;
         baseline.IsIndeterminate = agreement.TotalBaselineRows is null;
         baseline.Maximum = Math.Max(1, agreement.TotalBaselineRows ?? 0);
         baseline.Value = agreement.VerifiedBaselineRows;
+        nativeProgress.IsVisible = metadataReady;
+        nativeProgress.Text = agreement.NativeReplica is { AvailableAudioFiles: { } available, TotalAudioFiles: { } total }
+            ? $"Library ready · {available} of {total} audio files verified" : "Library metadata ready";
     }
 
     private async Task ChooseFolderAsync()

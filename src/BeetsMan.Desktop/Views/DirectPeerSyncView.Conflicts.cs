@@ -19,6 +19,7 @@ internal sealed partial class DirectPeerSyncView
     private Button moreConflicts = null!;
     private Button resolveConflict = null!;
     private Border conflictReview = null!;
+    private StackPanel legacyConflictDetails = null!;
     private DirectPeerConflictPage? renderedConflicts;
     private DirectPeerConflict? reviewedConflict;
     private DirectPeerVersionId? selectedVersion;
@@ -33,7 +34,9 @@ internal sealed partial class DirectPeerSyncView
         var close = Action("Close versions", "CloseConflict");
         close.Click += (_, _) => ShowConflict(null);
         Identity(conflictStatus, "Conflicts.Status");
-        var review = new StackPanel { Children = { close, Heading("Compare conflicting versions"), conflictCaption, conflictVersions, resolveConflict } }.WithSpacing(gap: 10);
+        legacyConflictDetails = new StackPanel { Children = { close, Heading("Compare conflicting versions"), conflictCaption, conflictVersions, resolveConflict } }
+            .WithSpacing(gap: 10);
+        var review = new StackPanel { Children = { legacyConflictDetails, BuildNativeConflictDetails() } };
         conflictReview = WorkspaceChrome.Card(review).WithSpacing(padding: new Thickness(12));
         conflictArea.Children.AddRange([Heading("Conflicts"), conflictStatus, reloadConflicts, conflictRows, moreConflicts]);
         return conflictArea;
@@ -41,8 +44,22 @@ internal sealed partial class DirectPeerSyncView
 
     private void ProjectConflicts(DirectPeerAgreementProjection agreement)
     {
-        conflictArea.IsVisible = agreement.SyncStage is DirectPeerSyncStage.Incremental or DirectPeerSyncStage.Revoked;
+        conflictArea.IsVisible = agreement.SyncStage is DirectPeerSyncStage.Incremental or DirectPeerSyncStage.Revoked ||
+            agreement.NativeReplica is { MetadataReady: true };
         reloadConflicts.IsEnabled = model.LoadConflictsCommand.CanExecute(null);
+        if (agreement.Terms.IsCompleteNativeReplica)
+        {
+            ProjectNativeConflicts(agreement);
+            return;
+        }
+        if (reviewedNativeConflict is not null)
+            ShowNativeConflict(null);
+        if (!renderedNativeConflicts.IsEmpty)
+        {
+            renderedNativeConflicts = [];
+            renderedConflicts = null;
+            conflictRows.Children.Clear();
+        }
         var page = model.Conflicts;
         conflictStatus.Text = page?.Conflicts.IsEmpty == true ? "No conflicts on this page." :
             agreement.OpenConflicts == 0 ? "No conflicts reported." : $"Conflicts to review · {agreement.OpenConflicts}";
@@ -67,6 +84,9 @@ internal sealed partial class DirectPeerSyncView
     private void ShowConflict(DirectPeerConflict? review)
     {
         reviewedConflict = review;
+        reviewedNativeConflict = null;
+        legacyConflictDetails.IsVisible = true;
+        nativeConflictDetails.IsVisible = false;
         selectedVersion = null;
         conflictVersions.Children.Clear();
         foreach (var head in review?.Heads ?? [])

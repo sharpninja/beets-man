@@ -77,7 +77,7 @@ public sealed partial class LiteDbDesktopPlaylistStore
         else
         {
             var drafts = new Drafts(database);
-            if (drafts.Find(saved.DraftId) is not { } draft)
+            if (drafts.Find(saved.DraftId) is not { CanModify: true } draft)
                 return new Outcome<ReplicaConflictReceipt>.Invalid([new("playlist-conflict-draft-unavailable")]);
             var version = saved.DraftRevision;
             if (draft.BasePlaylist == saved.BasePlaylist && draft.Name == saved.Name && draft.Entries.SequenceEqual(saved.Entries))

@@ -24,6 +24,7 @@ internal sealed class RegisteredInstancesPanel : StackPanel
     private readonly ReplicaViewModel model;
     private readonly ShellViewModel shell;
     private readonly RegistryConnection connection;
+    private readonly RegisteredNativeReplicaPanel nativeReplicas;
     private readonly DataGrid roster = Named(new DataGrid { AutoGenerateColumns = false, IsReadOnly = true,
         SelectionMode = DataGridSelectionMode.Single, CanUserSortColumns = true, CanUserResizeColumns = true,
         MaxHeight = 380, MinHeight = 108 }, "Instances.Roster");
@@ -54,6 +55,7 @@ internal sealed class RegisteredInstancesPanel : StackPanel
         this.model = model;
         this.shell = shell;
         this.connection = connection;
+        nativeReplicas = new RegisteredNativeReplicaPanel(model, connection);
         columnLayout = new(roster);
         IsVisible = false;
         this.WithSpacing(gap: 12);
@@ -72,7 +74,7 @@ internal sealed class RegisteredInstancesPanel : StackPanel
         Column("Access", nameof(RegisteredInstance.Revoked), row => row.Revoked ? "Revoked" : "Active", 0.8, 4.5);
         var selection = new DockPanel { LastChildFill = true, Children = { openRevoke, Panel(selectedName, selectedDetails) } };
         DockPanel.SetDock(openRevoke, Dock.Right);
-        Children.AddRange([heading, Text($"Desktop access to {connection.Endpoint.Host}"), roster, selection, status]);
+        Children.AddRange([nativeReplicas, heading, Text($"Desktop access to {connection.Endpoint.Host}"), roster, selection, status]);
 
         var host = Named(Text(connection.Endpoint.AbsoluteUri), "Instances.Register.Host");
         var credential = Named(Text(connection.CredentialSelection.HasValue ? "••••••••" : "No credential is provisioned"), "Instances.Register.Credential");
@@ -114,6 +116,8 @@ internal sealed class RegisteredInstancesPanel : StackPanel
         IsVisible = active;
         if (active && model.LoadInstancesCommand.CanExecute(null))
             model.LoadInstancesCommand.Execute(null);
+        if (active && model.LoadNativeEnrollmentsCommand.CanExecute(null))
+            model.LoadNativeEnrollmentsCommand.Execute(null);
     }
 
     /// <summary>Starts a clean registration form for the current provisioned desktop.</summary>
@@ -210,7 +214,8 @@ internal sealed class RegisteredInstancesPanel : StackPanel
         var registration = Overlay<OverlayIntent.RegisterInstance>();
         var revocation = Overlay<OverlayIntent.RevokeInstance>();
         var blocked = busy || model.IsInteractionBlocked;
-        var failure = model.Failure is { } error ? error.Issues.FirstOrDefault()?.Code ?? error.Code : null;
+        var failure = model.Failure is { } error && !RegisteredNativeReplicaPanel.IsReplicaAction(error.RequestType)
+            ? error.Issues.FirstOrDefault()?.Code ?? error.Code : null;
         openRegister.IsEnabled = CanRegister();
         RegistrationDialog.IsVisible = registration is not null;
         RevocationDialog.IsVisible = revocation is not null;

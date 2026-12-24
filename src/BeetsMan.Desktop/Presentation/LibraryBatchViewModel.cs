@@ -11,6 +11,7 @@ public readonly record struct BatchImportMatchSelection(int Position, Guid Match
 
 /// <summary>Owns the batch toggle, exact review approval, and its guided import decisions.</summary>
 /// <remarks>2026-11-25: Bind FR-LIBRARY-002#ac-batch-local, ac-batch-review, ac-batch-commit, ac-batch-revert and ac-batch-toggle-off.</remarks>
+/// <remarks>2026-12-15: FR-LIBRARYREPLICA-001#ac-local-review and FR-LIBRARY-002#ac-batch-commit validate native results by logical library while routing the write through its exact agreement.</remarks>
 public sealed partial class LibraryBatchViewModel(PresentationServices services, Guid ownerId, Guid libraryId)
     : PresentationViewModel(services, ownerId)
 {
@@ -22,19 +23,22 @@ public sealed partial class LibraryBatchViewModel(PresentationServices services,
     private CommitLibraryBatch? attemptedCommit;
     private Guid attemptedOperation;
     private long minimumRevision;
-    private DirectPeerCatalogTarget? selectedCatalog;
+    private (DirectPeerCatalogTarget Target, Guid LibraryId)? selectedCatalog;
 
-    private Guid BatchLibraryId => selectedCatalog?.AgreementId ?? libraryId;
-    protected override Guid WriteOwner => BatchLibraryId;
-    protected override DirectPeerCatalogTarget? CatalogForRequest(object request) => selectedCatalog;
+    private Guid BatchLibraryId => selectedCatalog?.LibraryId ?? libraryId;
+    protected override Guid WriteOwner => selectedCatalog?.Target.AgreementId ?? libraryId;
+    protected override DirectPeerCatalogTarget? CatalogForRequest(object request) => selectedCatalog?.Target;
 
     /// <summary>Moves the batch projection to the selected catalog while retaining each batch in its own store scope.</summary>
     /// <remarks>2026-11-30: Keep exact approvals and stage receipts in their owning agreement for FR-PEERSYNC-001#ac-committed-records and FR-LIBRARY-002#ac-batch-review.</remarks>
-    internal void SelectCatalog(DirectPeerCatalogTarget? target)
+    /// <remarks>2026-12-15: FR-DISPATCH-001#ac-update invalidates earlier native and legacy Direct projections on selection changes.</remarks>
+    internal void SelectCatalog(DirectPeerCatalogTarget? target, Guid? nativeLibraryId = null)
     {
-        if (selectedCatalog == target)
+        (DirectPeerCatalogTarget Target, Guid LibraryId)? selection = target is { } catalog
+            ? (catalog, nativeLibraryId ?? catalog.AgreementId) : null;
+        if (selectedCatalog == selection)
             return;
-        selectedCatalog = target;
+        selectedCatalog = selection;
         Activate(Scope.OwnerId);
         attemptedCommit = null;
         attemptedOperation = Guid.Empty;
@@ -131,6 +135,7 @@ public sealed partial class LibraryBatchViewModel(PresentationServices services,
     private bool AcceptsMode(LibraryBatchMode incoming) => incoming.LibraryId == BatchLibraryId && incoming.Revision >= minimumRevision &&
         incoming.Revision >= (Mode?.Revision ?? 0);
 
+    /// <remarks>2026-12-15: FR-LIBRARYREPLICA-001#ac-local-review publishes the accepted mode together with its selected Direct binding.</remarks>
     private void ApplyMode(LibraryBatchMode incoming)
     {
         Mode = incoming;
@@ -138,7 +143,7 @@ public sealed partial class LibraryBatchViewModel(PresentationServices services,
             Review = null;
         if (!incoming.IsCommitting || ImportReviews?.Version != CurrentVersion)
             ImportReviews = null;
-        Services.PresentBatchMode(incoming);
+        Services.PresentBatchMode(incoming, selectedCatalog?.Target);
     }
 
     private bool AcceptsReview(LibraryBatchReview incoming) => Mode is { BatchId: Guid batch } current &&

@@ -73,7 +73,8 @@ public sealed partial class LiteDbDesktopPlaylistStore
     /// <remarks>2026-11-30: Preserve shared playlist occurrence identities for FR-PEERSYNC-001#ac-committed-records.</remarks>
     private static bool ValidLocalPlaylist(string name, ImmutableArray<PlaylistEntry> entries) =>
         !string.IsNullOrWhiteSpace(name) && !entries.IsDefault &&
-        entries.All(entry => entry is not null && entry.EntryId != Guid.Empty && entry.TrackId != Guid.Empty) &&
+        entries.All(entry => entry is not null && entry.EntryId != Guid.Empty && entry.TrackId != Guid.Empty &&
+            entry.AlbumContextId != Guid.Empty) &&
         entries.Select(entry => entry.EntryId).Distinct().Count() == entries.Length;
 
     /// <summary>Applies a committed playlist version and appends it to its approved direct sync stream.</summary>
@@ -81,8 +82,11 @@ public sealed partial class LiteDbDesktopPlaylistStore
     private Outcome<T>? WriteLocalPlaylist<T>(Guid library, Guid operation, long catalogRevision, PlaylistVersion version,
         string name, ImmutableArray<PlaylistEntry> entries)
     {
+        if (!DesktopPlaylistOccurrencesResolve(library, null, entries))
+            return new Outcome<T>.Invalid([new("playlist-album-context-unavailable")]);
         var change = new CatalogFeedChange(CatalogEntityKind.Playlist, CatalogEntityOperation.Upsert, version.PlaylistId,
-            new ReplicaPlaylist(name, version.Revision, [.. entries.Select(entry => new PlaylistEntryData(entry.EntryId, entry.TrackId))]));
+            new ReplicaPlaylist(name, version.Revision, [.. entries.Select(entry =>
+                new PlaylistEntryData(entry.EntryId, entry.TrackId, entry.AlbumContextId))]));
         return ApplyCatalogChange(library, catalogRevision, change) ? RecordDirectCatalogCommit<T>(library, operation, change) :
             new Outcome<T>.Conflict("playlist-catalog-scope-mismatch", null);
     }

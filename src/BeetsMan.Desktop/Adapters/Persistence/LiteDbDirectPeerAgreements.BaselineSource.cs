@@ -38,7 +38,8 @@ public sealed partial class LiteDbDesktopPlaylistStore
                 row["DurationTicks"].IsNumber ? row["DurationTicks"].AsInt64 : null, row.ContainsKey("TagAlbum"), Text(row, "TagAlbum"),
                 row.ContainsKey("TagAlbumArtist"), Text(row, "TagAlbumArtist")),
             CatalogEntityKind.Playlist => new ReplicaPlaylist(row["Name"].AsString, row["PlaylistRevision"].AsInt64,
-                [.. row["Entries"].AsArray.Select(item => new PlaylistEntryData(ReadPeerId(item.AsDocument["EntryId"]), ReadPeerId(item.AsDocument["TrackId"])))]),
+                [.. row["Entries"].AsArray.Select(ReadPlaylistOccurrence).Select(entry => new PlaylistEntryData(
+                    entry.EntryId, entry.TrackId, entry.AlbumContextId))]),
             CatalogEntityKind.Favorite => new ReplicaFavorite(ReadPeerId(row["TrackId"])),
             CatalogEntityKind.Play => new ReplicaPlay(ReadPeerId(row["TrackId"]), new(row["PlayedAtUtcTicks"].AsInt64, TimeSpan.Zero)),
             _ => throw InvalidBaseline()

@@ -38,6 +38,7 @@ public static class CatalogSnapshotRoutes
 public static class CatalogSnapshotProtocol
 {
     /// <summary>Verifies the current page before it is staged.</summary>
+    /// <remarks>2026-12-05: FR-RECORDS-001#ac-replicate verifies the exact accepted revision of a native rating snapshot row.</remarks>
     public static bool IsValid(CatalogSnapshotPage page) => page.LibraryId != Guid.Empty && page.RecipientInstanceId != Guid.Empty &&
         page.SnapshotId != Guid.Empty && page.UpperRevision >= 0 && page.Offset >= 0 && page.TotalCount >= page.Offset &&
         !page.Records.IsDefault && page.Records.Length <= CatalogFeedProtocol.MaximumPageSize && page.Records.Length <= page.TotalCount - page.Offset &&
@@ -45,5 +46,6 @@ public static class CatalogSnapshotProtocol
             record.SourceRevision > 0 && record.SourceRevision <= page.UpperRevision &&
             record.Change is { Operation: CatalogEntityOperation.Upsert } or
                 { Operation: CatalogEntityOperation.Delete, Kind: CatalogEntityKind.Favorite or CatalogEntityKind.SharedDefault or CatalogEntityKind.Play } &&
-            CatalogFeedProtocol.ValidChange(record.Change, page.LibraryId));
+            CatalogFeedProtocol.ValidChange(record.Change, page.LibraryId) &&
+            (record.Change.Entity is not ReplicaNativeTrackRating rating || rating.Accepted.AcceptedTrackRevision == record.SourceRevision));
 }

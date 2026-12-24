@@ -102,6 +102,10 @@ public sealed partial class LiteDbDesktopPlaylistStore : ICatalogReplicaStore
 
     private bool ApplyCatalogChange(Guid library, long revision, CatalogFeedChange change)
     {
+        if (change.Kind == CatalogEntityKind.TrackRating)
+            return change is { Operation: CatalogEntityOperation.Upsert, Entity: ReplicaNativeTrackRating rating } &&
+                ApplyRegisteredNativeRating(library, change.RecordId, revision, rating.Accepted);
+
         var table = CatalogProjectionTable(change.Kind);
         var existing = table.FindById(change.RecordId);
         var retainedRecord = change.Kind is CatalogEntityKind.Favorite or CatalogEntityKind.Play or CatalogEntityKind.SharedDefault;
@@ -163,8 +167,8 @@ public sealed partial class LiteDbDesktopPlaylistStore : ICatalogReplicaStore
             case ReplicaPlaylist playlist:
                 row["Name"] = playlist.Name;
                 row["PlaylistRevision"] = playlist.PlaylistRevision;
-                row["Entries"] = new BsonArray(playlist.Entries.Select(entry => (BsonValue)new BsonDocument
-                    { ["EntryId"] = entry.EntryId, ["TrackId"] = entry.TrackId }));
+                row["Entries"] = new BsonArray(playlist.Entries.Select(entry =>
+                    (BsonValue)WritePlaylistOccurrence(entry.EntryId, entry.TrackId, entry.AlbumContextId)));
                 break;
             case ReplicaFavorite favorite:
                 row["TrackId"] = favorite.TrackId;

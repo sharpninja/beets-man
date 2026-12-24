@@ -61,7 +61,7 @@ public interface IImportIntakeHost
 /// <remarks>2026-11-24: Stage local import bytes and guard hosted jobs for FR-LIBRARY-002#ac-batch-local and ac-batch-revert.</remarks>
 /// <remarks>2026-11-25: Report an unavailable selector in the headless composition under FR-BEETS-001#ac-import while retaining tag and job handlers.</remarks>
 public sealed partial class ImportIntakeHandlers(Guid libraryId, IImportSourcePicker? picker, IImportIntakeHost host,
-    LibraryBatchHandlers? batches = null, ICachedTrackTags? cachedTags = null)
+    LibraryBatchHandlers? batches = null, ICachedTrackTags? cachedTags = null, IRegisteredNativeTrackCommands? nativeTags = null)
     : ICommandHandler<SelectImportSources, ImportSourceSelection>, ICommandHandler<UploadImportSources, LibraryJobReceipt>,
       ICommandHandler<StartImport, LibraryJobReceipt>, ICommandHandler<ChooseImportAction, LibraryJobReceipt>,
       ICommandHandler<RetryLibraryJob, LibraryJobReceipt>, IQueryHandler<GetLibraryJob, LibraryJobStatus>,
@@ -203,8 +203,9 @@ public sealed partial class ImportIntakeHandlers(Guid libraryId, IImportSourcePi
         CancellationToken token) => batches is null ? send(token) : batches.RunHostedJobAsync(context.Request, send, token);
 
     /// <inheritdoc />
-    public Task<Outcome<LibraryJobStatus>> HandleAsync(GetLibraryJob request, RequestContext context, CancellationToken token) =>
-        host.InspectAsync(request, context, token);
+    public async Task<Outcome<LibraryJobStatus>> HandleAsync(GetLibraryJob request, RequestContext context, CancellationToken token) =>
+        nativeTags is not null && await nativeTags.TryReadJobAsync(request, context, token).ConfigureAwait(false) is { } native
+            ? native : await host.InspectAsync(request, context, token).ConfigureAwait(false);
 
     /// <inheritdoc />
     /// <remarks>2026-11-26: Hold the active library scope when reopening SCR38 for FR-BEETS-001#ac-recover.</remarks>
@@ -214,15 +215,24 @@ public sealed partial class ImportIntakeHandlers(Guid libraryId, IImportSourcePi
             : Task.FromResult<Outcome<LibraryJobsPage>>(new Outcome<LibraryJobsPage>.Invalid([new("library-job-scope-invalid")]));
 
     /// <inheritdoc />
-    public Task<Outcome<TrackTagSnapshot>> HandleAsync(GetTrackTags request, RequestContext context, CancellationToken token) =>
-        batches is null ? host.ReadTagsAsync(request, context, token) : ReadWithBatchAsync(batches, request, context, token);
+    public async Task<Outcome<TrackTagSnapshot>> HandleAsync(GetTrackTags request, RequestContext context, CancellationToken token)
+    {
+        if (nativeTags is not null && await nativeTags.TryReadTagsAsync(request, context, token).ConfigureAwait(false) is { } native)
+            return native;
+        return await (batches is null ? host.ReadTagsAsync(request, context, token) : ReadWithBatchAsync(batches, request, context, token))
+            .ConfigureAwait(false);
+    }
 
     /// <inheritdoc />
-    public Task<Outcome<LibraryJobReceipt>> HandleAsync(EditTrackTags request, CommandContext context, CancellationToken token) =>
-        batches is null ? host.EditTagsAsync(request, context, token) : batches.RouteMutationAsync<LibraryBatchChange.TrackTags, LibraryJobReceipt>(context,
+    public async Task<Outcome<LibraryJobReceipt>> HandleAsync(EditTrackTags request, CommandContext context, CancellationToken token)
+    {
+        if (nativeTags is not null && await nativeTags.TryEditTagsAsync(request, context, token).ConfigureAwait(false) is { } native)
+            return native;
+        return await (batches is null ? host.EditTagsAsync(request, context, token) : batches.RouteMutationAsync<LibraryBatchChange.TrackTags, LibraryJobReceipt>(context,
             ct => host.EditTagsAsync(request, context, ct), ct => PrepareTagEditAsync(batches, request, context.Request, ct),
             stored => stored.TrackId == request.TrackId && stored.ExpectedRevision == request.ExpectedCatalogRevision &&
-                SameTags(stored.Changes, request.TagChanges), (_, stage) => new(Guid.Empty, libraryId, 0, stage), token);
+                SameTags(stored.Changes, request.TagChanges), (_, stage) => new(Guid.Empty, libraryId, 0, stage), token)).ConfigureAwait(false);
+    }
 
     private SelectedSources? Find(Guid selectionToken, Guid origin)
     {

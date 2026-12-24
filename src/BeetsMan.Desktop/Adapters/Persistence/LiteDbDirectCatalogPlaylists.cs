@@ -112,7 +112,7 @@ public sealed partial class LiteDbDesktopPlaylistStore
             var current = DirectPeerRecordJournal.ReadSelectedRecordInTransaction(repository, progress.Manifest!, new(CatalogEntityKind.Playlist, playlist));
             return current.Change?.Entity is ReplicaPlaylist visible
                 ? new Outcome<PublishedPlaylist>.Success(new(new(playlist, current.EditionCount), visible.Name,
-                    [.. visible.Entries.Select(entry => new PlaylistEntry(entry.EntryId, entry.TrackId))]))
+                    [.. visible.Entries.Select(entry => new PlaylistEntry(entry.EntryId, entry.TrackId, entry.AlbumContextId))]))
                 : new Outcome<PublishedPlaylist>.Invalid([new("playlist-not-found")]);
         }, token, CatalogEntityKind.Playlist);
 
@@ -131,6 +131,9 @@ public sealed partial class LiteDbDesktopPlaylistStore
                 if (staged.Status != PendingPlaylistSaveStatus.Pending || staged.QueueSource is { ExpectedRevisionPinned: false } ||
                     staged.QueueSource is not null && staged.BasePlaylist is null)
                     return new Outcome<PlaylistSavedReceipt>.Invalid([new("invalid-playlist-save")]);
+                if (ValidLocalPlaylist(staged.Name, staged.Entries) &&
+                    !DesktopPlaylistOccurrencesResolve(progress.Manifest!.LibraryId, target.LocalCatalogId, staged.Entries))
+                    return new Outcome<PlaylistSavedReceipt>.Invalid([new("playlist-album-context-unavailable")]);
                 var plan = PlanDirectPlaylist(repository, progress.Manifest!, staged.BasePlaylist, staged.Name, staged.Entries);
                 if (plan is not Outcome<DirectPlaylistWrite>.Success { Value: var proposed })
                     return DirectCatalogFailure<DirectPlaylistWrite, PlaylistSavedReceipt>(plan);
@@ -168,17 +171,21 @@ public sealed partial class LiteDbDesktopPlaylistStore
 
     private static DirectPlaylistWrite DirectPlaylistEdition(PlaylistVersion version, long bodyRevision, string name, ImmutableArray<PlaylistEntry> entries) =>
         new(version, new(CatalogEntityKind.Playlist, CatalogEntityOperation.Upsert, version.PlaylistId,
-            new ReplicaPlaylist(name, bodyRevision, [.. entries.Select(entry => new PlaylistEntryData(entry.EntryId, entry.TrackId))])));
+            new ReplicaPlaylist(name, bodyRevision, [.. entries.Select(entry =>
+                new PlaylistEntryData(entry.EntryId, entry.TrackId, entry.AlbumContextId))])));
 
     /// <summary>Coalesces every reviewed save targeting one playlist into its final version and content.</summary>
     /// <remarks>2026-11-30: Keep a single published version for repeated stages for FR-LIBRARY-002#ac-batch-commit.</remarks>
-    private static Outcome<DirectPlaylistWrite> PlanDirectBatchPlaylist(IDirectPeerRecordRepository repository, DirectPeerBaselineManifest manifest,
+    private Outcome<DirectPlaylistWrite> PlanDirectBatchPlaylist(IDirectPeerRecordRepository repository, DirectPeerBaselineManifest manifest,
         Dictionary<(bool Existing, Guid Id), (PlaylistVersion? Base, DirectPlaylistWrite Write)> playlists, LibraryBatchChange.Playlist staged)
     {
         var key = (staged.BasePlaylist is not null, staged.BasePlaylist?.PlaylistId ?? staged.DraftId);
         if (staged.QueueSource is { ExpectedRevisionPinned: false } || staged.QueueSource is not null && staged.BasePlaylist is null ||
             !ValidLocalPlaylist(staged.Name, staged.Entries))
             return new Outcome<DirectPlaylistWrite>.Invalid([new("invalid-playlist-save")]);
+        if (!DesktopPlaylistOccurrencesResolve(manifest.LibraryId, repository.ReadBaseline(manifest.AgreementId)?.BoundCatalogId,
+            staged.Entries))
+            return new Outcome<DirectPlaylistWrite>.Invalid([new("playlist-album-context-unavailable")]);
         if (!playlists.TryGetValue(key, out var prior))
         {
             var prepared = PlanDirectPlaylist(repository, manifest, staged.BasePlaylist, staged.Name, staged.Entries);

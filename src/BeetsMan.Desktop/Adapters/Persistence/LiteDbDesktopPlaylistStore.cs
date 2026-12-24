@@ -4,6 +4,7 @@ using BeetsMan.Desktop.Application.Library;
 using BeetsMan.Desktop.Application.Persistence;
 using BeetsMan.Desktop.Application.Playback;
 using BeetsMan.Desktop.Application.Replication;
+using BeetsMan.Host.Contracts.V1;
 using LiteDB;
 using JsonSerializer = System.Text.Json.JsonSerializer;
 
@@ -83,6 +84,9 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaylistDraftReader, I
             // 2026-11-24: Discard private recovery rows by owner for FR-RECORDS-001#ac-replicate.
             database.GetCollection<BsonDocument>(CatalogSnapshotStageRows).EnsureIndex("Owner");
             EnsureDirectRecordIndexes(database);
+            // 2026-12-05: Index scoped native owner lookups for TR-RECORDS-ARCH-001#ac-litedb-repositories.
+            EnsureNativeLibraryIndexes(database);
+            EnsureNativeEditOutboxIndex(database);
             return new LiteDbDesktopPlaylistStore(database, schema["StoreId"].AsGuid, standalone);
         }
         catch
@@ -103,15 +107,16 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaylistDraftReader, I
 
     /// <summary>Reads only pending named saves for the requested origin and agreement namespace.</summary>
     /// <remarks>2026-11-30: Keep shared playlist drafts and pending saves private for FR-PEERSYNC-001#ac-committed-records.</remarks>
-    private ImmutableArray<PendingPlaylistSave> ReadNamedDraftSaves(Guid origin, Guid? agreement) =>
+    private ImmutableArray<PendingPlaylistSave> ReadNamedDraftSaves(Guid origin, Guid? agreement, RegisteredNativePlaylistScope? registered = null) =>
         [.. PendingRecords().Find(Query.EQ("State", nameof(PendingPlaylistSaveStatus.Pending)))
             .Where(row => row["OriginInstanceId"].IsGuid && row["OriginInstanceId"].AsGuid == origin &&
                 row["CommandType"].AsString == nameof(SavePlaylist) && row["DraftId"].IsGuid && row["QueueSessionId"].IsNull &&
-                IsPlaylistAgreement(row, agreement))
+                IsPlaylistAgreement(row, agreement, registered))
             .Select(ReadOperation).OrderBy(save => save.DraftId).ThenBy(save => save.DraftRevision).ThenBy(save => save.Key.OperationId)];
 
-    private static bool IsPlaylistAgreement(BsonDocument row, Guid? agreement) => agreement is null
-        ? row["DirectAgreementId"].IsNull : row["DirectAgreementId"].IsGuid && row["DirectAgreementId"].AsGuid == agreement;
+    private static bool IsPlaylistAgreement(BsonDocument row, Guid? agreement, RegisteredNativePlaylistScope? registered = null) =>
+        (registered is { } scope ? ReadRegisteredPlaylistScope(row["RegisteredPlaylistScope"]) == scope : row["RegisteredPlaylistScope"].IsNull) &&
+        (agreement is null ? row["DirectAgreementId"].IsNull : row["DirectAgreementId"].IsGuid && row["DirectAgreementId"].AsGuid == agreement);
 
     /// <summary>Runs a projection read on the same store lane as writes.</summary>
     /// <remarks>2026-11-24: Read one consistent catalog revision for FR-LIBRARY-001#ac-browse and ac-offline.</remarks>
@@ -172,9 +177,10 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaylistDraftReader, I
 
     /// <summary>Shares the active transaction with the playlist repositories for one catalog.</summary>
     /// <remarks>2026-11-30: Commit the scoped operation and draft with the direct catalog effect for FR-PEERSYNC-001#ac-committed-records.</remarks>
-    private TResult WithPlaylistRepositories<TResult>(Guid? agreement, Func<IPlaylistDraftWriteRepositories, TResult> write)
+    private TResult WithPlaylistRepositories<TResult>(Guid? agreement, Func<IPlaylistDraftWriteRepositories, TResult> write,
+        PlaylistDraftCatalogScope? nativeOwner = null, RegisteredNativePlaylistScope? registered = null)
     {
-        var repositories = new RepositorySet(database, agreement);
+        var repositories = new RepositorySet(database, agreement, nativeOwner, registered);
         try { return write(repositories); }
         finally { repositories.Close(); }
     }
@@ -211,10 +217,11 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaylistDraftReader, I
         private readonly int transactionThread = Environment.CurrentManagedThreadId;
         private bool active = true;
 
-        public RepositorySet(ILiteDatabase database, Guid? directAgreement = null)
+        public RepositorySet(ILiteDatabase database, Guid? directAgreement = null, PlaylistDraftCatalogScope? nativeOwner = null,
+            RegisteredNativePlaylistScope? registered = null)
         {
-            drafts = new(database, Check, directAgreement);
-            operations = new(database, Check, directAgreement);
+            drafts = new(database, Check, directAgreement, nativeOwner, registered);
+            operations = new(database, Check, directAgreement, registered);
         }
 
         public IPlaylistDraftRepository Drafts => drafts;
@@ -228,113 +235,157 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaylistDraftReader, I
         }
     }
 
-    private sealed class Drafts(ILiteDatabase database, Action? check = null, Guid? directAgreement = null) : IPlaylistDraftRepository
+    private sealed class Drafts(ILiteDatabase database, Action? check = null, Guid? directAgreement = null,
+        PlaylistDraftCatalogScope? nativeOwner = null, RegisteredNativePlaylistScope? registered = null) : IPlaylistDraftRepository
     {
         private readonly ILiteCollection<BsonDocument> collection = database.GetCollection<BsonDocument>("playlist_drafts");
 
         public PlaylistDraft? Find(Guid draftId)
         {
             check?.Invoke();
-            return collection.FindById(PlaylistDraftKey(draftId, directAgreement)) is { } row ? ReadDraft(row, draftId) : null;
+            if (collection.FindById(PlaylistDraftKey(draftId, directAgreement, registered)) is not { } row ||
+                registered is { } scope && ReadRegisteredPlaylistScope(row["RegisteredPlaylistScope"]) != scope)
+                return null;
+            var draft = ReadDraft(row, draftId) with { RegisteredCatalog = registered };
+            return draft.ScopeState == PlaylistDraftScopeState.Unresolved
+                ? draft : ResolveDraftCatalog(database, draft, DraftOwner());
         }
 
         public void Add(PlaylistDraft draft)
         {
             check?.Invoke();
-            collection.Insert(WriteDraft(draft, directAgreement));
+            var owner = DraftOwner();
+            if (draft.CatalogScope is not null && draft.CatalogScope != owner)
+                throw new IOException("A draft must be created in its active native catalog.");
+            collection.Insert(WriteDraft(draft with { CatalogScope = owner }, directAgreement, registered));
         }
+
+        private PlaylistDraftCatalogScope? DraftOwner() => nativeOwner ?? ActiveDraftCatalog(database, directAgreement);
 
         public bool TryReplace(PlaylistDraft draft, long expectedRevision)
         {
-            if (Find(draft.DraftId)?.Revision != expectedRevision)
+            if (Find(draft.DraftId) is not { CanModify: true } existing || existing.Revision != expectedRevision ||
+                existing.CatalogScope != draft.CatalogScope)
                 return false;
-            return collection.Update(WriteDraft(draft, directAgreement));
+            if (!ResolveDraftCatalog(database, draft, DraftOwner()).CanModify)
+                return false;
+            return collection.Update(WriteDraft(draft, directAgreement, registered));
         }
     }
 
-    private sealed class Operations(ILiteDatabase database, Action check, Guid? directAgreement = null) : IPendingPlaylistSaveRepository
+    private sealed class Operations(ILiteDatabase database, Action check, Guid? directAgreement = null, RegisteredNativePlaylistScope? registered = null) : IPendingPlaylistSaveRepository
     {
         private readonly ILiteCollection<BsonDocument> collection = database.GetCollection<BsonDocument>("pending_operations");
 
         public PendingPlaylistSave? Find(OperationKey key)
         {
             check();
-            return collection.FindById(PlaylistOperationKey(key, directAgreement)) is { } row && row["CommandType"].AsString == nameof(SavePlaylist) ? ReadOperation(row) : null;
+            return collection.FindById(PlaylistOperationKey(key, directAgreement, registered)) is { } row &&
+                row["CommandType"].AsString == nameof(SavePlaylist) && IsPlaylistAgreement(row, directAgreement, registered) ? ReadOperation(row) : null;
         }
 
         public void Add(PendingPlaylistSave operation)
         {
             check();
-            collection.Insert(WriteOperation(operation, directAgreement));
+            collection.Insert(WriteOperation(operation, directAgreement, registered));
         }
 
         public bool TryReplace(PendingPlaylistSave operation, PendingPlaylistSaveStatus expected)
         {
             if (Find(operation.Key)?.Status != expected)
                 return false;
-            return collection.Update(WriteOperation(operation, directAgreement));
+            return collection.Update(WriteOperation(operation, directAgreement, registered));
         }
     }
 
     /// <summary>Maps a draft to its persisted local or direct agreement scope.</summary>
     /// <remarks>2026-11-30: Isolate matching draft IDs for TR-PEERSYNC-ARCH-001#ac-scoped-effects.</remarks>
-    private static BsonDocument WriteDraft(PlaylistDraft draft, Guid? directAgreement) => new()
+    /// <summary>Records the exact native catalog pair for new or reviewed legacy drafts.</summary>
+    /// <remarks>2026-12-05: TR-RECORDS-ARCH-001#ac-litedb-c4-entities keeps private and Direct draft identities separate and preserves legacy absence.</remarks>
+    private static BsonDocument WriteDraft(PlaylistDraft draft, Guid? directAgreement, RegisteredNativePlaylistScope? registered = null)
     {
-        ["_id"] = PlaylistDraftKey(draft.DraftId, directAgreement),
-        ["PlaylistId"] = draft.BasePlaylist is { } saved ? saved.PlaylistId : BsonValue.Null,
-        ["ExpectedHostRevision"] = draft.BasePlaylist is { } version ? version.Revision : BsonValue.Null,
-        ["DraftRevision"] = draft.Revision, ["ProposedName"] = draft.Name, ["Entries"] = WriteEntries(draft.Entries)
-    };
+        var row = new BsonDocument
+        {
+            ["_id"] = PlaylistDraftKey(draft.DraftId, directAgreement, registered),
+            ["PlaylistId"] = draft.BasePlaylist is { } saved ? saved.PlaylistId : BsonValue.Null,
+            ["ExpectedHostRevision"] = draft.BasePlaylist is { } version ? version.Revision : BsonValue.Null,
+            ["DraftRevision"] = draft.Revision, ["ProposedName"] = draft.Name, ["Entries"] = WriteEntries(draft.Entries)
+        };
+        if (draft.CatalogScope is { } owner)
+        {
+            row["LibraryId"] = owner.LibraryId;
+            row["LocalCatalogId"] = owner.LocalCatalogId;
+        }
+        if (registered is { } scope)
+            row["RegisteredPlaylistScope"] = WriteRegisteredPlaylistScope(scope);
+        return row;
+    }
 
-    private static PlaylistDraft ReadDraft(BsonDocument row, Guid draftId) => new(draftId, row["DraftRevision"].AsInt64,
-        row["ProposedName"].AsString, ReadEntries(row["Entries"].AsArray), ReadBacking(row, "PlaylistId", "ExpectedHostRevision"));
+    private static PlaylistDraft ReadDraft(BsonDocument row, Guid draftId)
+    {
+        var draft = new PlaylistDraft(draftId, row["DraftRevision"].AsInt64, row["ProposedName"].AsString,
+            ReadEntries(row["Entries"].AsArray), ReadBacking(row, "PlaylistId", "ExpectedHostRevision"));
+        if (row["LibraryId"].IsGuid && row["LibraryId"].AsGuid != Guid.Empty &&
+            row["LocalCatalogId"].IsGuid && row["LocalCatalogId"].AsGuid != Guid.Empty)
+            return draft with { CatalogScope = new(row["LibraryId"].AsGuid, row["LocalCatalogId"].AsGuid) };
+        return row["LibraryId"].IsNull && row["LocalCatalogId"].IsNull
+            ? draft : draft with { ScopeState = PlaylistDraftScopeState.Unresolved };
+    }
 
     private static string OperationId(OperationKey key) => $"{key.OriginInstanceId:N}/{key.OperationId:N}";
 
     /// <summary>Retains the original draft key for private data and assigns shared drafts to their agreement.</summary>
     /// <remarks>2026-11-30: Scope draft reads and edits for TR-PEERSYNC-ARCH-001#ac-scoped-effects.</remarks>
-    private static BsonValue PlaylistDraftKey(Guid draft, Guid? agreement) => agreement is { } direct
+    private static BsonValue PlaylistDraftKey(Guid draft, Guid? agreement, RegisteredNativePlaylistScope? registered = null) =>
+        registered is { } scope ? new BsonValue($"{RegisteredPlaylistNamespace(scope)}/{draft:N}") : agreement is { } direct
         ? new BsonValue($"direct/{direct:N}/{draft:N}") : new BsonValue(draft);
 
     /// <summary>Includes the agreement only for direct playlist operation receipts.</summary>
     /// <remarks>2026-11-30: Keep primary outbox operations addressable after adding FR-PEERSYNC-001#ac-committed-records.</remarks>
-    private static string PlaylistOperationKey(OperationKey key, Guid? agreement) => agreement is { } direct
+    private static string PlaylistOperationKey(OperationKey key, Guid? agreement, RegisteredNativePlaylistScope? registered = null) =>
+        registered is { } scope ? $"{RegisteredPlaylistNamespace(scope)}/{OperationId(key)}" : agreement is { } direct
         ? $"direct/{direct:N}/{OperationId(key)}" : OperationId(key);
 
     /// <summary>Stores the operation and its optional linked host catalog revision.</summary>
     /// <remarks>2026-11-27: Retain the save receipt's visibility boundary for FR-LIBRARY-001#ac-browse and FR-PLAYER-001#ac-queue-autosave.</remarks>
     /// <remarks>2026-11-27: Retain a reviewed conflict decision and library scope for FR-RECORDS-001#ac-offline.</remarks>
-    private static BsonDocument WriteOperation(PendingPlaylistSave operation, Guid? directAgreement = null) => new()
+    private static BsonDocument WriteOperation(PendingPlaylistSave operation, Guid? directAgreement = null, RegisteredNativePlaylistScope? registered = null)
     {
-        ["_id"] = PlaylistOperationKey(operation.Key, directAgreement), ["OriginInstanceId"] = operation.Key.OriginInstanceId, ["OperationId"] = operation.Key.OperationId,
-        ["DirectAgreementId"] = directAgreement is { } agreement ? new BsonValue(agreement) : BsonValue.Null,
-        ["CommandType"] = nameof(SavePlaylist), ["State"] = operation.Status.ToString(),
-        ["LibraryId"] = operation.ResolutionLibraryId is { } library ? new BsonValue(library) : BsonValue.Null,
-        ["ResolutionIntent"] = operation.ResolutionIntent is { } intent ? new BsonValue(JsonSerializer.Serialize(intent)) : BsonValue.Null,
-        ["ResolutionOperationId"] = operation.ResolutionOperationId is { } resolution ? new BsonValue(resolution) : BsonValue.Null,
-        ["DraftId"] = operation.DraftId != Guid.Empty ? operation.DraftId : BsonValue.Null,
-        ["QueueSessionId"] = operation.QueueSource is { } origin ? origin.SessionId : BsonValue.Null,
-        ["ExpectedRevision"] = operation.BasePlaylist is { } version ? version.Revision : BsonValue.Null,
-        ["Payload"] = new BsonDocument
+        var row = new BsonDocument
         {
-            ["Version"] = 1, ["DraftRevision"] = operation.DraftRevision,
-            ["PlaylistId"] = operation.BasePlaylist is { } saved ? saved.PlaylistId : BsonValue.Null,
-            ["Name"] = operation.Name, ["Entries"] = WriteEntries(operation.Entries),
-            ["CommittedPlaylistId"] = operation.Receipt is { } receipt ? receipt.PlaylistId : BsonValue.Null,
-            ["CommittedRevision"] = operation.Receipt is { } committed ? committed.Revision : BsonValue.Null,
-            ["CommittedDraftRevision"] = operation.Receipt?.DraftRevision is { } draftRevision ? draftRevision : BsonValue.Null,
-            ["CommittedFeedRevision"] = operation.Receipt?.FeedRevision is { } feedRevision ? feedRevision : BsonValue.Null,
-            ["QueueSource"] = operation.QueueSource is { } source ? new BsonDocument
+            ["_id"] = PlaylistOperationKey(operation.Key, directAgreement, registered), ["OriginInstanceId"] = operation.Key.OriginInstanceId, ["OperationId"] = operation.Key.OperationId,
+            ["DirectAgreementId"] = directAgreement is { } agreement ? new BsonValue(agreement) : BsonValue.Null,
+            ["CommandType"] = nameof(SavePlaylist), ["State"] = operation.Status.ToString(),
+            ["LibraryId"] = operation.ResolutionLibraryId is { } library ? new BsonValue(library) : BsonValue.Null,
+            ["ResolutionIntent"] = operation.ResolutionIntent is { } intent ? new BsonValue(JsonSerializer.Serialize(intent)) : BsonValue.Null,
+            ["ResolutionOperationId"] = operation.ResolutionOperationId is { } resolution ? new BsonValue(resolution) : BsonValue.Null,
+            ["DraftId"] = operation.DraftId != Guid.Empty ? operation.DraftId : BsonValue.Null,
+            ["QueueSessionId"] = operation.QueueSource is { } origin ? origin.SessionId : BsonValue.Null,
+            ["ExpectedRevision"] = operation.BasePlaylist is { } version ? version.Revision : BsonValue.Null,
+            ["Payload"] = new BsonDocument
             {
-                ["QueueRevision"] = source.QueueRevision, ["IntentHash"] = source.IntentHash,
-                ["Predecessor"] = WriteOperationKey(source.Predecessor), ["ExpectedRevisionPinned"] = source.ExpectedRevisionPinned
-            } : BsonValue.Null,
-            ["ConflictCode"] = operation.ConflictCode is { } conflict ? conflict : BsonValue.Null,
-            ["ActualHostRevision"] = operation.ActualHostRevision is { } actual ? actual : BsonValue.Null,
-            ["Issues"] = new BsonArray(operation.Issues.IsDefault ? [] : operation.Issues.Select(issue =>
-                (BsonValue)new BsonDocument { ["Code"] = issue.Code, ["Field"] = issue.Field is { } field ? field : BsonValue.Null }))
-        }
-    };
+                ["Version"] = 1, ["DraftRevision"] = operation.DraftRevision,
+                ["PlaylistId"] = operation.BasePlaylist is { } saved ? saved.PlaylistId : BsonValue.Null,
+                ["Name"] = operation.Name, ["Entries"] = WriteEntries(operation.Entries),
+                ["CommittedPlaylistId"] = operation.Receipt is { } receipt ? receipt.PlaylistId : BsonValue.Null,
+                ["CommittedRevision"] = operation.Receipt is { } committed ? committed.Revision : BsonValue.Null,
+                ["CommittedDraftRevision"] = operation.Receipt?.DraftRevision is { } draftRevision ? draftRevision : BsonValue.Null,
+                ["CommittedFeedRevision"] = operation.Receipt?.FeedRevision is { } feedRevision ? feedRevision : BsonValue.Null,
+                ["QueueSource"] = operation.QueueSource is { } source ? new BsonDocument
+                {
+                    ["QueueRevision"] = source.QueueRevision, ["IntentHash"] = source.IntentHash,
+                    ["Predecessor"] = WriteOperationKey(source.Predecessor), ["ExpectedRevisionPinned"] = source.ExpectedRevisionPinned
+                } : BsonValue.Null,
+                ["ConflictCode"] = operation.ConflictCode is { } conflict ? conflict : BsonValue.Null,
+                ["ActualHostRevision"] = operation.ActualHostRevision is { } actual ? actual : BsonValue.Null,
+                ["Issues"] = new BsonArray(operation.Issues.IsDefault ? [] : operation.Issues.Select(issue =>
+                    (BsonValue)new BsonDocument { ["Code"] = issue.Code, ["Field"] = issue.Field is { } field ? field : BsonValue.Null }))
+            }
+        };
+        if (registered is { } scope)
+            row["RegisteredPlaylistScope"] = WriteRegisteredPlaylistScope(scope);
+        return row;
+    }
 
     /// <summary>Restores the operation and accepts older receipts without a catalog revision.</summary>
     /// <remarks>2026-11-27: Keep old operations readable for FR-RECORDS-001#ac-offline.</remarks>
@@ -380,8 +431,54 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaylistDraftReader, I
     private static string? ReadString(BsonDocument row, string name) => row[name].IsNull ? null : row[name].AsString;
 
     private static BsonArray WriteEntries(ImmutableArray<PlaylistEntry> entries) => new(entries.Select(entry =>
-        (BsonValue)new BsonDocument { ["EntryId"] = entry.EntryId, ["TrackId"] = entry.TrackId }));
+        (BsonValue)WritePlaylistOccurrence(entry.EntryId, entry.TrackId, entry.AlbumContextId)));
 
     private static ImmutableArray<PlaylistEntry> ReadEntries(BsonArray entries) =>
-        [.. entries.Select(entry => new PlaylistEntry(entry.AsDocument["EntryId"].AsGuid, entry.AsDocument["TrackId"].AsGuid))];
+        [.. entries.Select(ReadPlaylistOccurrence)];
+
+    /// <summary>Writes one typed occurrence, preserving a legacy absent context and the exact selected Album when present.</summary>
+    /// <remarks>2026-12-05: TR-RECORDS-ARCH-001#ac-litedb-c4-entities shares the ordered occurrence representation with saved playlists and pending operations.</remarks>
+    private static BsonDocument WritePlaylistOccurrence(Guid entryId, Guid trackId, Guid? albumContextId)
+    {
+        var occurrence = new BsonDocument { ["EntryId"] = entryId, ["TrackId"] = trackId };
+        if (albumContextId is { } album)
+            occurrence["AlbumContextId"] = album;
+        return occurrence;
+    }
+
+    /// <summary>Reads a draft or saved occurrence and refuses a malformed explicit Album identity.</summary>
+    /// <remarks>2026-12-05: TR-RECORDS-ARCH-001#ac-litedb-c4-entities does not derive occurrence context from an Item or media file.</remarks>
+    internal static PlaylistEntry ReadPlaylistOccurrence(BsonValue payload)
+    {
+        if (!payload.IsDocument)
+            throw new IOException("A playlist occurrence must be a document.");
+        var row = payload.AsDocument;
+        var context = row["AlbumContextId"];
+        if (!row["EntryId"].IsGuid || !row["TrackId"].IsGuid ||
+            !(context.IsNull || context.IsGuid && context.AsGuid != Guid.Empty))
+            throw new IOException("A playlist occurrence contains an invalid identity.");
+        return new(row["EntryId"].AsGuid, row["TrackId"].AsGuid, context.IsGuid ? context.AsGuid : null);
+    }
+
+    /// <summary>Checks the independently mapped Item and Album of every explicitly contextual occurrence.</summary>
+    /// <remarks>2026-12-05: TR-RECORDS-ARCH-001#ac-litedb-repositories uses the exact owning library and local catalog for native playlist publications.</remarks>
+    private bool DesktopPlaylistOccurrencesResolve(Guid libraryId, Guid? expectedCatalog, ImmutableArray<PlaylistEntry> entries)
+    {
+        if (entries.All(entry => entry.AlbumContextId is null))
+            return true;
+
+        var bindings = database.GetCollection<BsonDocument>(NativeLibraryBindings);
+        var row = expectedCatalog is { } catalog ? bindings.FindOne(Query.EQ("LocalCatalogId", catalog)) : bindings.FindById(StoreId);
+        if (row is null || ReadNativeBinding(row) is not { } binding || binding.LibraryId != libraryId)
+            return false;
+        var keys = database.GetCollection<BsonDocument>(NativeEntityKeys);
+        return entries.All(entry => entry.AlbumContextId is not { } album ||
+            HasScopedKey(NativeEntityKind.Item, entry.TrackId) && HasScopedKey(NativeEntityKind.Album, album));
+
+        bool HasScopedKey(NativeEntityKind kind, Guid stable)
+        {
+            var key = keys.FindById(NativeEntityKeyId(libraryId, kind, stable));
+            return key is not null && ReadNativeKey(key)?.LocalCatalogId == binding.LocalCatalogId;
+        }
+    }
 }

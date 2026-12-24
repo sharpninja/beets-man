@@ -15,7 +15,7 @@ namespace BeetsMan.Desktop.Views;
 /// <summary>Connects the Library batch toggle and its review dialog to the existing command owner.</summary>
 /// <remarks>2026-11-26: Bind FR-LIBRARY-002#ac-batch-local, ac-batch-review, ac-batch-commit, ac-batch-revert and ac-batch-toggle-off.</remarks>
 /// <remarks>2026-11-27: Bind app-owned spacing to the accepted layout for TR-SETTINGS-ARCH-001#ac-ui-whitespace-layout.</remarks>
-internal sealed class LibraryBatchControls
+internal sealed partial class LibraryBatchControls
 {
     private readonly LibraryBatchViewModel model;
     private readonly Func<Guid, CatalogRow?> trackMetadata;
@@ -251,10 +251,13 @@ internal sealed class LibraryBatchControls
 
     /// <summary>Formats each recorded change for the batch approval dialog.</summary>
     /// <remarks>2026-11-30: Include standalone favorite changes in the existing FR-LIBRARY-002#ac-batch-review dialog.</remarks>
+    /// <remarks>2026-12-13: FR-LIBRARY-002#ac-batch-review includes exact native import, maintenance and tag effects.</remarks>
     private (string Title, IEnumerable<string> Lines) Describe(LibraryBatchChange change) => change switch
     {
         LibraryBatchChange.TrackTags tags => ($"Edit tags · {TrackName(tags.TrackId)}",
             tags.Changes.Select(field => $"{field.Key}: {tags.Before.GetValueOrDefault(field.Key) ?? "(empty)"} → {field.Value ?? "(remove)"}")),
+        LibraryBatchChange.NativeMetadata native => DescribeNativeMetadata(native),
+        _ when change.IsNativeManagement => DescribeNativeManagementChange(change),
         LibraryBatchChange.TrackRating rating => ($"Rate track · {TrackName(rating.TrackId)}",
             [$"Rating: {RatingText(rating.Before)} → {RatingText(rating.Rating)}"]),
         LibraryBatchChange.Favorite favorite => (favorite.IsFavorite ? $"Add {TrackName(favorite.TrackId)} to favorites" :
@@ -267,6 +270,23 @@ internal sealed class LibraryBatchControls
             playlist.Entries.Select((entry, index) => $"{index + 1}. {TrackName(entry.TrackId)}")),
         _ => throw new ArgumentOutOfRangeException(nameof(change))
     };
+
+    private (string Title, IEnumerable<string> Lines) DescribeNativeMetadata(LibraryBatchChange.NativeMetadata change)
+    {
+        var intent = change.Intent;
+        var title = intent.Before?.Title ?? intent.Accepted?.Title ?? TrackName(intent.StableEntityId);
+        if (intent.Accepted is not { } accepted)
+            return ($"Remove {title} from library", []);
+
+        var next = NativeReplicaTrackTagPatch.Visible(accepted);
+        if (intent.Before is not { } before)
+            return ($"Add {title} to library", next.Select(field => $"{field.Key}: {field.Value}"));
+
+        var prior = NativeReplicaTrackTagPatch.Visible(before);
+        return ($"Edit tags · {title}", prior.Keys.Union(next.Keys, StringComparer.Ordinal)
+            .Where(field => !string.Equals(prior.GetValueOrDefault(field), next.GetValueOrDefault(field), StringComparison.Ordinal))
+            .Select(field => $"{field}: {prior.GetValueOrDefault(field) ?? "(empty)"} → {next.GetValueOrDefault(field) ?? "(remove)"}"));
+    }
 
     /// <summary>Shows album sources, available matches, and the accepted decision for each import entry.</summary>
     /// <remarks>2026-11-26: Bind explicit match, keep tags, and skip choices to the displayed entry for FR-BEETS-001#ac-import.</remarks>

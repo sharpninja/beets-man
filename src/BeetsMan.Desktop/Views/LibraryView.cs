@@ -9,6 +9,10 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
+using BeetsMan.Desktop.Application.MediaJobs;
+using BeetsMan.Desktop.Application.NativeIntake;
+using Microsoft.Extensions.Logging;
 using Avalonia.VisualTree;
 using BeetsMan.Desktop.Application.Configuration;
 using BeetsMan.Desktop.Application.Library;
@@ -37,7 +41,12 @@ internal sealed partial class LibraryView : UserControl
     private readonly QueueView? mainQueue;
     private readonly LibraryBatchControls? batchControls;
     private readonly GuidedImportPanel? guidedImport;
+    private readonly MediaJobsDialog? media;
     private readonly LibraryMaintenancePanel? maintenance;
+    private readonly NativeGuidedIntakePanel? nativeIntake;
+    private readonly NativeLibraryQueryPanel? nativeQuery;
+    private readonly NativeMaintenanceReviewPanel? nativeMaintenance;
+    private readonly WrapPanel legacyLibraryActions = new WrapPanel { Orientation = Orientation.Horizontal }.WithSpacing(itemGap: 8, lineGap: 8);
     private readonly PlaylistSaveError? playlistSaveError;
     private readonly TagEditPanel? tags;
     private readonly Button? loadSavedIntoQueue;
@@ -97,18 +106,35 @@ internal sealed partial class LibraryView : UserControl
     /// <remarks>2026-11-27: Host the approved Instances tab and its owned dialogs for FR-RECORDS-001#ac-register.</remarks>
     /// <remarks>2026-11-27: Host Records and both review dialogs for FR-RECORDS-001#ac-notify, ac-replicate and ac-offline.</remarks>
     /// <remarks>2026-11-30: Route standalone Sync to Direct Sync for FR-PEERSYNC-001#ac-discovery.</remarks>
+    /// <remarks>2026-12-13: Host the approved media job states and CD Settings handoff for FR-MEDIAWORKFLOW-001#ac-rip-tagged-disc and ac-convert-extract.</remarks>
+    /// <remarks>2026-12-13: FR-NATIVELIBRARY-001#ac-native-query, ac-bulk-review and ac-import-retag mount the approved actions around the existing music grid.</remarks>
     internal LibraryView(LibraryViewModel library, PlaylistDraftViewModel draft, SyncWorkspaceView? sync = null, ShellViewModel? shell = null,
         PlaybackViewModel? player = null, QueueViewModel? queue = null, LibraryBatchViewModel? batch = null, SettingsViewModel? settings = null,
         ExtensionsViewModel? extensions = null, CliPlaybackViewModel? cliPlayback = null, DiagnosticsViewModel? diagnostics = null,
         Func<Control, Task<Guid?>>? pickPluginPackage = null, ShortcutsViewModel? shortcuts = null, BootstrapSettings? storage = null,
         bool hasHost = false, HostLibraryViewModel? importHost = null, string? hostName = null, TagEditViewModel? tagEditor = null,
         ActionErrorViewModel? actionError = null, ReplicaViewModel? replica = null, RegistryConnection? registry = null, DirectPeerSyncView? directSync = null,
-        Func<PointerPressedEventArgs, IDataTransfer, DragDropEffects, Task<DragDropEffects>>? transferCatalogDrag = null)
+        Func<PointerPressedEventArgs, IDataTransfer, DragDropEffects, Task<DragDropEffects>>? transferCatalogDrag = null,
+        HostLibraryViewModel? maintenanceHost = null, MediaJobViewModel? mediaJobs = null,
+        Func<MediaImportTarget?>? mediaImportTarget = null, ILogger? mediaLogger = null,
+        NativeLibraryViewModel? nativeLibraryModel = null, NativeIntakeViewModel? nativeIntakeModel = null)
     {
         this.library = library;
         this.directSync = directSync;
         this.draft = draft;
         this.shell = shell;
+        if (nativeLibraryModel is not null && mediaLogger is not null)
+        {
+            nativeMaintenance = new(nativeLibraryModel, library, mediaLogger);
+            nativeQuery = new(nativeLibraryModel, library, mediaLogger, nativeMaintenance.OpenReadTagsAsync, nativeMaintenance.OpenBulkReviewAsync);
+            nativeQuery.FilteredSelectionResolved += PresentResolvedGridSelection;
+        }
+        if (nativeIntakeModel is not null)
+            nativeIntake = new(nativeIntakeModel, mediaLogger, selectedTracks: ResolveNativeRetagTracksAsync);
+        if (mediaJobs is not null && shell is not null && mediaImportTarget is not null && mediaLogger is not null)
+            media = new(mediaJobs, mediaImportTarget, () => shell.NavigateCommand.Execute(new WorkspaceRoute(Workspace.LibrarySettings)),
+                mediaLogger, nativeIntake is null ? null : draft => nativeIntake.OpenPublishedAsync(new(draft.JobId, draft.JobRevision,
+                    [.. draft.Files.Select((file, ordinal) => new PublishedMediaMember(ordinal, file.Sha256))])));
         if (directSync is not null)
         {
             requestAudio = IconButton("Review missing audio", "Library.RequestAudio", "M 7,1 H 9 V 8 L 12,5 L 13,6 L 8,11 L 3,6 L 4,5 L 7,8 Z M 2,12 H 14 V 14 H 2 Z", null);
@@ -121,7 +147,8 @@ internal sealed partial class LibraryView : UserControl
         }
         playlistSaveError = shell is not null && actionError is not null ? new(draft, shell, actionError, playlistName) : null;
         guidedImport = shell is not null && importHost is not null ? new GuidedImportPanel(importHost, shell, hostName, tagEditor) : null;
-        maintenance = shell is not null && importHost is not null ? new LibraryMaintenancePanel(importHost, library, shell) : null;
+        maintenance = shell is not null && (maintenanceHost ?? importHost) is { } libraryMaintenance
+            ? new LibraryMaintenancePanel(libraryMaintenance, library, shell, hasHost || importHost is not null) : null;
         tags = guidedImport is not null && tagEditor is not null && shell is not null ? new(tagEditor, shell, guidedImport.ShowTagJobAsync) : null;
         playbackBar = player is null ? null : new PlaybackBar(player, track => tracks.GetValueOrDefault(track));
         nowPlaying = player is not null && shell is not null ? new NowPlayingView(player, shell, track => tracks.GetValueOrDefault(track),
@@ -178,15 +205,7 @@ internal sealed partial class LibraryView : UserControl
         details.Sorting += async (_, args) =>
         {
             args.Handled = true;
-            if (library.Page is not { } page || !detailColumns.TryGetValue(args.Column, out var column))
-                return;
-            var sort = page.Sort with
-            {
-                Key = column.Sort,
-                Descending = page.Sort.Key == column.Sort && !page.Sort.Descending,
-                PreservePlaylistOccurrences = page is { Category: CatalogCategory.Tracks, Filter.PlaylistId: not null }
-            };
-            await library.SortMusicGridCommand.ExecuteAsync(sort);
+            await SortLibraryColumnAsync(args.Column);
         };
         details.BindActivation(OpenSelectionAsync, IsRatingInput);
         draftRows.AddTextColumn("Title", nameof(PlaylistLine.Title), row => row.Title, 2, textEms: 9.5);
@@ -226,7 +245,12 @@ internal sealed partial class LibraryView : UserControl
         var pluginDiagnostics = extensions is null ? null : new PluginDiagnosticsReview(extensions, player);
         var settingsPane = settings is not null && shell is not null
             ? new SettingsView(settings, shell, cliPlayback, player, track => tracks.GetValueOrDefault(track), diagnostics, plugins,
-                shortcuts, storage, hasHost, sharedNavigation: true) { IsVisible = false } : null;
+                shortcuts, storage, hasHost, sharedNavigation: true, openDiscLookup: media is null ? null :
+                    () => _ = media.RunActionAsync(media.OpenDiscAsync),
+                openGuidedImport: media is null || nativeIntake is null && guidedImport is null ? null : () =>
+                    _ = media.RunActionAsync(() => nativeLibraryModel?.Catalog is not null && nativeIntake is not null ? nativeIntake.OpenAsync() :
+                        guidedImport?.OpenSourcesAsync() ?? Task.CompletedTask),
+                backToMediaSources: media is null ? null : media.Open) { IsVisible = false } : null;
         layout.SizeChanged += (_, args) =>
         {
             var compact = args.NewSize.Width < 1008;
@@ -235,10 +259,10 @@ internal sealed partial class LibraryView : UserControl
                 layout.ColumnDefinitions[0].Width = width;
             settingsPane?.SetCompactCategories(compact);
         };
-        var instances = sync?.HasMediaHost == true && shell is not null && replica is not null && registry is not null
+        var instances = shell is not null && replica is not null && registry is not null
             ? new RegisteredInstancesPanel(replica, shell, registry) : null;
         var records = instances is not null && replica is not null && shell is not null ? new ReplicaRecordsPanel(replica, shell) : null;
-        var directory = shell is not null ? sync?.CreateDirectory(shell, instances, records) : null;
+        var directory = shell is not null ? sync?.CreateDirectory(shell, instances, records, directSync) : null;
         var navigation = Navigation(settingsPane is not null ? shell : null, nowPlaying is not null ? shell : null,
             sync is not null || directSync is not null ? shell : null, directory is not null || directSync is not null, settingsPane?.CategoryNavigation, out var catalogPane);
         settingsPane?.BindNavigationAvailability(navigation);
@@ -252,7 +276,7 @@ internal sealed partial class LibraryView : UserControl
             Place(layout, directory, 0, 1);
             Grid.SetColumnSpan(directory, 2);
         }
-        if (directSync is not null)
+        if (directSync is not null && directory is null)
         {
             Place(layout, directSync, 0, 1);
             Grid.SetColumnSpan(directSync, 2);
@@ -325,7 +349,17 @@ internal sealed partial class LibraryView : UserControl
             dialogs.Add(maintenance.Dialog);
         if (playlistSaveError is not null)
             dialogs.Add(playlistSaveError.Dialog);
+        if (media is not null)
+            dialogs.Add(media.Dialog);
+        if (nativeQuery is not null)
+            dialogs.Add(nativeQuery.Dialog);
+        if (nativeMaintenance is not null)
+            dialogs.Add(nativeMaintenance.Dialog);
+        if (nativeIntake is not null)
+            dialogs.Add(nativeIntake.Dialog);
         Content = dialogs.Count == 0 ? workspace : WorkspaceDialog.Attach(new Grid { Children = { workspace } }, [.. dialogs]);
+        if (nativeLibraryModel is not null)
+            BindNativeLibraryOwner(nativeLibraryModel, details);
         if (shell is not null && player is not null && shortcuts is not null)
             BindContextualShortcuts(shell, player, shortcuts);
         AttachedToVisualTree += (_, _) =>
@@ -398,7 +432,8 @@ internal sealed partial class LibraryView : UserControl
                 if (guidedImport is not null)
                     guidedImport.Jobs.IsVisible = showJobs;
                 directory?.SetActive(showSync);
-                directSync?.SetActive(showSync);
+                if (directory is null)
+                    directSync?.SetActive(showSync);
             }
             else if (settingsPane?.IsVisible == true || nowPlaying?.IsVisible == true || directory?.IsVisible == true || directSync?.IsVisible == true || guidedImport?.Jobs.IsVisible == true)
             {
@@ -658,6 +693,8 @@ internal sealed partial class LibraryView : UserControl
             list.Children.Add(guidedImport.OpenSourcesButton);
             list.Children.Add(guidedImport.OpenJobsButton);
         }
+        if (nativeIntake is not null)
+            list.Children.Add(nativeIntake.OpenSourcesButton);
         list.Children.Add(Heading("Saved playlists", 14));
         list.Children.Add(savedNamesPanel);
         list.Children.Add(savedControls);
@@ -739,13 +776,72 @@ internal sealed partial class LibraryView : UserControl
         if (requestAudio is not null)
             toolbar.Children.Add(requestAudio);
         if (tags is not null)
-            toolbar.Children.Add(tags.OpenButton);
+            legacyLibraryActions.Children.Add(tags.OpenButton);
+        if (media is not null)
+        {
+            var addMusic = IconButton("Add music", "Library.MediaJobs", "M 7,1 H 9 V 7 H 15 V 9 H 9 V 15 H 7 V 9 H 1 V 7 H 7 Z", null);
+            addMusic.Click += (_, _) => media.Open();
+            toolbar.Children.Add(addMusic);
+        }
         if (maintenance is not null)
         {
-            toolbar.Children.Add(maintenance.Organize);
-            toolbar.Children.Add(maintenance.Remove);
+            legacyLibraryActions.Children.Add(maintenance.Organize);
+            legacyLibraryActions.Children.Add(maintenance.Remove);
         }
+        if (legacyLibraryActions.Children.Count > 0)
+            toolbar.Children.Add(legacyLibraryActions);
+        if (nativeQuery is not null)
+            toolbar.Children.Add(nativeQuery.Toolbar);
+        if (nativeMaintenance is not null)
+            toolbar.Children.Add(nativeMaintenance.Toolbar);
         return batchControls is null ? toolbar : new StackPanel { Children = { toolbar, batchControls.Toolbar } }.WithSpacing(gap: 8);
+    }
+
+    /// <summary>Routes only local file drops and the current native-owner actions through the existing Library surface.</summary>
+    /// <remarks>2026-12-13: FR-NATIVELIBRARY-001#ac-import-retag keeps external files scoped to the selected catalog without treating music-row drags as file input.</remarks>
+    private void BindNativeLibraryOwner(NativeLibraryViewModel model, Control fileTarget)
+    {
+        AttachedToVisualTree += (_, _) =>
+        {
+            model.PropertyChanged += Refresh;
+            Refresh(null, new(nameof(NativeLibraryViewModel.Catalog)));
+        };
+        DetachedFromVisualTree += (_, _) => model.PropertyChanged -= Refresh;
+        if (nativeIntake is null)
+            return;
+        DragDrop.SetAllowDrop(fileTarget, true);
+        fileTarget.AddHandler(DragDrop.DragOverEvent, (_, args) =>
+        {
+            if (!args.DataTransfer.Formats.Contains(DataFormat.File))
+                return;
+            args.DragEffects = model.Catalog is not null ? DragDropEffects.Copy : DragDropEffects.None;
+            args.Handled = true;
+        });
+        fileTarget.AddHandler(DragDrop.DropEvent, async (_, args) =>
+        {
+            if (model.Catalog is null || !args.DataTransfer.Formats.Contains(DataFormat.File))
+                return;
+            var paths = args.DataTransfer.TryGetFiles()?.Select(file => file.TryGetLocalPath()).OfType<string>().ToImmutableArray() ?? [];
+            if (paths.IsEmpty)
+                return;
+            args.Handled = true;
+            args.DragEffects = DragDropEffects.Copy;
+            if (media is not null)
+                await media.RunActionAsync(() => nativeIntake.DropAsync(paths));
+            else
+                await nativeIntake.DropAsync(paths);
+        });
+
+        void Refresh(object? sender, PropertyChangedEventArgs args)
+        {
+            if (args.PropertyName != nameof(NativeLibraryViewModel.Catalog))
+                return;
+            var native = model.Catalog is not null;
+            nativeIntake?.SetAvailable(native);
+            if (guidedImport is not null)
+                guidedImport.OpenSourcesButton.IsVisible = !native;
+            legacyLibraryActions.IsVisible = !native;
+        }
     }
 
     /// <summary>Shows the editable playlist order and its approved save entry point.</summary>
@@ -843,10 +939,53 @@ internal sealed partial class LibraryView : UserControl
         PresentDraft();
     }
 
+    /// <summary>Resolves the current selected recordings and their revisions for catalog-only retagging.</summary>
+    /// <remarks>2026-12-13: FR-NATIVELIBRARY-001#ac-import-retag sends only exact selected recording rows to the guided intake owner.</remarks>
+    private async Task<ImmutableArray<NativeImportRetagTarget>> ResolveNativeRetagTracksAsync()
+    {
+        if (library.MusicResult is not { Category: CatalogCategory.Library or CatalogCategory.Tracks or CatalogCategory.Search } result ||
+            !IsCurrentMusicResult(result.ResultId))
+            return [];
+        var selected = details.OrderedSelection();
+        if (selected.Length == 0 ||
+            await ResolveSelectedRowsAsync(result.ResultId, selected, CancellationToken.None) is not { Rows.IsDefaultOrEmpty: false } resolved ||
+            !IsCurrentMusicResult(result.ResultId) ||
+            resolved.Rows.Any(row => row.Record.NativeEntityRevision is null or <= 0 || row.Record.TrackIds.Length != 1 ||
+                row.Record.TrackIds[0] != row.Key.CatalogId))
+            return [];
+        return [.. resolved.Rows.DistinctBy(row => row.Key.CatalogId)
+            .Select(row => new NativeImportRetagTarget(row.Key.CatalogId, row.Record.NativeEntityRevision.GetValueOrDefault()))];
+    }
+
     private async Task RestoreGridSelectionAsync(Guid resultId, ImmutableArray<MusicGridRowKey> keys)
     {
         if (await library.ResolveMusicSelectionAsync(new(resultId, keys, []), CancellationToken.None, preserveFailure: true)
             is not { } selection || !IsCurrentMusicResult(resultId) || details.SelectedItems.Count > 0)
+            return;
+        PresentResolvedGridSelection(selection);
+    }
+
+    /// <summary>Sorts the current grid through its Toolkit command and starts a new column in ascending order.</summary>
+    /// <remarks>2026-12-13: FR-NATIVELIBRARY-001#ac-native-query preserves stock order before the first explicit native column sort.</remarks>
+    private Task SortLibraryColumnAsync(DataGridColumn clicked)
+    {
+        if (library.Page is not { } page || !detailColumns.TryGetValue(clicked, out var column))
+            return Task.CompletedTask;
+        var previous = library.MusicResult?.NativeQuery is { } native ? native.DisplaySort : page.Sort;
+        var sort = page.Sort with
+        {
+            Key = column.Sort,
+            Descending = previous is { Descending: false } && previous.Key == column.Sort,
+            PreservePlaylistOccurrences = page is { Category: CatalogCategory.Tracks, Filter.PlaylistId: not null }
+        };
+        return library.SortMusicGridCommand.ExecuteAsync(sort);
+    }
+
+    /// <summary>Highlights the exact resolved rows on the current shared music grid.</summary>
+    /// <remarks>2026-12-13: FR-NATIVELIBRARY-001#ac-bulk-review presents the approved all-filtered selection on the same continuous music grid.</remarks>
+    private void PresentResolvedGridSelection(MusicGridSelection selection)
+    {
+        if (!IsCurrentMusicResult(selection.ResultId))
             return;
         replacingRows = true;
         try { details.SelectResolvedRows(selection); }

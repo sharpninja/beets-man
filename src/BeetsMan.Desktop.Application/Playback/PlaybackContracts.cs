@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.Json.Serialization;
 using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.Library;
 
@@ -30,7 +31,8 @@ public enum RepeatMode { Off, All, One }
 public enum QueueSaveStatus { NotRequested, Saved, Pending, Conflict, Failed, StagedInBatch }
 
 /// <summary>Contains one occurrence of a track in the active queue.</summary>
-public sealed record QueueEntry(Guid EntryId, Guid TrackId);
+public sealed record QueueEntry(Guid EntryId, Guid TrackId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? AlbumContextId = null);
 
 /// <summary>Captures queue order, revision, and its optional playlist backing.</summary>
 public sealed record QueueSnapshot(long QueueRevision, ImmutableArray<QueueEntry> Entries, bool AutoSave, PlaylistVersion? BackingPlaylist = null,

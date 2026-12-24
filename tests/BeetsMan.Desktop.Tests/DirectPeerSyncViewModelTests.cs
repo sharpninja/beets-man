@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.PeerSync;
 using BeetsMan.Desktop.Presentation;
+using BeetsMan.Host.Contracts.V1;
 using Xunit;
 using static BeetsMan.Desktop.Tests.DirectPeerPresentationAssertions;
 
@@ -121,6 +122,112 @@ public sealed class DirectPeerSyncViewModelTests
 
     private static Task<Outcome<T>> Resolved<T>(Outcome<T> value) => Task.FromResult(value);
 
+    /// <summary>Uses the chosen native database for a complete offer and opens published metadata during pending audio.</summary>
+    [Fact]
+    public async Task NativeEnrollmentUsesTheLocalCatalogAndMakesPublishedMetadataSelectable()
+    {
+        var app = new PeerDispatcher();
+        var sourceCatalog = Guid.NewGuid();
+        using var model = new DirectPeerSyncViewModel(new(app, new InlineScheduler(), app.Origin), Guid.NewGuid(), app.Library, () => sourceCatalog);
+        await model.RefreshCommand.ExecuteAsync(null);
+        Assert.Equal(sourceCatalog, model.NativeSourceCatalogId);
+        await model.SetDiscoveryCommand.ExecuteAsync(true);
+        var complete = app.Terms with
+        {
+            RecordKinds = DirectPeerRecordKinds.Catalog | DirectPeerRecordKinds.Playlist | DirectPeerRecordKinds.Favorite |
+                DirectPeerRecordKinds.ListeningHistory | DirectPeerRecordKinds.CompleteNativeReplicaV1
+        };
+        var offer = new CreateDirectPeerProposal(app.Candidate.Id, app.Candidate.Revision, complete);
+        Assert.False(model.CreateProposalCommand.CanExecute(offer with { Terms = app.Terms }));
+        Assert.True(model.CreateProposalCommand.CanExecute(offer));
+        await model.CreateProposalCommand.ExecuteAsync(offer);
+        Assert.Equal(complete, model.ReviewedProposal?.Terms);
+
+        var agreement = app.ApprovedAgreement with { Terms = complete };
+        app.State = app.State with { Agreements = [agreement] };
+        await model.RefreshCommand.ExecuteAsync(null);
+        model.SelectAgreementCommand.Execute(agreement.AgreementId);
+        var start = new StartDirectPeerSync(agreement.AgreementId, agreement.Revision, sourceCatalog, DirectPeerCatalogChoice.UseSourceCatalog, null);
+        Assert.False(model.StartSyncCommand.CanExecute(start with { LocalCatalogId = app.Library }));
+        Assert.True(model.StartSyncCommand.CanExecute(start));
+        await model.StartSyncCommand.ExecuteAsync(start);
+        Assert.Equal(start, app.LastCommand);
+
+        var snapshot = Guid.NewGuid();
+        app.State = app.State with
+        {
+            Agreements = [agreement with
+            {
+                LocalCatalogId = sourceCatalog,
+                SnapshotId = snapshot,
+                SyncStage = DirectPeerSyncStage.VerifiedBaseline,
+                NativeReplica = new(sourceCatalog, snapshot, DirectPeerSyncStage.VerifiedBaseline, true, false, 8, 0, 4)
+            }]
+        };
+        await model.RefreshCommand.ExecuteAsync(null);
+        Assert.True(model.SelectCatalogCommand.CanExecute(agreement.AgreementId));
+        model.SelectCatalogCommand.Execute(agreement.AgreementId);
+        Assert.Equal(new DirectPeerCatalogTarget(agreement.AgreementId, sourceCatalog), model.SelectedCatalog);
+    }
+
+    /// <summary>Routes the approved Direct comparison to the exact reviewed native group and projects its durable outcome.</summary>
+    [Fact]
+    public async Task NativeConflictCommandsRetainAuthorCompetitionAndRequireTheFreshPeerChoice()
+    {
+        var app = new PeerDispatcher();
+        using var model = new DirectPeerSyncViewModel(new(app, new InlineScheduler(), app.Origin), Guid.NewGuid(), app.Library);
+        var agreement = app.ActivatedAgreement with
+        {
+            Terms = app.Terms with { RecordKinds = app.Terms.RecordKinds | DirectPeerRecordKinds.CompleteNativeReplicaV1 }
+        };
+        app.State = app.State with { Agreements = [agreement] };
+        var target = new DirectPeerCatalogTarget(agreement.AgreementId, agreement.LocalCatalogId!.Value);
+        var digest = new string('A', 64);
+        var scope = new DirectNativeEditScope(app.Library, agreement.AgreementId, agreement.SnapshotId!.Value, agreement.Peer.InstanceId,
+            app.State.LocalIdentity!.InstanceId, agreement.Revision, digest);
+        var token = new DirectNativeAppRecordConflictToken(scope, target.LocalCatalogId, Guid.NewGuid(), 3, 4, digest, digest);
+        var id = Guid.NewGuid();
+        var local = new DirectNativeAppRecordEdition(CatalogEntityKind.Favorite, id, 7, null,
+            new(CatalogEntityKind.Favorite, CatalogEntityOperation.Upsert, id, new ReplicaFavorite(app.Audio.TrackId)));
+        var peer = local with { OwnerRevision = 4, Listener = new(CatalogEntityKind.Favorite, CatalogEntityOperation.Delete, id) };
+        var conflict = new DirectNativeAppRecordConflict(token, CatalogEntityKind.Favorite, id, [local], [peer], true);
+        app.NativeAppConflicts = [conflict];
+
+        await model.RefreshCommand.ExecuteAsync(null);
+        model.SelectAgreementCommand.Execute(agreement.AgreementId);
+        await model.LoadConflictsCommand.ExecuteAsync(null);
+        Assert.Equal(conflict, Assert.Single(model.NativeAppRecordConflicts));
+        Assert.Null(model.Conflicts);
+        var localChoice = new DirectNativeConflictDecision(new DirectNativeConflictReview.AppRecords(conflict), DirectNativeMetadataChoice.KeepLocal);
+        await model.ResolveNativeConflictCommand.ExecuteAsync(localChoice);
+        Assert.Equal(new ResolveDirectNativeAppRecordConflict(target, token, DirectNativeMetadataChoice.KeepLocal), app.LastCommand);
+        Assert.True(model.NativeConflictFeedback?.AwaitingPeer);
+        Assert.False(model.ResolveNativeConflictCommand.CanExecute(localChoice));
+
+        var fresher = conflict with
+        {
+            Token = token with { AuthorCompetitionSha256 = new string('B', 64) },
+            ReviewState = DirectNativeConflictReviewState.AuthorCompeting,
+            AuthorCompetition = [peer with { OwnerRevision = 5 }]
+        };
+        app.NativeAppConflicts = [fresher];
+        await model.RefreshInBackgroundAsync(CancellationToken.None);
+        Assert.Equal(fresher, Assert.Single(model.NativeAppRecordConflicts));
+        var freshReview = new DirectNativeConflictReview.AppRecords(fresher);
+        Assert.False(model.ResolveNativeConflictCommand.CanExecute(localChoice with { Choice = DirectNativeMetadataChoice.KeepPeer }));
+        Assert.False(model.ResolveNativeConflictCommand.CanExecute(new DirectNativeConflictDecision(freshReview, DirectNativeMetadataChoice.KeepLocal)));
+        var peerChoice = new DirectNativeConflictDecision(freshReview, DirectNativeMetadataChoice.KeepPeer);
+        Assert.True(model.ResolveNativeConflictCommand.CanExecute(peerChoice));
+        await model.ResolveNativeConflictCommand.ExecuteAsync(peerChoice);
+        Assert.Equal(new ResolveDirectNativeAppRecordConflict(target, fresher.Token, DirectNativeMetadataChoice.KeepPeer), app.LastCommand);
+        Assert.False(model.NativeConflictFeedback?.AwaitingPeer);
+        Assert.Empty(model.NativeAppRecordConflicts);
+
+        model.SelectAgreementCommand.Execute(null);
+        Assert.Null(model.NativeConflictFeedback);
+        Assert.False(model.ResolveNativeConflictCommand.CanExecute(peerChoice));
+    }
+
     private sealed class InlineScheduler : IUiScheduler
     {
         public Task PostAsync(Action apply, CancellationToken cancellationToken)
@@ -168,6 +275,7 @@ public sealed class DirectPeerSyncViewModelTests
         internal DirectPeerReceivingRoot Root { get; }
         internal DirectPeerAudioTrackReview Audio { get; }
         internal DirectPeerConflict Conflict { get; }
+        internal ImmutableArray<DirectNativeAppRecordConflict> NativeAppConflicts { get; set; } = [];
         internal Task<Outcome<DirectPeerState>>? NextState { get; set; }
         internal Task<Outcome<DirectPeerAudioTrackReview>>? NextAudio { get; set; }
         internal Task<Outcome<DirectPeerProposalDecision>>? Decision { get; set; }
@@ -193,6 +301,9 @@ public sealed class DirectPeerSyncViewModelTests
                 GetDirectPeerState => new Outcome<DirectPeerState>.Success(State),
                 GetDirectPeerReceivingRoots => new Outcome<ImmutableArray<DirectPeerReceivingRoot>>.Success(rootApproved ? [Root] : []),
                 GetDirectPeerConflicts value when value.AgreementId == ApprovedAgreement.AgreementId => new Outcome<DirectPeerConflictPage>.Success(new([Conflict], null)),
+                GetDirectNativeMetadataConflicts => new Outcome<ImmutableArray<DirectNativeMetadataConflict>>.Success([]),
+                GetDirectNativeAppRecordConflicts => new Outcome<ImmutableArray<DirectNativeAppRecordConflict>>.Success(NativeAppConflicts),
+                GetDirectNativeRatingConflicts => new Outcome<ImmutableArray<DirectNativeRatingConflict>>.Success([]),
                 GetDirectPeerAudioTrack value when value.AgreementId == Audio.AgreementId && value.TrackId == Audio.TrackId =>
                     new Outcome<DirectPeerAudioTrackReview>.Success(Audio),
                 _ => throw new InvalidOperationException($"Unexpected query {query.GetType().Name}.")
@@ -214,6 +325,7 @@ public sealed class DirectPeerSyncViewModelTests
                 ApproveDirectPeerReceivingRoot value when value.AbsolutePath == Root.AbsolutePath => ApproveRoot(),
                 StartDirectPeerSync value => new Outcome<DirectPeerSyncAdmission>.Success(new(context.OperationId, value.LocalCatalogId, DirectPeerSyncStage.Admitted)),
                 ResolveDirectPeerConflict => new Outcome<DirectPeerResolutionReceipt>.Success(new(context.OperationId, Audio.MediaVersion, null)),
+                ResolveDirectNativeAppRecordConflict value => ResolveNative(value, context.OperationId),
                 RequestDirectPeerAudio value => new Outcome<DirectPeerAudioAdmission>.Success(new(value.AgreementId, value.TrackId,
                     context.OperationId, DirectPeerAudioStatus.Queued, 0, null, null)),
                 RevokeDirectPeerAgreement value => new Outcome<DirectPeerRevocationReceipt>.Success(new(value.AgreementId, value.ExpectedRevision + 1, true)),
@@ -229,10 +341,20 @@ public sealed class DirectPeerSyncViewModelTests
             return new Outcome<DirectPeerDiscoveryState>.Success(State.Discovery);
         }
 
+        private Outcome<DirectNativeAppRecordResolutionReceipt> ResolveNative(ResolveDirectNativeAppRecordConflict command, Guid operation)
+        {
+            var current = Assert.Single(NativeAppConflicts);
+            Assert.Equal(current.Token, command.Expected);
+            var awaiting = command.Choice == DirectNativeMetadataChoice.KeepLocal;
+            NativeAppConflicts = awaiting ? [current with { ReviewState = DirectNativeConflictReviewState.AwaitingAuthor }] : [];
+            return new Outcome<DirectNativeAppRecordResolutionReceipt>.Success(new(operation, command.Expected, command.Choice,
+                awaiting ? DirectNativeAppRecordResolutionState.AwaitingAuthor : DirectNativeAppRecordResolutionState.PeerApplied));
+        }
+
         private Outcome<DirectPeerProposalReview> CreateProposal(CreateDirectPeerProposal command)
         {
             CreatedProposal = command;
-            return new Outcome<DirectPeerProposalReview>.Success(original);
+            return new Outcome<DirectPeerProposalReview>.Success(original with { Terms = command.Terms });
         }
 
         private Outcome<DirectPeerReceivingRoot> ApproveRoot()

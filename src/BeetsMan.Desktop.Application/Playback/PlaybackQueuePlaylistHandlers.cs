@@ -76,15 +76,15 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadPlayli
         var playlist = found.Value;
         if (playlist.Version != new PlaylistVersion(command.PlaylistId, command.ExpectedPlaylistRevision))
             return Conflict("stale-saved-playlist", playlist.Version.Revision);
-        var sameCatalog = playlistBinding?.DirectCatalog == catalog;
+        var sameCatalog = playlistBinding?.DirectCatalog == catalog && playlistBinding?.RegisteredCatalog == playlist.RegisteredCatalog;
         if (sameCatalog && playlistBinding?.Version is { } known && known.PlaylistId == playlist.Version.PlaylistId && known.Revision > playlist.Version.Revision)
             return Conflict("stale-saved-playlist", known.Revision);
         if (string.IsNullOrWhiteSpace(playlist.Name) || playlist.Entries.IsDefault ||
-            playlist.Entries.Any(entry => entry.TrackId == Guid.Empty || entry.EntryId == Guid.Empty) ||
+            playlist.Entries.Any(entry => entry.TrackId == Guid.Empty || entry.EntryId == Guid.Empty || entry.AlbumContextId == Guid.Empty) ||
             playlist.Entries.Select(entry => entry.EntryId).Distinct().Count() != playlist.Entries.Length)
             return Invalid("invalid-cached-playlist");
 
-        var binding = new PlaylistQueueBinding(playlist.Version, playlist.Name) { DirectCatalog = catalog };
+        var binding = new PlaylistQueueBinding(playlist.Version, playlist.Name) { DirectCatalog = catalog, RegisteredCatalog = playlist.RegisteredCatalog };
         if (sameCatalog && playlistBinding is { LastSave: { } key } prior && prior.Version == playlist.Version)
         {
             var last = await publication.Store.ReadQueueSaveAsync(key, token).ConfigureAwait(false);
@@ -106,7 +106,7 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadPlayli
         {
             QueueRevision = checked(state.Queue.QueueRevision + 1), BackingPlaylist = playlist.Version,
             BackingPlaylistName = binding.Name, DirectCatalog = catalog,
-            Entries = [.. playlist.Entries.Select(entry => new QueueEntry(entry.EntryId, entry.TrackId))],
+            Entries = [.. playlist.Entries.Select(entry => new QueueEntry(entry.EntryId, entry.TrackId, entry.AlbumContextId))],
             AutoSave = sameCatalog && playlistBinding?.Version.PlaylistId == playlist.Version.PlaylistId ? state.Queue.AutoSave : initialAutoSave,
             SaveStatus = QueueSaveStatus.NotRequested, SaveReceipt = null, BatchSave = null
         };
@@ -175,7 +175,7 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadPlayli
 
         var source = new QueuePlaylistSaveSource(next.SessionId, next.Queue.QueueRevision, intent, binding.LastSave, binding.LastSave is null);
         var operation = new PendingPlaylistSave(key, Guid.Empty, 0, binding.Version, binding.Name,
-            [.. next.Queue.Entries.Select(entry => new PlaylistEntry(entry.EntryId, entry.TrackId))], PendingPlaylistSaveStatus.Pending, QueueSource: source);
+            [.. next.Queue.Entries.Select(entry => new PlaylistEntry(entry.EntryId, entry.TrackId, entry.AlbumContextId))], PendingPlaylistSaveStatus.Pending, QueueSource: source);
         var result = await publication.StageQueueSaveAsync(MakeCheckpoint(next, binding), checkpointRevision, operation, context, token)
             .ConfigureAwait(false);
         if (result is not Outcome<PlaybackCheckpoint>.Success committed)

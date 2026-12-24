@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Beets Man" Manufacturer="SharpNinja" Version="$(var.ProductVersion)"
+           UpgradeCode="{F9D4A1DA-A17F-4155-A19F-060EB6E6A33A}" Scope="perUser" InstallerVersion="500">
+    <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="A newer version of Beets Man is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <StandardDirectory Id="PerUserProgramFilesFolder">
+      <Directory Id="INSTALLFOLDER" Name="Beets Man" />
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="BeetsManShortcut" Guid="{DBFF6347-A4B2-41AE-9BDC-CC43FBCBC153}">
+        <Shortcut Id="OpenBeetsMan" Name="Beets Man" Target="[INSTALLFOLDER]BeetsMan.Desktop.exe" WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKCU" Key="Software\SharpNinja\BeetsMan\Installer" Name="ApplicationShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+    <Feature Id="Application">
+      <ComponentGroupRef Id="InstalledFiles" />
+      <ComponentRef Id="BeetsManShortcut" />
+    </Feature>
+    <CustomAction Id="ProvisionFfmpeg" FileRef="BeetsManFfmpegSetup" ExeCommand="install $(var.ManifestSha256)"
+                  Execute="deferred" Impersonate="yes" Return="check" />
+    <InstallExecuteSequence>
+      <Custom Action="ProvisionFfmpeg" After="InstallFiles" Condition="NOT (REMOVE~=&#34;ALL&#34;) AND (NOT Installed OR REINSTALL)" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>

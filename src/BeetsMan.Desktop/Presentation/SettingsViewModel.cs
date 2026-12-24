@@ -17,7 +17,9 @@ public sealed record PreferenceBatch(string CategoryId, ImmutableDictionary<stri
 /// <remarks>2026-11-25: Stage the STB07 theme preview separately from its effective value for FR-SETTINGS-001#ac-precedence.</remarks>
 /// <remarks>2026-11-25: Use the existing host configuration editor for SCR29 and FR-BEETS-001#ac-open.</remarks>
 /// <remarks>2026-11-27: Keep the global spacing value independent of drafts, active category and theme for FR-SETTINGS-001#ac-ui-whitespace.</remarks>
-public sealed partial class SettingsViewModel(PresentationServices services, Guid ownerId, HostLibraryViewModel? importDefaultsEditor = null)
+public sealed partial class SettingsViewModel(PresentationServices services, Guid ownerId, HostLibraryViewModel? importDefaultsEditor = null,
+    Func<Guid?>? activeNativeSettingsCatalog = null, Guid setupProfileId = default,
+    Func<NativeLibraryBinding, CancellationToken, Task>? openConfirmedNativeLibrary = null)
     : PresentationViewModel(services, ownerId)
 {
     [ObservableProperty, NotifyPropertyChangedFor(nameof(EffectiveAppearance))] private PreferenceCategorySnapshot? category;
@@ -27,6 +29,9 @@ public sealed partial class SettingsViewModel(PresentationServices services, Gui
     [ObservableProperty] private PreferenceEdit? whitespaceDraft;
     [ObservableProperty] private PreferenceResetPlan? resetPlan;
     [ObservableProperty] private MediaSyncState? devices;
+    private readonly Func<Guid?>? selectedNativeSettingsCatalog = activeNativeSettingsCatalog;
+    private readonly Guid nativeSetupProfileId = setupProfileId;
+    private readonly Func<NativeLibraryBinding, CancellationToken, Task>? openNativeSetupLibrary = openConfirmedNativeLibrary;
 
     /// <summary>Gets the active theme and its source independently of the theme proposed in the preview.</summary>
     public EffectivePreference? EffectiveAppearance =>
@@ -184,6 +189,9 @@ public sealed partial class SettingsViewModel(PresentationServices services, Gui
         ConfirmResetCommand.NotifyCanExecuteChanged();
         EditImportDefaultsCommand.NotifyCanExecuteChanged();
         ApplyWhitespaceCommand.NotifyCanExecuteChanged();
+        NotifyMetadataSourceCommands();
+        NotifyNativeImportCommands();
+        NotifyNativeCatalogSetupCommands();
     }
 
     partial void OnResetPlanChanged(PreferenceResetPlan? value) => ConfirmResetCommand.NotifyCanExecuteChanged();

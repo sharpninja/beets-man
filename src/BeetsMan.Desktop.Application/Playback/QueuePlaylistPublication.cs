@@ -16,7 +16,8 @@ public sealed class QueuePlaylistPublication(IPublishedPlaylistReader catalog, I
 
     internal Task<Outcome<PublishedPlaylist>> ReadPlaylistAsync(Guid id, CancellationToken token) => catalog.ReadAsync(id, token);
 
-    internal OperationKey Key(CommandContext context) => new(context.Request.OriginInstanceId ?? localOrigin, context.OperationId);
+    internal OperationKey Key(CommandContext context) =>
+        new(directCatalog is null ? context.Request.OriginInstanceId ?? localOrigin : localOrigin, context.OperationId);
 
     internal Task<Outcome<PlaybackCheckpoint>> StageQueueSaveAsync(PlaybackCheckpoint checkpoint, long expectedRevision,
         PendingPlaylistSave operation, CommandContext context, CancellationToken token)
@@ -28,11 +29,12 @@ public sealed class QueuePlaylistPublication(IPublishedPlaylistReader catalog, I
             return StageDirectAsync(token);
 
         var change = new LibraryBatchChange.Playlist(Guid.Empty, 0, operation.BasePlaylist, operation.Name, operation.Entries,
-            operation.QueueSource! with { Predecessor = null, ExpectedRevisionPinned = true });
+            operation.QueueSource! with { Predecessor = null, ExpectedRevisionPinned = true }, binding.RegisteredCatalog);
         var scoped = context with { Request = context.Request with { OriginInstanceId = operation.Key.OriginInstanceId, DirectCatalog = directCatalog } };
         return batches.RouteMutationAsync<LibraryBatchChange.Playlist, PlaybackCheckpoint>(scoped, ct => WithCurrentBaseAsync(StageDirectAsync, ct),
             ct => WithCurrentBaseAsync(_ => Task.FromResult<Outcome<LibraryBatchChange.Playlist>>(new Outcome<LibraryBatchChange.Playlist>.Success(change)), ct),
-            pending => pending.QueueSource == change.QueueSource && pending.BasePlaylist == change.BasePlaylist && pending.Entries.SequenceEqual(change.Entries),
+            pending => pending.QueueSource == change.QueueSource && pending.BasePlaylist == change.BasePlaylist &&
+                pending.RegisteredCatalog == change.RegisteredCatalog && pending.Entries.SequenceEqual(change.Entries),
             (_, receipt) => checkpoint with { PlaylistBacking = binding with { StagedSave = receipt } }, token,
             (stage, ct) => store is IQueuePlaylistBatchStore batchStore ? batchStore.StageQueueBatchSaveAsync(checkpoint, expectedRevision, stage, ct) :
                 Task.FromResult<Outcome<LibraryBatchStageReceipt>>(new Outcome<LibraryBatchStageReceipt>.DependencyFailure("queue-batch-store-unavailable", false)));
@@ -53,7 +55,7 @@ public sealed class QueuePlaylistPublication(IPublishedPlaylistReader catalog, I
     }
 
     internal Task<Outcome<LibraryBatchHandlers.StagedMutation?>> ReadBatchSaveAsync(OperationKey key, CancellationToken token) =>
-        batches?.ReadKnownStageAsync(new(new(Guid.NewGuid(), key.OriginInstanceId), key.OperationId), token) ??
+        batches?.ReadKnownStageAsync(new(new RequestContext(Guid.NewGuid(), key.OriginInstanceId) { DirectCatalog = directCatalog }, key.OperationId), token) ??
         Task.FromResult<Outcome<LibraryBatchHandlers.StagedMutation?>>(new Outcome<LibraryBatchHandlers.StagedMutation?>.Success(null));
 
     internal Task<Outcome<LibraryBatchHandlers.StagedMutation?>> ReadBatchSaveAsync(Guid operationId, CancellationToken token) =>
@@ -71,7 +73,7 @@ public sealed class QueuePlaylistPublication(IPublishedPlaylistReader catalog, I
     /// <remarks>2026-11-30: Keep shared queue saves in their selected catalog for FR-PLAYER-001#ac-queue-autosave.</remarks>
     internal Task<Outcome<bool>> ReplayAsync(Guid sessionId, RequestContext context, CancellationToken token)
     {
-        var scoped = context with { OriginInstanceId = context.OriginInstanceId ?? localOrigin, DirectCatalog = directCatalog };
+        var scoped = context with { OriginInstanceId = directCatalog is null ? context.OriginInstanceId ?? localOrigin : localOrigin, DirectCatalog = directCatalog };
         return batches is null ? ReplayWithoutBatchAsync(sessionId, scoped, token) :
             batches.ReplayDirectAsync(scoped, ct => ReplayDirectAsync(sessionId, scoped, ct), token);
     }

@@ -36,12 +36,13 @@ public sealed class PresentationServices(IRequestDispatcher dispatcher, IUiSched
     internal ILogger Logger { get; } = logger ?? NullLogger.Instance;
 
     internal event Action<Guid>? WriteChanged;
-    internal event Action<LibraryBatchMode>? BatchModeChanged;
+    internal event Action<LibraryBatchMode, DirectPeerCatalogTarget?>? BatchModeChanged;
     internal event Action<LibraryBatchStageReceipt>? BatchStageAccepted;
 
     /// <summary>Shares the latest projected batch mode with library command owners on the UI thread.</summary>
     /// <remarks>2026-11-25: Keep the offline mutation controls aligned with FR-LIBRARY-002#ac-batch-local.</remarks>
-    internal void PresentBatchMode(LibraryBatchMode mode) => BatchModeChanged?.Invoke(mode);
+    /// <remarks>2026-12-15: FR-LIBRARYREPLICA-001#ac-local-review publishes the Direct target so observers can separate replicas with the same logical library ID.</remarks>
+    internal void PresentBatchMode(LibraryBatchMode mode, DirectPeerCatalogTarget? catalog) => BatchModeChanged?.Invoke(mode, catalog);
 
     /// <summary>Shares the accepted stage position and revision with the workspace batch owner on the scheduler.</summary>
     /// <remarks>2026-11-25: Enable current review immediately after a local stage for FR-LIBRARY-002#ac-batch-review.</remarks>

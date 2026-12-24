@@ -13,7 +13,7 @@ namespace BeetsMan.BuildAutomation;
 /// <remarks>2026-11-24: Accept dedicated host test groups for TEST-RECORDS-001 and TEST-RECORDS-002.</remarks>
 /// <remarks>2026-11-26: Build Windows artifacts separately from native execution for TEST-SETTINGS-002 and TEST-BEETS-002.</remarks>
 /// <remarks>2026-11-28: Apply the shared Meziantou analyzer rules without changing the Nuke CLI or TRX selection.</remarks>
-internal sealed class Build : NukeBuild
+internal sealed partial class Build : NukeBuild
 {
     private const string TestProject = "BeetsMan.Desktop.Tests";
     private const string IntegrationProject = "BeetsMan.Desktop.IntegrationTests";

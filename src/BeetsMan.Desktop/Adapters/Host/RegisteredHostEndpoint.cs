@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using BeetsMan.Desktop.Application.Dispatch;
 
 namespace BeetsMan.Desktop.Adapters.Host;
@@ -23,7 +24,7 @@ internal static class RegisteredHostEndpoint
     /// <remarks>2026-11-26: Allow the caller to distinguish an absent configured peer for FR-FILESYNC-001#ac-mirror and ac-layouts.</remarks>
     internal static async Task<Outcome<TResult>> SendAsync<TWire, TResult>(HttpClient client, IRegisteredHostTokenProvider credentials,
         Guid libraryId, HttpRequestMessage request, Guid origin, string operation, string mismatchCode, Func<TWire, TResult?> project,
-        CancellationToken token, string? notFoundCode = null) where TWire : class where TResult : class
+        CancellationToken token, string? notFoundCode = null, JsonTypeInfo<TWire>? responseType = null) where TWire : class where TResult : class
     {
         using var message = request;
         var requested = message.RequestUri;
@@ -38,7 +39,9 @@ internal static class RegisteredHostEndpoint
                 return new Outcome<TResult>.DependencyFailure($"{operation}-endpoint-changed", false);
             if (!response.IsSuccessStatusCode)
                 return await ReadFailureAsync<TResult>(response, operation, notFoundCode, token).ConfigureAwait(false);
-            var result = await response.Content.ReadFromJsonAsync<TWire>(token).ConfigureAwait(false);
+            var result = responseType is null
+                ? await response.Content.ReadFromJsonAsync<TWire>(token).ConfigureAwait(false)
+                : await response.Content.ReadFromJsonAsync(responseType, token).ConfigureAwait(false);
             return result is not null && project(result) is { } value ? new Outcome<TResult>.Success(value) :
                 new Outcome<TResult>.DependencyFailure(mismatchCode, true);
         }

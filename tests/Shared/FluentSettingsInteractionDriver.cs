@@ -492,7 +492,7 @@ internal static class FluentSettingsInteractionDriver
 
     /// <summary>Measures the effective horizontal and vertical intersection with the viewport clips.</summary>
     /// <remarks>2026-11-28: Distinguish effective visibility from on-screen reach for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
-    private static Size SizeInsideClips(Control control, Window window)
+    internal static Size SizeInsideClips(Control control, Window window)
     {
         var origin = control.TranslatePoint(default, window) ?? throw new InvalidOperationException("The control is not mounted.");
         var left = origin.X;

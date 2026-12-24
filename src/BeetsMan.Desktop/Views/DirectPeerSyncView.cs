@@ -21,6 +21,8 @@ internal sealed partial class DirectPeerSyncView : ScrollViewer
 {
     private const string ControlPrefix = "DirectSync.";
     private const DirectPeerDirections BothDirections = DirectPeerDirections.InitiatorToResponder | DirectPeerDirections.ResponderToInitiator;
+    private const DirectPeerRecordKinds CompleteLibraryRecords = DirectPeerRecordKinds.Catalog | DirectPeerRecordKinds.Playlist |
+        DirectPeerRecordKinds.Favorite | DirectPeerRecordKinds.ListeningHistory | DirectPeerRecordKinds.CompleteNativeReplicaV1;
     private readonly DirectPeerSyncViewModel model;
     private readonly ShellViewModel shell;
     private readonly ILogger logger;
@@ -31,6 +33,7 @@ internal sealed partial class DirectPeerSyncView : ScrollViewer
     private readonly TextBlock discoveryStatus = Text();
     private readonly TextBlock failure = Text();
     private readonly TextBlock candidateStatus = Text();
+    private readonly TextBlock sharingSummary = Text();
     private readonly CheckBox catalogRecords = Choice("Library metadata", "Records.Catalog", true);
     private readonly CheckBox playlistRecords = Choice("Playlists", "Records.Playlists", true);
     private readonly CheckBox favoriteRecords = Choice("Favorites", "Records.Favorites", false);
@@ -39,6 +42,7 @@ internal sealed partial class DirectPeerSyncView : ScrollViewer
     private readonly CheckBox receiveAudio = Choice("Allow me to request audio from the other desktop", "Audio.Receive", false);
     private readonly Button discover;
     private readonly Button retryDiscovery;
+    private readonly Button enrollWithHost = Action("Enroll with registered host", "EnrollRegisteredHost");
     private readonly Button propose;
     private readonly Border offerCard;
     private ImmutableArray<DirectPeerCandidate> renderedPeers = [];
@@ -66,7 +70,8 @@ internal sealed partial class DirectPeerSyncView : ScrollViewer
         content.HorizontalAlignment = HorizontalAlignment.Stretch;
         Content = content;
         var discoveryActions = new WrapPanel().WithSpacing(itemGap: 8, lineGap: 6);
-        discoveryActions.Children.AddRange([discover, retryDiscovery]);
+        enrollWithHost.IsVisible = false;
+        discoveryActions.Children.AddRange([discover, retryDiscovery, enrollWithHost]);
         overview.Children.AddRange([
             WorkspaceChrome.SettingCard("Nearby desktops", ControlPrefix + "DiscoverCard", discoveryActions, discoveryStatus),
             peers, offerCard, proposals, agreements
@@ -93,6 +98,13 @@ internal sealed partial class DirectPeerSyncView : ScrollViewer
         };
         IsVisible = false;
         Project();
+    }
+
+    /// <summary>Opens the same registered enrollment from the desktop discovery overview.</summary>
+    internal void BindRegisteredEnrollment(Action open)
+    {
+        enrollWithHost.Click += (_, _) => open();
+        enrollWithHost.IsVisible = true;
     }
 
     /// <summary>Reads direct peer progress only while the Sync destination is visible.</summary>
@@ -138,7 +150,7 @@ internal sealed partial class DirectPeerSyncView : ScrollViewer
     {
         var options = new StackPanel().WithSpacing(gap: 8);
         options.Children.AddRange([
-            Heading("Set sharing permissions"), candidateStatus, Text("Committed records sync in both directions."),
+            Heading("Set sharing permissions"), candidateStatus, sharingSummary,
             catalogRecords, playlistRecords, favoriteRecords, historyRecords, sendAudio, receiveAudio, propose
         ]);
         foreach (var choice in new[] { catalogRecords, playlistRecords, favoriteRecords, historyRecords, sendAudio, receiveAudio })
@@ -180,7 +192,7 @@ internal sealed partial class DirectPeerSyncView : ScrollViewer
 
     private void ProjectSection()
     {
-        var visibleSection = model.SelectedAgreement is not null ? reviewedConflict is not null ? (Control)conflictReview : agreementCard :
+        var visibleSection = model.SelectedAgreement is not null ? reviewedConflict is not null || reviewedNativeConflict is not null ? (Control)conflictReview : agreementCard :
             model.ReviewedProposal is not null ? reviewCard : overview;
         overview.IsVisible = visibleSection == overview;
         reviewCard.IsVisible = visibleSection == reviewCard;
@@ -222,11 +234,15 @@ internal sealed partial class DirectPeerSyncView : ScrollViewer
                 ControlPrefix + $"Candidate.{candidate.Id:N}", StringComparison.Ordinal));
         offerCard.IsVisible = candidate is not null;
         candidateStatus.Text = candidate is null ? null : $"{candidate.DisplayName}\nLibrary {model.PrimaryCatalogId:D}";
-        var kinds = (catalogRecords.IsChecked == true ? DirectPeerRecordKinds.Catalog : 0) |
+        var complete = model.NativeSourceCatalogId.HasValue;
+        sharingSummary.Text = complete ? "The complete library and all audio sync in both directions." : "Committed records sync in both directions.";
+        foreach (var option in new[] { catalogRecords, playlistRecords, favoriteRecords, historyRecords, sendAudio, receiveAudio })
+            option.IsVisible = !complete;
+        var kinds = complete ? CompleteLibraryRecords : (catalogRecords.IsChecked == true ? DirectPeerRecordKinds.Catalog : 0) |
             (playlistRecords.IsChecked == true ? DirectPeerRecordKinds.Playlist : 0) |
             (favoriteRecords.IsChecked == true ? DirectPeerRecordKinds.Favorite : 0) |
             (historyRecords.IsChecked == true ? DirectPeerRecordKinds.ListeningHistory : 0);
-        var audio = (sendAudio.IsChecked == true ? DirectPeerDirections.InitiatorToResponder : 0) |
+        var audio = complete ? BothDirections : (sendAudio.IsChecked == true ? DirectPeerDirections.InitiatorToResponder : 0) |
             (receiveAudio.IsChecked == true ? DirectPeerDirections.ResponderToInitiator : 0);
         propose.CommandParameter = candidate is not null && model.State?.LocalIdentity is { } local && kinds != DirectPeerRecordKinds.None
             ? new CreateDirectPeerProposal(candidate.Id, candidate.Revision, new(model.PrimaryCatalogId, local.InstanceId, kinds, BothDirections, audio))

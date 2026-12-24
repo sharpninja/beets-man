@@ -15,13 +15,25 @@ internal sealed record RegistryConnection(Uri Endpoint, Guid? CredentialSelectio
 /// <remarks>2026-11-25: Use the reviewed revocation revision and expose the host's role and permissions for FR-RECORDS-001#ac-register.</remarks>
 /// <remarks>2026-11-25: Retain the newest Last seen observation across roster replays for FR-RECORDS-001#ac-register.</remarks>
 public sealed partial class ReplicaViewModel(PresentationServices services, Guid ownerId, Guid libraryId, Guid instanceId,
-    ShellViewModel shell) : PresentationViewModel(services, ownerId)
+    ShellViewModel shell, Func<(Guid AgreementId, Guid SnapshotId, Guid LocalCatalogId)?>? registeredRatingScope = null,
+    Func<Guid, string?>? registeredRatingTrackTitle = null,
+    Func<(Guid AgreementId, Guid SnapshotId, Guid LocalCatalogId)?>? registeredNativeSelection = null,
+    Func<(Guid AgreementId, Guid SnapshotId, Guid LocalCatalogId), CancellationToken, Task<bool>>? selectRegisteredLibrary = null)
+    : PresentationViewModel(services, ownerId)
 {
     [ObservableProperty] private RegisteredInstancesSnapshot? instances;
     [ObservableProperty] private RegistrationReceipt? registration;
     [ObservableProperty] private ReplicationState? state;
     [ObservableProperty] private ReplicaConflictReceipt? resolution;
     private readonly HashSet<Guid> resolvedConflicts = [];
+    private Guid RegisteredLibraryId => libraryId;
+    private readonly Func<(Guid AgreementId, Guid SnapshotId, Guid LocalCatalogId)?>? registeredRatingSelection = registeredRatingScope;
+    private readonly Func<Guid, string?>? readRegisteredRatingTrackTitle = registeredRatingTrackTitle;
+    private readonly ShellViewModel registeredReplicaShell = shell;
+    private readonly Func<(Guid AgreementId, Guid SnapshotId, Guid LocalCatalogId)?>? readRegisteredNativeSelection =
+        registeredNativeSelection ?? registeredRatingScope;
+    private readonly Func<(Guid AgreementId, Guid SnapshotId, Guid LocalCatalogId), CancellationToken, Task<bool>>? selectExactRegisteredLibrary =
+        selectRegisteredLibrary;
 
     /// <summary>Gets the identity of the explicit snapshot request, including any exact retry.</summary>
     /// <remarks>2026-11-27: Fence the SCR47 staging count to the reviewed operation for FR-RECORDS-001#ac-replicate.</remarks>
@@ -46,11 +58,11 @@ public sealed partial class ReplicaViewModel(PresentationServices services, Guid
 
     [RelayCommand]
     private Task OpenRegistrationAsync(CancellationToken token) =>
-        shell.OpenOverlayAsync(Scope.OwnerId, new OverlayIntent.RegisterInstance(libraryId), token);
+        registeredReplicaShell.OpenOverlayAsync(Scope.OwnerId, new OverlayIntent.RegisterInstance(libraryId), token);
 
     [RelayCommand]
     private Task OpenRevocationAsync(Guid selectedInstance, CancellationToken token) => Instances is { } registry && CanReviewRevocation(selectedInstance)
-            ? shell.OpenOverlayAsync(Scope.OwnerId, new OverlayIntent.RevokeInstance(selectedInstance, registry.Revision), token)
+            ? registeredReplicaShell.OpenOverlayAsync(Scope.OwnerId, new OverlayIntent.RevokeInstance(selectedInstance, registry.Revision), token)
             : Task.CompletedTask;
 
     [RelayCommand]
@@ -74,7 +86,7 @@ public sealed partial class ReplicaViewModel(PresentationServices services, Guid
     [RelayCommand]
     private Task RevokeAsync(Guid selectedInstance, CancellationToken token)
     {
-        if (Instances is not { CanManage: true } || shell.State is not { Overlays.IsDefaultOrEmpty: false } window ||
+        if (Instances is not { CanManage: true } || registeredReplicaShell.State is not { Overlays.IsDefaultOrEmpty: false } window ||
             window.Overlays[^1] is not { Intent: OverlayIntent.RevokeInstance approval } overlay ||
             overlay.OwnerId != Scope.OwnerId || approval.InstanceId != selectedInstance)
             return Task.CompletedTask;
@@ -83,11 +95,10 @@ public sealed partial class ReplicaViewModel(PresentationServices services, Guid
     }
 
     [RelayCommand]
-    private Task RefreshStatusAsync(CancellationToken token) => ReadAsync(new GetReplicationStatus(libraryId, instanceId), "replication",
-        ApplyState, token, Accepts);
+    private Task RefreshStatusAsync(CancellationToken token) => RefreshStatusAndRegisteredRatingAsync(token);
 
     [RelayCommand]
-    private Task RetrySyncAsync(CancellationToken token) => RecoverAsync(ReplicaRecoveryMode.Incremental, token);
+    private Task RetrySyncAsync(CancellationToken token) => RetrySyncAndRegisteredRatingAsync(token);
 
     [RelayCommand]
     private Task RefreshSnapshotAsync(CancellationToken token) => RecoverAsync(ReplicaRecoveryMode.Snapshot, token);

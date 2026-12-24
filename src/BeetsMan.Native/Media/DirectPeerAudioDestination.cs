@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using BeetsMan.Desktop.Application.PeerSync;
+using BeetsMan.Host.Contracts.V1;
 using Microsoft.Win32.SafeHandles;
 
 namespace BeetsMan.Desktop.Adapters.PeerSync;
@@ -10,7 +11,7 @@ namespace BeetsMan.Desktop.Adapters.PeerSync;
 /// <summary>Pins the approved destination's directory chain and publishes verified bytes without replacing a file.</summary>
 /// <remarks>2026-11-30: Reject symlinks and reparse points and preserve the staging original for FR-PEERSYNC-001#ac-missing-audio.</remarks>
 /// <remarks>2026-11-30: Keep resumable request bytes under the approved root for FR-PEERSYNC-001#ac-missing-audio.</remarks>
-internal sealed class DirectPeerAudioDestination : IDisposable
+internal sealed partial class DirectPeerAudioDestination : IDisposable
 {
     private const string StagingDirectory = ".beetsman-peer";
     private const uint ReadAttributes = 0x80;
@@ -63,8 +64,8 @@ internal sealed class DirectPeerAudioDestination : IDisposable
 
     /// <summary>Pins the request's private staging directory on the approved volume.</summary>
     /// <remarks>2026-11-30: A stable per-request name allows restart for FR-PEERSYNC-001#ac-missing-audio.</remarks>
-    internal static DirectPeerAudioDestination OpenStaging(string root, Guid agreement, Guid transfer) =>
-        new(root, $"{StagingDirectory}/{agreement:N}-{transfer:N}.part", createDirectories: true, privateStage: true);
+    internal static DirectPeerAudioDestination OpenStaging(string root, Guid agreement, Guid transfer, bool createDirectories = true) =>
+        new(root, $"{StagingDirectory}/{agreement:N}-{transfer:N}.part", createDirectories, privateStage: true);
 
     /// <summary>Opens a private seekable staging file while excluding concurrent writers and following no symbolic links.</summary>
     /// <remarks>2026-11-30: Preserve verified ranges and reject directory or link replacement for FR-PEERSYNC-001#ac-missing-audio.</remarks>
@@ -79,7 +80,7 @@ internal sealed class DirectPeerAudioDestination : IDisposable
             var fd = OpenAt(DirectoryFd, fileName, NoFollow | CloseOnExec | NonBlocking | readWrite | create, 0x180);
             if (fd < 0)
                 throw Marshal.GetLastPInvokeError() is 21 or 40 ? new InvalidDataException("The audio stage is not a regular file.") : NativeIo();
-            handle = new(fd, ownsHandle: true);
+            handle = OpenRegularLinuxFile(fd);
             if (LockFile(fd, exclusiveNonBlocking) != 0)
             {
                 var failure = NativeIo();
@@ -122,7 +123,7 @@ internal sealed class DirectPeerAudioDestination : IDisposable
     }
 
     /// <summary>Links a verified private copy into the destination without exchanging it for existing bytes.</summary>
-    internal DirectPeerAudioStatus Publish(FileStream staging, DirectPeerAudioContent content)
+    internal DirectPeerAudioStatus Publish(Stream staging, DirectPeerAudioContent content)
     {
         var existing = CheckExisting(content);
         if (existing != DirectPeerAudioStatus.Staging)
@@ -174,24 +175,7 @@ internal sealed class DirectPeerAudioDestination : IDisposable
     }
 
     /// <summary>Allows only portable path components that have the same names on Windows and Linux.</summary>
-    internal static bool IsSafeRelativePath(string? path)
-    {
-        if (string.IsNullOrEmpty(path))
-            return false;
-        var parts = path.Split('/');
-        return !parts[0].Equals(StagingDirectory, StringComparison.OrdinalIgnoreCase) && parts.All(part =>
-            part.Length > 0 && part[^1] is not ('.' or ' ') && part.IndexOfAny(['\\', ':', '<', '>', '"', '|', '?', '*']) < 0 &&
-            !part.Any(char.IsControl) && !IsDeviceName(part));
-    }
-
-    private static bool IsDeviceName(string part)
-    {
-        var separator = part.IndexOf('.', StringComparison.Ordinal);
-        var stem = (separator < 0 ? part : part[..separator]).TrimEnd().ToUpperInvariant();
-        return stem is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$" || stem.Length == 4 &&
-            stem[3] is >= '0' and <= '9' or '¹' or '²' or '³' &&
-            (stem.StartsWith("COM", StringComparison.Ordinal) || stem.StartsWith("LPT", StringComparison.Ordinal));
-    }
+    internal static bool IsSafeRelativePath(string? path) => NativeReplicaMedia.IsSafeRelativePath(path);
 
     private int DirectoryFd => directories.Count == 0 ? CurrentDirectory : directories[^1].DangerousGetHandle().ToInt32();
     private string WorkingParent => OperatingSystem.IsLinux() ? DescriptorPath(directories[^1]) : parent;
@@ -233,7 +217,9 @@ internal sealed class DirectPeerAudioDestination : IDisposable
         parent = full;
     }
 
-    private FileStream? OpenExisting()
+    /// <summary>Opens an existing contained regular file through the pinned directory chain.</summary>
+    /// <remarks>2026-12-05: FR-LIBRARYREPLICA-001#ac-baseline-resume uses the same no-follow file boundary for source and destination verification.</remarks>
+    internal FileStream? OpenExisting()
     {
         SafeFileHandle? handle;
         if (OperatingSystem.IsLinux())
@@ -246,13 +232,29 @@ internal sealed class DirectPeerAudioDestination : IDisposable
                     return null;
                 throw error == 40 ? new InvalidDataException("Audio destination is a symbolic link.") : NativeIo();
             }
-            handle = new SafeFileHandle((IntPtr)fd, ownsHandle: true);
+            handle = OpenRegularLinuxFile(fd);
         }
         else
             handle = OpenWindows(LocalPath, GenericRead, FileShare.Read, OpenReparsePoint, directory: false);
         if (handle is null)
             return null;
         try { return new FileStream(handle, FileAccess.Read); }
+        catch { handle.Dispose(); throw; }
+    }
+
+    /// <summary>Rejects nonregular objects using the already pinned Linux file descriptor.</summary>
+    private static SafeFileHandle OpenRegularLinuxFile(int fd)
+    {
+        const int emptyPath = 0x1000;
+        const uint type = 1;
+        var handle = new SafeFileHandle((IntPtr)fd, ownsHandle: true);
+        try
+        {
+            if (Statx(fd, string.Empty, emptyPath, type, out var data) != 0) throw NativeIo();
+            if ((data.Mask & type) == 0 || (data.Mode & 0xF000) != 0x8000)
+                throw new InvalidDataException("The approved audio path is not a regular file.");
+            return handle;
+        }
         catch { handle.Dispose(); throw; }
     }
 
@@ -266,14 +268,14 @@ internal sealed class DirectPeerAudioDestination : IDisposable
             handle.Dispose();
             return error is 2 or 3 ? null : throw new IOException("Cannot open the approved audio path.", new Win32Exception(error));
         }
-        if (GetAttributes(handle, 9, out var data, 8) && (data.Attributes & ReparseAttribute) == 0 &&
+        if (GetFileType(handle) == 1 && GetAttributes(handle, 9, out var data, 8) && (data.Attributes & ReparseAttribute) == 0 &&
             ((data.Attributes & DirectoryAttribute) != 0) == directory)
             return handle;
         handle.Dispose();
         throw new InvalidDataException("The approved audio path has a reparse point or the wrong file type.");
     }
 
-    private static bool Matches(FileStream file, DirectPeerAudioContent content)
+    private static bool Matches(Stream file, DirectPeerAudioContent content)
     {
         if (!file.CanSeek)
             throw new InvalidDataException("The audio path is not a seekable file.");
@@ -296,6 +298,22 @@ internal sealed class DirectPeerAudioDestination : IDisposable
     [StructLayout(LayoutKind.Sequential)]
     private struct FileAttributesAndTag { internal uint Attributes; internal uint Tag; }
 
+    [StructLayout(LayoutKind.Explicit, Size = 256)]
+    private struct LinuxFileStatus
+    {
+        [FieldOffset(0)] internal uint Mask;
+        [FieldOffset(16)] internal uint Links;
+        [FieldOffset(20)] internal uint Owner;
+        [FieldOffset(28)] internal ushort Mode;
+        [FieldOffset(32)] internal ulong Inode;
+        [FieldOffset(80)] internal long BirthSeconds;
+        [FieldOffset(88)] internal uint BirthNanoseconds;
+        [FieldOffset(112)] internal long WriteSeconds;
+        [FieldOffset(120)] internal uint WriteNanoseconds;
+        [FieldOffset(136)] internal uint DeviceMajor;
+        [FieldOffset(140)] internal uint DeviceMinor;
+    }
+
     [DllImport("kernel32.dll", EntryPoint = "CreateFileW", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
     private static extern SafeFileHandle CreateFile(string path, uint access, FileShare share, IntPtr security, uint disposition, uint flags, IntPtr template);
 
@@ -303,12 +321,18 @@ internal sealed class DirectPeerAudioDestination : IDisposable
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetAttributes(SafeFileHandle handle, int attributeClass, out FileAttributesAndTag attributes, uint size);
 
+    [DllImport("kernel32.dll", EntryPoint = "GetFileType", ExactSpelling = true)]
+    private static extern uint GetFileType(SafeFileHandle handle);
+
     [DllImport("kernel32.dll", EntryPoint = "CreateHardLinkW", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool CreateHardLink(string destination, string existing, IntPtr reserved);
 
     [DllImport("libc", EntryPoint = "openat", ExactSpelling = true, SetLastError = true)]
     private static extern int OpenAt(int directory, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, int flags, uint mode);
+
+    [DllImport("libc", EntryPoint = "statx", ExactSpelling = true, SetLastError = true)]
+    private static extern int Statx(int descriptor, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, int flags, uint mask, out LinuxFileStatus information);
 
     [DllImport("libc", EntryPoint = "mkdirat", ExactSpelling = true, SetLastError = true)]
     private static extern int MakeDirectoryAt(int directory, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, uint mode);

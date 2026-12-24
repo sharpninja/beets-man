@@ -13,10 +13,12 @@ using Avalonia.Threading;
 using BeetsMan.Desktop.Adapters.Configuration;
 using BeetsMan.Desktop.Adapters.Host;
 using BeetsMan.Desktop.Application.HostLibrary;
+using BeetsMan.Desktop.Application.MetadataProviders;
 using BeetsMan.Desktop.Bootstrap;
 using BeetsMan.Desktop.Tests;
 using BeetsMan.Desktop.Views;
 using BeetsMan.Host.Tests;
+using BeetsMan.Native;
 using Grpc.Core;
 using Grpc.Net.Client;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,13 +27,16 @@ namespace BeetsMan.Desktop.NativeFixture;
 
 /// <summary>Starts a native Beets Man application with an isolated profile and an action-only RemoteControl listener.</summary>
 /// <remarks>2026-11-27: Exercise native layout and restart for TEST-SETTINGS-002#ac-ui-whitespace-desktop. The server exists only in this test executable.</remarks>
-public static class Program
+public static partial class Program
 {
     /// <summary>Runs the native Avalonia lifetime until the parent requests an orderly window close.</summary>
     /// <remarks>2026-11-28: Start an observed Task for native geometry and restart under TEST-SETTINGS-002#ac-ui-whitespace-desktop.</remarks>
     [STAThread]
     public static int Main(string[] args)
     {
+        if (args is [NativeLibraryProcessClient.WorkerArgument])
+            return BeetsMan.Desktop.Program.Main(args);
+
         var profile = args[0];
         var controlDirectory = args[1];
         var token = Console.ReadLine() ?? throw new InvalidOperationException("The fixture requires a private token on stdin.");
@@ -50,7 +55,9 @@ public static class Program
                     new FixtureCredential(connection.LibraryId, connection.InstanceId, bearer), picker);
             };
         }
-        var app = AppBuilder.Configure(() => new DesktopApp(faults, defaults, bindHost)).UsePlatformDetect();
+        IMetadataNetworkProvider[]? metadataProviders = Environment.GetEnvironmentVariable("BEETSMAN_TEST_METADATA_SETTINGS") == "1"
+            ? [new SettingsMetadataProvider()] : null;
+        var app = AppBuilder.Configure(() => new DesktopApp(faults, defaults, bindHost, metadataProviders)).UsePlatformDetect();
         app.AfterSetup(builder =>
         {
             if (builder.Instance is not { ApplicationLifetime: IClassicDesktopStyleApplicationLifetime desktop } instance)
@@ -121,12 +128,26 @@ public static class Program
         var close = Path.Combine(directory, "close");
         var settingsRequest = Path.Combine(directory, "verify-settings");
         var settingsRun = false;
+        var importOverrideRequest = Path.Combine(directory, "verify-native-import-override");
+        var importOverrideRun = false;
+        var metadataSourcesRequest = Path.Combine(directory, "verify-metadata-sources");
+        var metadataSourcesRun = false;
         while (!File.Exists(close))
         {
             if (!settingsRun && File.Exists(settingsRequest))
             {
                 settingsRun = true;
                 await VerifySettingsAsync(window, directory, address, token).ConfigureAwait(false);
+            }
+            if (!importOverrideRun && File.Exists(importOverrideRequest))
+            {
+                importOverrideRun = true;
+                await VerifyNativeImportOverrideAsync(window, directory, address, token).ConfigureAwait(false);
+            }
+            if (!metadataSourcesRun && File.Exists(metadataSourcesRequest))
+            {
+                metadataSourcesRun = true;
+                await VerifyMetadataSourcesAsync(window, directory, address, token).ConfigureAwait(false);
             }
             if (File.Exists(Path.Combine(directory, $"capture-{sequence}")))
             {

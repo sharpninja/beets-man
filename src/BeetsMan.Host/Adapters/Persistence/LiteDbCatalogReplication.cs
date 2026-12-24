@@ -91,16 +91,20 @@ public sealed partial class LiteDbHostPlaylistStore : IHostCatalogReplication
         return new(revision, row["OriginInstanceId"].AsGuid, row["OperationId"].AsGuid, changes.MoveToImmutable());
     }
 
+    /// <summary>Decodes one exact scoped change from the owning host revision.</summary>
+    /// <remarks>2026-12-05: TR-RECORDS-ARCH-001#ac-litedb-repositories reads typed app-owned native rating changes from the same feed as other records.</remarks>
     private static CatalogFeedChange? ReadReplicaChange(BsonDocument change, Guid library, long revision)
     {
         if (!change["Version"].IsInt32 || change["Version"].AsInt32 != 1 || !change["Payload"].IsDocument ||
             !Enum.TryParse<CatalogEntityKind>(Text(change, "Kind"), out var kind))
             return null;
         var row = change["Payload"].AsDocument;
+        var operation = Text(change, "Operation");
+        if (kind == CatalogEntityKind.TrackRating)
+            return operation == "Upsert" ? ProjectNativeHostRatingChange(row, library, revision) : null;
         if (row["LibraryId"].AsGuid != library || !row["_id"].IsGuid || !row["Revision"].IsNumber)
             return null;
         var id = row["_id"].AsGuid;
-        var operation = Text(change, "Operation");
         if (operation == "Delete" && row["Revision"].AsInt64 == revision)
             return new(kind, CatalogEntityOperation.Delete, id);
         if (operation != "Upsert" || (kind != CatalogEntityKind.Playlist && row["Revision"].AsInt64 != revision))
@@ -124,9 +128,9 @@ public sealed partial class LiteDbHostPlaylistStore : IHostCatalogReplication
                     row["DurationTicks"].IsNumber ? row["DurationTicks"].AsInt64 : null, row.ContainsKey("TagAlbum"), Text(row, "TagAlbum"),
                     row.ContainsKey("TagAlbumArtist"), Text(row, "TagAlbumArtist"))),
             CatalogEntityKind.Playlist when Text(row, "Name") is { } name && row["Entries"].IsArray &&
-                row["Entries"].AsArray.All(value => value.IsDocument && value.AsDocument["EntryId"].IsGuid && value.AsDocument["TrackId"].IsGuid) =>
+                row["Entries"].AsArray.All(IsHostPlaylistOccurrence) =>
                 new(kind, CatalogEntityOperation.Upsert, id, new ReplicaPlaylist(name, row["Revision"].AsInt64,
-                    [.. row["Entries"].AsArray.Select(value => new PlaylistEntryData(value.AsDocument["EntryId"].AsGuid, value.AsDocument["TrackId"].AsGuid))])),
+                    [.. row["Entries"].AsArray.Select(ReadHostPlaylistOccurrence)])),
             CatalogEntityKind.Favorite when Id("TrackId") is Guid track => new(kind, CatalogEntityOperation.Upsert, id, new ReplicaFavorite(track)),
             CatalogEntityKind.Play when Id("TrackId") is Guid track && row["PlayedAtUtcTicks"].IsInt64 &&
                 row["PlayedAtUtcTicks"].AsInt64 > 0 && row["PlayedAtUtcTicks"].AsInt64 <= DateTime.MaxValue.Ticks =>

@@ -7,6 +7,13 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
+    <!-- 2026-12-13: Bind approved guided import cases to the stock native and media owners. -->
+    <Compile Include="../Shared/NativeImportModeAssertions.cs" Link="Contracts/NativeImportModeAssertions.cs" />
+    <Compile Include="../BeetsMan.Desktop.Tests/DirectNativeImportMediaOriginAssertions.cs" Link="Contracts/DirectNativeImportMediaOriginAssertions.cs" />
+    <!-- 2026-12-13: Use the TEST-LIBRARYREPLICA-001 mock observation for real import outbox delivery. -->
+    <Compile Include="../Shared/NativeImportReplicaMediaAssertions.cs" Link="Contracts/NativeImportReplicaMediaAssertions.cs" />
+    <!-- 2026-12-13: Use the same approved child-result checks with the durable native batch owner. -->
+    <Compile Include="../BeetsMan.Desktop.Tests/NativeImportBatchHoldScenario.cs" Link="NativeImportBatchHoldScenario.cs" />
     <!-- 2026-12-04: Bind the pinned TEST-DESKTOPNAV-001 assertions without changing their mock sources. -->
     <Compile Include="../BeetsMan.Desktop.Tests/DesktopNavigationContractMockTests.cs" Link="Contracts/DesktopNavigationContractMockTests.cs" />
     <Compile Include="../BeetsMan.Desktop.Tests/MusicGridContractMockTests.cs" Link="Contracts/MusicGridContractMockTests.cs" />
@@ -14,11 +21,25 @@
     <Compile Include="../BeetsMan.Desktop.Tests/ShortcutCaptureContractMockTests.cs" Link="Contracts/ShortcutCaptureContractMockTests.cs" />
     <Compile Include="../BeetsMan.Desktop.Tests/TrackRatingMockTests.cs" Link="Contracts/TrackRatingMockTests.cs" />
     <Compile Include="../BeetsMan.Desktop.Tests/RatingRetryContractTests.cs" Link="Contracts/RatingRetryContractTests.cs" />
+    <Compile Include="../BeetsMan.Desktop.Tests/NativeImportDefaultOverrideMockTests.cs" Link="Contracts/NativeImportDefaultOverrideMockTests.cs" />
+    <Compile Include="../BeetsMan.Desktop.Tests/RegisteredAudioProgressMockTests.cs" Link="Contracts/RegisteredAudioProgressMockTests.cs" />
+    <!-- 2026-12-13: Bind the accepted TEST-MEDIAWORKFLOW-001 optical output oracle to actual files and FFmpeg. -->
+    <Compile Include="../BeetsMan.Desktop.Tests/ReviewedDiscRipAssertions.cs" Link="Contracts/ReviewedDiscRipAssertions.cs" />
+    <Compile Include="../BeetsMan.Desktop.Tests/ReviewedDiscRipRecoveryAssertions.cs" Link="Contracts/ReviewedDiscRipRecoveryAssertions.cs" />
+    <!-- 2026-12-13: Reuse the Task 4 FFmpeg scenario and assertion sources with the file-backed coordinator tests. -->
+    <Compile Include="../BeetsMan.Desktop.Tests/NativeFfmpegWorkflowScenario.cs" Link="Contracts/NativeFfmpegWorkflowScenario.cs" />
+    <Compile Include="../BeetsMan.Desktop.Tests/NativeFfmpegWorkerEvidence.cs" Link="Contracts/NativeFfmpegWorkerEvidence.cs" />
+    <Compile Include="../Shared/NativeFfmpegCaseInputs.cs" Link="NativeFfmpegCaseInputs.cs" />
+    <!-- 2026-12-13: Share the mock-first pair-readiness assertions with the actual process owner. -->
+    <Compile Include="../Shared/FfmpegPairReadinessAssertions.cs" Link="Contracts/FfmpegPairReadinessAssertions.cs" />
+    <Compile Include="../Shared/FfmpegFormatAdmissionContract.cs" Link="Contracts/FfmpegFormatAdmissionContract.cs" />
     <!-- 2026-11-29: Bind the same TEST-PEERSYNC-001 assertions to real TLS control traffic. -->
     <Compile Include="../Shared/DirectPeerControlAssertions.cs" Link="DirectPeerControlAssertions.cs" />
     <Compile Include="../Shared/DirectPeerPairingAssertions.cs" Link="DirectPeerPairingAssertions.cs" />
     <Compile Include="../Shared/DirectPeerIdentityAssertions.cs" Link="DirectPeerIdentityAssertions.cs" />
     <Compile Include="../Shared/DirectPeerLanAssertions.cs" Link="DirectPeerLanAssertions.cs" />
+    <Compile Include="../Shared/DirectOwnedPartialRevisionAssertions.cs" Link="DirectOwnedPartialRevisionAssertions.cs" />
+    <Compile Include="../Shared/DirectPeerAddressChangeAssertions.cs" Link="DirectPeerAddressChangeAssertions.cs" />
     <Compile Include="../Shared/DirectPeerActivationAssertions.cs" Link="DirectPeerActivationAssertions.cs" />
     <Compile Include="../Shared/DirectPeerDiscoveryPresentationAssertions.cs" Link="DirectPeerDiscoveryPresentationAssertions.cs" />
     <Compile Include="../Shared/DirectPeerScreenAssertions.cs" Link="DirectPeerScreenAssertions.cs" />
@@ -30,6 +51,7 @@
     <Compile Include="../Shared/DirectPeerBaselineTransferAssertions.cs" Link="DirectPeerBaselineTransferAssertions.cs" />
     <Compile Include="../Shared/DirectPeerCommitAssertions.cs" Link="DirectPeerCommitAssertions.cs" />
     <Compile Include="../Shared/DirectPeerIncrementalAssertions.cs" Link="DirectPeerIncrementalAssertions.cs" />
+    <Compile Include="../Shared/CompleteReplicaDeliveryAssertions.cs" Link="Contracts/CompleteReplicaDeliveryAssertions.cs" />
     <Compile Include="../Shared/DirectPeerConflictAssertions.cs" Link="DirectPeerConflictAssertions.cs" />
     <Compile Include="../Shared/DirectPeerAuthoringAssertions.cs" Link="DirectPeerAuthoringAssertions.cs" />
     <Compile Include="../Shared/DirectPeerSharedRatingAssertions.cs" Link="DirectPeerSharedRatingAssertions.cs" />
@@ -67,6 +89,21 @@
     <Compile Include="../Shared/DiagnosticsAssertions.cs" Link="DiagnosticsAssertions.cs" />
     <Compile Include="../Shared/LogFolderAssertions.cs" Link="LogFolderAssertions.cs" />
     <Compile Include="../Shared/CatalogAssertions.cs" Link="CatalogAssertions.cs" />
+    <Compile Include="../Shared/NativeLibraryEntryAssertions.cs" Link="NativeLibraryEntryAssertions.cs" />
+    <Compile Include="../BeetsMan.Desktop.Tests/NativeLibraryManagementReadAssertions.cs" Link="NativeLibraryManagementReadAssertions.cs" />
+    <Compile Include="../BeetsMan.Desktop.Tests/NativeQueryHeaderSortAssertions.cs" Link="NativeQueryHeaderSortAssertions.cs" />
+    <Compile Include="../BeetsMan.Desktop.Tests/NativeRatingBatchRefreshAssertions.cs" Link="NativeRatingBatchRefreshAssertions.cs" />
+    <!-- 2026-12-13: Bind the TEST-NATIVELIBRARY-001#ac-mock-then-bind grid recovery oracle to stock state. -->
+    <Compile Include="../BeetsMan.Desktop.Tests/NativeBatchGridRecoveryAssertions.cs" Link="NativeBatchGridRecoveryAssertions.cs" />
+    <Compile Include="../BeetsMan.Desktop.Tests/NativeUpdateWriteEncodedMedia.cs" Link="NativeUpdateWriteEncodedMedia.cs" />
+    <Compile Include="../Shared/NativeUpdateWriteAssertions.cs" Link="NativeUpdateWriteAssertions.cs" />
+    <Compile Include="../BeetsMan.Desktop.Tests/NativeBulkMaintenanceScenario.cs" Link="Contracts/NativeBulkMaintenanceScenario.cs" />
+    <Compile Include="../BeetsMan.Desktop.Tests/NativeMaintenanceMountedJourneysAssertions.cs" Link="Contracts/NativeMaintenanceMountedJourneysAssertions.cs" />
+    <Compile Include="../BeetsMan.Desktop.Tests/NativeMaintenanceRemovalResultAssertions.cs" Link="Contracts/NativeMaintenanceRemovalResultAssertions.cs" />
+    <Compile Include="../BeetsMan.Desktop.Tests/NativeImportCleanupRecoveryAssertions.cs" Link="Contracts/NativeImportCleanupRecoveryAssertions.cs" />
+    <Compile Include="../BeetsMan.Desktop.Tests/NativeImportedReplicaFileAssertions.cs" Link="Contracts/NativeImportedReplicaFileAssertions.cs" />
+    <Compile Include="../Shared/NativeReplicaAssertions.cs" Link="NativeReplicaAssertions.cs" />
+    <Compile Include="../Shared/NativeConfigurationRepairAssertions.cs" Link="NativeConfigurationRepairAssertions.cs" />
     <!-- 2026-11-27: Bind the TEST-LIBRARY-005 grouping fixture to the LiteDB CQRS route. -->
     <Compile Include="../Shared/CatalogGroupingAssertions.cs" Link="CatalogGroupingAssertions.cs" />
     <!-- 2026-11-27: Bind the verified TEST-LIBRARY-005 assertions to the actual grid views. -->
@@ -101,6 +138,7 @@
     <Compile Include="../Shared/FluentSettingsInteractionDriver.cs" Link="FluentSettingsInteractionDriver.cs" />
     <Compile Include="../Shared/StartupWinuiLayoutAssertions.cs" Link="StartupWinuiLayoutAssertions.cs" />
     <Compile Include="../Shared/LibraryBatchLifecycleAssertions.cs" Link="LibraryBatchLifecycleAssertions.cs" />
+    <Compile Include="../Shared/DirectMixedBatchDispositionAssertions.cs" Link="DirectMixedBatchDispositionAssertions.cs" />
     <Compile Include="../Shared/LibraryBatchMutationAssertions.cs" Link="LibraryBatchMutationAssertions.cs" />
     <Compile Include="../Shared/LibraryBatchQueueAssertions.cs" Link="LibraryBatchQueueAssertions.cs" />
     <Compile Include="../Shared/BatchQueueCommitAssertions.cs" Link="BatchQueueCommitAssertions.cs" />
@@ -109,6 +147,8 @@
     <Compile Include="../Shared/LocalMaintenanceCatalogAssertions.cs" Link="LocalMaintenanceCatalogAssertions.cs" />
     <!-- 2026-11-27: Bind the TEST-LIBRARY-005 mock assertions to the standalone rating catalog. -->
     <Compile Include="../Shared/TrackRatingAssertions.cs" Link="TrackRatingAssertions.cs" />
+    <Compile Include="../BeetsMan.Desktop.Tests/MixedNativeBatchPublicationAssertions.cs" Link="MixedNativeBatchPublicationAssertions.cs" />
+    <Compile Include="../Shared/NativeMixedArchiveMountAssertions.cs" Link="Contracts/NativeMixedArchiveMountAssertions.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- 2026-11-25: Run the local controlled worker for TEST-CLI-002. -->

@@ -22,6 +22,7 @@ public sealed partial class LiteDbHostPlaylistStore
     ];
 
     /// <inheritdoc />
+    /// <remarks>2026-12-05: FR-RECORDS-001#ac-replicate includes accepted native ratings before the recipient can advance to the captured upper revision.</remarks>
     Task<HostOutcome<CatalogSnapshotPage>> IHostCatalogReplication.BeginCatalogSnapshotAsync(Guid library, AuthenticatedHostInstance caller,
         BeginCatalogSnapshot request, CancellationToken token) => ExecuteAsync<CatalogSnapshotPage>(_ =>
     {
@@ -58,6 +59,12 @@ public sealed partial class LiteDbHostPlaylistStore
                     ["Payload"] = JsonSerializer.Serialize(new CatalogSnapshotRecord(revision, projected)) });
                 total = checked(total + 1);
             }
+        }
+        foreach (var record in ReadNativeRatingSnapshotRecords(library, upper, token))
+        {
+            rows.Insert(new BsonDocument { ["_id"] = SnapshotPosition(owner, total), ["Owner"] = owner,
+                ["Payload"] = JsonSerializer.Serialize(record) });
+            total = checked(total + 1);
         }
         var header = new BsonDocument { ["_id"] = owner, ["LibraryId"] = library, ["RecipientInstanceId"] = caller.InstanceId,
             ["SnapshotId"] = request.SnapshotId, ["ExpectedCursor"] = request.ExpectedCursor, ["UpperRevision"] = upper, ["TotalCount"] = total };

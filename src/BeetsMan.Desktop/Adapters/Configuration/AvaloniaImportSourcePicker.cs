@@ -3,12 +3,13 @@ using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using BeetsMan.Desktop.Application.HostLibrary;
+using BeetsMan.Desktop.Application.NativeIntake;
 
 namespace BeetsMan.Desktop.Adapters.Configuration;
 
 /// <summary>Acquires approved local audio paths from the desktop window or an explicit drop.</summary>
 /// <remarks>2026-11-26: Bind the native SCR36 file picker and folder drop for FR-BEETS-001#ac-import.</remarks>
-internal sealed class AvaloniaImportSourcePicker(Func<Window?> owner) : IImportSourcePicker
+internal sealed class AvaloniaImportSourcePicker(Func<Window?> owner) : IImportSourcePicker, INativeImportSourcePicker
 {
     /// <inheritdoc />
     public Task<ImmutableArray<string>> PickFilesAsync(Guid ownerId, CancellationToken token) =>
@@ -32,6 +33,47 @@ internal sealed class AvaloniaImportSourcePicker(Func<Window?> owner) : IImportS
             {
                 foreach (var file in files)
                     file.Dispose();
+            }
+        }, DispatcherPriority.Normal);
+
+    /// <inheritdoc />
+    public Task<ImmutableArray<string>> PickAsync(Guid intakeOwnerId, NativeImportPickerKind kind, CancellationToken token) =>
+        Dispatcher.UIThread.InvokeAsync<ImmutableArray<string>>(async () =>
+        {
+            token.ThrowIfCancellationRequested();
+            if (owner() is not { IsVisible: true } window) return [];
+            var storage = window.StorageProvider;
+            IReadOnlyList<IStorageItem> selected;
+            if (kind == NativeImportPickerKind.Folders)
+            {
+                if (!storage.CanPickFolder) return [];
+                selected = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
+                {
+                    Title = "Choose source folders",
+                    AllowMultiple = true
+                });
+            }
+            else
+            {
+                if (!storage.CanOpen) return [];
+                selected = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
+                {
+                    Title = "Choose audio files or archives",
+                    AllowMultiple = true,
+                    FileTypeFilter = [new FilePickerFileType("Audio files and ZIP archives")
+                    {
+                        Patterns = [.. StandaloneMusicIndex.AudioFilePatterns, "*.zip"]
+                    }]
+                });
+            }
+            try
+            {
+                token.ThrowIfCancellationRequested();
+                return [.. selected.Select(item => item.TryGetLocalPath()).OfType<string>().Where(NativeImportFiles.CanSelect)];
+            }
+            finally
+            {
+                foreach (var item in selected) item.Dispose();
             }
         }, DispatcherPriority.Normal);
 

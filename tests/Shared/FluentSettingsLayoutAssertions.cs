@@ -43,6 +43,15 @@ internal static class FluentSettingsLayoutAssertions
     /// <remarks>2026-11-28: Check reset dismissal for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
     internal sealed record ResetReview(bool Visible, bool CancelFocused, bool NavigationAvailable, string? ReviewedDensity);
 
+    /// <summary>Requires the newly mounted import override review to focus its own enabled Cancel action.</summary>
+    /// <remarks>2026-12-12: Bind the pre-resize keyboard target to the rendered review for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
+    internal static void VerifyImportReviewInitialFocus(bool reviewVisible, bool cancelEnabled, string? focusedAction)
+    {
+        Assert.True(reviewVisible);
+        Assert.True(cancelEnabled);
+        Assert.Equal("Settings.Library.Native.Cancel", focusedAction);
+    }
+
     /// <summary>Records the target and focus produced by selecting a shortcut row and starting capture.</summary>
     /// <remarks>2026-11-28: Check the shortcut table's actual row action for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
     internal sealed record ShortcutSelection(string? Gesture, bool ReassignInitiallyEnabled, string? CaptureAction,
@@ -59,14 +68,18 @@ internal static class FluentSettingsLayoutAssertions
         string? FilterAfterClear, int EventCountBeforeFilter, int EventCountAfterClear);
 
     /// <summary>Requires the selected page to retain focus and expose its primary control within the scroll column.</summary>
-    internal static void Verify(int width, Route route, bool dark, bool connectedOperator, Observation observed)
+    /// <remarks>2026-12-05: TEST-SETTINGS-002#ac-fluent-settings-desktop also verifies resized geometry while the Library review owns focus.</remarks>
+    internal static void Verify(int width, Route route, bool dark, bool connectedOperator, Observation observed, bool requireHeadingFocus = true)
     {
         var compact = width < 1008;
         Assert.Equal(Routes.Select(static item => item.AutomationId), observed.MenuOrder);
         Assert.Equal(compact, observed.ToggleVisible);
         Assert.Equal(!compact, observed.MenuVisibleAfterSelection);
         Assert.Equal(route.PageHeading ?? route.Category, observed.ActiveHeading);
-        Assert.True(observed.HeadingFocused, $"The {route.Category} heading must receive focus.");
+        if (requireHeadingFocus)
+        {
+            Assert.True(observed.HeadingFocused, $"The {route.Category} heading must receive focus.");
+        }
         Assert.Equal(dark, observed.DarkTheme);
         Assert.Equal(route.Category is not "Library" || connectedOperator, observed.PrimaryControlEnabled);
         Assert.True(observed.PrimaryControlWidth > 0 &&

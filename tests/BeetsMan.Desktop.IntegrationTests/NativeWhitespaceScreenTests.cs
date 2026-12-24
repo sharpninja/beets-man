@@ -30,7 +30,7 @@ namespace BeetsMan.Desktop.IntegrationTests;
 /// <summary>Observes actual desktop geometry across two native app processes.</summary>
 /// <remarks>2026-11-27: Prove Apply, persistence and Appearance reset without simulating system input for TEST-SETTINGS-002#ac-ui-whitespace-desktop.</remarks>
 [Trait("Category", "NativeDesktop")]
-public sealed class NativeWhitespaceScreenTests
+public sealed partial class NativeWhitespaceScreenTests
 {
     private const string Picker = "Settings.Appearance.Whitespace";
     private const string Apply = "Settings.Appearance.ApplyWhitespace";
@@ -263,7 +263,7 @@ public sealed class NativeWhitespaceScreenTests
     /// <summary>Runs the isolated native fixture until the action-only verification closes its window.</summary>
     /// <remarks>2026-12-03: Wait for the fixture to close its port file before reading it for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
     private static async Task RunDesktopAsync(DirectoryInfo root, DirectoryInfo profile, string name,
-        Func<RemoteWindow, Task> run, CancellationToken token, NativeHostConnection? connection = null)
+        Func<RemoteWindow, Task> run, CancellationToken token, NativeHostConnection? connection = null, bool withMetadataSources = false)
     {
         var control = root.CreateSubdirectory(name).FullName;
         var tests = typeof(NativeWhitespaceScreenTests).Assembly.Location;
@@ -272,6 +272,8 @@ public sealed class NativeWhitespaceScreenTests
             FileName = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet",
             UseShellExecute = false, RedirectStandardInput = true, RedirectStandardError = true, RedirectStandardOutput = true
         };
+        if (withMetadataSources)
+            start.Environment["BEETSMAN_TEST_METADATA_SETTINGS"] = "1";
         string[] arguments = ["exec", "--runtimeconfig", Path.ChangeExtension(tests, ".runtimeconfig.json"),
             "--depsfile", Path.ChangeExtension(tests, ".deps.json"), typeof(NativeFixture.Program).Assembly.Location, profile.FullName, control];
         foreach (var argument in arguments)

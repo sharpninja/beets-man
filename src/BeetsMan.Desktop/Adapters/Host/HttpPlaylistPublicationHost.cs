@@ -52,7 +52,8 @@ public sealed class HttpPlaylistPublicationHost : IPlaylistPublicationHost
                 ? new PlaylistSaveSource(PlaylistSaveSourceKind.Queue, queue.SessionId)
                 : new PlaylistSaveSource(PlaylistSaveSourceKind.Draft, operation.DraftId);
             var body = new PlaylistSaveRequest(key.OriginInstanceId, key.OperationId, source, operation.BasePlaylist?.PlaylistId,
-                operation.BasePlaylist?.Revision, operation.Name, [.. operation.Entries.Select(entry => new PlaylistEntryData(entry.EntryId, entry.TrackId))]);
+                operation.BasePlaylist?.Revision, operation.Name, [.. operation.Entries.Select(entry =>
+                    new PlaylistEntryData(entry.EntryId, entry.TrackId, entry.AlbumContextId))]);
             using var message = new HttpRequestMessage(HttpMethod.Post, endpoint) { Content = JsonContent.Create(body) };
             message.Headers.Authorization = new("Bearer", token);
             using var response = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);

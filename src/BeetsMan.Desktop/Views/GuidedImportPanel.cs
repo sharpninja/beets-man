@@ -182,7 +182,9 @@ internal sealed class GuidedImportPanel
                 host.RefreshJobAccessAsync(CancellationToken.None));
     }
 
-    private async Task OpenSourcesAsync()
+    /// <summary>Opens the current host-backed guided import source review.</summary>
+    /// <remarks>2026-12-13: FR-MEDIAWORKFLOW-001#ac-explicit-provider shares the existing command owner with the metadata settings route.</remarks>
+    internal async Task OpenSourcesAsync()
     {
         if (openingSources || SourceOverlay() is not null || !host.IsActive)
             return;

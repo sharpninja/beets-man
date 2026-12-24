@@ -45,7 +45,8 @@ public interface ILibraryRecordOutboxStore : ILibraryListenerRecords
 /// <summary>Validates normal listening commands and routes favorite edits through the owning batch.</summary>
 /// <remarks>2026-11-30: Route standalone favorite edits through the private batch gate for FR-LIBRARY-002#ac-batch-local.</remarks>
 /// <remarks>2026-11-30: Share normal listener CQRS with the direct catalog for FR-PEERSYNC-001#ac-committed-records.</remarks>
-public class LibraryListenerHandlers(LibraryRecordScope scope, ILibraryListenerRecords store, LibraryBatchHandlers? batch = null) :
+public class LibraryListenerHandlers(LibraryRecordScope scope, ILibraryListenerRecords store, LibraryBatchHandlers? batch = null,
+    Func<bool>? useBatch = null) :
     IQueryHandler<GetFavorite, FavoriteState>, ICommandHandler<SetFavorite, FavoriteState>,
     IQueryHandler<GetListeningHistory, ImmutableArray<RecordedPlay>>, ICommandHandler<RecordPlay, RecordedPlay>
 {
@@ -66,7 +67,7 @@ public class LibraryListenerHandlers(LibraryRecordScope scope, ILibraryListenerR
     {
         if (!Allows(context.Request) || context.OperationId == Guid.Empty || command.TrackId == Guid.Empty || command.ExpectedRevision < 0)
             return Invalid<FavoriteState>();
-        return batch is null ? SaveAsync(token) : batch.RouteMutationAsync<LibraryBatchChange.Favorite, FavoriteState>(context,
+        return batch is null || useBatch?.Invoke() == false ? SaveAsync(token) : batch.RouteMutationAsync<LibraryBatchChange.Favorite, FavoriteState>(context,
             SaveAsync, PrepareAsync, edit => edit.TrackId == command.TrackId && edit.ExpectedRevision == command.ExpectedRevision &&
                 edit.IsFavorite == command.IsFavorite, (edit, _) => new(edit.TrackId, edit.IsFavorite, edit.ExpectedRevision, true), token);
 
@@ -77,9 +78,17 @@ public class LibraryListenerHandlers(LibraryRecordScope scope, ILibraryListenerR
             var current = await store.ReadFavoriteAsync(scope, command.TrackId, ct).ConfigureAwait(false);
             if (current is not Outcome<FavoriteState>.Success { Value: var value })
                 return LibraryBatchHandlers.CopyFailure<FavoriteState, LibraryBatchChange.Favorite>(current);
-            return value.Revision == command.ExpectedRevision
-                ? new Outcome<LibraryBatchChange.Favorite>.Success(new(command.TrackId, value.Revision, value.IsFavorite, command.IsFavorite))
-                : new Outcome<LibraryBatchChange.Favorite>.Conflict("stale-local-favorite", value.Revision);
+            if (value.Revision != command.ExpectedRevision)
+                return new Outcome<LibraryBatchChange.Favorite>.Conflict("stale-local-favorite", value.Revision);
+            RegisteredNativeListenerSelection? owner = null;
+            if (store is IRegisteredNativeListenerRecords native)
+            {
+                var selected = await native.ReadNativeSelectionAsync(scope, command.TrackId, ct).ConfigureAwait(false);
+                if (selected is not Outcome<RegisteredNativeListenerSelection?>.Success { Value: var scopeSelection })
+                    return LibraryBatchHandlers.CopyFailure<RegisteredNativeListenerSelection?, LibraryBatchChange.Favorite>(selected);
+                owner = scopeSelection;
+            }
+            return new Outcome<LibraryBatchChange.Favorite>.Success(new(command.TrackId, value.Revision, value.IsFavorite, command.IsFavorite, owner));
         }
     }
 
@@ -103,8 +112,9 @@ public class LibraryListenerHandlers(LibraryRecordScope scope, ILibraryListenerR
 /// <summary>Replays the host delivery journal and resolves retained conflicts against a reviewed host revision.</summary>
 /// <remarks>2026-11-25: Keep conflicting favorites available for reviewed resolution for FR-RECORDS-001#ac-offline.</remarks>
 /// <remarks>2026-11-30: Keep host-specific replay apart from shared listener CQRS for FR-PEERSYNC-001#ac-committed-records.</remarks>
-public sealed class LibraryRecordHandlers(LibraryRecordScope scope, ILibraryRecordOutboxStore store, ILibraryRecordHost host, LibraryBatchHandlers? batch = null) :
-    LibraryListenerHandlers(scope, store, batch), ICommandHandler<ResolveReplicaConflict, ReplicaConflictReceipt>
+public sealed class LibraryRecordHandlers(LibraryRecordScope scope, ILibraryRecordOutboxStore store, ILibraryRecordHost host, LibraryBatchHandlers? batch = null,
+    ILibraryListenerRecords? listener = null, Func<bool>? useBatch = null) :
+    LibraryListenerHandlers(scope, listener ?? store, batch, useBatch), ICommandHandler<ResolveReplicaConflict, ReplicaConflictReceipt>
 {
     private readonly SemaphoreSlim replayLane = new(1, 1);
 

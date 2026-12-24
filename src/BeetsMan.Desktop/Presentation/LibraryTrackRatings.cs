@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.Library;
 using CommunityToolkit.Mvvm.Input;
 
@@ -60,8 +61,12 @@ public sealed partial class LibraryViewModel
 
     /// <summary>Refreshes the grid after the pending batch is resolved.</summary>
     /// <remarks>2026-11-27: Revert reveals the committed rating and keeps the current catalog criteria for FR-LIBRARY-003#ac-rating-batch.</remarks>
-    internal void ReceiveRatingBatchMode(LibraryBatchMode mode)
+    /// <remarks>2026-12-13: FR-NATIVELIBRARY-001#ac-native-query retains native terms and explicit header sort after resolving the batch.</remarks>
+    /// <remarks>2026-12-15: FR-LIBRARY-003#ac-rating-batch applies a mode change only to the matching active catalog.</remarks>
+    internal void ReceiveRatingBatchMode(LibraryBatchMode mode, DirectPeerCatalogTarget? catalog)
     {
+        if (selectedCatalog != catalog)
+            return;
         var prior = ratingBatchMode;
         ratingBatchMode = mode;
         SetRatingCommand.NotifyCanExecuteChanged();
@@ -69,8 +74,8 @@ public sealed partial class LibraryViewModel
             return;
         var staged = Ratings.Where(item => item.Value.Stage?.Version.BatchId == previous).Select(item => item.Key);
         SetProperty(ref ratings, Ratings.RemoveRange(staged), nameof(Ratings));
-        if (RequestedMusicView is { } view)
-            _ = NavigateMusicGridAsync(view, CancellationToken.None);
+        if (RequestedMusicView is not null)
+            _ = RefreshRequestedMusicGridAsync(CancellationToken.None);
         else if (Page is { } current)
             _ = LoadAsync(current.Category, current.Filter, current.Sort, null, CancellationToken.None);
     }

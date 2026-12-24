@@ -109,6 +109,20 @@ internal static class WorkspaceChrome
         button.Classes.Add(NavigationClass);
         AutomationProperties.SetAutomationId(button, id);
         AutomationProperties.SetName(button, name);
+        return WithDarkPressedContrast(button);
+    }
+
+    /// <summary>Applies the dark Fluent pressed-action colors without changing normal or hovered colors.</summary>
+    /// <remarks>2026-12-05: FR-NATIVELIBRARY-001#ac-startup-experience keeps the native setup and workspace actions above 4.5:1 in the pressed state.</remarks>
+    internal static Button WithDarkPressedContrast(Button button)
+    {
+        var states = new ResourceDictionary();
+        states.ThemeDictionaries.Add(ThemeVariant.Dark, new ResourceDictionary
+        {
+            ["ButtonBackgroundPressed"] = Brush("#35425A"),
+            ["ButtonForegroundPressed"] = Brush("#F4F6FB")
+        });
+        button.Resources.MergedDictionaries.Add(states);
         return button;
     }
 

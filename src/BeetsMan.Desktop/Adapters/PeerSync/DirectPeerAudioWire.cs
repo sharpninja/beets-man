@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Collections.Immutable;
 using System.Runtime.InteropServices;
 using BeetsMan.Desktop.Application.PeerSync;
+using BeetsMan.Host.Contracts.V1;
 
 namespace BeetsMan.Desktop.Adapters.PeerSync;
 
@@ -17,7 +18,7 @@ internal sealed record DirectPeerAudioRead(string Digest, long Offset, int Count
 /// <remarks>2026-11-30: Use fixed headers and never transfer local paths for FR-PEERSYNC-001#ac-missing-audio.</remarks>
 internal static class DirectPeerAudioWire
 {
-    internal const int ChunkBytes = 32 * 1024;
+    internal const int ChunkBytes = NativeReplicaMedia.RangeBytes;
     internal const int DescribeLength = 80;
     internal const int OfferLength = 40;
     internal const int ReadLength = 44;

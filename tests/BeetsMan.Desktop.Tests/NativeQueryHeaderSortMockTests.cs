@@ -28,6 +28,34 @@ public sealed class NativeQueryHeaderSortMockTests
             Assert.Contains(rejection, (await Assert.ThrowsAsync<TrueException>(() => VerifyAsync(wanted, provider))).Message);
     }
 
+    /// <summary>Distinguishes an independent stock catalog edit from stale, substituted, or file-changing observations.</summary>
+    /// <remarks>2026-12-24: FR-NATIVELIBRARY-001#ac-native-update-write and TEST-NATIVELIBRARY-001 carry the same checks to the actual refresh route.</remarks>
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("stale-order", ExternalEditOrder)]
+    [InlineData("old-result-id", ExternalEditIdentity)]
+    [InlineData("stale-title", ExternalEditTitle)]
+    [InlineData("changed-file", ExternalEditMedia)]
+    public void ExternalCatalogEditRefreshRejectsIncorrectObservation(string? defect, string? rejection)
+    {
+        var owner = new Owner(Guid.NewGuid(), Guid.NewGuid(), 3);
+        var query = new Query(owner, EntityKind.Item, ["artist:Cedar", "title+"]);
+        var first = new[] { 101, 102, 401 };
+        var updated = new[] { 102, 401, 101 };
+        var before = new Result(Guid.NewGuid(), new(query, first, owner, first), null, [101, 102], [401]);
+        var shown = defect is "stale-order" ? first : updated;
+        var after = new Result(defect is "old-result-id" ? before.Identity : Guid.NewGuid(),
+            new(query, shown, owner, shown), null, shown[..2], shown[2..]);
+        var observation = new ExternalEdit(before, after, updated, defect is "stale-title" ? "Arrival" : "Zulu Arrival",
+            "unchanged", defect is "changed-file" ? "modified" : "unchanged");
+
+        if (rejection is null)
+            VerifyExternalEdit(observation, "Zulu Arrival");
+        else
+            Assert.Contains(rejection, Assert.Throws<TrueException>(() => VerifyExternalEdit(observation, "Zulu Arrival")).Message,
+                StringComparison.Ordinal);
+    }
+
     private sealed class TestNativeResultOwner(string? defect) : IAdapter
     {
         private static readonly (int Id, string Artist)[] NativeRows =

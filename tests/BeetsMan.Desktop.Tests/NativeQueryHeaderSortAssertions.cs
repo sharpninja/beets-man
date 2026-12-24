@@ -41,6 +41,29 @@ internal static class NativeQueryHeaderSortAssertions
         VerifySorted(wanted, reopened);
     }
 
+    internal const string ExternalEditOrder = "Refresh must match the exact independently edited stock order.";
+    internal const string ExternalEditIdentity = "Refresh must publish a new result for the same owner and terms.";
+    internal const string ExternalEditTitle = "The refreshed selection must expose the independently changed title.";
+    internal const string ExternalEditMedia = "External catalog edit and refresh must preserve the original media bytes.";
+
+    /// <summary>Checks the complete native result after stock beets has edited one catalog record.</summary>
+    /// <remarks>2026-12-24: FR-NATIVELIBRARY-001#ac-native-update-write and TEST-NATIVELIBRARY-001 require independent catalog visibility and unchanged file bytes.</remarks>
+    internal static void VerifyExternalEdit(ExternalEdit observation, string editedTitle)
+    {
+        var before = observation.Before.Query.Sent;
+        var after = observation.After;
+        Assert.True(SameCriteria(before, after.Query.Sent) && before.Owner == after.Query.SelectionOwner &&
+            observation.Before.Identity != after.Identity && observation.Before.Sort == after.Sort, ExternalEditIdentity);
+        Assert.True(!observation.Before.Query.Results.SequenceEqual(observation.StockOrder) &&
+            after.Initial.Concat(after.Tail).SequenceEqual(observation.StockOrder) &&
+            after.Query.SelectedItems.SequenceEqual(observation.StockOrder), ExternalEditOrder);
+        Assert.True(string.Equals(editedTitle, observation.RefreshedTitle, StringComparison.Ordinal), ExternalEditTitle);
+        Assert.True(string.Equals(observation.MediaBefore, observation.MediaAfter, StringComparison.Ordinal), ExternalEditMedia);
+    }
+
+    /// <summary>Records stock and application observations at the refresh boundary.</summary>
+    internal sealed record ExternalEdit(Result Before, Result After, int[] StockOrder, string RefreshedTitle, string MediaBefore, string MediaAfter);
+
     private static bool SameCriteria(Query wanted, Query sent) =>
         wanted.Owner == sent.Owner && wanted.Kind == sent.Kind && wanted.Terms.SequenceEqual(sent.Terms, StringComparer.Ordinal);
 

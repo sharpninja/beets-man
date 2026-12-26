@@ -61,6 +61,9 @@ internal sealed partial class MusicBrainzMetadataProvider(HttpClient client, Uri
         }
     }
 
+    /// <summary>Builds the supported MusicBrainz request for the selected metadata capability.</summary>
+    /// <remarks>2026-12-24: FR-MEDIAWORKFLOW-001#ac-explicit-provider and TEST-MEDIAWORKFLOW-001 use the supported disc includes.
+    /// The disc endpoint already returns medium disc IDs and rejects the explicit discids include.</remarks>
     private static string? RequestPath(MetadataProviderRequest request)
     {
         var fact = request.Required switch
@@ -75,7 +78,7 @@ internal sealed partial class MusicBrainzMetadataProvider(HttpClient client, Uri
         if (request.Required == MetadataCapability.DiscId)
         {
             return fact is { Length: 28 } && fact.All(character => char.IsAsciiLetterOrDigit(character) || character is '.' or '_' or '-')
-                ? $"/ws/2/discid/{fact}?fmt=json&inc=recordings+artist-credits+discids&cdstubs=no"
+                ? $"/ws/2/discid/{fact}?fmt=json&inc=recordings+artist-credits&cdstubs=no"
                 : null;
         }
 

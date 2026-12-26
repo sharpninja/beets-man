@@ -105,6 +105,33 @@ internal static class NativeAudioBehaviorScenario
         await VerifyFadeStarts(owner, clock with { Position = TimeSpan.FromSeconds(116) }, 116, entry);
     }
 
+    /// <summary>Retains distinct outgoing-track offsets for two tracks in the same album.</summary>
+    /// <remarks>2026-12-24: FR-PLAYBACKPROFILE-001#ac-crossfade-offset and TEST-PLAYBACKPROFILE-001 cover per-track persistence and selective clearing.</remarks>
+    internal static async Task CrossfadeOffsetsStayWithOutgoingTrack(INativeAudioPolicyScenario owner)
+    {
+        var duration = TimeSpan.FromSeconds(120);
+        var firstSuccessor = Guid.Parse("7af2ea2a-8e3a-49db-86f4-e117c7847f29");
+        var secondSuccessor = Guid.Parse("45836b3b-9967-4dbe-93e6-2e739704b865");
+        var first = new AudioFadeClock(duration, TimeSpan.FromSeconds(112), true, true, firstSuccessor, true);
+        var second = first with { Position = TimeSpan.FromSeconds(110), Successor = secondSuccessor };
+
+        Assert.True(await owner.SaveFadeOffsetAsync(Quiet, duration, TimeSpan.FromSeconds(8)));
+        Assert.True(await owner.ReadFadeAsync(Loud, first) == new AudioFadeReadback(null, null),
+            "the unsaved track must not inherit another track offset from the same album");
+        Assert.True(await owner.SaveFadeOffsetAsync(Loud, duration, TimeSpan.FromSeconds(10)));
+        owner = await owner.ReopenAsync();
+        Assert.Equal(new AudioFadeReadback(TimeSpan.FromSeconds(112), firstSuccessor), await owner.ReadFadeAsync(Quiet, first));
+        Assert.Equal(new AudioFadeReadback(TimeSpan.FromSeconds(110), secondSuccessor), await owner.ReadFadeAsync(Loud, second));
+
+        Assert.True(await owner.SaveFadeOffsetAsync(Quiet, duration, null));
+        owner = await owner.ReopenAsync();
+        Assert.Equal(new AudioFadeReadback(null, null), await owner.ReadFadeAsync(Quiet, first));
+        Assert.Equal(new AudioFadeReadback(TimeSpan.FromSeconds(116), firstSuccessor),
+            await owner.ReadFadeAsync(Quiet, first with { Position = TimeSpan.FromSeconds(116) }));
+        Assert.True(await owner.ReadFadeAsync(Loud, second) == new AudioFadeReadback(TimeSpan.FromSeconds(110), secondSuccessor),
+            "clearing one outgoing track preserves the other track offset and exact successor");
+    }
+
     internal sealed record ProcessingExpectation(bool Equalizer, AudioGainPolicy Leveling);
 
     internal static async Task OutputProcessingPreservesAppProcessing(INativeAudioPolicyScenario owner, bool equalizer, bool leveling)

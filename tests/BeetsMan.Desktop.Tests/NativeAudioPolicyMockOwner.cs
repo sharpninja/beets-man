@@ -12,7 +12,7 @@ internal enum NativeAudioDefect
     GenreWinsOverTrack, GenreWinsOverAlbum, KeepsDuplicateGenrePriorities, DropsVerificationFailure, AcceptsFailedVerification,
     AcceptsOtherBackendBypass, CarriesOldBackendVerification, RewritesNativeGenreTags, RewritesEmbeddedGenreTags,
     DisablesLevelingOnBypass, DropsGainDuringBypass, DisablesEqualizerOnStaleProof, DropsEqualizerDuringBypass,
-    ChangesLevelingOnFailedProof
+    ChangesLevelingOnFailedProof, SharesAlbumFadeOffset, ClearsAllFadeOffsets
 }
 
 /// <summary>Independent test-owned settings, playback-clock, renderer and endpoint owners for the Task 5 audio claims.</summary>
@@ -178,18 +178,31 @@ internal sealed class NativeAudioPolicyMockOwner : INativeAudioPolicyScenario
         finally { observer = null; }
     }
 
+    /// <summary>Saves or clears the outgoing track offset in the test-owned policy store.</summary>
+    /// <remarks>2026-12-24: FR-PLAYBACKPROFILE-001#ac-crossfade-offset and TEST-PLAYBACKPROFILE-001 simulate album-wide settings and destructive clearing.</remarks>
     public Task<bool> SaveFadeOffsetAsync(AudioTrack track, TimeSpan duration, TimeSpan? offset)
     {
         if (offset is { } selected && (selected < TimeSpan.Zero || selected > duration))
             return Task.FromResult(false);
-        if (offset is not null || defect != NativeAudioDefect.KeepsClearedFade)
-            store = store with { FadeOffsets = offset is { } value ? store.FadeOffsets.SetItem(track, value) : store.FadeOffsets.Remove(track) };
+
+        var key = FadeOffsetKey(track);
+        if (offset is { } value)
+            store = store with { FadeOffsets = store.FadeOffsets.SetItem(key, value) };
+        else if (defect == NativeAudioDefect.ClearsAllFadeOffsets)
+            store = store with { FadeOffsets = store.FadeOffsets.Clear() };
+        else if (defect != NativeAudioDefect.KeepsClearedFade)
+            store = store with { FadeOffsets = store.FadeOffsets.Remove(key) };
         return Task.FromResult(true);
     }
 
+    /// <summary>Preserves the track identity unless the explicit album-sharing fault is enabled.</summary>
+    /// <remarks>2026-12-24: FR-PLAYBACKPROFILE-001#ac-crossfade-offset and TEST-PLAYBACKPROFILE-001 exercise exact outgoing-track scope.</remarks>
+    private AudioTrack FadeOffsetKey(AudioTrack track) =>
+        defect == NativeAudioDefect.SharesAlbumFadeOffset ? track with { TrackId = Guid.Empty } : track;
+
     public Task<AudioFadeReadback> ReadFadeAsync(AudioTrack track, AudioFadeClock clock)
     {
-        var secondsFromEnd = store.FadeOffsets.GetValueOrDefault(track, TimeSpan.FromSeconds(4));
+        var secondsFromEnd = store.FadeOffsets.GetValueOrDefault(FadeOffsetKey(track), TimeSpan.FromSeconds(4));
         var start = defect == NativeAudioDefect.FadeFromStart ? secondsFromEnd : clock.Duration - secondsFromEnd;
         var play = clock.Automatic && clock.Playing && clock.Successor.HasValue && clock.Position >= start &&
             (clock.Playable || defect == NativeAudioDefect.FadesWithoutPlayableSuccessor);

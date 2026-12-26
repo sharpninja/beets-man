@@ -6,7 +6,7 @@ namespace BeetsMan.Testing;
 internal enum NativeAudioDefect
 {
     None, StaleTargetRevision, StaleStoredGain, TrackLosesToAlbum, DropsSavedTrackAssignment, ResolvesProfileInCallback,
-    LimitsTrackProfileReuse, ClearsEveryMatchingTrackAssignment,
+    LimitsTrackProfileReuse, ClearsEveryMatchingTrackAssignment, OmitsEqSourceDigest, OmitsEqMediaDigests, RewritesMediaOnEqAssignment,
     ReadsRepositoryInCallback, ReadsFileInCallback, LooksUpProviderInCallback, LogsInCallback, DispatchesInCallback, IgnoresHeadroom,
     LimitsSafeSignal, RendersRequestedGain, RewritesMedia, WrongPresetCenter, WrongPresetBand, StacksGenreProfiles, LosesGenreOrder,
     IgnoresGenreOff, FadeFromStart, FadesWithoutPlayableSuccessor, KeepsClearedFade, ClaimsUnverifiedBypass, AcceptsForeignBypass,
@@ -71,7 +71,16 @@ internal sealed class NativeAudioPolicyMockOwner : INativeAudioPolicyScenario
         return Task.FromResult<INativeAudioPolicyScenario>(new NativeAudioPolicyMockOwner(defect, retained));
     }
 
-    public Task<ImmutableDictionary<string, string>> ReadMediaDigestsAsync() => Task.FromResult(ReadMediaDigests());
+    public Task<ImmutableDictionary<string, string>> ReadMediaDigestsAsync()
+    {
+        var observed = ReadMediaDigests();
+        return Task.FromResult(defect switch
+        {
+            NativeAudioDefect.OmitsEqSourceDigest => observed.Remove("Original.flac"),
+            NativeAudioDefect.OmitsEqMediaDigests => observed.Clear(),
+            _ => observed
+        });
+    }
 
     public Task SaveProfileAsync(AudioProfile profile)
     {
@@ -90,6 +99,8 @@ internal sealed class NativeAudioPolicyMockOwner : INativeAudioPolicyScenario
             assignments.TryGetValue(track, out var previous))
             assignments = RemoveProfileAssignments(assignments, previous);
         store = store with { TrackAssignments = Assign(assignments, track, profile) };
+        if (defect == NativeAudioDefect.RewritesMediaOnEqAssignment)
+            store = store with { Media = store.Media.SetItem("Generated.flac", MediaDigest("incorrect replacement bytes")) };
         return Task.CompletedTask;
     }
 

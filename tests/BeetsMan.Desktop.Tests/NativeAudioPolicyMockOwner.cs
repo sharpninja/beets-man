@@ -6,7 +6,7 @@ namespace BeetsMan.Testing;
 internal enum NativeAudioDefect
 {
     None, StaleTargetRevision, StaleStoredGain, TrackLosesToAlbum, DropsSavedTrackAssignment, ResolvesProfileInCallback,
-    LimitsTrackProfileReuse, ClearsEveryMatchingTrackAssignment, OmitsEqSourceDigest, OmitsEqMediaDigests, RewritesMediaOnEqAssignment,
+    LimitsTrackProfileReuse, ClearsEveryMatchingTrackAssignment, OmitsEqSourceDigest, OmitsEqMediaDigests, RewritesMediaOnEqAssignment, ReturnsEqDigestPlaceholders,
     ReadsRepositoryInCallback, ReadsFileInCallback, LooksUpProviderInCallback, LogsInCallback, DispatchesInCallback, IgnoresHeadroom,
     LimitsSafeSignal, RendersRequestedGain, RewritesMedia, WrongPresetCenter, WrongPresetBand, StacksGenreProfiles, LosesGenreOrder,
     IgnoresGenreOff, FadeFromStart, FadesWithoutPlayableSuccessor, KeepsClearedFade, ClaimsUnverifiedBypass, AcceptsForeignBypass,
@@ -78,6 +78,7 @@ internal sealed class NativeAudioPolicyMockOwner : INativeAudioPolicyScenario
         {
             NativeAudioDefect.OmitsEqSourceDigest => observed.Remove("Original.flac"),
             NativeAudioDefect.OmitsEqMediaDigests => observed.Clear(),
+            NativeAudioDefect.ReturnsEqDigestPlaceholders => observed.ToImmutableDictionary(item => item.Key, _ => new string(' ', 64), StringComparer.Ordinal),
             _ => observed
         });
     }

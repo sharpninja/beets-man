@@ -186,7 +186,7 @@ internal sealed class VideoPlaybackWorkflowFakeOwner(VideoLocalTransport initial
 
     private void SaveCurrentVideo()
     {
-        if (selected is null || video is null || (fault != "save-failed-replacement" && (view != "embed" || selected != video || embedIdentity is null)))
+        if (selected is null || video is null || (fault != "save-failed-replacement" && (view != "embed" || selected != video || embedIdentity is null || !observedAudio.Owns(selected, embeddedContribution, embedIdentity))))
             return;
         if (ReadSaved() is not null && fault == "replacement-kept-in-view")
             unsavedPreferenceOverlay = selected;
@@ -308,11 +308,12 @@ internal sealed class VideoPlaybackWorkflowFakeOwner(VideoLocalTransport initial
         }
 
         var contribution = fault == "embed-uses-unapproved-activation" ? RetiredContribution : chosenContribution;
+        var nextIdentity = new VideoEmbedIdentity(contribution.ActivationId, ++nextEmbedAttempt);
         if (video is null)
         {
             priorTransport = transport;
             if (fault == "acquire-before-local-pause")
-                observedAudio.Acquire(selected, contribution);
+                observedAudio.Acquire(selected, contribution, nextIdentity);
             if (transport == VideoLocalTransport.Playing && fault != "two-audio-owners")
             {
                 transport = VideoLocalTransport.Paused;
@@ -320,12 +321,17 @@ internal sealed class VideoPlaybackWorkflowFakeOwner(VideoLocalTransport initial
                 observedAudio.PauseLocal();
             }
             if (fault != "acquire-before-local-pause")
-                observedAudio.Acquire(selected, contribution);
+                observedAudio.Acquire(selected, contribution, nextIdentity);
+        }
+        else if (fault != "skip-replacement-attachment")
+        {
+            DetachEmbed();
+            observedAudio.Acquire(selected, contribution, nextIdentity);
         }
 
         video = selected;
         embeddedContribution = contribution;
-        embedIdentity = new(contribution.ActivationId, ++nextEmbedAttempt);
+        embedIdentity = nextIdentity;
         view = "embed";
         failure = null;
         candidates = [];
@@ -343,21 +349,28 @@ internal sealed class VideoPlaybackWorkflowFakeOwner(VideoLocalTransport initial
         if (video is null)
             return;
 
-        var ended = video;
-        var contribution = embeddedContribution!;
-        lastReleasedVideo = ended;
-        lastReleasedContribution = contribution;
-        video = null;
-        embeddedContribution = null;
-        releasedIdentity = embedIdentity;
-        embedIdentity = null;
         var restore = fault == "always-resume" ? VideoLocalTransport.Playing : priorTransport!.Value;
         if (fault == "restore-before-embed-release")
             RestoreTransport(restore);
-        observedAudio.Release(ended, contribution);
+        DetachEmbed();
         if (fault != "restore-before-embed-release")
             RestoreTransport(restore);
         priorTransport = null;
+    }
+
+    /// <summary>Releases the exact attachment without altering the prior local transport.</summary>
+    /// <remarks>2026-12-26: FR-MUSICVIDEO-001#ac-single-source-fallback and TEST-MUSICVIDEO-001 exercise replacement without resuming local playback.</remarks>
+    private void DetachEmbed()
+    {
+        var ended = video!;
+        var contribution = embeddedContribution!;
+        observedAudio.Release(ended, contribution);
+        lastReleasedVideo = ended;
+        lastReleasedContribution = contribution;
+        releasedIdentity = embedIdentity;
+        video = null;
+        embeddedContribution = null;
+        embedIdentity = null;
     }
 
     private void RestoreTransport(VideoLocalTransport restored)
@@ -428,10 +441,12 @@ internal sealed class VideoPlaybackWorkflowFakeOwner(VideoLocalTransport initial
     {
         private readonly List<VideoAuthorityTransition> transitions = [];
         private bool localAudible = initial == VideoLocalTransport.Playing;
-        private bool embedAudible;
+        private (string Id, VideoContribution Contribution, VideoEmbedIdentity Identity)? attachment;
 
-        internal int OwnerCount => (localAudible ? 1 : 0) + (embedAudible ? 1 : 0);
-        internal string AudibleOwner => embedAudible ? "embed" : localAudible ? "local" : "none";
+        internal int OwnerCount => (localAudible ? 1 : 0) + (attachment.HasValue ? 1 : 0);
+        internal string AudibleOwner => attachment.HasValue ? "embed" : localAudible ? "local" : "none";
+        internal bool Owns(string id, VideoContribution? contribution, VideoEmbedIdentity identity) =>
+            attachment is { } current && current.Id == id && current.Contribution == contribution && current.Identity == identity;
         internal void BeginObservation() => transitions.Clear();
         internal VideoAuthorityTransition[] Observe() => [.. transitions];
 
@@ -441,15 +456,15 @@ internal sealed class VideoPlaybackWorkflowFakeOwner(VideoLocalTransport initial
             transitions.Add(new(VideoAuthorityKind.LocalPaused, OwnerCount, VideoLocalTransport.Paused));
         }
 
-        internal void Acquire(string id, VideoContribution contribution)
+        internal void Acquire(string id, VideoContribution contribution, VideoEmbedIdentity identity)
         {
-            embedAudible = true;
+            attachment = (id, contribution, identity);
             transitions.Add(new(VideoAuthorityKind.EmbedAcquired, OwnerCount, Video: id, Contribution: contribution));
         }
 
         internal void Release(string id, VideoContribution contribution)
         {
-            embedAudible = false;
+            attachment = null;
             transitions.Add(new(VideoAuthorityKind.EmbedReleased, OwnerCount, Video: id, Contribution: contribution));
         }
 

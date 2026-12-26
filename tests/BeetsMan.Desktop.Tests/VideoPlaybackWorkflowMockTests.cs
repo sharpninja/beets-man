@@ -45,6 +45,7 @@ public sealed class VideoPlaybackWorkflowMockTests
     [Theory]
     [InlineData("reused-activation", "accept-current-activation", "stale-embed-attempt")]
     [InlineData("failed-replacement-save", "save-failed-replacement", "failed-preview-preference")]
+    [InlineData("failed-replacement-save", "skip-replacement-attachment", "replacement-attachment-order")]
     public void VideoWorkflowRejectsStaleEmbedOrUnattachedSave(string scenario, string fault, string witness)
     {
         VideoPlaybackWorkflowScenario.Verify(new(scenario, true), seed => new VideoPlaybackWorkflowFakeOwner(seed.Transport, seed.PreferredVideo));
@@ -598,6 +599,28 @@ internal static class VideoPlaybackWorkflowScenario
         Playback(saved, VideoLocalTransport.Paused, "embed");
         Effects(saved);
         Authority(saved);
+
+        var replacement = workflow.Observe(VideoTestEvent.Preview, Official);
+        var oldIdentity = Assert.IsType<VideoEmbedIdentity>(first.EmbedIdentity);
+        var newIdentity = Assert.IsType<VideoEmbedIdentity>(replacement.EmbedIdentity);
+        Assert.Equal(oldIdentity.ActivationId, newIdentity.ActivationId);
+        Assert.NotEqual(oldIdentity.Attempt, newIdentity.Attempt);
+        Check("replacement-attachment-order", () => Authority(replacement,
+            new(VideoAuthorityKind.EmbedReleased, 0, Video: Studio, Contribution: ReadyContribution),
+            new(VideoAuthorityKind.EmbedAcquired, 1, Video: Official, Contribution: ReadyContribution)));
+        Playback(replacement, VideoLocalTransport.Paused, "embed");
+        Effects(replacement);
+        var late = workflow.ObserveEmbedEnded(oldIdentity, workerExited: true);
+        Embed(late, Official, ReadyContribution);
+        Playback(late, VideoLocalTransport.Paused, "embed");
+        Effects(late);
+        Authority(late);
+        var accepted = workflow.Observe(VideoTestEvent.Save);
+        Screen(accepted, "embed", Official, Official);
+        VerifyStoredPreference(workflow, Official);
+        Effects(accepted);
+        Authority(accepted);
+        Local(workflow.ObserveEmbedEnded(newIdentity), initial, Official);
     }
 
     private static string LocalOwner(VideoLocalTransport transport) => transport == VideoLocalTransport.Playing ? "local" : "none";

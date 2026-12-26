@@ -30,10 +30,15 @@ internal static class PlaybackSettingsAdaptiveAssertions
         bool AppEqualizer, bool AppLeveling, bool RequestedPreference, bool EqualizerPreference, bool LevelingPreference);
     internal const string EffectiveAppProcessingProof = "Render the app processing label from the effective live EQ and leveling values.";
     internal sealed record Transport(Guid Recording, Guid Occurrence, string State, int Seconds);
+    /// <summary>Captures effective audio-owner gain independently from the persisted Leveling card.</summary>
+    /// <remarks>2026-12-26: FR-PLAYBACKPROFILE-001#ac-loudness and TEST-PLAYBACKPROFILE-001 verify review, apply and disable.</remarks>
+    internal sealed record EffectiveLeveling(AudioGainPolicy Policy, double GainDb);
+    internal sealed record LiveLeveling(EffectiveLeveling Initial, EffectiveLeveling Draft, EffectiveLeveling Cancelled,
+        EffectiveLeveling Applied, EffectiveLeveling Reopened, EffectiveLeveling Disabled);
     internal sealed record Journey(Page AudioInitial, Page AudioRequested, Page AudioVerified, Page AudioReopened, Page AudioUnavailable,
         Page LevelInitial, Page LevelDraft, Page LevelResized, Page LevelCancelled, Page LevelSaved, Page LevelReopened, Page LevelOff,
         Page GenreInitial, Page GenreMoved, Page GenreOff, Page GenreReopened, Page GenreCleared,
-        Transport TransportBefore, Transport TransportAfter, string[] TransportCalls, OwnerJourney Ownership);
+        Transport TransportBefore, Transport TransportAfter, string[] TransportCalls, LiveLeveling LiveGain, OwnerJourney Ownership);
 
     internal static readonly Size[] Sizes = [new(700, 480), new(1007, 680), new(1008, 680), new(1280, 800)];
 
@@ -177,6 +182,15 @@ internal static class PlaybackSettingsAdaptiveAssertions
             Check(state, Card.Leveling, dark, connected, density, 6, "Apply global target",
                 ["−16 LUFS", "−14 LUFS", "Night Drive", "+5.3 dB · Within headroom"], ["Apply global target", "Cancel"]);
         Assert.NotEqual(o.LevelDraft.Shell.ToggleVisible, o.LevelResized.Shell.ToggleVisible);
+        var live = o.LiveGain;
+        Assert.True(live.Initial.Policy.Enabled && live.Initial.Policy.TargetLufs == -16, "Start with the active -16 LUFS policy.");
+        Assert.Equal(3.3, live.Initial.GainDb, 8);
+        Assert.True(live.Draft == live.Initial && live.Cancelled == live.Initial, "A preview leaves effective gain and revision unchanged.");
+        Assert.True(live.Applied.Policy == new AudioGainPolicy(true, -14, live.Initial.Policy.TargetRevision + 1)
+            && Math.Abs(live.Applied.GainDb - 5.3) < 0.000001, "Apply changes the effective gain and revision for the active recording.");
+        Assert.Equal(live.Applied, live.Reopened);
+        Assert.True(live.Disabled.Policy == (live.Applied.Policy with { Enabled = false })
+            && Math.Abs(live.Disabled.GainDb) < 0.000001, "Turning leveling off bypasses effective gain without resetting the target.");
         foreach (var state in new[] { o.LevelSaved, o.LevelReopened })
             Check(state, Card.Leveling, dark, connected, density, 7, "Loudness leveling",
                 ["On", "−14 LUFS", "Night Drive · Open Water · FLAC", "+5.3 dB · Within headroom"],

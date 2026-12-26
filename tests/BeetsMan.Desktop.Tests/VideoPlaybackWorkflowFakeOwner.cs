@@ -96,6 +96,13 @@ internal sealed class VideoPlaybackWorkflowFakeOwner(VideoLocalTransport initial
                 break;
             case VideoTestEvent.Cancel:
             case VideoTestEvent.Close:
+                if (fault != "lookup-survives-dismissal")
+                    pendingLookup = null;
+                if (fault != "preview-survives-dismissal")
+                {
+                    chosenContribution = null;
+                    authorizedCandidates = [];
+                }
                 Release();
                 ResetView("local");
                 break;

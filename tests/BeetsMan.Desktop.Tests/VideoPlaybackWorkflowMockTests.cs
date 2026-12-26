@@ -10,6 +10,36 @@ namespace BeetsMan.Desktop.Tests;
 /// FR-PLUGINS-001#ac-recovery, TR-MUSICVIDEO-ARCH-001#ac-contract and TEST-MUSICVIDEO-001#ac-mock-then-bind.</remarks>
 public sealed class VideoPlaybackWorkflowMockTests
 {
+    /// <summary>Rejects late lookup and preview events after the viewer closes the video choice.</summary>
+    /// <remarks>2026-12-26: FR-MUSICVIDEO-001#ac-video-choice and TEST-MUSICVIDEO-001 preserve local playback when a dismissed chooser receives late events.</remarks>
+    [Theory]
+    [InlineData(true, "lookup-survives-dismissal")]
+    [InlineData(false, "preview-survives-dismissal")]
+    public void DismissedVideoChoiceRejectsLateEvents(bool pending, string fault)
+    {
+        static void Verify(bool lookupPending, string? injectedFault)
+        {
+            var owner = new VideoPlaybackWorkflowFakeOwner(VideoLocalTransport.Playing, null, injectedFault);
+            owner.Observe(VideoTestEvent.Enable);
+            var request = Assert.IsType<VideoLookupRequest>(owner.Observe(VideoTestEvent.Lookup).PendingLookup);
+            var reply = new VideoLookupReply(request, ReadyContribution, VideoLookupOutcome.Matches, [Official, Studio]);
+            if (!lookupPending)
+                owner.ObserveLookupReply(reply);
+            owner.Observe(VideoTestEvent.Cancel);
+            var observed = lookupPending ? owner.ObserveLookupReply(reply) : owner.Observe(VideoTestEvent.Preview, Official);
+            Assert.True(observed.View == "local", "A dismissed chooser rejects late lookup and preview events.");
+            Screen(observed, "local", null, null);
+            Playback(observed, VideoLocalTransport.Playing, "local");
+            Assert.Null(observed.PendingLookup);
+            Effects(observed);
+            Authority(observed);
+        }
+
+        Verify(pending, null);
+        Assert.Contains("A dismissed chooser rejects late lookup and preview events.",
+            Assert.ThrowsAny<XunitException>(() => Verify(pending, fault)).Message, StringComparison.Ordinal);
+    }
+
     /// <summary>Runs the same timeline assertions against each deterministic worker and playback fixture.</summary>
     [Theory]
     [InlineData("save-official", true)]

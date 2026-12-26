@@ -27,6 +27,7 @@ public sealed partial class ScopedTrackDetailsMockTests
     [InlineData("NowPlaying", "configured", "stale-source-label", "Show the selected source from the provider owner")]
     [InlineData("NowPlaying", "configured", "wrong-stable-adapter", "Dispatch the exact track request to the selected stable adapter")]
     [InlineData("NowPlaying", "recover-once", "wrong-recovery-adapter", "Dispatch the exact track request to the selected stable adapter")]
+    [InlineData("NowPlaying", "configured", "request-before-capability", "Inspect capability before dispatching that request.")]
     public void TrackDetailsPreservesScopeAndDraftRejectsWrongProviderEffects(string entry, string route, string fault, string rejection)
     {
         var observed = ExerciseProvider(Enum.Parse<Entry>(entry), route, fault);
@@ -38,7 +39,7 @@ public sealed partial class ScopedTrackDetailsMockTests
     private enum Status { MatchForReview, EmbeddedForReview, Unsupported }
     private enum Recovery { AnotherSource, ManualTags }
     private sealed record Lookup(Scope Scope, Source Source, Capability Required);
-    private sealed record AdapterDispatch(string AdapterId, Lookup Request);
+    private sealed record AdapterDispatch(string AdapterId, Lookup Request, int PriorCapabilityReads);
     private sealed record Response(Lookup Request, string VisibleSource, Status Status, string? Genre, Recovery[] Choices);
     private sealed record ProviderJourney(Scope Target, Scope Decoy, Source SavedBefore, Source SavedAfter, Source OtherAfter,
         Guid[] PreferenceReads, Response[] Responses, Lookup[] CapabilityReads, Lookup[] Remote, AdapterDispatch[] Dispatched, Scope[] Embedded,
@@ -84,6 +85,12 @@ public sealed partial class ScopedTrackDetailsMockTests
             if (fault == "embedded-network") owner.Fetch(request);
             return new(request, label, Status.EmbeddedForReview,
                 owner.ReadEmbedded(fault == "wrong-embedded" ? owner.Decoy : request.Scope), []);
+        }
+        if (fault == "request-before-capability")
+        {
+            var genre = owner.Fetch(request);
+            owner.Supports(request);
+            return new(request, label, Status.MatchForReview, genre, []);
         }
         var supported = fault != "skip-capability" && owner.Supports(request);
         if (supported)
@@ -139,9 +146,14 @@ public sealed partial class ScopedTrackDetailsMockTests
         };
         Assert.True(inspections.SequenceEqual(observed.CapabilityReads), "Inspect the selected provider capability before any remote request.");
         Assert.True(remote.SequenceEqual(observed.Remote), "Only the supported selected source receives a remote request.");
-        var expectedDispatches = remote.Select(request => new AdapterDispatch(
+        var expectedDispatches = remote.Select(request => (
             request.Source == Source.MusicBrainz ? "musicbrainz" : "configured-album-track", request));
-        Assert.True(expectedDispatches.SequenceEqual(observed.Dispatched), "Dispatch the exact track request to the selected stable adapter.");
+        Assert.True(expectedDispatches.SequenceEqual(observed.Dispatched.Select(dispatch => (dispatch.AdapterId, dispatch.Request))),
+            "Dispatch the exact track request to the selected stable adapter.");
+        // 2026-12-26: FR-PLAYBACKPROFILE-001#ac-track-details and TEST-PLAYBACKPROFILE-001 require capability before provider dispatch.
+        Assert.All(observed.Dispatched, dispatch => Assert.True(
+            observed.CapabilityReads.Take(dispatch.PriorCapabilityReads).Contains(dispatch.Request),
+            "Inspect capability before dispatching that request."));
         Assert.True(local.SequenceEqual(observed.Embedded), "Read embedded tags from the exact selected recording.");
         Assert.True(labels.SequenceEqual(observed.Responses.Select(response => response.VisibleSource)),
             "Show the selected source from the provider owner.");
@@ -216,7 +228,7 @@ public sealed partial class ScopedTrackDetailsMockTests
         internal string Fetch(Lookup request, Source? selectedAdapter = null)
         {
             Remote.Add(request);
-            return adapters[selectedAdapter ?? request.Source].LookupTrack(request, adapterCalls);
+            return adapters[selectedAdapter ?? request.Source].LookupTrack(request, CapabilityReads.Count, adapterCalls);
         }
 
         internal string ReadEmbedded(Scope scope)
@@ -228,9 +240,9 @@ public sealed partial class ScopedTrackDetailsMockTests
 
     private sealed class RemoteAdapter(string stableId)
     {
-        internal string LookupTrack(Lookup request, List<AdapterDispatch> observed)
+        internal string LookupTrack(Lookup request, int priorCapabilityReads, List<AdapterDispatch> observed)
         {
-            observed.Add(new(stableId, request));
+            observed.Add(new(stableId, request, priorCapabilityReads));
             return $"Provider genre for track {request.Scope.NativeKey}";
         }
     }

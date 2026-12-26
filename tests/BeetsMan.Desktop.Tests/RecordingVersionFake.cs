@@ -207,11 +207,18 @@ internal sealed class RecordingVersionFake
         decisions.Add(offered);
     }
 
+    /// <summary>Confirms the offered fallback only while its exact scoped file is available.</summary>
+    /// <remarks>2026-12-26: FR-TRACKVERSION-001 and TEST-TRACKVERSION-001 disclose a file lost after the offer.</remarks>
     internal void AcceptFallback()
     {
         if (offered is not { Selected: { } file } proposal)
             throw new InvalidOperationException("No fallback has been offered.");
         offered = null;
+        if (!catalog.TryGetValue((file.Scope, file.TrackId), out var recording) || !recording.Available)
+        {
+            Unavailable(proposal.Occurrence, proposal.RequestedMode, "recording-unavailable");
+            return;
+        }
         Play(proposal.Occurrence, proposal.RequestedMode, proposal.Reason, file);
     }
 

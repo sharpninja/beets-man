@@ -285,6 +285,34 @@ public sealed class RecordingVersionMockTests
                 .. Probe(Legacy), Prepared(Legacy, Karaoke), .. Probe(Legacy), Prepared(Legacy, Sessions)]), fixture.Observe(Legacy));
     }
 
+    /// <summary>Discloses an unavailable fallback if the offered file disappears before confirmation.</summary>
+    /// <remarks>2026-12-26: FR-TRACKVERSION-001 and TEST-TRACKVERSION-001 retain the existing preference and prepare no unavailable file.</remarks>
+    [Fact]
+    public void CannotAcceptFallbackThatBecameUnavailable()
+    {
+        var fixture = Fixture();
+        fixture.SetAvailability(Home, "05-karaoke", false);
+        fixture.Resolve("night-04", Mode.Karaoke);
+        fixture.SetAvailability(Home, "40-original", false);
+        fixture.AcceptFallback();
+
+        var expected = Evidence("30-sessions",
+            [new(Legacy, Mode.Karaoke, DecisionStatus.Offered, "mode-unavailable", Original),
+                new(Legacy, Mode.Karaoke, DecisionStatus.Unavailable, "recording-unavailable", null)],
+            [.. Probe(Legacy), new(Stage.Disclose, Home, "mode-unavailable"),
+                new(Stage.Disclose, Home, "recording-unavailable")]);
+        var observed = fixture.Observe(Legacy);
+        Verify(expected, observed);
+
+        var stale = observed with
+        {
+            Decisions = [observed.Decisions[0], Playing(Legacy, Mode.Karaoke, "mode-unavailable", Original)],
+            Effects = [.. Probe(Legacy), new(Stage.Disclose, Home, "mode-unavailable"), Prepared(Legacy, Original)]
+        };
+        var rejection = Assert.ThrowsAny<XunitException>(() => Verify(expected, stale));
+        Assert.Contains("Mode, visible fallback reason and confirmation status", rejection.Message, StringComparison.Ordinal);
+    }
+
     private static (Report, Report) KaraokeFallback()
     {
         var fixture = Fixture();

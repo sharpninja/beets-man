@@ -94,6 +94,7 @@ public sealed partial class PlaybackSettingsAdaptiveMockTests
     [Theory]
     [InlineData("preview-changes-live-gain", "A preview leaves effective gain and revision unchanged")]
     [InlineData("save-target-without-live-apply", "Apply changes the effective gain")]
+    [InlineData("apply-to-decoy-playback", "Apply changes the effective gain")]
     [InlineData("save-disabled-without-live-apply", "Turning leveling off bypasses effective gain")]
     public async Task AdaptiveLevelingRejectsSavedOnlyChanges(string fault, string rejection)
     {
@@ -110,7 +111,8 @@ public sealed partial class PlaybackSettingsAdaptiveMockTests
         var policyBefore = composition.ReadPolicy();
         var reopens = new List<StoreAccess>();
         var policyReopens = new List<PolicyAccess>();
-        var transport = new PlayerProbe(new(Guid.NewGuid(), Guid.NewGuid(), state, state == "Stopped" ? 0 : 58));
+        var song = NativeAudioPolicyScenario.Quiet;
+        var transport = new PlayerProbe(new(song.TrackId, Guid.NewGuid(), state, state == "Stopped" ? 0 : 58, song));
         var before = transport.State;
         var opposite = size.Width < 1008 ? Sizes[^1] : Sizes[0];
         var view = composition.Open(transport, size, connected, fault);
@@ -125,33 +127,38 @@ public sealed partial class PlaybackSettingsAdaptiveMockTests
         await reopenAudio.ChooseUsbAsync();
         var audioUnavailable = await reopenAudio.ReadOutputAsync();
 
-        await composition.Playback.MeasureAsync(NativeAudioPolicyScenario.Quiet, -19.3);
+        await composition.Playback.MeasureAsync(song, -19.3);
         var levelInitial = view.ReadLeveling();
-        var initialGain = await ReadEffectiveLevelingAsync(composition.Playback);
+        var initialGain = await ReadEffectiveLevelingAsync(composition.Playback, transport.State);
         var beforeDraft = composition.Accesses.Count;
         await view.StageTargetAsync();
         var levelDraft = view.ReadLeveling();
-        var draftGain = await ReadEffectiveLevelingAsync(composition.Playback);
+        var draftGain = await ReadEffectiveLevelingAsync(composition.Playback, transport.State);
         view.Resize(opposite);
         var levelResized = view.ReadLeveling();
         view.Cancel.Execute(null);
         var levelCancelled = view.ReadLeveling();
-        var cancelledGain = await ReadEffectiveLevelingAsync(composition.Playback);
+        var cancelledGain = await ReadEffectiveLevelingAsync(composition.Playback, transport.State);
         var duringDraft = composition.Accesses.Skip(beforeDraft).ToArray();
         view.Resize(size);
         await view.StageTargetAsync();
         await view.Apply.ExecuteAsync(null);
         var levelSaved = view.ReadLeveling();
-        var appliedGain = await ReadEffectiveLevelingAsync(composition.Playback);
+        var appliedGain = await ReadEffectiveLevelingAsync(composition.Playback, transport.State);
+        if (fault == "apply-to-decoy-playback")
+        {
+            var decoy = await composition.DecoyPlayback.ResolveGainAsync(NativeAudioPolicyScenario.Loud);
+            Assert.Equal(5.3, decoy.EffectiveDb, 8);
+        }
         var reopenLevel = composition.Open(transport, opposite, connected, fault, reopened: true);
         var beforeLevelReopen = composition.PolicyAccesses.Count;
         var levelReopened = reopenLevel.ReadLeveling();
         policyReopens.AddRange(composition.PolicyAccesses.Skip(beforeLevelReopen));
         reopens.Add(composition.Accesses[^1]);
-        var reopenedGain = await ReadEffectiveLevelingAsync(composition.Playback);
+        var reopenedGain = await ReadEffectiveLevelingAsync(composition.Playback, transport.State);
         await reopenLevel.TurnOffLevelingAsync();
         var levelOff = reopenLevel.ReadLeveling();
-        var disabledGain = await ReadEffectiveLevelingAsync(composition.Playback);
+        var disabledGain = await ReadEffectiveLevelingAsync(composition.Playback, transport.State);
 
         var genreInitial = view.ReadGenre();
         view.MoveDance();
@@ -174,11 +181,13 @@ public sealed partial class PlaybackSettingsAdaptiveMockTests
                 new(policyBefore, composition.ReadPolicy(), [.. composition.PolicyAccesses], [.. policyReopens])));
     }
 
-    private static async Task<EffectiveLeveling> ReadEffectiveLevelingAsync(INativeAudioPolicyScenario playback)
+    private static async Task<EffectiveLeveling> ReadEffectiveLevelingAsync(INativeAudioPolicyScenario playback, Transport transport)
     {
+        var record = transport.NativeRecording ?? throw new InvalidOperationException("The transport must identify its native recording.");
+        Assert.Equal(transport.Recording, record.TrackId);
         var policy = await playback.ReadGainPolicyAsync();
-        var gain = await playback.ResolveGainAsync(NativeAudioPolicyScenario.Quiet);
-        return new(policy, gain.EffectiveDb);
+        var gain = await playback.ResolveGainAsync(record);
+        return new(record, policy, gain.EffectiveDb, gain.Stored?.GainTargetRevision);
     }
 
     private sealed class PlayerProbe(Transport initial)
@@ -206,12 +215,15 @@ public sealed partial class PlaybackSettingsAdaptiveMockTests
         internal List<StoreAccess> Accesses { get; } = [];
         internal List<PolicyAccess> PolicyAccesses { get; } = [];
         internal INativeAudioPolicyScenario Playback { get; private set; } = new NativeAudioPolicyMockOwner(audioDefect);
+        internal INativeAudioPolicyScenario DecoyPlayback { get; } = new NativeAudioPolicyMockOwner();
 
         internal async Task InitializeOutputAsync()
         {
             await Playback.SetAppEqualizerAsync(equalizer);
             await Playback.SaveGainPolicyAsync(leveling, -16);
             await Playback.SelectOutputAsync(Studio, supportsBypass: true);
+            await DecoyPlayback.SaveGainPolicyAsync(leveling, -16);
+            await DecoyPlayback.MeasureAsync(NativeAudioPolicyScenario.Loud, -19.3);
         }
 
         internal async Task RestartPlaybackAsync() => Playback = await Playback.ReopenAsync();
@@ -224,7 +236,7 @@ public sealed partial class PlaybackSettingsAdaptiveMockTests
             var desktop = connected ? connectedDesktop : standalone;
             var reads = connected && (reopened ? fault == "reopen-standalone" : fault == "load-standalone") ? standalone : desktop;
             var writes = fault switch { "apply-to-host" => host, "apply-to-connected" => connectedDesktop, _ => desktop };
-            return new(new(reads, writes, host, Accesses, PolicyAccesses, density, dark, fault, reopened), transport, size, fault, reopened, Playback);
+            return new(new(reads, writes, host, Accesses, PolicyAccesses, density, dark, fault, reopened), transport, size, fault, reopened, Playback, DecoyPlayback);
         }
     }
 
@@ -386,13 +398,14 @@ public sealed partial class PlaybackSettingsAdaptiveMockTests
         private Size size;
         private int? draft;
         private readonly INativeAudioPolicyScenario audioPolicy;
+        private readonly INativeAudioPolicyScenario decoyAudioPolicy;
         internal IAsyncRelayCommand Apply { get; }
         internal IRelayCommand Cancel { get; }
         internal IAsyncRelayCommand RestoreSystemProcessing { get; }
         internal OutputPlayback Playback { get; }
         internal event Action<Page>? OutputPublished;
 
-        internal Cards(PlaybackSettings settings, PlayerProbe transport, Size size, string fault, bool reopened, INativeAudioPolicyScenario playback)
+        internal Cards(PlaybackSettings settings, PlayerProbe transport, Size size, string fault, bool reopened, INativeAudioPolicyScenario playback, INativeAudioPolicyScenario decoyPlayback)
         {
             this.settings = settings;
             this.transport = transport;
@@ -400,6 +413,7 @@ public sealed partial class PlaybackSettingsAdaptiveMockTests
             this.fault = fault;
             this.reopened = reopened;
             audioPolicy = playback;
+            decoyAudioPolicy = decoyPlayback;
             Playback = new(playback);
             settings.OutputWritten += Playback.ObservePreferenceWrite;
             Apply = new AsyncRelayCommand(ApplyTargetAsync, () => draft.HasValue);
@@ -485,7 +499,9 @@ public sealed partial class PlaybackSettingsAdaptiveMockTests
             var previous = settings.Leveling;
             var next = previous with { Target = draft.Value, Revision = previous.Revision + 1 };
             settings.Leveling = next;
-            if (fault != "save-target-without-live-apply")
+            if (fault == "apply-to-decoy-playback")
+                await decoyAudioPolicy.SaveGainPolicyAsync(next.Enabled, next.Target);
+            else if (fault != "save-target-without-live-apply")
                 await audioPolicy.SaveGainPolicyAsync(next.Enabled, next.Target);
             if (fault == "resumes-on-leveling") transport.Resume();
             CancelTarget();

@@ -65,6 +65,7 @@ internal static class FollowOnQueueScenario
         "legacy-unique" => LegacyRestart(createOwner, false),
         "legacy-ambiguous" => LegacyRestart(createOwner, true),
         "album-isolation" => AlbumIsolation(createOwner),
+        "album-repeat-independence" => AlbumRepeatIndependence(createOwner),
         "playlist-reload" => PlaylistReload(createOwner),
         "disc-from-playlist" => DiscChoice(createOwner, fromPlaylist: true, present: true),
         "disc-from-manual" => DiscChoice(createOwner, fromPlaylist: false, present: true),
@@ -258,6 +259,31 @@ internal static class FollowOnQueueScenario
             Album(ShadowCatalog, Checked(First), CheckedOff(AlbumEncore)),
             Album(WrongLibrary, Checked(First), Checked(AlbumEncore)),
             Album(OwningCatalog, Checked(First), CheckedOff(recreated))], []), fake.Result());
+    }
+
+    /// <summary>Preserves separate checks for two members of one album that reference the same track.</summary>
+    /// <remarks>2026-12-26: FR-PLAYQUEUE-001#ac-checked-occurrence and ac-check-persistence cover recreated UI occurrence IDs.</remarks>
+    private static (Observations, Observations) AlbumRepeatIndependence(Func<IFollowOnQueueScenarioOwner> createOwner)
+    {
+        const string album = "repeated-track-album";
+        var first = First with { Id = "repeat-a", AlbumContext = album, AlbumMember = "source-member-a" };
+        var second = first with { Id = "repeat-b", AlbumMember = "source-member-b" };
+        var owner = CatalogFixture(createOwner);
+        owner.AddAlbum(OwningCatalog, album, new(first, 1, 1), new(second, 1, 2));
+        owner.OpenAlbum(OwningCatalog, album);
+        owner.Toggle(first.Id, false);
+        owner.Observe();
+
+        var reopened = owner.Reopen(OwningCatalog);
+        var recreatedFirst = first with { Id = "new-repeat-a" };
+        var recreatedSecond = second with { Id = "new-repeat-b" };
+        reopened.RefreshAlbum(OwningCatalog, album, new(recreatedFirst, 1, 1), new(recreatedSecond, 1, 2));
+        reopened.OpenAlbum(OwningCatalog, album);
+        reopened.Observe();
+        return (Readbacks([
+            new(Mode.Album, album, OwningCatalog, [CheckedOff(first), Checked(second)], Stopped),
+            new(Mode.Album, album, OwningCatalog, [CheckedOff(recreatedFirst), Checked(recreatedSecond)], Stopped)
+        ], []), reopened.Result());
     }
 
     private static (Observations, Observations) PlaylistReload(Func<IFollowOnQueueScenarioOwner> createOwner)

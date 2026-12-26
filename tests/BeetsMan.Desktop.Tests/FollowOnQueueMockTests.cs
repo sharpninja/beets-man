@@ -17,6 +17,7 @@ public sealed class FollowOnQueueMockTests
     [InlineData("legacy-unique")]
     [InlineData("legacy-ambiguous")]
     [InlineData("album-isolation")]
+    [InlineData("album-repeat-independence")]
     [InlineData("playlist-reload")]
     public void QueueModesPreserveOccurrenceAndChecks(string scenario)
     {
@@ -79,6 +80,7 @@ public sealed class FollowOnQueueMockTests
     [InlineData("manual-restart", "discard-wrong-library-checkpoint", "exact original checkpoint retained")]
     [InlineData("album-isolation", "share-same-library-album-checks", "occurrence check states")]
     [InlineData("album-isolation", "lose-persisted-album-checks", "occurrence check states")]
+    [InlineData("album-repeat-independence", "merge-album-occurrence-checks", "occurrence check states")]
     [InlineData("screen-album", "couple-visibility", "independent queue visibility")]
     [InlineData("screen-manual", "hide-play-control", "applicable Play or Pause control")]
     [InlineData("screen-playlist", "hide-pause-control", "applicable Play or Pause control")]

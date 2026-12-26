@@ -13,7 +13,7 @@ internal static class FollowOnQueueAssertions
     internal enum TransportControl { Play, Pause }
 
     internal sealed record Scope(string Library, string Catalog);
-    internal sealed record Entry(string Id, string Track, string? AlbumContext = null);
+    internal sealed record Entry(string Id, string Track, string? AlbumContext = null, string? AlbumMember = null);
     internal sealed record CheckedEntry(Entry Entry, bool IsChecked);
     internal sealed record Transport(Motion Motion, string? ActiveEntry, int PositionSeconds);
     internal sealed record State(Mode Mode, string Source, Scope? Scope, CheckedEntry[] Entries, Transport Transport);

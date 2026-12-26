@@ -10,6 +10,7 @@ internal enum NativeAudioDefect
     LimitsSafeSignal, RendersRequestedGain, RewritesMedia, WrongPresetCenter, WrongPresetBand, StacksGenreProfiles, LosesGenreOrder,
     IgnoresGenreOff, FadeFromStart, FadesWithoutPlayableSuccessor, KeepsClearedFade, ClaimsUnverifiedBypass, AcceptsForeignBypass,
     GenreWinsOverTrack, GenreWinsOverAlbum, KeepsDuplicateGenrePriorities, DropsVerificationFailure, AcceptsFailedVerification,
+    AcceptsForeignFailedVerification,
     AcceptsOtherBackendBypass, CarriesOldBackendVerification, RewritesNativeGenreTags, RewritesEmbeddedGenreTags,
     DisablesLevelingOnBypass, DropsGainDuringBypass, DisablesEqualizerOnStaleProof, DropsEqualizerDuringBypass,
     ChangesLevelingOnFailedProof
@@ -217,12 +218,15 @@ internal sealed class NativeAudioPolicyMockOwner : INativeAudioPolicyScenario
         return Task.CompletedTask;
     }
 
+    /// <summary>Applies a verification result to the current playback output only.</summary>
+    /// <remarks>2026-12-24: FR-PLAYBACKPROFILE-001#ac-system-processing and TEST-PLAYBACKPROFILE-001 isolate accepting a stale failure.</remarks>
     public Task ConfirmBypassAsync(AudioEndpoint endpoint, bool verified = true)
     {
         if (!store.BypassRequested || !store.BypassSupported || store.Endpoint is not { } active)
             return Task.CompletedTask;
         var ignoresBackend = defect == NativeAudioDefect.AcceptsOtherBackendBypass && MatchesDeviceStream(endpoint, active);
-        if (endpoint != active && defect != NativeAudioDefect.AcceptsForeignBypass && !ignoresBackend)
+        var acceptsStaleFailure = !verified && defect == NativeAudioDefect.AcceptsForeignFailedVerification;
+        if (endpoint != active && defect != NativeAudioDefect.AcceptsForeignBypass && !ignoresBackend && !acceptsStaleFailure)
         {
             if (defect == NativeAudioDefect.DisablesEqualizerOnStaleProof)
                 store = store with { AppEqualizerEnabled = false };

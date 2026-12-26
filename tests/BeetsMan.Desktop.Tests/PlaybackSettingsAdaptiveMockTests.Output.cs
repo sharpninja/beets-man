@@ -18,6 +18,7 @@ public sealed partial class PlaybackSettingsAdaptiveMockTests
     private const string CurrentProof = "Show active bypass after verification for the exact current backend, stream and endpoint.";
     private const string ChangedSelection = "Changing the selected backend, stream or endpoint invalidates previously displayed active bypass.";
     private const string StaleProof = "Keep the current card advisory after verification for a stale backend, stream or endpoint.";
+    private const string StaleFailure = "A late failure for the previous selection must leave current verified bypass active.";
     private const string ReportedCapability = "Show the current playback capability independently of the endpoint display name.";
     private const string NoEarlyActive = "Apply publishes only the requested advisory before backend verification.";
     private const string HeldConfirmation = "An observed held verification must not publish or read back before the backend completes.";
@@ -64,6 +65,9 @@ public sealed partial class PlaybackSettingsAdaptiveMockTests
     [InlineData("backend", "", "AcceptsForeignBypass", StaleProof)]
     [InlineData("stream", "", "AcceptsForeignBypass", StaleProof)]
     [InlineData("endpoint", "", "AcceptsForeignBypass", StaleProof)]
+    [InlineData("backend", "", "AcceptsForeignFailedVerification", StaleFailure)]
+    [InlineData("stream", "", "AcceptsForeignFailedVerification", StaleFailure)]
+    [InlineData("endpoint", "", "AcceptsForeignFailedVerification", StaleFailure)]
     [InlineData("stream", "reuses-stale-visible-proof", "None", ChangedSelection)]
     public async Task AdaptiveOutputRejectsWrongBackendOrStreamOrEndpointProof(string dimension, string fault, string ownerDefect, string rejection)
     {
@@ -268,6 +272,8 @@ public sealed partial class PlaybackSettingsAdaptiveMockTests
         await scenario.VerifyAsync(Studio, OutputProcessingState.Active, CurrentProof);
     }
 
+    /// <summary>Checks both success and failure notifications against the current output selection.</summary>
+    /// <remarks>2026-12-24: FR-PLAYBACKPROFILE-001#ac-system-processing and TEST-PLAYBACKPROFILE-001 verify that only the current selection can report a verification failure.</remarks>
     private static async Task VerifyChangedProofAsync(string dimension, bool connected, string fault, NativeAudioDefect ownerDefect)
     {
         var scenario = await OpenOutputScenarioAsync(connected, equalizer: false, leveling: true, fault, ownerDefect);
@@ -281,6 +287,10 @@ public sealed partial class PlaybackSettingsAdaptiveMockTests
         await scenario.VerifyAsync(next, OutputProcessingState.Requested, StaleProof);
         await scenario.Composition.Playback.ConfirmBypassAsync(next);
         await scenario.VerifyAsync(next, OutputProcessingState.Active, CurrentProof);
+        await scenario.Composition.Playback.ConfirmBypassAsync(Studio, verified: false);
+        await scenario.VerifyAsync(next, OutputProcessingState.Active, StaleFailure);
+        await scenario.Composition.Playback.ConfirmBypassAsync(next, verified: false);
+        await scenario.VerifyAsync(next, OutputProcessingState.Requested, FailedProof, failed: true);
     }
 
     private static async Task VerifyOutputCapabilityAsync(string fault)

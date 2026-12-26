@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using static BeetsMan.Desktop.Tests.RecordingVersionAssertions;
 
 namespace BeetsMan.Desktop.Tests;
@@ -19,6 +20,8 @@ internal sealed class RecordingVersionFake
     private readonly HashSet<(Scope Scope, string Album)> albums = [];
     private readonly HashSet<(Scope Scope, string Track, string Alternative)> confirmedLinks = [];
     private readonly Dictionary<(Scope Scope, string Track), string> preferences = [];
+    private sealed record SavedPreference(Scope Scope, string Track, string Alternate);
+    private byte[] preferenceState = [];
     private readonly List<Decision> decisions = [];
     private readonly List<Effect> effects = [];
     private readonly List<Mark> marks = [];
@@ -37,7 +40,12 @@ internal sealed class RecordingVersionFake
     internal void SeedLink(Occurrence entry, string alternate) =>
         confirmedLinks.Add((entry.Scope, entry.TrackId, alternate));
 
-    internal void SeedPreference(Occurrence entry, string alternate) => preferences[(entry.Scope, entry.TrackId)] = alternate;
+    internal void SeedPreference(Occurrence entry, string alternate)
+    {
+        preferences[(entry.Scope, entry.TrackId)] = alternate;
+        preferenceState = JsonSerializer.SerializeToUtf8Bytes(
+            preferences.Select(item => new SavedPreference(item.Key.Scope, item.Key.Track, item.Value)).ToArray());
+    }
 
     internal void SetAvailability(Scope scope, string track, bool available)
     {
@@ -65,7 +73,7 @@ internal sealed class RecordingVersionFake
         return true;
     }
 
-    internal RecordingVersionFake Reopen()
+    internal RecordingVersionFake Reopen(bool dropPreferenceState = false)
     {
         var reopened = new RecordingVersionFake();
         reopened.Load(queue);
@@ -74,8 +82,10 @@ internal sealed class RecordingVersionFake
         foreach (var album in albums)
             reopened.albums.Add(album);
         reopened.confirmedLinks.UnionWith(confirmedLinks);
-        foreach (var (key, value) in preferences)
-            reopened.preferences.Add(key, value);
+        reopened.preferenceState = dropPreferenceState ? [] : preferenceState.ToArray();
+        if (reopened.preferenceState.Length > 0)
+            foreach (var saved in JsonSerializer.Deserialize<SavedPreference[]>(reopened.preferenceState)!)
+                reopened.preferences.Add((saved.Scope, saved.Track), saved.Alternate);
         return reopened;
     }
 
@@ -99,12 +109,16 @@ internal sealed class RecordingVersionFake
         effects.Add(new(Stage.SavePreference, entry.Scope, alternate));
     }
 
-    internal void Restart(string entryId)
+    /// <summary>Recreates the resolver from retained bytes and records the preference read by the new owner.</summary>
+    /// <remarks>2026-12-26: FR-TRACKVERSION-001#ac-confirmed-versions and TEST-TRACKVERSION-001 distinguish persisted state from surviving memory.</remarks>
+    internal RecordingVersionFake Restart(string entryId, bool dropPreferenceState = false)
     {
-        current = null;
-        offered = null;
-        var entry = queue.Single(item => item.EntryId == entryId);
-        effects.Add(new(Stage.OpenPreference, entry.Scope, preferences.GetValueOrDefault((entry.Scope, entry.TrackId)) ?? "none"));
+        var reopened = Reopen(dropPreferenceState);
+        reopened.decisions.AddRange(decisions);
+        reopened.effects.AddRange(effects);
+        var entry = reopened.queue.Single(item => item.EntryId == entryId);
+        reopened.effects.Add(new(Stage.OpenPreference, entry.Scope, reopened.preferences.GetValueOrDefault((entry.Scope, entry.TrackId)) ?? "none"));
+        return reopened;
     }
 
     internal void Resolve(string entryId, Mode mode, string? explicitTrack = null)
@@ -135,19 +149,26 @@ internal sealed class RecordingVersionFake
             Play(entry, mode, "explicit", exact.ReadFile());
             return;
         }
-        ResolveAutomatically(entry, mode, original, confirmed);
+        ResolveAutomatically(entry, mode, original, confirmed, explicitTrack is not null);
     }
 
-    private void ResolveAutomatically(Occurrence entry, Mode mode, Recording original, Recording[] confirmed)
+    private void ResolveAutomatically(Occurrence entry, Mode mode, Recording original, Recording[] confirmed, bool explicitUnavailable)
     {
+        const string explicitReason = "explicit-version-unavailable";
+        void SelectFile(NativeFile file, string reason)
+        {
+            if (explicitUnavailable) Offer(entry, mode, explicitReason, file);
+            else Play(entry, mode, reason, file);
+        }
+
         var matching = confirmed.Where(recording => MatchesMode(mode, recording)).ToArray();
         var playable = matching.Where(item => item.Available).OrderBy(item => item.TrackId, StringComparer.Ordinal).ToArray();
         if (playable.Length == 0)
         {
             if (mode == Mode.Automatic || !original.Available)
-                Unavailable(entry, mode, "recording-unavailable");
+                Unavailable(entry, mode, explicitUnavailable ? explicitReason : "recording-unavailable");
             else
-                Offer(entry, mode, "mode-unavailable", original.ReadFile());
+                Offer(entry, mode, explicitUnavailable ? explicitReason : "mode-unavailable", original.ReadFile());
             return;
         }
 
@@ -157,30 +178,30 @@ internal sealed class RecordingVersionFake
         {
             if (playable.FirstOrDefault(item => item.AlbumId == album) is { } albumFile)
             {
-                Play(entry, mode, "album-context", albumFile.ReadFile());
+                SelectFile(albumFile.ReadFile(), "album-context");
                 return;
             }
             if (matching.Any(item => item.AlbumId == album))
             {
-                Offer(entry, mode, "album-file-unavailable", (preferred ?? playable[0]).ReadFile());
+                Offer(entry, mode, explicitUnavailable ? explicitReason : "album-file-unavailable", (preferred ?? playable[0]).ReadFile());
                 return;
             }
         }
 
         if (preferred is not null)
         {
-            Play(entry, mode, "saved-preference", preferred.ReadFile());
+            SelectFile(preferred.ReadFile(), "saved-preference");
             return;
         }
         if (matching.Any(item => item.TrackId == saved))
         {
-            Disclose(entry, "preferred-file-unavailable");
+            if (!explicitUnavailable) Disclose(entry, "preferred-file-unavailable");
             var fallback = playable.FirstOrDefault(item => item.TrackId == original.TrackId) ?? playable[0];
-            Play(entry, mode, "preferred-file-unavailable", fallback.ReadFile());
+            SelectFile(fallback.ReadFile(), "preferred-file-unavailable");
             return;
         }
 
-        Play(entry, mode, "deterministic-available", playable[0].ReadFile());
+        SelectFile(playable[0].ReadFile(), "deterministic-available");
     }
 
     private static bool MatchesMode(Mode mode, Recording recording) => mode switch

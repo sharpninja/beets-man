@@ -207,7 +207,7 @@ public sealed class RecordingVersionMockTests
         fixture.ConfirmLink("night-04", "01-open-flac", confirmed: true);
         fixture.ConfirmLink("night-04", "30-sessions", confirmed: true);
         fixture.SavePreference("night-04", "30-sessions");
-        fixture.Restart("night-04");
+        fixture = fixture.Restart("night-04");
         fixture.Resolve("night-04", Mode.Studio);
         var finish = fixture.Observe(Legacy, inventoryIds);
         return (Evidence("30-sessions",
@@ -241,6 +241,39 @@ public sealed class RecordingVersionMockTests
                 .. Probe(Legacy), Prepared(Legacy, Cobalt)]), fixture.Observe(Legacy));
     }
 
+    /// <summary>Requires visible confirmation instead of silently replacing an unavailable explicit version.</summary>
+    /// <remarks>2026-12-26: FR-TRACKVERSION-001 and TEST-TRACKVERSION-001 protect the explicitly requested recording and saved preference.</remarks>
+    [Fact]
+    public void UnavailableExplicitRecordingOffersTheExactAlbumFallback()
+    {
+        var fixture = Fixture("20-cobalt");
+        fixture.SetAvailability(Home, "30-sessions", false);
+        fixture.Resolve("night-02", Mode.Concert, "30-sessions");
+        var expected = Evidence("20-cobalt",
+            [new(OnAlbum, Mode.Concert, DecisionStatus.Offered, "explicit-version-unavailable", AlbumLive)],
+            [.. Probe(OnAlbum), new(Stage.Disclose, Home, "explicit-version-unavailable")]);
+        var observed = fixture.Observe(Legacy);
+        Verify(expected, observed);
+        var silent = observed with
+        {
+            Decisions = [Playing(OnAlbum, Mode.Concert, "album-context", AlbumLive)],
+            Effects = [.. Probe(OnAlbum), Prepared(OnAlbum, AlbumLive)]
+        };
+        Assert.Contains("Mode, visible fallback", Assert.ThrowsAny<XunitException>(() => Verify(expected, silent)).Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>Rejects a new resolver that loses the persisted preference when its file is missing.</summary>
+    /// <remarks>2026-12-26: FR-TRACKVERSION-001#ac-confirmed-versions and TEST-TRACKVERSION-001 exercise readback across recreation.</remarks>
+    [Fact]
+    public void RejectsPreferenceLostWhenTheResolverIsRecreated()
+    {
+        var (expected, observed) = MissingSaved();
+        Verify(expected, observed);
+        var (_, lost) = MissingSaved(dropPreferenceState: true);
+        Assert.Contains("saved preference must survive restart", Assert.ThrowsAny<XunitException>(() => Verify(expected, lost)).Message,
+            StringComparison.Ordinal);
+    }
+
     private static (Report, Report) MissingAlbum()
     {
         var fixture = Fixture();
@@ -257,18 +290,19 @@ public sealed class RecordingVersionMockTests
                 .. Probe(OnAlbum), Prepared(OnAlbum, AlbumEncoding)]), fixture.Observe(Legacy));
     }
 
-    private static (Report, Report) MissingSaved()
+    private static (Report, Report) MissingSaved(bool dropPreferenceState = false)
     {
         var fixture = Fixture("20-cobalt");
         fixture.SetAvailability(Home, "20-cobalt", false);
-        fixture.Restart("night-04");
+        fixture = fixture.Restart("night-04", dropPreferenceState);
         fixture.Resolve("night-04", Mode.Automatic);
         fixture.SetAvailability(Home, "20-cobalt", true);
+        fixture = fixture.Restart("night-04", dropPreferenceState);
         fixture.Resolve("night-04", Mode.Automatic);
         return (Evidence("20-cobalt", [Playing(Legacy, Mode.Automatic, "preferred-file-unavailable", Original),
             Playing(Legacy, Mode.Automatic, "saved-preference", Cobalt)],
             [new(Stage.OpenPreference, Home, "20-cobalt"), .. Probe(Legacy), new(Stage.Disclose, Home, "preferred-file-unavailable"),
-                Prepared(Legacy, Original), .. Probe(Legacy), Prepared(Legacy, Cobalt)]), fixture.Observe(Legacy));
+                Prepared(Legacy, Original), new(Stage.OpenPreference, Home, "20-cobalt"), .. Probe(Legacy), Prepared(Legacy, Cobalt)]), fixture.Observe(Legacy));
     }
 
     private static (Report, Report) VerifiedModes()

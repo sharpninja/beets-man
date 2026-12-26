@@ -60,6 +60,8 @@ public sealed partial class ScopedTrackDetailsMockTests
     [InlineData("NowPlaying", "Paused", "Both", "omit-catalog", "Open the exact selected recording")]
     [InlineData("Library", "Playing", "NativeDenied", "ignore-native-permission", "native permission denial preserves the exact native and embedded tags")]
     [InlineData("NowPlaying", "Paused", "NativeDenied", "uncommitted-app-on-denial", "native permission denial preserves the independently committed app options")]
+    [InlineData("Library", "Paused", "Both", "wrong-in-scope-version", "Show the exact linked recording")]
+    [InlineData("NowPlaying", "Playing", "AppStale", "refresh-stale-app-options", "Refresh shows current app options")]
     public void TrackDetailsPreservesScopeAndDraftRejectsWrongOwnerEffects(
         string entry, string transport, string disposition, string fault, string rejection)
     {
@@ -98,7 +100,7 @@ public sealed partial class ScopedTrackDetailsMockTests
             refreshed, reopened, owners.ReadMetadata(owners.Target.Scope), owners.ReadOptions(owners.Target.Scope),
             otherTags, owners.ReadMetadata(owners.Decoy.Scope), otherOptions, owners.ReadOptions(owners.Decoy.Scope),
             beforeSave, owners.Submissions.ToArray(), transport.Calls.ToArray(), formatEdited, afterFormatEdit,
-            scopedBefore, owners.ReadScopedDecoys(), [.. owners.Permissions]);
+            scopedBefore, owners.ReadScopedDecoys(), [.. owners.Permissions], owners.Linked.Scope);
     }
 
     private sealed class TransportOwner(Player current)
@@ -217,7 +219,12 @@ public sealed partial class ScopedTrackDetailsMockTests
         internal Panel Show(Tab tab)
         {
             if (tab == Tab.Versions && fault == "resumes-on-version-open") transport.Resume();
-            var link = tab == Tab.Versions ? (fault == "wrong-version-link" ? owners.Decoy : owners.Linked).Scope : null;
+            var link = tab == Tab.Versions ? fault switch
+            {
+                "wrong-version-link" => owners.Decoy.Scope,
+                "wrong-in-scope-version" => owners.Linked.Scope with { Recording = Guid.NewGuid(), NativeKey = 106 },
+                _ => owners.Linked.Scope
+            } : null;
             return panel = Read() with { Tab = tab, LinkedRecording = link };
         }
 
@@ -255,7 +262,11 @@ public sealed partial class ScopedTrackDetailsMockTests
             var scope = current.Recording.Scope;
             var observed = owners.ReadMetadata(scope);
             if (fault == "refresh-resubmits-stale") owners.SaveNative(scope, current.TagDraft!, observed.Revision, false);
-            return panel = current with { Tags = owners.ReadMetadata(scope), Options = owners.ReadOptions(scope) };
+            return panel = current with
+            {
+                Tags = owners.ReadMetadata(scope),
+                Options = fault == "refresh-stale-app-options" ? current.Options : owners.ReadOptions(scope)
+            };
         }
 
         internal void CloseKeepingDraft()

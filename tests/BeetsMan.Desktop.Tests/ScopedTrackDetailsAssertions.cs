@@ -27,7 +27,7 @@ internal static class ScopedTrackDetailsAssertions
         NativeTags ReadBackTags, PlaybackOptions ReadBackOptions, NativeTags OtherBefore, NativeTags OtherAfter,
         PlaybackOptions OtherOptionsBefore, PlaybackOptions OtherOptionsAfter, Submission[] BeforeSave, Submission[] Submitted,
         string[] TransportWrites, bool FormatEditAccepted, Recording AfterFormatEdit,
-        OwnerState[] ScopedOwnersBefore, OwnerState[] ScopedOwnersAfter, NativePermission[] Permissions);
+        OwnerState[] ScopedOwnersBefore, OwnerState[] ScopedOwnersAfter, NativePermission[] Permissions, Scope ExpectedLinkedRecording);
 
     internal static readonly NativeTags InitialTags = new("Alternative Rock", "Rock", 12);
     internal static readonly PlaybackOptions InitialOptions = new(0, 0, "Inherited", 4);
@@ -65,6 +65,8 @@ internal static class ScopedTrackDetailsAssertions
         Assert.Equal(observed.ScopedOwnersBefore, observed.ScopedOwnersAfter);
         Assert.Equal((Tab.Tags, Tab.PlaybackOptions, Tab.Versions), (observed.Opened.Tab, observed.Options.Tab, observed.Versions.Tab));
         Assert.Equal("MusicBrainz", observed.Opened.ActiveSource);
+        Assert.True(observed.Versions.LinkedRecording == observed.ExpectedLinkedRecording,
+            "Show the exact linked recording, including its native key.");
         Assert.NotNull(observed.Versions.LinkedRecording);
         Assert.Equal(observed.Expected.Scope.Library, observed.Versions.LinkedRecording.Library);
         Assert.Equal(observed.Expected.Scope.Catalog, observed.Versions.LinkedRecording.Catalog);
@@ -110,9 +112,12 @@ internal static class ScopedTrackDetailsAssertions
         };
         Assert.Equal(acceptedTags, observed.ReadBackTags);
         Assert.Equal(acceptedOptions, observed.ReadBackOptions);
+        // 2026-12-26: FR-PLAYBACKPROFILE-001#ac-track-details and TEST-PLAYBACKPROFILE-001 preserve stage-specific refresh readback.
+        Assert.Equal(app == Outcome.Stale ? InitialOptions : acceptedOptions, observed.SavedPanel.Options);
+        Assert.True(observed.Refreshed.Options == acceptedOptions, "Refresh shows current app options.");
+        Assert.Equal(acceptedOptions, observed.Reopened.Options);
         foreach (var panel in new[] { observed.SavedPanel, observed.Refreshed, observed.Reopened })
         {
-            Assert.Equal(app == Outcome.Stale && panel == observed.SavedPanel ? InitialOptions : acceptedOptions, panel.Options);
             Assert.Equal(native == Outcome.Saved ? null : tagDraft, panel.TagDraft);
             Assert.True((app == Outcome.Saved ? null : optionsDraft) == panel.OptionsDraft,
                 "Retain only the refused owner's draft through refresh and reopen.");

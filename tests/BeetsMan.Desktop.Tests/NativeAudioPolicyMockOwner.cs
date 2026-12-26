@@ -10,9 +10,10 @@ internal enum NativeAudioDefect
     LimitsSafeSignal, RendersRequestedGain, RewritesMedia, WrongPresetCenter, WrongPresetBand, StacksGenreProfiles, LosesGenreOrder,
     IgnoresGenreOff, FadeFromStart, FadesWithoutPlayableSuccessor, KeepsClearedFade, ClaimsUnverifiedBypass, AcceptsForeignBypass,
     GenreWinsOverTrack, GenreWinsOverAlbum, KeepsDuplicateGenrePriorities, DropsVerificationFailure, AcceptsFailedVerification,
+    AcceptsForeignFailedVerification,
     AcceptsOtherBackendBypass, CarriesOldBackendVerification, RewritesNativeGenreTags, RewritesEmbeddedGenreTags,
     DisablesLevelingOnBypass, DropsGainDuringBypass, DisablesEqualizerOnStaleProof, DropsEqualizerDuringBypass,
-    ChangesLevelingOnFailedProof, AcceptsForeignFailedVerification
+    ChangesLevelingOnFailedProof
 }
 
 /// <summary>Independent test-owned settings, playback-clock, renderer and endpoint owners for the Task 5 audio claims.</summary>

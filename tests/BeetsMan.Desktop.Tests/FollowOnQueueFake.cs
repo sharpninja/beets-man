@@ -223,6 +223,13 @@ internal sealed class FollowOnQueueFake : IFollowOnQueueScenarioOwner
             effects.Add("checkpoint:missing");
             return;
         }
+        // 2026-12-26: FR-PLAYQUEUE-001 and TEST-PLAYQUEUE-001 reserve optical checkpoints for the matching disc layout.
+        if (saved.Scope is null && saved.Source != "manual")
+        {
+            if (fault == "discard-optical-on-native-restore")
+                store.ClearCheckpoint();
+            return;
+        }
         var target = saved.Scope ?? (profileBindings.Length == 1 ? profileBindings[0] : null);
         if (target is null || target != active || !store.Catalogs.TryGetValue(target, out var available))
         {
@@ -355,10 +362,10 @@ internal sealed class FollowOnQueueFake : IFollowOnQueueScenarioOwner
             case "leak-other-album-check": states[1] = Replace(states[1], 1, row => row with { IsChecked = false }); break;
             case "keep-playlist-mode": states[^1] = states[^1] with { Mode = Mode.Playlist }; break;
             case "catalog-substitute": states[^1] = Replace(states[^1], 0, row => row with { Entry = row.Entry with { Track = "night-drive" } }); break;
-            case "drive-scoped": states[0] = Replace(states[0], 1, row => row with { IsChecked = true }); break;
+            case "drive-scoped": states[1] = Replace(states[1], 1, row => row with { IsChecked = true }); break;
             case "attempt-transport": return observed with { Effects = [.. observed.Effects, "play:unexpected"] };
             case "reverse-saved-playlist" or "rewrite-saved-playlist" or "resume-on-recheck" or "transport-on-recheck"
-                or "lookup-wrong-library" or "discard-wrong-library-checkpoint" or "share-same-library-album-checks"
+                or "lookup-wrong-library" or "discard-wrong-library-checkpoint" or "discard-optical-on-native-restore" or "share-same-library-album-checks"
                 or "lose-persisted-album-checks" or "couple-visibility" or "hide-play-control" or "hide-pause-control"
                 or "stop-before-final-uncheck" or "partition-native-album-by-catalog" or "persist-native-choice-by-occurrence"
                 or "omit-native-album-library" or "stale-surface" or "stale-now-playing" or "disable-play-control"

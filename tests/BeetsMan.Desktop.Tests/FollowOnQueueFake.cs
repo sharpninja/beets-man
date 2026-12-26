@@ -48,7 +48,13 @@ internal sealed class FollowOnQueueFake : IFollowOnQueueScenarioOwner
 
     public void OpenAlbum(Scope owner, string id)
     {
-        var ordered = store.Albums[(owner, id)].OrderBy(row => row.Disc).ThenBy(row => row.Track).Select(row => row.Entry);
+        var ordered = store.Albums[(owner, id)].OrderBy(row => row.Disc).ThenBy(row => row.Track).Select(row => row.Entry).ToArray();
+        var missingMember = ordered.GroupBy(entry => entry.Track, StringComparer.Ordinal)
+            .Any(group => group.Count() > 1 && group.Any(entry => string.IsNullOrWhiteSpace(entry.AlbumMember)));
+        var repeatedMember = ordered.Where(entry => !string.IsNullOrWhiteSpace(entry.AlbumMember))
+            .GroupBy(entry => entry.AlbumMember, StringComparer.Ordinal).Any(group => group.Count() > 1);
+        if (missingMember || repeatedMember)
+            throw new InvalidOperationException("Repeated album occurrences require distinct durable membership identities.");
         Load(Mode.Album, id, owner, ordered);
     }
 
@@ -96,7 +102,8 @@ internal sealed class FollowOnQueueFake : IFollowOnQueueScenarioOwner
     /// <remarks>2026-12-26: FR-PLAYQUEUE-001#ac-checked-occurrence and ac-check-persistence preserve distinct checks after a reload.</remarks>
     private string ChoiceKey(Scope? scope, Entry entry) =>
         scope is null || fault == "persist-native-choice-by-occurrence" ? entry.Id :
-        entry.AlbumMember is { } member && fault != "merge-album-occurrence-checks" ? $"member:{member}" : $"track:{entry.Track}";
+        !string.IsNullOrWhiteSpace(entry.AlbumMember) && fault is not ("merge-album-occurrence-checks" or "alias-persisted-album-members")
+            ? $"member:{entry.AlbumMember}" : $"track:{entry.Track}";
 
     public void Toggle(string entryId, bool isChecked)
     {
@@ -375,7 +382,7 @@ internal sealed class FollowOnQueueFake : IFollowOnQueueScenarioOwner
             case "attempt-transport": return observed with { Effects = [.. observed.Effects, "play:unexpected"] };
             case "reverse-saved-playlist" or "rewrite-saved-playlist" or "resume-on-recheck" or "transport-on-recheck"
                 or "lookup-wrong-library" or "discard-wrong-library-checkpoint" or "discard-optical-on-native-restore" or "share-same-library-album-checks"
-                or "merge-album-occurrence-checks"
+                or "merge-album-occurrence-checks" or "alias-persisted-album-members"
                 or "lose-persisted-album-checks" or "couple-visibility" or "hide-play-control" or "hide-pause-control"
                 or "stop-before-final-uncheck" or "partition-native-album-by-catalog" or "persist-native-choice-by-occurrence"
                 or "omit-native-album-library" or "stale-surface" or "stale-now-playing" or "disable-play-control"

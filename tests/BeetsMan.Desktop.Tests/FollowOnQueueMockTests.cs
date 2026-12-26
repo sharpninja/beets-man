@@ -81,6 +81,7 @@ public sealed class FollowOnQueueMockTests
     [InlineData("album-isolation", "share-same-library-album-checks", "occurrence check states")]
     [InlineData("album-isolation", "lose-persisted-album-checks", "occurrence check states")]
     [InlineData("album-repeat-independence", "merge-album-occurrence-checks", "occurrence check states")]
+    [InlineData("album-repeat-independence", "alias-persisted-album-members", "queue readback 1: occurrence check states")]
     [InlineData("screen-album", "couple-visibility", "independent queue visibility")]
     [InlineData("screen-manual", "hide-play-control", "applicable Play or Pause control")]
     [InlineData("screen-playlist", "hide-pause-control", "applicable Play or Pause control")]
@@ -108,6 +109,24 @@ public sealed class FollowOnQueueMockTests
         VerifyIsolatedEffect(defect, faultExpected, wrongOwner);
         var rejected = Assert.ThrowsAny<XunitException>(() => Verify(faultExpected, wrongOwner));
         Assert.Contains(reason, rejected.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>Refuses native albums whose repeated members cannot be identified independently.</summary>
+    /// <remarks>2026-12-26: FR-PLAYQUEUE-001#ac-checked-occurrence and ac-check-persistence require distinct durable member identity.</remarks>
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("member-a", null)]
+    [InlineData("member-a", "member-a")]
+    public void RejectsAmbiguousMembershipBeforeOpeningAlbum(string? firstMember, string? secondMember)
+    {
+        var owner = new FollowOnQueueFake();
+        var scope = new Scope("home-library", "home-catalog");
+        owner.AddAlbum(scope, "duplicate-album",
+            new(new Entry("a", "same-track", AlbumMember: firstMember), 1, 1),
+            new(new Entry("b", "same-track", AlbumMember: secondMember), 1, 2));
+        var failure = Assert.Throws<InvalidOperationException>(() => owner.OpenAlbum(scope, "duplicate-album"));
+        Assert.Contains("distinct durable membership identities", failure.Message, StringComparison.Ordinal);
+        Assert.Empty(owner.Result().Effects);
     }
 
     private static void VerifyIsolatedEffect(string defect, Observations expected, Observations actual)

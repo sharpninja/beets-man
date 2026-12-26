@@ -70,6 +70,7 @@ public sealed partial class PlaybackSettingsAdaptiveMockTests
     [InlineData("endpoint", "", "AcceptsForeignFailedVerification", StaleFailure)]
     [InlineData("stream", "reuses-stale-visible-proof", "None", ChangedSelection)]
     [InlineData("stream", "publishes-stale-failure", "None", StaleFailure)]
+    [InlineData("backend", "silently-mutates-leveling-on-stale-failure", "None", StaleFailure)]
     [InlineData("endpoint", "skips-current-failure-refresh", "None", FailedProof)]
     public async Task AdaptiveOutputRejectsWrongBackendOrStreamOrEndpointProof(string dimension, string fault, string ownerDefect, string rejection)
     {
@@ -294,7 +295,9 @@ public sealed partial class PlaybackSettingsAdaptiveMockTests
         scenario.View.OutputPublished += publications.Add;
         await scenario.View.Playback.ConfirmAsync(Studio, verified: false);
         var active = await scenario.Composition.Playback.ReadProcessingAsync();
-        Assert.True(active.Endpoint == next && active.Effective == OutputProcessingState.Active && !active.VerificationFailed, StaleFailure);
+        var expectedOwner = new AudioProcessingReadback(next, Requested: true, Effective: OutputProcessingState.Active,
+            AppEqualizerEnabled: false, VerificationFailed: false, AppLevelingEnabled: true);
+        Assert.True(active == expectedOwner, StaleFailure);
         Assert.All(publications, page => VerifyOutputProcessing(page, active, next, FriendlyName(next),
             OutputProcessingState.Active, false, true, false, true, StaleFailure));
 
@@ -395,6 +398,8 @@ public sealed partial class PlaybackSettingsAdaptiveMockTests
                 CompletingVerification = null;
             }
         }
+
+        internal Task DisableLevelingForFaultAsync() => owner.SaveGainPolicyAsync(false, -16);
 
         internal async Task<AudioProcessingReadback> ReadAsync()
         {

@@ -414,6 +414,8 @@ public sealed partial class PlaybackSettingsAdaptiveMockTests
             {
                 if (fault == "publishes-stale-failure" && proof.Endpoint != shown.Endpoint)
                     return PublishOutputAsync(forceFailure: true);
+                if (fault == "silently-mutates-leveling-on-stale-failure" && proof.Endpoint != shown.Endpoint)
+                    return Playback.DisableLevelingForFaultAsync();
                 if (fault == "skips-current-failure-refresh" && proof.Endpoint == shown.Endpoint)
                     return Task.CompletedTask;
             }

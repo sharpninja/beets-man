@@ -49,6 +49,7 @@ public sealed class FollowOnQueueMockTests
     }
 
     /// <summary>Rejects deliberately wrong observations with the same assertions used for expected behavior.</summary>
+    /// <remarks>2026-12-24: FR-PLAYQUEUE-001#ac-fullscreen-queue and TEST-PLAYQUEUE-001 reject a visualizer queue that fails to reopen for every source.</remarks>
     [Theory]
     [InlineData("mode-order", "order", "occurrence order")]
     [InlineData("manual-restart", "collapse-repeat-checks", "occurrence check states")]
@@ -93,6 +94,10 @@ public sealed class FollowOnQueueMockTests
     [InlineData("screen-playlist", "same-value-queue-decoy", "same live queue session and instance binding")]
     [InlineData("screen-disc", "visualizer-exits-fullscreen", "selected surface full-screen")]
     [InlineData("disc-restart", "discard-optical-on-native-restore", "exact original checkpoint retained")]
+    [InlineData("screen-album", "visualizer-stays-hidden-after-hide", "independent queue visibility")]
+    [InlineData("screen-playlist", "visualizer-stays-hidden-after-hide", "independent queue visibility")]
+    [InlineData("screen-manual", "visualizer-stays-hidden-after-hide", "independent queue visibility")]
+    [InlineData("screen-disc", "visualizer-stays-hidden-after-hide", "independent queue visibility")]
     public void RejectsWrongQueueBehaviors(string scenario, string defect, string reason)
     {
         var (expected, observed) = FollowOnQueueScenario.Run(scenario, () => new FollowOnQueueFake());
@@ -114,6 +119,19 @@ public sealed class FollowOnQueueMockTests
             Assert.Equal(wanted.Audio, final.Audio);
             Assert.Equal(wanted.QueueTransport, final.QueueTransport);
             Assert.Equal(wanted.EligibleOccurrences, final.EligibleOccurrences);
+        }
+        if (defect == "visualizer-stays-hidden-after-hide")
+        {
+            var changed = expected.Frames.Zip(actual.Frames).Where(pair => pair.First.IsVisible != pair.Second.IsVisible).ToArray();
+            Assert.Equal(2, changed.Length);
+            Assert.All(changed, pair =>
+            {
+                Assert.Equal(Surface.Visualizer, pair.Second.Surface);
+                Assert.True(pair.First.IsVisible);
+                Assert.False(pair.Second.IsVisible);
+            });
+            var corrected = actual.Frames.Zip(expected.Frames).Select(pair => pair.First with { IsVisible = pair.Second.IsVisible }).ToArray();
+            Verify(expected, actual with { Frames = corrected });
         }
         if (defect == "same-value-queue-decoy")
         {

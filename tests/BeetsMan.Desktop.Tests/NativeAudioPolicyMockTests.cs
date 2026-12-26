@@ -72,16 +72,6 @@ public sealed partial class NativeAudioPolicyMockTests
         await VerifyFault(() => NativeAudioBehaviorScenario.GenreEqPrecedenceUsesOneProfile(owner), expected);
     }
 
-    [Theory]
-    [InlineData(nameof(NativeAudioDefect.FadeFromStart), "fade starts at the exact expected outgoing position")]
-    [InlineData(nameof(NativeAudioDefect.FadesWithoutPlayableSuccessor), "fade requires automatic mode, a playing track, the expected position and a playable successor")]
-    [InlineData(nameof(NativeAudioDefect.KeepsClearedFade), "fade requires automatic mode, a playing track, the expected position and a playable successor")]
-    public async Task CrossfadeAssertionRejectsWrongTiming(string defect, string expected)
-    {
-        var owner = new NativeAudioPolicyMockOwner(Enum.Parse<NativeAudioDefect>(defect));
-        await VerifyFault(() => NativeAudioBehaviorScenario.CrossfadeOffsetStartsAtExpectedPosition(owner), expected);
-    }
-
     /// <summary>Verifies nonexclusive named profile reuse and scoped removal after restart.</summary>
     /// <remarks>2026-12-24: FR-PLAYBACKPROFILE-001#ac-eq-profiles and TEST-PLAYBACKPROFILE-001.</remarks>
     [Fact]
@@ -97,6 +87,16 @@ public sealed partial class NativeAudioPolicyMockTests
     {
         var owner = new NativeAudioPolicyMockOwner(Enum.Parse<NativeAudioDefect>(defect));
         await VerifyFault(() => NativeAudioPolicyScenario.SavedEqProfileSupportsIndependentTrackAssignments(owner), expected);
+    }
+
+    [Theory]
+    [InlineData(nameof(NativeAudioDefect.FadeFromStart), "fade starts at the exact expected outgoing position")]
+    [InlineData(nameof(NativeAudioDefect.FadesWithoutPlayableSuccessor), "fade requires automatic mode, a playing track, the expected position and a playable successor")]
+    [InlineData(nameof(NativeAudioDefect.KeepsClearedFade), "fade requires automatic mode, a playing track, the expected position and a playable successor")]
+    public async Task CrossfadeAssertionRejectsWrongTiming(string defect, string expected)
+    {
+        var owner = new NativeAudioPolicyMockOwner(Enum.Parse<NativeAudioDefect>(defect));
+        await VerifyFault(() => NativeAudioBehaviorScenario.CrossfadeOffsetStartsAtExpectedPosition(owner), expected);
     }
 
     [Theory]

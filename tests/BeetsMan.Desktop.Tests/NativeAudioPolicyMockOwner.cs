@@ -6,13 +6,14 @@ namespace BeetsMan.Testing;
 internal enum NativeAudioDefect
 {
     None, StaleTargetRevision, StaleStoredGain, TrackLosesToAlbum, DropsSavedTrackAssignment, ResolvesProfileInCallback,
+    LimitsTrackProfileReuse, ClearsEveryMatchingTrackAssignment,
     ReadsRepositoryInCallback, ReadsFileInCallback, LooksUpProviderInCallback, LogsInCallback, DispatchesInCallback, IgnoresHeadroom,
     LimitsSafeSignal, RendersRequestedGain, RewritesMedia, WrongPresetCenter, WrongPresetBand, StacksGenreProfiles, LosesGenreOrder,
     IgnoresGenreOff, FadeFromStart, FadesWithoutPlayableSuccessor, KeepsClearedFade, ClaimsUnverifiedBypass, AcceptsForeignBypass,
     GenreWinsOverTrack, GenreWinsOverAlbum, KeepsDuplicateGenrePriorities, DropsVerificationFailure, AcceptsFailedVerification,
     AcceptsOtherBackendBypass, CarriesOldBackendVerification, RewritesNativeGenreTags, RewritesEmbeddedGenreTags,
     DisablesLevelingOnBypass, DropsGainDuringBypass, DisablesEqualizerOnStaleProof, DropsEqualizerDuringBypass,
-    ChangesLevelingOnFailedProof, LimitsTrackProfileReuse, ClearsEveryMatchingTrackAssignment
+    ChangesLevelingOnFailedProof
 }
 
 /// <summary>Independent test-owned settings, playback-clock, renderer and endpoint owners for the Task 5 audio claims.</summary>

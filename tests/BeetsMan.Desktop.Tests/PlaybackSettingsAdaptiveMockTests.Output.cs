@@ -69,6 +69,8 @@ public sealed partial class PlaybackSettingsAdaptiveMockTests
     [InlineData("stream", "", "AcceptsForeignFailedVerification", StaleFailure)]
     [InlineData("endpoint", "", "AcceptsForeignFailedVerification", StaleFailure)]
     [InlineData("stream", "reuses-stale-visible-proof", "None", ChangedSelection)]
+    [InlineData("stream", "publishes-stale-failure", "None", StaleFailure)]
+    [InlineData("endpoint", "skips-current-failure-refresh", "None", FailedProof)]
     public async Task AdaptiveOutputRejectsWrongBackendOrStreamOrEndpointProof(string dimension, string fault, string ownerDefect, string rejection)
     {
         var failure = await Assert.ThrowsAnyAsync<XunitException>(() =>
@@ -287,10 +289,21 @@ public sealed partial class PlaybackSettingsAdaptiveMockTests
         await scenario.VerifyAsync(next, OutputProcessingState.Requested, StaleProof);
         await scenario.Composition.Playback.ConfirmBypassAsync(next);
         await scenario.VerifyAsync(next, OutputProcessingState.Active, CurrentProof);
-        await scenario.Composition.Playback.ConfirmBypassAsync(Studio, verified: false);
-        await scenario.VerifyAsync(next, OutputProcessingState.Active, StaleFailure);
-        await scenario.Composition.Playback.ConfirmBypassAsync(next, verified: false);
-        await scenario.VerifyAsync(next, OutputProcessingState.Requested, FailedProof, failed: true);
+        await scenario.View.ObserveOutputAsync();
+        var publications = new List<Page>();
+        scenario.View.OutputPublished += publications.Add;
+        await scenario.View.Playback.ConfirmAsync(Studio, verified: false);
+        var active = await scenario.Composition.Playback.ReadProcessingAsync();
+        Assert.True(active.Endpoint == next && active.Effective == OutputProcessingState.Active && !active.VerificationFailed, StaleFailure);
+        Assert.All(publications, page => VerifyOutputProcessing(page, active, next, FriendlyName(next),
+            OutputProcessingState.Active, false, true, false, true, StaleFailure));
+
+        publications.Clear();
+        await scenario.View.Playback.ConfirmAsync(next, verified: false);
+        var failed = await scenario.Composition.Playback.ReadProcessingAsync();
+        Assert.True(publications.Count == 1, FailedProof);
+        VerifyOutputProcessing(publications[0], failed, next, FriendlyName(next), OutputProcessingState.Requested,
+            true, true, false, true, FailedProof);
     }
 
     private static async Task VerifyOutputCapabilityAsync(string fault)
@@ -338,6 +351,7 @@ public sealed partial class PlaybackSettingsAdaptiveMockTests
     {
         private readonly List<OutputEvent> events = [];
         internal Func<OutputNotice, Task>? OnChanged { get; set; }
+        internal (AudioEndpoint Endpoint, bool Verified)? CompletingVerification { get; private set; }
         internal int Count => events.Count;
 
         internal OutputEvent[] Since(int count) => [.. events.Skip(count)];
@@ -371,7 +385,15 @@ public sealed partial class PlaybackSettingsAdaptiveMockTests
 
             await owner.ConfirmBypassAsync(endpoint, verified);
             events.Add(new(OutputStep.VerificationCompleted, Endpoint: endpoint, Verified: verified));
-            await NotifyAsync(OutputNotice.VerificationCompleted);
+            CompletingVerification = (endpoint, verified);
+            try
+            {
+                await NotifyAsync(OutputNotice.VerificationCompleted);
+            }
+            finally
+            {
+                CompletingVerification = null;
+            }
         }
 
         internal async Task<AudioProcessingReadback> ReadAsync()

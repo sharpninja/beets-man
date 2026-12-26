@@ -405,16 +405,31 @@ public sealed partial class PlaybackSettingsAdaptiveMockTests
             await Playback.RequestAsync(enabled);
         }
 
-        private Task RefreshOutputAsync(OutputNotice notice) => notice switch
+        /// <summary>Publishes completed playback verification and supports isolated notification faults.</summary>
+        /// <remarks>2026-12-26: FR-PLAYBACKPROFILE-001#ac-system-processing and TEST-PLAYBACKPROFILE-001 verify publication without a caller reread.</remarks>
+        private Task RefreshOutputAsync(OutputNotice notice)
         {
-            OutputNotice.VerificationStarting when fault != "refreshes-before-confirmation" => Task.CompletedTask,
-            OutputNotice.VerificationCompleted when fault is "skips-confirmation-refresh" or "refreshes-before-confirmation" => Task.CompletedTask,
-            _ => PublishOutputAsync()
-        };
+            if (notice == OutputNotice.VerificationCompleted && Playback.CompletingVerification is { Verified: false } proof &&
+                visibleOutput?.Processing is { } shown)
+            {
+                if (fault == "publishes-stale-failure" && proof.Endpoint != shown.Endpoint)
+                    return PublishOutputAsync(forceFailure: true);
+                if (fault == "skips-current-failure-refresh" && proof.Endpoint == shown.Endpoint)
+                    return Task.CompletedTask;
+            }
+            return notice switch
+            {
+                OutputNotice.VerificationStarting when fault != "refreshes-before-confirmation" => Task.CompletedTask,
+                OutputNotice.VerificationCompleted when fault is "skips-confirmation-refresh" or "refreshes-before-confirmation" => Task.CompletedTask,
+                _ => PublishOutputAsync()
+            };
+        }
 
-        private async Task PublishOutputAsync(bool prematurelyActive = false)
+        private async Task PublishOutputAsync(bool prematurelyActive = false, bool forceFailure = false)
         {
             var page = await ReadOutputAsync(prematurelyActive);
+            if (forceFailure && page.Processing is { } processing)
+                page = page with { Processing = processing with { Status = OutputProcessingState.Requested, VerificationFailed = true } };
             visibleOutput = page;
             RestoreSystemProcessing.NotifyCanExecuteChanged();
             OutputPublished?.Invoke(page);

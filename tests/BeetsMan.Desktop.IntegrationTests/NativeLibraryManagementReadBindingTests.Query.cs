@@ -81,12 +81,12 @@ public sealed partial class NativeLibraryManagementReadBindingTests
     private sealed partial class StockReadPort : INativeLibraryReadPort
     {
         private readonly StockFixture fixture;
-        private readonly Func<Task>? beforeRetry;
+        private readonly bool blockInitialInspection;
 
-        internal StockReadPort(StockFixture fixture, Func<Task>? beforeRetry = null)
+        internal StockReadPort(StockFixture fixture, bool blockInitialInspection = false)
         {
             this.fixture = fixture;
-            this.beforeRetry = beforeRetry;
+            this.blockInitialInspection = blockInitialInspection;
         }
 
         public async Task<QueryObservation> ReadAsync(Query request)

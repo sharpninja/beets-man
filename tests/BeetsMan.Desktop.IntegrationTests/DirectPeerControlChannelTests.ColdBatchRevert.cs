@@ -264,27 +264,30 @@ public sealed partial class DirectPeerControlChannelTests
         return Convert.ToHexString(SHA256.HashData(bytes));
     }
 
+    /// <summary>Holds the stock database lock until the fixture sends COMMIT.</summary>
+    /// <remarks>2026-12-25: FR-LIBRARY-002#ac-batch-revert and TEST-NATIVELIBRARY-001#ac-mock-then-bind
+    /// use SQLite stdout to observe lock readiness without reading a marker that SQLite may still hold open.</remarks>
     private static async Task<Process> LockStockAsync(string path, CancellationToken token)
     {
-        var ready = "cold-revert-lock-" + Guid.NewGuid().ToString("N");
-        var readyPath = Path.Combine(Path.GetDirectoryName(path)!, ready);
-        var blocker = StartSqlite(path, workDirectory: Path.GetDirectoryName(path));
+        var blocker = StartSqlite(path);
         try
         {
-            await blocker.StandardInput.WriteLineAsync("PRAGMA journal_mode=DELETE;");
-            await blocker.StandardInput.WriteLineAsync("BEGIN EXCLUSIVE;");
-            await blocker.StandardInput.WriteLineAsync(".once " + ready);
-            await blocker.StandardInput.WriteLineAsync("SELECT 'stock-lock-acquired';");
-            await blocker.StandardInput.FlushAsync(token);
-            for (var attempt = 0; attempt < 100; attempt++)
+            await blocker.StandardInput.WriteLineAsync("PRAGMA journal_mode=DELETE;").ConfigureAwait(false);
+            await blocker.StandardInput.WriteLineAsync("BEGIN EXCLUSIVE;").ConfigureAwait(false);
+            await blocker.StandardInput.WriteLineAsync("SELECT 'stock-lock-acquired';").ConfigureAwait(false);
+            await blocker.StandardInput.FlushAsync(token).ConfigureAwait(false);
+
+            using var readiness = CancellationTokenSource.CreateLinkedTokenSource(token);
+            readiness.CancelAfter(TimeSpan.FromSeconds(5));
+            var journalMode = await blocker.StandardOutput.ReadLineAsync(readiness.Token).ConfigureAwait(false);
+            var lockSignal = await blocker.StandardOutput.ReadLineAsync(readiness.Token).ConfigureAwait(false);
+            if (!string.Equals(journalMode, "delete", StringComparison.Ordinal) ||
+                !string.Equals(lockSignal, "stock-lock-acquired", StringComparison.Ordinal))
             {
-                if (File.Exists(readyPath) && (await File.ReadAllTextAsync(readyPath, token)).Trim() == "stock-lock-acquired")
-                    return blocker;
-                if (blocker.HasExited)
-                    break;
-                await Task.Delay(TimeSpan.FromMilliseconds(50), token);
+                throw new InvalidOperationException($"SQLite did not establish the exclusive lock (journal mode: {journalMode}, signal: {lockSignal}).");
             }
-            throw new InvalidOperationException("SQLite did not establish the exclusive lock.");
+
+            return blocker;
         }
         catch
         {
@@ -302,14 +305,12 @@ public sealed partial class DirectPeerControlChannelTests
         Assert.Contains("database is locked", await probe.StandardError.ReadToEndAsync(token), StringComparison.OrdinalIgnoreCase);
     }
 
-    private static Process StartSqlite(string database, string? statement = null, string? workDirectory = null)
+    private static Process StartSqlite(string database, string? statement = null)
     {
         var start = new ProcessStartInfo("sqlite3")
         {
             UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true
         };
-        if (workDirectory is not null)
-            start.WorkingDirectory = workDirectory;
         start.ArgumentList.Add("-batch");
         start.ArgumentList.Add("-bail");
         start.ArgumentList.Add(database);

@@ -74,12 +74,14 @@ public sealed class LibraryPlaybackRouteScreenTests
             var root = fixture == "production" ? new LibraryView(library, draft, shell: shell, player: player, queue: queue)
                 : BuildMock(library, shell, playback, fixture);
             var window = new Window { Content = root, Width = 1140, Height = 710 };
-            await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, deadline) =>
+            await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, _) =>
             {
                 T Find<T>(string id) where T : Control => Assert.Single(root.GetVisualDescendants().OfType<T>(),
                     control => AutomationProperties.GetAutomationId(control) == id);
+                // 2026-12-24: TEST-LIBRARY-002 keep accepted playback navigation observable after queue and catalog operations.
                 async Task Click(string id)
                 {
+                    var deadline = DateTime.UtcNow.AddSeconds(15);
                     window.UpdateLayout();
                     var snapshot = await client.GetSnapshotAsync(new GetSnapshotRequest(), headers, deadline, token);
                     var node = Assert.Single(snapshot.Nodes, item => item.AutomationId == id && item.IsVisible && item.IsEnabled);

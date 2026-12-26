@@ -102,6 +102,7 @@
     <Compile Include="../BeetsMan.Desktop.Tests/NativeBatchGridRecoveryAssertions.cs" Link="NativeBatchGridRecoveryAssertions.cs" />
     <Compile Include="../BeetsMan.Desktop.Tests/NativeUpdateWriteEncodedMedia.cs" Link="NativeUpdateWriteEncodedMedia.cs" />
     <Compile Include="../Shared/NativeUpdateWriteAssertions.cs" Link="NativeUpdateWriteAssertions.cs" />
+    <Compile Include="../Shared/NativeTagPublicationAssertions.cs" Link="NativeTagPublicationAssertions.cs" />
     <Compile Include="../BeetsMan.Desktop.Tests/NativeBulkMaintenanceScenario.cs" Link="Contracts/NativeBulkMaintenanceScenario.cs" />
     <Compile Include="../BeetsMan.Desktop.Tests/NativeMaintenanceMountedJourneysAssertions.cs" Link="Contracts/NativeMaintenanceMountedJourneysAssertions.cs" />
     <Compile Include="../BeetsMan.Desktop.Tests/NativeMaintenanceRemovalResultAssertions.cs" Link="Contracts/NativeMaintenanceRemovalResultAssertions.cs" />

@@ -73,10 +73,12 @@ public sealed class LibrarySetupScreenTests
                 ? new LibraryView(library, draft, shell: shell, player: player, settings: settings, storage: Storage, hasHost: hasHost)
                 : BindMock(binding, settings, host, shell, services, hasHost);
             var window = new Window { Content = view, Width = 1080, Height = 680 };
-            await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, deadline) =>
+            await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, _) =>
             {
+                // 2026-12-24: FR-BEETS-001#ac-open keep library setup and import-default navigation observable after acknowledged persistence.
                 async Task Click(string id)
                 {
+                    var deadline = DateTime.UtcNow.AddSeconds(15);
                     window.UpdateLayout();
                     var tree = await client.GetSnapshotAsync(new GetSnapshotRequest(), headers, deadline, token);
                     var node = Assert.Single(tree.Nodes, item => item.AutomationId == id && item.IsVisible && item.IsEnabled);

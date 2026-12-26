@@ -213,7 +213,18 @@ internal static class FluentSettingsInteractionDriver
             await Settle();
             var opened = Reset();
             CaptureMinimum("appearance-reset");
-            await Click(cancelId);
+            try
+            {
+                await Click(cancelId);
+            }
+            catch (RpcException error) when (error.StatusCode == StatusCode.DeadlineExceeded && !token.IsCancellationRequested)
+            {
+                // Observe the state already on the UI thread. Reissuing Cancel could hide a late first action.
+                throw new TimeoutException(
+                    $"Reset Cancel exceeded its RemoteControl deadline at {ViewportText()} in {window.ActualThemeVariant}. " +
+                    $"Plan present: {model.ResetPlan is not null}. Dialog visible: {dialog.IsEffectivelyVisible}. " +
+                    $"Cancel focused: {cancel.IsFocused}. Navigation enabled: {shellNavigation.IsEffectivelyEnabled}.", error);
+            }
             await Settle();
             var dismissed = Reset();
             Contract.VerifyResetCancel(applied, opened, dismissed, Density());

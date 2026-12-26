@@ -71,14 +71,9 @@ public sealed partial class NativeLibraryManagementReadBindingTests
         await fixture.SeedAsync();
         var ready = new Inspection(fixture.ExpectedOwner, await fixture.StockStatisticsAsync(), SelectedFields, null);
         var failure = Failure(fixture, "native-library-api-unavailable", DiagnosticAction.ReviewNativeOperation, StockFixture.StockModule());
-        using var blocker = await fixture.AcquireReadBlockerAsync();
-        try
-        {
-            var port = new StockReadPort(fixture, () => fixture.ReleaseReadBlockerAsync(blocker));
-            await VerifyInspectionAsync(failure, port, fixture.ProofLocations, null, ready,
-                new(StockReadPort.Adapter, port.ReadOwner));
-        }
-        finally { await StockFixture.StopAsync(blocker); }
+        var port = new StockReadPort(fixture, blockInitialInspection: true);
+        await VerifyInspectionAsync(failure, port, fixture.ProofLocations, null, ready,
+            new(StockReadPort.Adapter, port.ReadOwner));
     }
 
     private static Inspection Failure(StockFixture fixture, string code, DiagnosticAction action, string subject) =>
@@ -93,15 +88,26 @@ public sealed partial class NativeLibraryManagementReadBindingTests
         public async Task<Inspection> InspectAsync(Owner owner)
         {
             Assert.Equal(fixture.ExpectedOwner, owner);
-            var result = Accepted(await fixture.Routes.QueryAsync(new InspectNativeLibrary(fixture.Scope), fixture.Context, fixture.Token));
-            VerifyMedia(result);
-            return Displayed(result);
+            // FR-NATIVELIBRARY-001#ac-inspection: exercise the actual read under lock while leaving the independent byte observations readable.
+            using var blocker = blockInitialInspection ? await fixture.AcquireReadBlockerAsync() : null;
+            try
+            {
+                var result = Accepted(await fixture.Routes.QueryAsync(new InspectNativeLibrary(fixture.Scope), fixture.Context, fixture.Token));
+                VerifyMedia(result);
+                return Displayed(result);
+            }
+            finally
+            {
+                if (blocker is not null)
+                {
+                    try { await fixture.ReleaseReadBlockerAsync(blocker); }
+                    finally { await StockFixture.StopAsync(blocker); }
+                }
+            }
         }
 
         public async Task<RecoveryObservation> PreviewRecoveryAsync(RecoveryInput input)
         {
-            if (beforeRetry is not null)
-                await beforeRetry();
             var result = Accepted(await fixture.Routes.QueryAsync(
                 new RetryNativeLibraryInspection(fixture.Scope, input.SelectedConfiguration), fixture.Context, fixture.Token));
             VerifyMedia(result);

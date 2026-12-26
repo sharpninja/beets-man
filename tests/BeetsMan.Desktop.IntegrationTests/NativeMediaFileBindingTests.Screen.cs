@@ -39,9 +39,9 @@ public sealed partial class NativeMediaFileBindingTests
             var view = new LibraryView(library, playlist, shell: shell, mediaJobs: model, mediaImportTarget: () => null,
                 mediaLogger: NullLogger.Instance);
             var window = new Window { Content = view, Width = 1280, Height = 900 };
-            await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, deadline) =>
+            await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, _) =>
             {
-                var remote = new ScreenControls(client, headers, deadline, token);
+                var remote = new ScreenControls(client, headers, token);
                 await ConvertAndReopenAsync(remote, model, input, window, token);
             }, token, allowedProperties: ["Text"]);
             return true;
@@ -54,13 +54,13 @@ public sealed partial class NativeMediaFileBindingTests
     {
         await remote.ClickAsync("Library.MediaJobs");
         await remote.ClickAsync("Media.Source.Audio");
-        await remote.WaitAsync(() => model.Runtime is not null);
+        await remote.WaitAsync("FFmpeg runtime", () => model.Runtime is not null);
         await remote.SetTextAsync("Media.File.Source", input);
         await remote.ClickAsync("Media.File.Inspect");
-        await remote.WaitAsync(() => string.Equals(model.Source?.FullPath, input, StringComparison.Ordinal));
+        await remote.WaitAsync("inspected audio source", () => string.Equals(model.Source?.FullPath, input, StringComparison.Ordinal));
         RemoteControlIntegrationTests.CaptureEvidence(window, "media-audio-conversion-review.png");
         await remote.ClickAsync("Media.File.Start");
-        await remote.WaitAsync(() => model.Job?.State == MediaJobState.Published);
+        await remote.WaitAsync("published conversion", () => model.Job?.State == MediaJobState.Published);
         var job = Assert.IsType<MediaJob>(model.Job);
         var file = Assert.Single(job.Published);
         Assert.Equal(Path.ChangeExtension(input, "flac"), file.Path);
@@ -77,36 +77,42 @@ public sealed partial class NativeMediaFileBindingTests
         RemoteControlIntegrationTests.CaptureEvidence(window, "media-audio-verified-reopened.png");
     }
 
-    private sealed class ScreenControls(RemoteControl.RemoteControlClient client, Metadata headers, DateTime deadline,
-        CancellationToken token)
+    /// <summary>Applies an independent bound to each remote action and observed conversion state.</summary>
+    /// <remarks>2026-12-24: FR-MEDIAWORKFLOW-001#ac-convert-extract and TEST-MEDIAWORKFLOW-001#ac-mock-then-bind
+    /// keep History and reopen observable after native runtime discovery, inspection, and publication.</remarks>
+    private sealed class ScreenControls(RemoteControl.RemoteControlClient client, Metadata headers, CancellationToken token)
     {
+        private static readonly TimeSpan OperationBudget = TimeSpan.FromSeconds(15);
         internal async Task ClickAsync(string id)
         {
-            var node = await AvailableAsync(id);
+            var deadline = DateTime.UtcNow + OperationBudget;
+            var node = await AvailableAsync(id, deadline);
             var response = await client.InvokeClickAsync(new InvokeClickRequest { NodeId = node.Id }, headers, deadline, token);
             Assert.True(response.Succeeded, response.Message);
         }
 
         internal async Task SetTextAsync(string id, string text)
         {
-            var node = await AvailableAsync(id);
+            var deadline = DateTime.UtcNow + OperationBudget;
+            var node = await AvailableAsync(id, deadline);
             var result = await client.SetPropertyAsync(new SetPropertyRequest { NodeId = node.Id, PropertyName = "Text", Value = text },
                 headers, deadline, token);
             Assert.True(result.Succeeded, result.Message);
         }
 
-        internal async Task WaitAsync(Func<bool> predicate)
+        internal async Task WaitAsync(string operation, Func<bool> predicate)
         {
+            var deadline = DateTime.UtcNow + OperationBudget;
             while (DateTime.UtcNow < deadline)
             {
                 if (predicate())
                     return;
                 await Task.Delay(35, token);
             }
-            throw new TimeoutException("The expected media job state did not become visible.");
+            throw new TimeoutException($"The media job did not reach the expected {operation} state.");
         }
 
-        private async Task<TreeNode> AvailableAsync(string id)
+        private async Task<TreeNode> AvailableAsync(string id, DateTime deadline)
         {
             while (DateTime.UtcNow < deadline)
             {

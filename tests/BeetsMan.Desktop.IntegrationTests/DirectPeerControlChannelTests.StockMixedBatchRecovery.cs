@@ -173,7 +173,14 @@ public sealed partial class DirectPeerControlChannelTests
         MediaSuccess(await bus.SendAsync(new SetLibraryBatchMode(true, 0), new(request, Guid.NewGuid()), token));
         foreach (var (item, title, operation) in new[] { (catalog.First, "First approved", first), (catalog.Second, "Second approved", second) })
         {
-            var stock = MediaSuccess(await bus.QueryAsync(new GetTrackTags(item.StableEntityId), request, token));
+            var stockRead = await bus.QueryAsync(new GetTrackTags(item.StableEntityId), request, token);
+            if (stockRead is not Outcome<TrackTagSnapshot>.Success)
+            {
+                TestContext.Current.TestOutputHelper?.WriteLine(
+                    $"Stock tag read before staging {operation}: {stockRead}. Test deadline cancelled: {token.IsCancellationRequested}.");
+            }
+
+            var stock = MediaSuccess(stockRead);
             var receipt = MediaSuccess(await bus.SendAsync(new EditTrackTags(item.StableEntityId,
                 ImmutableDictionary<string, string?>.Empty.Add("title", title), stock.CatalogRevision), new(request, operation), token));
             Assert.NotNull(receipt.LocalBatch);

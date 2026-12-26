@@ -162,7 +162,8 @@ public sealed partial class DirectPeerControlChannelTests
             new(current.Availability, receipt is not null, receipt?.RelativePath, receipt?.Content.Length, receipt?.Content.Digest, null),
             HashDirectImportGeneration(verified), path, verified.Length);
         var playback = MediaSuccess(await OpenDirectImportPlayback(actor, target).ResolveAsync(catalog, item, token));
-        Assert.Equal(Path.Combine(actor.TargetRoot, path), playback.LocalPath);
+        // FR-LIBRARYREPLICA-001#ac-native-pending-track: convert the portable wire path to the local filesystem form.
+        Assert.Equal(Path.GetFullPath(Path.Combine(actor.TargetRoot, path)), playback.LocalPath);
         Assert.Equal(recordHistory, playback.RecordHistory);
         Assert.Equal(verified, await File.ReadAllBytesAsync(playback.LocalPath, token));
     }

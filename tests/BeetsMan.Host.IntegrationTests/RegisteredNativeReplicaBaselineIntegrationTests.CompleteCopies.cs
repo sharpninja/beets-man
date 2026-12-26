@@ -117,8 +117,8 @@ public sealed partial class RegisteredNativeReplicaBaselineIntegrationTests
                 ["desktop-title", "desktop-favorite", "receiver-title", "host-playlist-order", "host-history"],
                 ["Track one from source", "Track two from receiver"],
                 [$"private.flac:{Convert.ToHexString(SHA256.HashData(PrivateCopyBytes))}"],
-                [new("source-a", "track-1", Path.Combine(left.Music, FirstCopyPath)),
-                    new("receiver", "track-2", Path.Combine(right.Music, SecondCopyPath))]);
+                [new("source-a", "track-1", Path.GetFullPath(FirstCopyPath, left.Music)),
+                    new("receiver", "track-2", Path.GetFullPath(SecondCopyPath, right.Music))]);
         }
         finally { root.Delete(recursive: true); }
     }
@@ -255,7 +255,8 @@ public sealed partial class RegisteredNativeReplicaBaselineIntegrationTests
             var record = Assert.Single(observed.Items, row => row.RelativeAudioPath == expectedPath);
             var name = CompleteTrackName(track);
             var path = Assert.IsType<string>(media.FullPath);
-            Assert.Equal(Path.Combine(owner.Binding.MusicRoot, expectedPath), path);
+            // TEST-LIBRARYREPLICA-001: The catalog check above expects the portable path; the reader returns a native full path.
+            Assert.Equal(Path.GetFullPath(expectedPath, owner.Binding.MusicRoot), path);
             if (media.Availability == TrackAvailability.Downloaded) playable.Add(name);
             tracks.Add(new(name, checked((int)record.NativeKey), record.RelativeAudioPath!, Sha(path), record.Title,
                 record.AlbumNativeKey is { } reference ? checked((int)reference) : null));

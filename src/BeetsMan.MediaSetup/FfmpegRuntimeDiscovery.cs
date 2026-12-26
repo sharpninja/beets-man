@@ -76,11 +76,14 @@ public sealed class FfmpegRuntimeDiscovery(IFfmpegCapabilityProbe probe, IFfprob
         return probeDigest is null ? null : new(path, digest, companion, probeDigest);
     }
 
+    /// <summary>Reads the verified candidate bytes asynchronously through a sequentially buffered stream.</summary>
+    /// <remarks>2026-12-25: FR-MEDIAWORKFLOW-001#ac-runtime-capabilities and TEST-MEDIAWORKFLOW-001#ac-mock-then-bind use buffered asynchronous reads while preserving full executable digest verification and cancellation.</remarks>
     private static async Task<string?> ReadDigestAsync(string path, CancellationToken token)
     {
         try
         {
-            await using var file = File.OpenRead(path);
+            await using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
+                bufferSize: 128 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
             return Convert.ToHexString(await SHA256.HashDataAsync(file, token).ConfigureAwait(false));
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)

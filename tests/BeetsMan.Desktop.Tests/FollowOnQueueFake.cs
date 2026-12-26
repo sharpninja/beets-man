@@ -91,13 +91,16 @@ internal sealed class FollowOnQueueFake : IFollowOnQueueScenarioOwner
         _ => new NativeAlbumKey(scope.Library, source)
     };
 
+    /// <summary>Uses a durable album membership key when a recording appears in multiple source rows.</summary>
+    /// <remarks>2026-12-26: FR-PLAYQUEUE-001#ac-checked-occurrence and ac-check-persistence preserve distinct checks after a reload.</remarks>
     private string ChoiceKey(Scope? scope, Entry entry) =>
-        scope is null || fault == "persist-native-choice-by-occurrence" ? entry.Id : entry.Track;
+        scope is null || fault == "persist-native-choice-by-occurrence" ? entry.Id :
+        entry.AlbumMember is { } member && fault != "merge-album-occurrence-checks" ? $"member:{member}" : $"track:{entry.Track}";
 
     public void Toggle(string entryId, bool isChecked)
     {
         var row = state.Entries.Single(item => item.Entry.Id == entryId);
-        var byTrack = state.Mode == Mode.Album && state.Scope is not null;
+        var byTrack = fault == "merge-album-occurrence-checks" && state.Mode == Mode.Album && state.Scope is not null;
         var updated = state.Entries.Select(item => (byTrack ? item.Entry.Track == row.Entry.Track : item == row)
             ? item with { IsChecked = isChecked } : item).ToArray();
         SetState(state with { Entries = updated });
@@ -366,6 +369,7 @@ internal sealed class FollowOnQueueFake : IFollowOnQueueScenarioOwner
             case "attempt-transport": return observed with { Effects = [.. observed.Effects, "play:unexpected"] };
             case "reverse-saved-playlist" or "rewrite-saved-playlist" or "resume-on-recheck" or "transport-on-recheck"
                 or "lookup-wrong-library" or "discard-wrong-library-checkpoint" or "discard-optical-on-native-restore" or "share-same-library-album-checks"
+                or "merge-album-occurrence-checks"
                 or "lose-persisted-album-checks" or "couple-visibility" or "hide-play-control" or "hide-pause-control"
                 or "stop-before-final-uncheck" or "partition-native-album-by-catalog" or "persist-native-choice-by-occurrence"
                 or "omit-native-album-library" or "stale-surface" or "stale-now-playing" or "disable-play-control"

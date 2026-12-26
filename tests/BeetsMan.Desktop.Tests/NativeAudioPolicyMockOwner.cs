@@ -6,6 +6,7 @@ namespace BeetsMan.Testing;
 internal enum NativeAudioDefect
 {
     None, StaleTargetRevision, StaleStoredGain, TrackLosesToAlbum, DropsSavedTrackAssignment, ResolvesProfileInCallback,
+    LimitsTrackProfileReuse, ClearsEveryMatchingTrackAssignment,
     ReadsRepositoryInCallback, ReadsFileInCallback, LooksUpProviderInCallback, LogsInCallback, DispatchesInCallback, IgnoresHeadroom,
     LimitsSafeSignal, RendersRequestedGain, RewritesMedia, WrongPresetCenter, WrongPresetBand, StacksGenreProfiles, LosesGenreOrder,
     IgnoresGenreOff, FadeFromStart, FadesWithoutPlayableSuccessor, KeepsClearedFade, ClaimsUnverifiedBypass, AcceptsForeignBypass,
@@ -78,11 +79,25 @@ internal sealed class NativeAudioPolicyMockOwner : INativeAudioPolicyScenario
         return Task.CompletedTask;
     }
 
+    /// <summary>Associates a named profile with one track or clears the track assignment.</summary>
+    /// <remarks>2026-12-24: FR-PLAYBACKPROFILE-001#ac-eq-profiles and TEST-PLAYBACKPROFILE-001 exercise one-owner and shared-clear faults.</remarks>
     public Task AssignTrackAsync(AudioTrack track, string? profile)
     {
-        store = store with { TrackAssignments = Assign(store.TrackAssignments, track, profile) };
+        var assignments = store.TrackAssignments;
+        if (defect == NativeAudioDefect.LimitsTrackProfileReuse && profile is not null)
+            assignments = RemoveProfileAssignments(assignments, profile);
+        if (defect == NativeAudioDefect.ClearsEveryMatchingTrackAssignment && profile is null &&
+            assignments.TryGetValue(track, out var previous))
+            assignments = RemoveProfileAssignments(assignments, previous);
+        store = store with { TrackAssignments = Assign(assignments, track, profile) };
         return Task.CompletedTask;
     }
+
+    /// <summary>Simulates a fault affecting all track assignments that share the named profile.</summary>
+    /// <remarks>2026-12-24: FR-PLAYBACKPROFILE-001#ac-eq-profiles and TEST-PLAYBACKPROFILE-001 discriminate shared-profile assignment failures.</remarks>
+    private static ImmutableDictionary<AudioTrack, string> RemoveProfileAssignments(
+        ImmutableDictionary<AudioTrack, string> assignments, string profile) =>
+        assignments.RemoveRange(assignments.Where(entry => string.Equals(entry.Value, profile, StringComparison.Ordinal)).Select(entry => entry.Key));
 
     public Task AssignAlbumAsync(AudioTrack track, string? profile)
     {

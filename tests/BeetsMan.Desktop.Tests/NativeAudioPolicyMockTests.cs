@@ -72,6 +72,23 @@ public sealed partial class NativeAudioPolicyMockTests
         await VerifyFault(() => NativeAudioBehaviorScenario.GenreEqPrecedenceUsesOneProfile(owner), expected);
     }
 
+    /// <summary>Verifies nonexclusive named profile reuse and scoped removal after restart.</summary>
+    /// <remarks>2026-12-24: FR-PLAYBACKPROFILE-001#ac-eq-profiles and TEST-PLAYBACKPROFILE-001.</remarks>
+    [Fact]
+    public Task SavedEqProfileSupportsIndependentTrackAssignments() =>
+        NativeAudioPolicyScenario.SavedEqProfileSupportsIndependentTrackAssignments(new NativeAudioPolicyMockOwner());
+
+    /// <summary>Rejects losing an assignment when the profile is reused or cleared on another track.</summary>
+    /// <remarks>2026-12-24: FR-PLAYBACKPROFILE-001#ac-eq-profiles and TEST-PLAYBACKPROFILE-001.</remarks>
+    [Theory]
+    [InlineData(nameof(NativeAudioDefect.LimitsTrackProfileReuse), "reusing one saved EQ on a second track preserves the first track assignment")]
+    [InlineData(nameof(NativeAudioDefect.ClearsEveryMatchingTrackAssignment), "clearing one EQ assignment preserves the other track")]
+    public async Task SavedEqProfileRejectsWrongAssignmentScope(string defect, string expected)
+    {
+        var owner = new NativeAudioPolicyMockOwner(Enum.Parse<NativeAudioDefect>(defect));
+        await VerifyFault(() => NativeAudioPolicyScenario.SavedEqProfileSupportsIndependentTrackAssignments(owner), expected);
+    }
+
     [Theory]
     [InlineData(nameof(NativeAudioDefect.FadeFromStart), "fade starts at the exact expected outgoing position")]
     [InlineData(nameof(NativeAudioDefect.FadesWithoutPlayableSuccessor), "fade requires automatic mode, a playing track, the expected position and a playable successor")]

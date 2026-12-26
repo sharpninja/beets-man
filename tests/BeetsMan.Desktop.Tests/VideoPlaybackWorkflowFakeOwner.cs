@@ -38,6 +38,9 @@ internal sealed class VideoPlaybackWorkflowFakeOwner(VideoLocalTransport initial
     private string[] candidates = [];
     private string? video;
     private VideoContribution? embeddedContribution;
+    private VideoEmbedIdentity? embedIdentity;
+    private VideoEmbedIdentity? releasedIdentity;
+    private int nextEmbedAttempt;
     private string? lastReleasedVideo;
     private VideoContribution? lastReleasedContribution;
     private VideoSettingsViewport? settings;
@@ -134,14 +137,6 @@ internal sealed class VideoPlaybackWorkflowFakeOwner(VideoLocalTransport initial
             case VideoTestEvent.CancelVersion:
                 ResetView("versions");
                 break;
-            case VideoTestEvent.WorkerEnded:
-            case VideoTestEvent.EmbedEnded:
-                if (embeddedContribution is { } current && payload == current.ActivationId || fault == "accept-retired-callback")
-                    Recover(operation == VideoTestEvent.WorkerEnded ? "worker-exited" : null);
-                else if (fault == "duplicate-release" && lastReleasedContribution is { } released &&
-                    payload == released.ActivationId && lastReleasedVideo is not null)
-                    observedAudio.Release(lastReleasedVideo, released);
-                break;
             case VideoTestEvent.Disable:
                 enabled = false;
                 pendingLookup = null;
@@ -173,11 +168,25 @@ internal sealed class VideoPlaybackWorkflowFakeOwner(VideoLocalTransport initial
         return Inspect();
     }
 
+    /// <summary>Accepts end notifications from the current embed attempt and worker activation.</summary>
+    /// <remarks>2026-12-26: FR-MUSICVIDEO-001#ac-single-source-fallback and TEST-MUSICVIDEO-001 reject late notifications under a reused activation.</remarks>
+    public VideoWorkflowObservation ObserveEmbedEnded(VideoEmbedIdentity identity, bool workerExited = false)
+    {
+        BeginObservation();
+        if (identity == embedIdentity || fault == "accept-retired-callback" ||
+            (fault == "accept-current-activation" && identity.ActivationId == embedIdentity?.ActivationId))
+            Recover(workerExited ? "worker-exited" : null);
+        else if (fault == "duplicate-release" && identity == releasedIdentity &&
+            lastReleasedContribution is { } released && lastReleasedVideo is not null)
+            observedAudio.Release(lastReleasedVideo, released);
+        return Inspect();
+    }
+
     public string? ReadStoredPreference(string recording) => preferences.GetValueOrDefault(recording);
 
     private void SaveCurrentVideo()
     {
-        if (selected is null || video is null)
+        if (selected is null || video is null || (fault != "save-failed-replacement" && (view != "embed" || selected != video || embedIdentity is null)))
             return;
         if (ReadSaved() is not null && fault == "replacement-kept-in-view")
             unsavedPreferenceOverlay = selected;
@@ -197,7 +206,7 @@ internal sealed class VideoPlaybackWorkflowFakeOwner(VideoLocalTransport initial
             video is not null && fault != "strip-provider-controls", video is not null,
             lookupRequests, [.. transportCommands], new(queueOwner.InspectQueue(), queueOwner.InspectWrites(), mediaOwner.InspectFiles(),
                 mediaOwner.InspectWrites(), mediaOwner.InspectImports(), mediaOwner.InspectDownloads()),
-            pendingLookup, embeddedContribution, settings, observedAudio.Observe());
+            pendingLookup, embeddedContribution, settings, observedAudio.Observe(), embedIdentity);
 
     private string? ReadSaved() => ReadStoredPreference(recording);
 
@@ -316,6 +325,7 @@ internal sealed class VideoPlaybackWorkflowFakeOwner(VideoLocalTransport initial
 
         video = selected;
         embeddedContribution = contribution;
+        embedIdentity = new(contribution.ActivationId, ++nextEmbedAttempt);
         view = "embed";
         failure = null;
         candidates = [];
@@ -339,6 +349,8 @@ internal sealed class VideoPlaybackWorkflowFakeOwner(VideoLocalTransport initial
         lastReleasedContribution = contribution;
         video = null;
         embeddedContribution = null;
+        releasedIdentity = embedIdentity;
+        embedIdentity = null;
         var restore = fault == "always-resume" ? VideoLocalTransport.Playing : priorTransport!.Value;
         if (fault == "restore-before-embed-release")
             RestoreTransport(restore);

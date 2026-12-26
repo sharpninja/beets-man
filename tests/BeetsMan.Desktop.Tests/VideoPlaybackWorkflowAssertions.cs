@@ -119,6 +119,7 @@ internal sealed record VideoWorkflowSeed(VideoLocalTransport Transport, string? 
 internal sealed record VideoWorkflowCase(string Scenario, bool Playing);
 internal sealed record VideoLookupRequest(int Id, string Recording, string Occurrence);
 internal sealed record VideoContribution(string DescriptorId, string ActivationId, VideoContributionState State);
+internal sealed record VideoEmbedIdentity(string ActivationId, int Attempt);
 internal sealed record VideoLookupReply(VideoLookupRequest Request, VideoContribution Contribution, VideoLookupOutcome Outcome, string[] Candidates);
 internal sealed record VideoSettingsViewport(int Width, string Layout);
 internal sealed record VideoQueueEntry(string Occurrence, string Recording);
@@ -135,13 +136,14 @@ internal sealed record VideoWorkflowObservation(string Recording, string Occurre
     string? SelectedVideo, string? SavedVideo, string? SameTitleSavedVideo, string? FailureReason, string[] CandidateVideos,
     string? EmbeddedVideo, bool ProviderControls, bool ProviderBranding, int LookupRequests, string[] TransportCommands,
     VideoOwnerObservation Owners, VideoLookupRequest? PendingLookup,
-    VideoContribution? EmbeddedContribution, VideoSettingsViewport? Settings, VideoAuthorityTransition[] AuthorityEvents);
+    VideoContribution? EmbeddedContribution, VideoSettingsViewport? Settings, VideoAuthorityTransition[] AuthorityEvents,
+    VideoEmbedIdentity? EmbedIdentity);
 
 /// <summary>Commands and callback observations common to the fake and the future production adapter.</summary>
 internal enum VideoTestEvent
 {
     Enable, Lookup, Next, Preview, Save, OpenPreferred, ReturnChoices, Cancel, Close, Clear,
-    Tags, PlaybackOptions, Versions, ConfirmVersion, CancelVersion, SaveTag, WorkerEnded, EmbedEnded, Disable,
+    Tags, PlaybackOptions, Versions, ConfirmVersion, CancelVersion, SaveTag, Disable,
     OpenLoudnessSettings, CloseLoudnessSettings, ReopenTrackDetails,
 }
 
@@ -150,6 +152,7 @@ internal interface IVideoPlaybackWorkflowTestOwner
 {
     VideoWorkflowObservation Observe(VideoTestEvent operation, string? payload = null);
     VideoWorkflowObservation ObserveLookupReply(VideoLookupReply reply);
+    VideoWorkflowObservation ObserveEmbedEnded(VideoEmbedIdentity identity, bool workerExited = false);
     VideoWorkflowObservation ResizeSettings(int width);
     string? ReadStoredPreference(string recording);
 }

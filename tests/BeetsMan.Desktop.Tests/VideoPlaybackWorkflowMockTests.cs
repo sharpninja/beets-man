@@ -40,6 +40,19 @@ public sealed class VideoPlaybackWorkflowMockTests
             Assert.ThrowsAny<XunitException>(() => Verify(pending, fault)).Message, StringComparison.Ordinal);
     }
 
+    /// <summary>Rejects a released embed callback and an attempt to save an unattached video.</summary>
+    /// <remarks>2026-12-26: FR-MUSICVIDEO-001#ac-video-choice and ac-single-source-fallback, TEST-MUSICVIDEO-001.</remarks>
+    [Theory]
+    [InlineData("reused-activation", "accept-current-activation", "stale-embed-attempt")]
+    [InlineData("failed-replacement-save", "save-failed-replacement", "failed-preview-preference")]
+    public void VideoWorkflowRejectsStaleEmbedOrUnattachedSave(string scenario, string fault, string witness)
+    {
+        VideoPlaybackWorkflowScenario.Verify(new(scenario, true), seed => new VideoPlaybackWorkflowFakeOwner(seed.Transport, seed.PreferredVideo));
+        var ignored = Assert.ThrowsAny<XunitException>(() =>
+            VideoPlaybackWorkflowScenario.Verify(new(scenario, true), seed => new VideoPlaybackWorkflowFakeOwner(seed.Transport, seed.PreferredVideo, fault)));
+        Assert.Contains(witness, ignored.Message, StringComparison.Ordinal);
+    }
+
     /// <summary>Runs the same timeline assertions against each deterministic worker and playback fixture.</summary>
     [Theory]
     [InlineData("save-official", true)]
@@ -200,7 +213,11 @@ internal static class VideoPlaybackWorkflowScenario
         }
 
         StartOptIn(workflow, initial);
-        if (scenario == "late-lookup")
+        if (scenario == "reused-activation")
+            VerifyReusedActivation(workflow, initial);
+        else if (scenario == "failed-replacement-save")
+            VerifyFailedReplacement(workflow, initial);
+        else if (scenario == "late-lookup")
             VerifyRetiredLookup(workflow, initial);
         else if (scenario == "retired-descriptor")
             VerifyRetiredDescriptor(workflow, initial);
@@ -511,8 +528,11 @@ internal static class VideoPlaybackWorkflowScenario
     private static void VerifyAudioRecovery(IVideoPlaybackWorkflowTestOwner workflow, VideoLocalTransport initial, string scenario)
     {
         OpenChoices(workflow, initial);
-        ActiveEmbed(workflow.Observe(VideoTestEvent.Preview, Studio), initial, Studio, null);
-        var retired = workflow.Observe(VideoTestEvent.EmbedEnded, RetiredActivation);
+        var active = workflow.Observe(VideoTestEvent.Preview, Studio);
+        ActiveEmbed(active, initial, Studio, null);
+        var identity = Assert.IsType<VideoEmbedIdentity>(active.EmbedIdentity);
+        var retiredIdentity = identity with { ActivationId = RetiredActivation };
+        var retired = workflow.ObserveEmbedEnded(retiredIdentity);
         Check("retired-end-no-change", () =>
         {
             Screen(retired, "embed", Studio, null);
@@ -520,20 +540,64 @@ internal static class VideoPlaybackWorkflowScenario
             Effects(retired);
             Authority(retired);
         });
-        var (operation, reason) = scenario switch
-        {
-            "disabled" => (VideoTestEvent.Disable, "disabled"),
-            "worker-exit" => (VideoTestEvent.WorkerEnded, "worker-exited"),
-            _ => (VideoTestEvent.EmbedEnded, null),
-        };
-        var restored = workflow.Observe(operation, WorkerActivation);
+        var disabled = scenario == "disabled";
+        var workerExited = scenario == "worker-exit";
+        var reason = disabled ? "disabled" : workerExited ? "worker-exited" : null;
+        var restored = disabled ? workflow.Observe(VideoTestEvent.Disable) : workflow.ObserveEmbedEnded(identity, workerExited);
         Screen(restored, "local", null, null, reason);
         Local(restored, initial, Studio);
         Check("repeated-end-no-release", () =>
         {
-            Local(workflow.Observe(VideoTestEvent.EmbedEnded, WorkerActivation), initial);
-            Local(workflow.Observe(VideoTestEvent.EmbedEnded, RetiredActivation), initial);
+            Local(workflow.ObserveEmbedEnded(identity), initial);
+            Local(workflow.ObserveEmbedEnded(retiredIdentity), initial);
         });
+    }
+
+    private static void VerifyReusedActivation(IVideoPlaybackWorkflowTestOwner workflow, VideoLocalTransport initial)
+    {
+        OpenChoices(workflow, initial);
+        var first = workflow.Observe(VideoTestEvent.Preview, Studio);
+        ActiveEmbed(first, initial, Studio, null);
+        var prior = Assert.IsType<VideoEmbedIdentity>(first.EmbedIdentity);
+        Local(workflow.Observe(VideoTestEvent.Close), initial, Studio);
+        OpenChoices(workflow, initial);
+        var second = workflow.Observe(VideoTestEvent.Preview, Official);
+        ActiveEmbed(second, initial, Official, null);
+        var current = Assert.IsType<VideoEmbedIdentity>(second.EmbedIdentity);
+        Assert.Equal(prior.ActivationId, current.ActivationId);
+        Assert.NotEqual(prior.Attempt, current.Attempt);
+        Check("stale-embed-attempt", () =>
+        {
+            foreach (var workerExit in new[] { false, true })
+            {
+                var late = workflow.ObserveEmbedEnded(prior, workerExit);
+                Screen(late, "embed", Official, null);
+                Embed(late, Official, ReadyContribution);
+                Playback(late, VideoLocalTransport.Paused, "embed");
+                Effects(late);
+                Authority(late);
+            }
+        });
+        Local(workflow.ObserveEmbedEnded(current), initial, Official);
+    }
+
+    private static void VerifyFailedReplacement(IVideoPlaybackWorkflowTestOwner workflow, VideoLocalTransport initial)
+    {
+        OpenChoices(workflow, initial);
+        var first = workflow.Observe(VideoTestEvent.Preview, Studio);
+        ActiveEmbed(first, initial, Studio, null);
+        var failed = workflow.Observe(VideoTestEvent.Preview, $"{Official}|blocked-embed");
+        Assert.Equal(first.EmbedIdentity, failed.EmbedIdentity);
+        var saved = workflow.Observe(VideoTestEvent.Save);
+        Check("failed-preview-preference", () =>
+        {
+            Assert.Null(workflow.ReadStoredPreference(OriginalRecording));
+            Screen(saved, "embed-failed", Official, null, "blocked-embed", Official, Studio);
+        });
+        Embed(saved, Studio, ReadyContribution);
+        Playback(saved, VideoLocalTransport.Paused, "embed");
+        Effects(saved);
+        Authority(saved);
     }
 
     private static string LocalOwner(VideoLocalTransport transport) => transport == VideoLocalTransport.Playing ? "local" : "none";

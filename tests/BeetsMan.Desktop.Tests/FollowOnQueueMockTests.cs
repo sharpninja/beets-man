@@ -93,6 +93,7 @@ public sealed class FollowOnQueueMockTests
     [InlineData("eligibility", "play-on-active-recheck", "playing-recheck-before-start: Rechecking during playback must retain the active occurrence")]
     [InlineData("screen-playlist", "same-value-queue-decoy", "same live queue session and instance binding")]
     [InlineData("screen-disc", "visualizer-exits-fullscreen", "selected surface full-screen")]
+    [InlineData("disc-restart", "discard-optical-on-native-restore", "exact original checkpoint retained")]
     [InlineData("screen-album", "visualizer-stays-hidden-after-hide", "independent queue visibility")]
     [InlineData("screen-playlist", "visualizer-stays-hidden-after-hide", "independent queue visibility")]
     [InlineData("screen-manual", "visualizer-stays-hidden-after-hide", "independent queue visibility")]

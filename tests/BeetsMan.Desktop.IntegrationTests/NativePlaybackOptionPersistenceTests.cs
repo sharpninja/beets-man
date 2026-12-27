@@ -4,6 +4,8 @@ using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.Playback;
 using BeetsMan.Desktop.Bootstrap;
 using BeetsMan.MediaSetup;
+using BeetsMan.Testing;
+using LiteDB;
 using Microsoft.Extensions.Logging.Abstractions;
 using SoundFlow.Components;
 using SoundFlow.Structs;
@@ -15,6 +17,47 @@ namespace BeetsMan.Desktop.IntegrationTests;
 /// <remarks>2026-12-27: Bind the persisted scope and revision assertions for TEST-PLAYBACKPROFILE-001#ac-mock-then-bind and TR-RECORDS-ARCH-001#ac-litedb-c4-entities.</remarks>
 public sealed class NativePlaybackOptionPersistenceTests
 {
+    /// <summary>Reads an existing policy through the production mapper with missing, cleared, or invalid genre mappings.</summary>
+    /// <remarks>2026-12-27: Bind the optional field contract for TEST-RECORDS-002#ac-task5-playback-mapper-parity and FR-PLAYBACKPROFILE-001#ac-genre-eq.</remarks>
+    [Theory]
+    [InlineData("missing", true)]
+    [InlineData("empty", true)]
+    [InlineData("null", false)]
+    [InlineData("malformed", false)]
+    public async Task SavedGenreMappingsRespectOptionalFieldCompatibility(string field, bool valid)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var folder = Directory.CreateTempSubdirectory("beets-policy-genre-compatibility-");
+        try
+        {
+            var path = Path.Combine(folder.FullName, "desktop.db");
+            using (LiteDbDesktopPlaylistStore.Open(path, allowCreate: true)) { }
+            using (var database = new LiteDatabase(path))
+                database.GetCollection<BsonDocument>("playback_policy").Upsert(PlaybackPolicyGenreCompatibility.CreateRow(field));
+
+            using var owner = LiteDbDesktopPlaylistStore.Open(path, allowCreate: false);
+            INativePlaybackPolicyStore store = owner;
+            var outcome = await store.ReadPolicyAsync(token);
+            PlaybackPolicyGenreCompatibility.Verify(valid, outcome);
+            if (valid)
+            {
+                var input = new NativePlaybackPolicyInput(Guid.NewGuid(), Guid.NewGuid(), null, ["rock"]);
+                var resolved = Success(await new NativePlaybackPolicyResolver(store).ResolveAsync(input, token));
+                Assert.Equal(PlaybackProfileSource.PlayerDefault, resolved.EqualizerSource);
+                Assert.Null(resolved.Equalizer);
+                var read = Success(outcome);
+                var changed = Success(await store.SavePolicyAsync(read, read with { LoudnessEnabled = false }, token));
+                Assert.Equal(read.TargetRevision, changed.TargetRevision);
+                Assert.Equal(read.GenreRevision, changed.GenreRevision);
+                Assert.Empty(changed.OrderedGenreMappings);
+            }
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
     /// <summary>Reopens named profiles, local target, genre priority, per-track measurement and independent album assignment.</summary>
     [Fact]
     public async Task ScopedOptionsReopenWithStableKeysAndRejectStaleDrafts()

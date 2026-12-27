@@ -229,17 +229,21 @@ public sealed partial class LiteDbDesktopPlaylistStore : INativePlaybackPolicySt
         database.GetCollection<BsonDocument>(PlaybackProfileTable).FindById(id.Value) is not null;
 
     /// <summary>Decodes the singleton policy and rejects invalid persisted field types or duplicate mappings.</summary>
+    /// <remarks>2026-12-27: Treat missing genre priorities as empty for TEST-RECORDS-002#ac-task5-playback-mapper-parity and FR-PLAYBACKPROFILE-001#ac-genre-eq.</remarks>
     private static Outcome<NativePlaybackPolicy> DecodePlaybackPolicy(BsonDocument? row)
     {
         if (row is null)
             return new Outcome<NativePlaybackPolicy>.Success(NativePlaybackPolicy.Default);
+        var genreMappings = row["OrderedGenreMappings"];
         if (!row["LoudnessEnabled"].IsBoolean || !row["TargetLufs"].IsDouble || !double.IsFinite(row["TargetLufs"].AsDouble) ||
             !row["TargetRevision"].IsInt64 || row["TargetRevision"].AsInt64 < 0 || !row["GenreEqEnabled"].IsBoolean ||
-            !row["GenreRevision"].IsInt64 || row["GenreRevision"].AsInt64 < 0 || !row["OrderedGenreMappings"].IsArray)
+            !row["GenreRevision"].IsInt64 || row["GenreRevision"].AsInt64 < 0 ||
+            (row.ContainsKey("OrderedGenreMappings") && !genreMappings.IsArray))
             return PlaybackUnavailable<NativePlaybackPolicy>();
+        var values = genreMappings.IsArray ? genreMappings.AsArray : new BsonArray();
         var genres = new HashSet<string>(StringComparer.Ordinal);
-        var mappings = ImmutableArray.CreateBuilder<PlaybackGenreMapping>(row["OrderedGenreMappings"].AsArray.Count);
-        foreach (var value in row["OrderedGenreMappings"].AsArray)
+        var mappings = ImmutableArray.CreateBuilder<PlaybackGenreMapping>(values.Count);
+        foreach (var value in values)
         {
             if (!value.IsDocument || !value["Genre"].IsString || string.IsNullOrWhiteSpace(value["Genre"].AsString) ||
                 !string.Equals(value["Genre"].AsString, NativePlaybackPolicy.NormalizeGenre(value["Genre"].AsString), StringComparison.Ordinal) ||

@@ -27,6 +27,8 @@ public sealed partial class NativeTrackDetailsViewModel(PresentationServices ser
         if (trackId == Guid.Empty)
             return Task.CompletedTask;
 
+        // 2026-12-27: Fence delayed results from an earlier modal for the same track under FR-PLAYBACKPROFILE-001#ac-track-details.
+        Activate(Scope.OwnerId);
         scope = selectedCatalog?.Invoke();
         OpenedTrack = trackId;
         Snapshot = null;
@@ -41,6 +43,7 @@ public sealed partial class NativeTrackDetailsViewModel(PresentationServices ser
     [RelayCommand]
     private void Close()
     {
+        Deactivate();
         OpenedTrack = null;
         Snapshot = null;
         Lookup = null;

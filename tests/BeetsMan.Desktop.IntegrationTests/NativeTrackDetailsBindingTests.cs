@@ -98,6 +98,51 @@ public sealed class NativeTrackDetailsBindingTests
         }, token);
     }
 
+    /// <summary>Prevents a delayed native tag response from appearing in a newly opened modal for the same track.</summary>
+    /// <remarks>2026-12-27: Bind modal lifetime isolation to the retained draft contract for FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
+    [Fact]
+    public async Task ReopeningTheSameTrackDiscardsAnOlderSaveResponse()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(RemoteControlTestApp).Assembly);
+        await session.Dispatch(async () =>
+        {
+            var folder = Directory.CreateTempSubdirectory("beets-track-details-lifetime-");
+            var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            try
+            {
+                var fixture = await OpenAsync(folder, token);
+                using var database = fixture.Database;
+                using var model = fixture.Model;
+                fixture.Native.DelayResponse = release.Task;
+                await model.OpenCommand.ExecuteAsync(fixture.Track);
+                Assert.NotNull(model.Snapshot);
+                var tags = ImmutableDictionary<string, string?>.Empty.Add("genre", "Alternative Rock");
+                var previous = model.SaveCommand.ExecuteAsync(new TrackDetailsDraft(tags, false, null, null));
+                await fixture.Native.WriteStarted.Task.WaitAsync(token);
+
+                model.CloseCommand.Execute(null);
+                await model.OpenCommand.ExecuteAsync(fixture.Track);
+                Assert.NotNull(model.Snapshot);
+                Assert.Null(model.SaveResult);
+                release.SetResult();
+
+                await previous.WaitAsync(token);
+                Assert.Equal(fixture.Track, model.OpenedTrack);
+                Assert.Null(model.SaveResult);
+                Assert.Null(model.Failure);
+                Assert.Equal("Rock", model.Snapshot!.CatalogTags.Tags["genre"]);
+                Assert.Single(fixture.Native.Requests);
+            }
+            finally
+            {
+                release.TrySetResult();
+                folder.Delete(recursive: true);
+            }
+            return true;
+        }, token);
+    }
+
     /// <summary>Creates scoped native identity, a real file and an independent rejected native tag owner.</summary>
     private static async Task<Fixture> OpenAsync(DirectoryInfo folder, CancellationToken token)
     {
@@ -165,6 +210,8 @@ public sealed class NativeTrackDetailsBindingTests
     private sealed class RejectedNativeTags(Guid track) : IQueryHandler<GetTrackTags, TrackTagSnapshot>, ICommandHandler<EditTrackTags, LibraryJobReceipt>
     {
         internal List<EditTrackTags> Requests { get; } = [];
+        internal Task? DelayResponse { get; set; }
+        internal TaskCompletionSource WriteStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         /// <inheritdoc />
         public Task<Outcome<TrackTagSnapshot>> HandleAsync(GetTrackTags query, RequestContext context, CancellationToken token) =>
@@ -172,10 +219,13 @@ public sealed class NativeTrackDetailsBindingTests
                 new(track, 12, ImmutableDictionary<string, string>.Empty.Add("genre", "Rock"))));
 
         /// <inheritdoc />
-        public Task<Outcome<LibraryJobReceipt>> HandleAsync(EditTrackTags command, CommandContext context, CancellationToken token)
+        public async Task<Outcome<LibraryJobReceipt>> HandleAsync(EditTrackTags command, CommandContext context, CancellationToken token)
         {
             Requests.Add(command);
-            return Task.FromResult<Outcome<LibraryJobReceipt>>(new Outcome<LibraryJobReceipt>.Invalid([new("native-write-denied")]));
+            WriteStarted.TrySetResult();
+            if (DelayResponse is { } delay)
+                await delay;
+            return new Outcome<LibraryJobReceipt>.Invalid([new("native-write-denied")]);
         }
     }
 

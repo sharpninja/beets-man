@@ -6,6 +6,7 @@ using SoundFlow.Backends.MiniAudio;
 using SoundFlow.Codecs.FFMpeg;
 using SoundFlow.Components;
 using SoundFlow.Enums;
+using SoundFlow.Interfaces;
 using SoundFlow.Metadata;
 using SoundFlow.Metadata.Models;
 using SoundFlow.Structs;
@@ -154,8 +155,21 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, IP
                 return new Outcome<DeckState>.Conflict("seek-track-changed", null);
             if (position < TimeSpan.Zero || loaded.Player.Duration > 0 && position.TotalSeconds > loaded.Player.Duration)
                 return new Outcome<DeckState>.Invalid([new("seek-position-out-of-range")]);
-            if (!loaded.Player.Seek(position))
-                return new Outcome<DeckState>.DependencyFailure("decoder-seek-failed", false);
+            // 2026-12-27: Publish the replacement prepared frames before resuming the same deck.
+            var player = loaded.Player;
+            var resume = player.State == NativePlaybackState.Playing;
+            if (resume)
+                player.Pause();
+            try
+            {
+                if (!player.Seek(position))
+                    return new Outcome<DeckState>.DependencyFailure("decoder-seek-failed", false);
+            }
+            finally
+            {
+                if (resume)
+                    player.Play();
+            }
             abandonAutomaticFade();
             return new Outcome<DeckState>.Success(Snapshot(deck, loaded));
         }, cancellationToken);
@@ -163,9 +177,16 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, IP
     /// <summary>Reads the current native position while keeping the requested deck identity stable.</summary>
     /// <remarks>2026-11-24: Expose current native transport time for FR-PLAYER-001#ac-transport.</remarks>
     public Task<Outcome<DeckState>> ReadAsync(DeckId deck, Guid trackId, CancellationToken cancellationToken) =>
-        InvokeAsync<DeckState>(() => decks.TryGetValue(deck, out var loaded) && loaded.TrackId == trackId
-            ? new Outcome<DeckState>.Success(Snapshot(deck, loaded))
-            : new Outcome<DeckState>.Conflict("transport-track-changed", null), cancellationToken);
+        InvokeAsync<DeckState>(() =>
+        {
+            if (!decks.TryGetValue(deck, out var loaded) || loaded.TrackId != trackId)
+                return new Outcome<DeckState>.Conflict("transport-track-changed", null);
+            var snapshot = Snapshot(deck, loaded);
+            // 2026-12-27: A decoder failure cannot advance the queue as a natural end for TEST-PLAYBACKPROFILE-001#ac-callback-source-isolation.
+            return snapshot.ErrorCode is { } error
+                ? new Outcome<DeckState>.DependencyFailure(error, false)
+                : new Outcome<DeckState>.Success(snapshot);
+        }, cancellationToken);
 
     /// <inheritdoc />
     public Task<Outcome<bool>> ApplyMixAsync(PlaybackMixSettings settings, bool abandonFade, CancellationToken token) =>
@@ -242,6 +263,8 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, IP
     private SoundPlayer OpenPlayer(string path)
     {
         var stream = File.OpenRead(path);
+        ISoundDecoder? decoder = null;
+        MixerAudioProvider? provider = null;
         try
         {
             var read = SoundMetadataReader.Read(stream, new ReadOptions
@@ -251,19 +274,21 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, IP
             var metadata = read.IsSuccess ? read.Value : null;
             stream.Position = 0;
             var floatFormat = format with { Format = SampleFormat.F32 };
-            var decoder = metadata is not null
+            decoder = metadata is not null
                 ? engine.CreateDecoder(stream, metadata.FormatIdentifier, floatFormat)
                 : engine.CreateDecoder(stream, out _, floatFormat);
-            try
-            {
-                var provider = new MixerAudioProvider(decoder, stream, metadata, floatFormat);
-                return new SoundPlayer(engine, floatFormat, provider);
-            }
-            catch { decoder.Dispose(); throw; }
+            provider = new MixerAudioProvider(decoder, stream, metadata, floatFormat);
+            return new SoundPlayer(engine, floatFormat, provider);
         }
         catch
         {
-            stream.Dispose();
+            if (provider is not null)
+                provider.Dispose();
+            else
+            {
+                try { decoder?.Dispose(); }
+                finally { stream.Dispose(); }
+            }
             throw;
         }
     }
@@ -346,6 +371,9 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, IP
 
     /// <summary>Converts a finite control gain to bounded linear amplitude.</summary>
     private static double ToAmplitude(double db) => Math.Pow(10, Math.Clamp(db, -240, 240) / 20);
+
+    /// <summary>Reports actual source progress and any source failure for the prepared deck.</summary>
+    /// <remarks>2026-12-27: Ignore underrun silence in the playback clock for TEST-PLAYBACKPROFILE-001#ac-callback-source-isolation.</remarks>
     private DeckState Snapshot(DeckId deck, LoadedDeck loaded)
     {
         var player = loaded.Player;
@@ -356,10 +384,12 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, IP
             _ => TransportStatus.Stopped
         };
         var duration = float.IsFinite(player.Duration) && player.Duration > 0 ? TimeSpan.FromSeconds(player.Duration) : (TimeSpan?)null;
-        var position = float.IsFinite(player.Time) && player.Time > 0 ? TimeSpan.FromSeconds(player.Time) : TimeSpan.Zero;
+        var provider = player.DataProvider;
+        var position = TimeSpan.FromSeconds((double)provider.Position / format.Channels / provider.SampleRate);
         if (duration is { } end && position > end)
             position = end;
-        return new(deck, loaded.TrackId, position, duration, status, true, mix.DeckGain(deck));
+        var error = provider is MixerAudioProvider { SourceFailed: true } ? "decoder-read-failed" : null;
+        return new(deck, loaded.TrackId, position, duration, status, true, mix.DeckGain(deck), error);
     }
 
     private sealed record LoadedDeck(Guid TrackId, SoundPlayer Player, ResolvedNativePlaybackPolicy Policy);

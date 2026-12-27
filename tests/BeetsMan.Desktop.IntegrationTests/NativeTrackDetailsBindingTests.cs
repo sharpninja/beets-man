@@ -73,6 +73,11 @@ public sealed class NativeTrackDetailsBindingTests
                     await SetAsync("TrackDetails.Tags.genre", "Text", "Alternative Rock");
                     await SetAsync("TrackDetails.Playback", "IsSelected", "true");
                     await SetAsync("TrackDetails.Playback.FadeSeconds", "Text", "1");
+                    await SetAsync("TrackDetails.Playback.AlbumProfile", "SelectedIndex", "1");
+                    await ClickAsync("TrackDetails.Playback.SaveAlbumProfile");
+                    await Assert.IsAssignableFrom<Task>(model.SaveAlbumProfileCommand.ExecutionTask).WaitAsync(token);
+                    Assert.Equal(opened.Profiles[0].ProfileId, model.Snapshot!.AlbumOptions?.EqProfileId);
+                    Assert.Null(model.Snapshot.Options.EqProfileId);
                     await ClickAsync("TrackDetails.Save");
                     await Assert.IsAssignableFrom<Task>(model.SaveCommand.ExecutionTask).WaitAsync(token);
                     var saved = Assert.IsType<NativeTrackDetailsSaveResult>(model.SaveResult);
@@ -105,7 +110,7 @@ public sealed class NativeTrackDetailsBindingTests
                         var snapshot = await client.GetSnapshotAsync(new GetSnapshotRequest(), headers, deadline, token);
                         return Assert.Single(snapshot.Nodes, node => node.AutomationId == id && node.IsVisible && node.IsEnabled);
                     }
-                }, token, ["Text", "IsSelected"]);
+                }, token, ["Text", "IsSelected", "SelectedIndex"]);
             }
             finally
             {
@@ -209,6 +214,7 @@ public sealed class NativeTrackDetailsBindingTests
         var occurrence = Guid.NewGuid();
         var digest = new string('A', 64);
         var mapping = new NativeEntityKey(library, NativeEntityKind.Item, track, catalog, 1, 1, digest);
+        var album = new NativeEntityKey(library, NativeEntityKind.Album, Guid.NewGuid(), catalog, 2, 1, digest);
         try
         {
             var nativeBindings = (INativeLibraryBindingStore)database;
@@ -216,7 +222,7 @@ public sealed class NativeTrackDetailsBindingTests
                 Path.Combine(folder.FullName, "beets.db"), folder.FullName, digest, null, 0);
             var binding = Assert.IsType<Outcome<NativeLibraryBinding>.Success>(await nativeBindings.SaveNativeLibraryBindingAsync(proposed, 0, token)).Value;
             Assert.IsType<Outcome<ImmutableArray<NativeEntityKey>>.Success>(await nativeBindings.SaveNativeEntityKeysAsync(
-                binding.ProfileId, binding.Revision, [new(mapping, null)], token));
+                binding.ProfileId, binding.Revision, [new(mapping, null), new(album, null)], token));
 
             var media = Path.Combine(folder.FullName, "night-drive.wav");
             SoundFlowSeekIntegrationTests.WriteWave(media, frequency: 1000);
@@ -228,7 +234,7 @@ public sealed class NativeTrackDetailsBindingTests
             new ShellHandlers(shell, null).Register(routes);
             new PlaybackPreferenceHandlers(library, database).Register(routes);
             IRequestDispatcher dispatcher = null!;
-            var input = new NativeTrackDetailsFile(mapping, "Night Drive", media);
+            var input = new NativeTrackDetailsFile(mapping, "Night Drive", media, new(album, "Open Water"));
             new NativeTrackDetailsHandlers(new Source(input), new NativeTrackDetailsMediaReader(NullLogger.Instance),
                 database, database, new NoMetadataLookup(), () => dispatcher).Register(routes);
             dispatcher = routes.Build();

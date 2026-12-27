@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using BeetsMan.Desktop.Application.Configuration;
 using BeetsMan.Desktop.Application.Dispatch;
 
 namespace BeetsMan.Desktop.Application.Playback;
@@ -74,5 +75,6 @@ public interface INativePlaybackPolicyStore
     Task<Outcome<NativeAlbumPlaybackOptions>> ReadAlbumAsync(Guid libraryId, Guid stableAlbumId, CancellationToken token);
 
     /// <summary>Saves an album option draft against its original revision.</summary>
-    Task<Outcome<NativeAlbumPlaybackOptions>> SaveAlbumAsync(NativeAlbumPlaybackOptions proposed, CancellationToken token);
+    Task<Outcome<NativeAlbumPlaybackOptions>> SaveAlbumAsync(NativeAlbumPlaybackOptions proposed, CancellationToken token,
+        NativeEntityKey? expectedAlbum = null);
 }

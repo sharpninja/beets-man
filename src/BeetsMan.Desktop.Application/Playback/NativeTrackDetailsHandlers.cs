@@ -13,12 +13,14 @@ public sealed class NativeTrackDetailsHandlers(INativeTrackDetailsSource source,
     INativePlaybackPolicyStore options, IRecordingVersionStore versions, IMetadataLookup metadata, Func<IRequestDispatcher> commands) :
     IQueryHandler<GetNativeTrackDetails, NativeTrackDetailsSnapshot>,
     ICommandHandler<SaveNativeTrackDetails, NativeTrackDetailsSaveResult>,
+    ICommandHandler<SaveTrackDetailsAlbumProfile, NativeAlbumPlaybackOptions>,
     IQueryHandler<LookupNativeTrackDetailsMetadata, MetadataLookupResult>
 {
     /// <summary>Registers the dialog routes while retaining the existing native tag commands as the only writer.</summary>
     public RequestDispatcher.Builder Register(RequestDispatcher.Builder routes) => routes
         .RegisterQuery<GetNativeTrackDetails, NativeTrackDetailsSnapshot>(this)
         .RegisterCommand<SaveNativeTrackDetails, NativeTrackDetailsSaveResult>(this)
+        .RegisterCommand<SaveTrackDetailsAlbumProfile, NativeAlbumPlaybackOptions>(this)
         .RegisterQuery<LookupNativeTrackDetailsMetadata, MetadataLookupResult>(this);
 
     /// <inheritdoc />
@@ -39,6 +41,15 @@ public sealed class NativeTrackDetailsHandlers(INativeTrackDetailsSource source,
         var app = await options.ReadTrackAsync(file.Identity.LibraryId, query.TrackId, token).ConfigureAwait(false);
         if (app is not Outcome<NativeTrackPlaybackOptions>.Success { Value: var trackOptions })
             return LibraryBatchHandlers.CopyFailure<NativeTrackPlaybackOptions, NativeTrackDetailsSnapshot>(app);
+
+        NativeAlbumPlaybackOptions? albumOptions = null;
+        if (file.Album is { Identity: var album })
+        {
+            var albumRead = await options.ReadAlbumAsync(album.LibraryId, album.StableEntityId, token).ConfigureAwait(false);
+            if (albumRead is not Outcome<NativeAlbumPlaybackOptions>.Success accepted)
+                return LibraryBatchHandlers.CopyFailure<NativeAlbumPlaybackOptions, NativeTrackDetailsSnapshot>(albumRead);
+            albumOptions = accepted.Value;
+        }
 
         var recordings = await versions.ReadVersionsAsync(new(file.Identity.LibraryId, file.Identity.LocalCatalogId), query.TrackId, token)
             .ConfigureAwait(false);
@@ -65,7 +76,7 @@ public sealed class NativeTrackDetailsHandlers(INativeTrackDetailsSource source,
         if (recheck is not Outcome<NativeTrackDetailsFile>.Success { Value.Identity: var identity } || identity != file.Identity)
             return new Outcome<NativeTrackDetailsSnapshot>.Conflict("track-details-owner-changed", null);
         return new Outcome<NativeTrackDetailsSnapshot>.Success(new(file, catalogTags, (read as Outcome<NativeTrackDetailsMedia>.Success)?.Value,
-            trackOptions, versionsRead, profiles, provider?.Value, versionRows.MoveToImmutable()));
+            trackOptions, versionsRead, profiles, provider?.Value, versionRows.MoveToImmutable(), albumOptions));
     }
 
     /// <inheritdoc />
@@ -84,6 +95,20 @@ public sealed class NativeTrackDetailsHandlers(INativeTrackDetailsSource source,
             ? await SaveOptionsAsync(file, draft, context.Request, token).ConfigureAwait(false)
             : new TrackDetailsSaveStage(TrackDetailsSaveDisposition.Unchanged);
         return new Outcome<NativeTrackDetailsSaveResult>.Success(new(tagResult, appResult));
+    }
+
+    /// <inheritdoc />
+    /// <remarks>2026-12-27: Save the album's profile without changing the selected track's assignment for FR-PLAYBACKPROFILE-001#ac-eq-profiles.</remarks>
+    public async Task<Outcome<NativeAlbumPlaybackOptions>> HandleAsync(SaveTrackDetailsAlbumProfile command, CommandContext context,
+        CancellationToken token)
+    {
+        var current = await source.ReadDetailsFileAsync(command.Track.StableEntityId, context.Request, token).ConfigureAwait(false);
+        if (current is not Outcome<NativeTrackDetailsFile>.Success { Value: var file } || file.Identity != command.Track ||
+            file.Album?.Identity != command.Album || command.Options.LibraryId != command.Album.LibraryId ||
+            command.Options.StableAlbumId != command.Album.StableEntityId)
+            return new Outcome<NativeAlbumPlaybackOptions>.Conflict("native-album-owner-changed", null);
+
+        return await options.SaveAlbumAsync(command.Options, token, command.Album).ConfigureAwait(false);
     }
 
     /// <inheritdoc />

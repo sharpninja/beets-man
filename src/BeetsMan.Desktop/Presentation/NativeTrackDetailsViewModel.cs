@@ -95,6 +95,16 @@ public sealed partial class NativeTrackDetailsViewModel(PresentationServices ser
             afterResult: () => SaveResult is not null ? ReloadAsync(true, token) : Task.CompletedTask);
     }
 
+    /// <summary>Saves or clears the selected album profile independently from pending track edits.</summary>
+    /// <remarks>2026-12-27: Preserve track overrides when editing album inheritance for FR-PLAYBACKPROFILE-001#ac-eq-profiles.</remarks>
+    [RelayCommand]
+    private Task SaveAlbumProfileAsync(Guid? profile, CancellationToken token) =>
+        HasCurrentOwner && Snapshot is { File.Album.Identity: var album, AlbumOptions: { } original } read
+            ? WriteAsync(new SaveTrackDetailsAlbumProfile(read.File.Identity, album, original with { EqProfileId = profile }),
+                accepted => Snapshot = read with { AlbumOptions = accepted }, token,
+                _ => HasCurrentOwner && Snapshot?.File.Album?.Identity == album)
+            : Task.CompletedTask;
+
     /// <summary>Confirms the user-selected candidate in the existing native owner.</summary>
     /// <remarks>2026-12-27: Make recording classifications depend on explicit listener actions for FR-TRACKVERSION-001#ac-verified-modes.</remarks>
     [RelayCommand]

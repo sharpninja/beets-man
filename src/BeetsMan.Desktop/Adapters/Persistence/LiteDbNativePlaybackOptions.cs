@@ -1,6 +1,8 @@
 using System.Collections.Immutable;
+using BeetsMan.Desktop.Application.Configuration;
 using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.Playback;
+using BeetsMan.Host.Contracts.V1;
 using LiteDB;
 
 namespace BeetsMan.Desktop.Adapters.Persistence;
@@ -157,10 +159,14 @@ public sealed partial class LiteDbDesktopPlaylistStore : INativePlaybackPolicySt
 
     /// <inheritdoc />
     Task<Outcome<NativeAlbumPlaybackOptions>> INativePlaybackPolicyStore.SaveAlbumAsync(NativeAlbumPlaybackOptions proposed,
-        CancellationToken token) => OnLaneAsync(() => Transact<NativeAlbumPlaybackOptions>(() =>
+        CancellationToken token, NativeEntityKey? expectedAlbum) => OnLaneAsync(() => Transact<NativeAlbumPlaybackOptions>(() =>
     {
         if (!ValidPlaybackKey(proposed.LibraryId, proposed.StableAlbumId) || !PlaybackProfileExists(proposed.EqProfileId))
             return PlaybackInvalid<NativeAlbumPlaybackOptions>("invalid-album-playback-options");
+        // 2026-12-27: Compare the native mapping inside the app preference transaction for FR-PLAYBACKPROFILE-001#ac-eq-profiles.
+        if (expectedAlbum is { } expected &&
+            !expected.Equals(ReadPlaybackNativeKey(new(proposed.LibraryId, expected.LocalCatalogId), NativeEntityKind.Album, proposed.StableAlbumId)))
+            return new Outcome<NativeAlbumPlaybackOptions>.Conflict("native-album-owner-changed", null);
         var table = database.GetCollection<BsonDocument>(AlbumPlaybackTable);
         var id = PlaybackOptionId(proposed.LibraryId, "StableAlbumId", proposed.StableAlbumId);
         var row = table.FindById(id);

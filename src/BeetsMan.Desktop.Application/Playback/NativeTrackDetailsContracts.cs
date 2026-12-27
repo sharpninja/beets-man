@@ -8,7 +8,16 @@ namespace BeetsMan.Desktop.Application.Playback;
 
 /// <summary>Captures a visible native Item and its verified, optionally available local file.</summary>
 /// <remarks>2026-12-27: Preserve the exact recording identity in FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
-public sealed record NativeTrackDetailsFile(NativeEntityKey Identity, string Title, string? LocalPath);
+public sealed record NativeTrackDetailsFile(NativeEntityKey Identity, string Title, string? LocalPath, NativeTrackDetailsAlbum? Album = null);
+
+/// <summary>Identifies the exact native album attached to the selected Item.</summary>
+/// <remarks>2026-12-27: Scope album profile edits for FR-PLAYBACKPROFILE-001#ac-eq-profiles.</remarks>
+public sealed record NativeTrackDetailsAlbum(NativeEntityKey Identity, string Name);
+
+/// <summary>Changes the explicit profile assigned to the verified album of an open recording.</summary>
+/// <remarks>2026-12-27: Keep the album write independent of the track's own assignment under FR-PLAYBACKPROFILE-001#ac-eq-profiles.</remarks>
+public sealed record SaveTrackDetailsAlbumProfile(NativeEntityKey Track, NativeEntityKey Album, NativeAlbumPlaybackOptions Options)
+    : ICommand<NativeAlbumPlaybackOptions>;
 
 /// <summary>Contains a read-only projection of tags and format from the selected file.</summary>
 /// <remarks>2026-12-27: Keep the embedded and catalog tag owners distinct for FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
@@ -51,7 +60,7 @@ public sealed record TrackDetailsVersionInfo(Guid StableTrackId, string Title, l
 /// <summary>Contains the opened tag, audio, and app option inputs for one exact recording.</summary>
 /// <remarks>2026-12-27: Keep native and app revisions separate for TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
 public sealed record NativeTrackDetailsSnapshot(NativeTrackDetailsFile File, TrackTagSnapshot CatalogTags, NativeTrackDetailsMedia? Embedded,
-    NativeTrackPlaybackOptions Options, StoredRecordingVersions Versions, ImmutableArray<NativePlaybackProfile> Profiles, string? MetadataSource, ImmutableArray<TrackDetailsVersionInfo> VersionRows);
+    NativeTrackPlaybackOptions Options, StoredRecordingVersions Versions, ImmutableArray<NativePlaybackProfile> Profiles, string? MetadataSource, ImmutableArray<TrackDetailsVersionInfo> VersionRows, NativeAlbumPlaybackOptions? AlbumOptions = null);
 
 /// <summary>Distinguishes an absent draft, accepted write, stale edit, and actionable failure.</summary>
 /// <remarks>2026-12-27: Display each owner's outcome for FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>

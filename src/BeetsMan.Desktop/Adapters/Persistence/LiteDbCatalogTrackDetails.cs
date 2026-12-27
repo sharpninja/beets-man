@@ -1,6 +1,8 @@
+using BeetsMan.Desktop.Application.Configuration;
 using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.Library;
 using BeetsMan.Desktop.Application.Playback;
+using BeetsMan.Host.Contracts.V1;
 
 namespace BeetsMan.Desktop.Adapters.Persistence;
 
@@ -26,7 +28,11 @@ public sealed partial class LiteDbCatalogReader : INativeTrackDetailsSource
                 return new Outcome<NativeTrackDetailsFile>.Invalid([new("track-details-native-item-unavailable")]);
 
             var (availability, path) = ResolveMedia(projection, native, trackId, verifyContent: true);
+            NativeTrackDetailsAlbum? album = null;
+            if (row["AlbumId"].IsGuid && native.Rows.Albums.TryGetValue(row["AlbumId"].AsGuid, out var albumRow) &&
+                store.ReadPlaybackNativeKey(new(binding.LibraryId, binding.LocalCatalogId), NativeEntityKind.Album, row["AlbumId"].AsGuid) is { } albumKey)
+                album = new(albumKey, ReadText(albumRow, "Title") ?? "Album");
             return new Outcome<NativeTrackDetailsFile>.Success(new(identity, ReadText(row, "Title") ?? string.Empty,
-                availability == TrackAvailability.Downloaded ? path : null));
+                availability == TrackAvailability.Downloaded ? path : null, album));
         }, token);
 }

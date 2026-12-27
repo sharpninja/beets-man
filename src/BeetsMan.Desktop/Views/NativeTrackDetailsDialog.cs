@@ -36,6 +36,9 @@ internal sealed class NativeTrackDetailsDialog
     private readonly ComboBox linkCandidates = Named(new ComboBox { MinWidth = 190 }, "TrackDetails.Versions.Candidate", "Alternate native track");
     private readonly ComboBox classification = Named(new ComboBox { MinWidth = 130 }, "TrackDetails.Versions.Classification", "Recording classification");
     private readonly ComboBox suggestions = Named(new ComboBox { IsVisible = false, MinWidth = 160 }, "TrackDetails.Tags.Suggestions", "Metadata suggestions");
+    private readonly ComboBox albumProfiles = Named(new ComboBox { MinWidth = 160 }, "TrackDetails.Playback.AlbumProfile", "Album EQ profile");
+    private readonly TextBlock albumName = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly Control albumProfileCard;
     private readonly Dictionary<string, TextBox> editors = new(StringComparer.Ordinal);
     private readonly Dictionary<string, TextBlock> embedded = new(StringComparer.Ordinal);
     private readonly Button save;
@@ -75,6 +78,14 @@ internal sealed class NativeTrackDetailsDialog
         {
             Children = { source, format, new WrapPanel { Children = { lookup, suggestions, useSuggestion } }.WithSpacing(itemGap: 8, lineGap: 6), fields }
         }.WithSpacing(gap: 9);
+        var saveAlbum = Named(new Button { Content = "Save album profile" }, "TrackDetails.Playback.SaveAlbumProfile", "Save album EQ profile");
+        saveAlbum.Click += async (_, _) =>
+        {
+            if (albumProfiles.SelectedItem is ProfileChoice profile)
+                await model.SaveAlbumProfileCommand.ExecuteAsync(profile.Id);
+        };
+        albumProfileCard = WorkspaceChrome.SettingCard("Album EQ profile", "TrackDetails.Playback.AlbumEqualizerCard",
+            new WrapPanel { Children = { albumProfiles, saveAlbum } }.WithSpacing(itemGap: 8, lineGap: 6), albumName);
         var soundPanel = new StackPanel
         {
             Children =
@@ -82,7 +93,8 @@ internal sealed class NativeTrackDetailsDialog
                 gain,
                 WorkspaceChrome.SettingCard("Start crossfade before track end", "TrackDetails.Playback.FadeCard", fade,
                     new TextBlock { Text = "Seconds", TextWrapping = TextWrapping.Wrap }),
-                WorkspaceChrome.SettingCard("Track EQ profile", "TrackDetails.Playback.EqualizerCard", profiles)
+                WorkspaceChrome.SettingCard("Track EQ profile", "TrackDetails.Playback.EqualizerCard", profiles),
+                albumProfileCard
             }
         }.WithSpacing(gap: 9);
         classification.ItemsSource = new[]
@@ -196,7 +208,16 @@ internal sealed class NativeTrackDetailsDialog
             var sameScope = sameTrack && displayed?.File.Identity.LibraryId == state.File.Identity.LibraryId;
             var retainedTags = sameScope && model.SaveResult?.NativeTags.Disposition is TrackDetailsSaveDisposition.Failed or TrackDetailsSaveDisposition.Stale or TrackDetailsSaveDisposition.Pending;
             var retainedOptions = sameScope && model.SaveResult?.PlaybackOptions.Disposition is TrackDetailsSaveDisposition.Failed or TrackDetailsSaveDisposition.Stale;
+            // 2026-12-27: An album-only receipt must not replace unapplied track controls under FR-PLAYBACKPROFILE-001#ac-eq-profiles.
+            var albumOnly = sameScope && displayed is { } previous &&
+                ReferenceEquals(previous.CatalogTags, state.CatalogTags) && ReferenceEquals(previous.Options, state.Options) &&
+                previous.AlbumOptions != state.AlbumOptions;
             displayed = state;
+            if (albumOnly)
+            {
+                ProjectAlbum(state);
+                return;
+            }
             if (!sameScope)
                 tabs.SelectedIndex = 0;
             tabs.IsVisible = true;
@@ -225,6 +246,7 @@ internal sealed class NativeTrackDetailsDialog
                 profiles.ItemsSource = choices;
                 profiles.SelectedItem = choices.FirstOrDefault(profile => profile.Id == state.Options.EqProfileId) ?? choices[0];
             }
+            ProjectAlbum(state);
             versions.ItemsSource = state.VersionRows.Select(row => new VersionChoice(row)).ToArray();
             linkCandidates.ItemsSource = knownTracks().Where(track => track.NativeEntityRevision is > 0 && track.TrackIds.Length == 1 &&
                 track.TrackIds[0] != state.File.Identity.StableEntityId).DistinctBy(track => track.TrackIds[0])
@@ -238,6 +260,19 @@ internal sealed class NativeTrackDetailsDialog
         suggestions.IsVisible = matches is { Length: > 0 };
         useSuggestion.IsVisible = suggestions.IsVisible;
         message.Text = model.Failure is { } failure ? failure.Code : FormatSave(model.SaveResult);
+    }
+
+    /// <summary>Projects the profile of the exact native album, independently of the track editor.</summary>
+    /// <remarks>2026-12-27: Show the accepted album readback for FR-PLAYBACKPROFILE-001#ac-eq-profiles.</remarks>
+    private void ProjectAlbum(NativeTrackDetailsSnapshot state)
+    {
+        albumProfileCard.IsVisible = state.File.Album is not null && state.AlbumOptions is not null;
+        if (!albumProfileCard.IsVisible)
+            return;
+        albumName.Text = state.File.Album!.Name;
+        var choices = state.Profiles.Select(profile => new ProfileChoice(profile.ProfileId, profile.Name)).Prepend(new(null, "None")).ToArray();
+        albumProfiles.ItemsSource = choices;
+        albumProfiles.SelectedItem = choices.FirstOrDefault(choice => choice.Id == state.AlbumOptions!.EqProfileId) ?? choices[0];
     }
 
     /// <summary>Copies the selected provider suggestion into the draft without publishing it.</summary>

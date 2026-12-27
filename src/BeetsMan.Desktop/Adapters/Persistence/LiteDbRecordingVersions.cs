@@ -64,12 +64,17 @@ public sealed partial class LiteDbDesktopPlaylistStore : IRecordingVersionStore
 
     /// <summary>Reads an exact Item mapping only in the correctly bound owning catalog.</summary>
     /// <remarks>2026-12-27: Reuse the exact native Item mapping in Track Details for FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
-    internal NativeEntityKey? ReadRecordingItem(RecordingCatalogScope scope, Guid track)
+    internal NativeEntityKey? ReadRecordingItem(RecordingCatalogScope scope, Guid track) =>
+        ReadPlaybackNativeKey(scope, NativeEntityKind.Item, track);
+
+    /// <summary>Reads the exact mapped album or track only from its verified native catalog.</summary>
+    /// <remarks>2026-12-27: Protect album playback preferences from an unrelated native owner under FR-PLAYBACKPROFILE-001#ac-eq-profiles.</remarks>
+    internal NativeEntityKey? ReadPlaybackNativeKey(RecordingCatalogScope scope, NativeEntityKind kind, Guid stableId)
     {
-        if (scope.LibraryId == Guid.Empty || scope.LocalCatalogId == Guid.Empty || track == Guid.Empty ||
+        if (scope.LibraryId == Guid.Empty || scope.LocalCatalogId == Guid.Empty || stableId == Guid.Empty ||
             !OwnsNativeCatalog(scope.LibraryId, scope.LocalCatalogId))
             return null;
-        var row = database.GetCollection<BsonDocument>(NativeEntityKeys).FindById(NativeEntityKeyId(scope.LibraryId, NativeEntityKind.Item, track));
+        var row = database.GetCollection<BsonDocument>(NativeEntityKeys).FindById(NativeEntityKeyId(scope.LibraryId, kind, stableId));
         var key = row is null ? null : ReadNativeKey(row) ?? throw new IOException("Invalid native recording Item mapping.");
         return key?.LocalCatalogId == scope.LocalCatalogId ? key : null;
     }

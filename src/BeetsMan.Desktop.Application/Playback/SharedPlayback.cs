@@ -12,9 +12,23 @@ public interface IPlaybackFileTarget
         CancellationToken token);
 }
 
+/// <summary>Prepares the verified file with its policy already resolved by the catalog owner.</summary>
+/// <remarks>2026-12-27: Keep scoped native processing off the audio callback for TR-PLAYBACKPROFILE-ARCH-001#ac-contract.</remarks>
+public interface IPlaybackPolicyFileTarget : IPlaybackFileTarget
+{
+    /// <summary>Prepares an exact path and its native playback settings without a catalog lookup in the output.</summary>
+    Task<Outcome<DeckState>> PrepareFileWithPolicyAsync(DeckId deck, Guid track, string path, TimeSpan position,
+        TransportStatus status, ResolvedNativePlaybackPolicy policy, CancellationToken token);
+}
+
 /// <summary>Provides the approved local file and the current shared history permission.</summary>
 /// <remarks>2026-11-30: Keep audio access and play publication separate for FR-PEERSYNC-001#ac-committed-records.</remarks>
-public sealed record SharedPlaybackMedia(string LocalPath, bool RecordHistory);
+public sealed record SharedPlaybackMedia(string LocalPath, bool RecordHistory)
+{
+    /// <summary>Gets the exact native file's optional policy, resolved before opening the deck.</summary>
+    /// <remarks>2026-12-27: Carry one catalog-owned policy for FR-PLAYBACKPROFILE-001#ac-eq-profiles and ac-loudness.</remarks>
+    public ResolvedNativePlaybackPolicy? Policy { get; init; }
+}
 
 /// <summary>Returns the saved local checkpoint and whether the agreement admitted the observed play.</summary>
 /// <remarks>2026-11-30: Preserve local playback when authority changes before commitment for FR-PEERSYNC-001#ac-mutual-agreement.</remarks>
@@ -26,6 +40,11 @@ public interface ISharedPlaybackCatalog
 {
     /// <summary>Resolves the selected track to an approved file on this desktop.</summary>
     Task<Outcome<SharedPlaybackMedia>> ResolveAsync(DirectPeerCatalogTarget target, Guid track, CancellationToken token);
+
+    /// <summary>Resolves verified media and its native policy for an output that can apply it.</summary>
+    /// <remarks>2026-12-27: Preserve the exact recording and explicit album for FR-PLAYBACKPROFILE-001#ac-eq-profiles.</remarks>
+    Task<Outcome<SharedPlaybackMedia>> ResolveForPreparationAsync(DirectPeerCatalogTarget target, Guid track, Guid? albumContext,
+        CancellationToken token) => ResolveAsync(target, track, token);
 
     /// <summary>Resolves recording choices within the selected native agreement, or returns no policy for a legacy catalog.</summary>
     /// <remarks>2026-12-27: Preserve the agreement and occurrence for FR-TRACKVERSION-001#ac-album-precedence.</remarks>
@@ -71,7 +90,7 @@ public sealed partial class PlaybackSessionHandlers
 
     /// <summary>Prepares a queue track using the selected catalog and retains the actual owner of each loaded deck.</summary>
     /// <remarks>2026-11-30: Prevent same-ID fallback during direct playback and automatic fade for TR-PEERSYNC-ARCH-001#ac-scoped-effects.</remarks>
-    /// <remarks>2026-12-27: Preserve a private occurrence's explicit album context for FR-TRACKVERSION-001#ac-album-precedence.</remarks>
+    /// <remarks>2026-12-27: Carry the actual file and occurrence's album into the playback policy resolver for FR-PLAYBACKPROFILE-001#ac-eq-profiles.</remarks>
     private async Task<Outcome<DeckState>> PrepareDeckAsync(IPlaybackTransportTarget transport, DeckId deck, Guid track,
         TimeSpan position, TransportStatus status, DirectPeerCatalogTarget? catalog, CancellationToken token, Guid? albumContext = null,
         RecordingVersionCandidate? recording = null)
@@ -81,7 +100,10 @@ public sealed partial class PlaybackSessionHandlers
         {
             if (sharedPlayback is null || transport is not IPlaybackFileTarget output)
                 return SharedMediaUnavailable<DeckState>();
-            var resolved = await sharedPlayback.ResolveAsync(target, recording?.TrackId ?? track, token).ConfigureAwait(false);
+            var nativeOutput = output as IPlaybackPolicyFileTarget;
+            var fileTrack = recording?.TrackId ?? track;
+            var resolved = await (nativeOutput is null ? sharedPlayback.ResolveAsync(target, fileTrack, token)
+                : sharedPlayback.ResolveForPreparationAsync(target, fileTrack, albumContext, token)).ConfigureAwait(false);
             if (resolved is not Outcome<SharedPlaybackMedia>.Success { Value: var media })
                 return resolved switch
                 {
@@ -94,7 +116,9 @@ public sealed partial class PlaybackSessionHandlers
             if (recording is not null && !string.Equals(recording.LocalPath, media.LocalPath,
                 OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
                 return SharedMediaUnavailable<DeckState>();
-            prepared = await output.PrepareFileAsync(deck, track, media.LocalPath, position, status, token).ConfigureAwait(false);
+            prepared = await (nativeOutput is not null && media.Policy is { } policy
+                ? nativeOutput.PrepareFileWithPolicyAsync(deck, track, media.LocalPath, position, status, policy, token)
+                : output.PrepareFileAsync(deck, track, media.LocalPath, position, status, token)).ConfigureAwait(false);
             if (prepared is Outcome<DeckState>.Success { Value: var loaded } && MatchesDeck(loaded, deck, track))
             {
                 if (sharedDecks.GetValueOrDefault(deck)?.Target != target && state.Decks.Any(current => current.DeckId == deck && current.Ready))

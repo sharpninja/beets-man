@@ -57,6 +57,9 @@ public sealed partial class DesktopStartup : IAsyncDisposable
     private readonly Guid library;
     private readonly Guid origin;
     private readonly Func<LiteDbCatalogReader, IDesktopPlaybackOutput> openOutput;
+    /// <summary>Shares the on-demand native measurement provider across private and Direct playback.</summary>
+    /// <remarks>2026-12-27: Use the same validated local decoder for FR-PLAYBACKPROFILE-001#ac-loudness.</remarks>
+    private readonly IPlaybackLoudnessAnalyzer? playbackLoudness;
     private readonly Func<bool>? isOffline;
     private readonly DesktopHostBinding? host;
     private readonly IUiScheduler? presentationScheduler;
@@ -106,8 +109,10 @@ public sealed partial class DesktopStartup : IAsyncDisposable
         recoveryDiagnostics = new(defaults with { RollingLog = null });
         recoveryLog = recoveryDiagnostics.CreateLogger("Desktop.Bootstrap");
         // 2026-12-27: Bind the validated local decoder to native leveling for FR-PLAYBACKPROFILE-001#ac-loudness.
-        this.openOutput = openOutput ?? (catalog => new SoundFlowPlaybackOutput(catalog, analysis:
-            new FfmpegPlaybackLoudnessAnalyzer(new FfmpegRuntimeDiscovery(new FfmpegProcessProbe()), EnumerateFfmpegCandidates().ToArray(), recoveryLog)));
+        playbackLoudness = openOutput is null
+            ? new FfmpegPlaybackLoudnessAnalyzer(new FfmpegRuntimeDiscovery(new FfmpegProcessProbe()), EnumerateFfmpegCandidates().ToArray(), recoveryLog)
+            : null;
+        this.openOutput = openOutput ?? (catalog => new SoundFlowPlaybackOutput(catalog, analysis: playbackLoudness));
         Bootstrap = bootstrap.Register(new RequestDispatcher.Builder())
             .RegisterQuery<GetDiagnostics, DiagnosticsPage>(recoveryDiagnostics)
             .Build(typeof(RetryDesktopBootstrap), typeof(InitializeDesktop), typeof(GetBootstrapState), typeof(SaveBootstrapSettings),
@@ -324,7 +329,7 @@ public sealed partial class DesktopStartup : IAsyncDisposable
                     scopedRoutes.RegisterQuery<GetPreference, EffectivePreference>(preferences);
                     RegisterTrackDetails(scopedRoutes, reader, commands);
                 });
-            var directPlayback = new DirectCatalogPlayback(store, catalog, settings.MusicRoot, nativeDirectCatalogs);
+            var directPlayback = new DirectCatalogPlayback(store, catalog, settings.MusicRoot, nativeDirectCatalogs, playbackLoudness);
             directPeers = await RegisterDirectPeersAsync(routes, store, directPlayback, nativeDirectCatalogs, settings, diagnostics.CreateLogger("Desktop.DirectPeers"), token)
                 .ConfigureAwait(false);
             var shell = new ShellState(Guid.NewGuid(), 0, new(Workspace.Library), PresentationMode.Normal, PresentationMode.Normal,

@@ -17,7 +17,7 @@ namespace BeetsMan.Desktop.Adapters.Playback;
 /// <remarks>2026-11-30: Prepare selected shared media for TR-PEERSYNC-ARCH-001#ac-scoped-effects.</remarks>
 internal sealed class SoundFlowPlaybackOutput(LiteDbCatalogReader catalog, Func<MiniAudioEngine>? createEngine = null,
     IPlaybackLoudnessAnalyzer? analysis = null) : IDesktopPlaybackOutput, IPlaybackMixTarget, IPlaybackVisualizationSource,
-    IPlaybackFileTarget, IPlaybackOccurrenceTarget, IPlaybackRecordingTarget, IPlaybackOutputEndpointSource, IPlaybackEqualizerReadback
+    IPlaybackPolicyFileTarget, IPlaybackOccurrenceTarget, IPlaybackRecordingTarget, IPlaybackOutputEndpointSource, IPlaybackEqualizerReadback
 {
     private OutputGraph? graph;
     private PlaybackMixSettings initialMix = PlaybackMixSettings.Default;
@@ -47,6 +47,12 @@ internal sealed class SoundFlowPlaybackOutput(LiteDbCatalogReader catalog, Func<
     /// <inheritdoc />
     public Task<Outcome<DeckState>> PrepareFileAsync(DeckId deck, Guid track, string path, TimeSpan position, TransportStatus status,
         CancellationToken token) => UseAsync(output => output.PrepareFileAsync(deck, track, path, position, status, token), token);
+
+    /// <inheritdoc />
+    /// <remarks>2026-12-27: Forward the already-resolved Direct media and settings to the normal native deck for FR-PLAYBACKPROFILE-001#ac-loudness.</remarks>
+    public Task<Outcome<DeckState>> PrepareFileWithPolicyAsync(DeckId deck, Guid track, string path, TimeSpan position,
+        TransportStatus status, ResolvedNativePlaybackPolicy policy, CancellationToken token) =>
+        UseAsync(output => output.PrepareFileWithPolicyAsync(deck, track, path, position, status, policy, token), token);
 
     /// <inheritdoc />
     /// <remarks>2026-12-27: Report the live MiniAudio stream without inferring app-stream bypass from the device name or route for FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>

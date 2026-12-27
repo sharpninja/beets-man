@@ -14,9 +14,10 @@ namespace BeetsMan.Desktop.Adapters.Persistence;
 /// <summary>Connects the player to the verified local media and history of a selected shared catalog.</summary>
 /// <remarks>2026-11-30: Bind FR-PLAYER-001#ac-transport and FR-RECORDS-001#ac-offline without a private track ID fallback.</remarks>
 internal sealed class DirectCatalogPlayback(LiteDbDesktopPlaylistStore store, LiteDbCatalogReader primary, string musicRoot,
-    DirectNativeCatalogViews? native = null) : ISharedPlaybackCatalog
+    DirectNativeCatalogViews? native = null, IPlaybackLoudnessAnalyzer? analysis = null) : ISharedPlaybackCatalog
 {
     private readonly LocalCatalogMedia media = new(musicRoot);
+    private readonly NativePlaybackPolicyResolver policyResolver = new(store, analysis);
 
     /// <inheritdoc />
     /// <remarks>2026-12-27: Verify every eligible file under the admitted Direct owner for FR-TRACKVERSION-001#ac-album-precedence.</remarks>
@@ -48,7 +49,7 @@ internal sealed class DirectCatalogPlayback(LiteDbDesktopPlaylistStore store, Li
         RecordingVersionCandidate? verifiedOriginal = null;
         foreach (var candidate in facts.ConfirmedVersions.Prepend(original))
         {
-            var mediaResult = await ResolveNativeAsync(native, target, owner, candidate.TrackId, token).ConfigureAwait(false);
+            var mediaResult = await ResolveNativeAsync(view, target, owner, candidate.TrackId, token).ConfigureAwait(false);
             var verified = mediaResult switch
             {
                 Outcome<SharedPlaybackMedia>.Success { Value: var found } => candidate with { LocalPath = found.LocalPath },
@@ -70,15 +71,40 @@ internal sealed class DirectCatalogPlayback(LiteDbDesktopPlaylistStore store, Li
     }
 
     /// <inheritdoc />
-    public async Task<Outcome<SharedPlaybackMedia>> ResolveAsync(DirectPeerCatalogTarget target, Guid track, CancellationToken token)
+    public Task<Outcome<SharedPlaybackMedia>> ResolveAsync(DirectPeerCatalogTarget target, Guid track, CancellationToken token) =>
+        ResolveMediaAsync(target, track, null, preparePolicy: false, token);
+
+    /// <inheritdoc />
+    /// <remarks>2026-12-27: Resolve native settings only for the file being prepared for FR-PLAYBACKPROFILE-001#ac-eq-profiles and ac-loudness.</remarks>
+    public Task<Outcome<SharedPlaybackMedia>> ResolveForPreparationAsync(DirectPeerCatalogTarget target, Guid track, Guid? albumContext,
+        CancellationToken token) => ResolveMediaAsync(target, track, albumContext, preparePolicy: true, token);
+
+    /// <summary>Resolves Direct media and optionally carries the selected native track's policy to the output.</summary>
+    private async Task<Outcome<SharedPlaybackMedia>> ResolveMediaAsync(DirectPeerCatalogTarget target, Guid track, Guid? albumContext,
+        bool preparePolicy, CancellationToken token)
     {
         if (native is not null)
         {
             var nativeSelection = await store.ReadDirectNativeCatalogAsync(target, false, token).ConfigureAwait(false);
             if (nativeSelection is not Outcome<SelectedDirectNativeCatalog?>.Success { Value: var selection })
                 return LiteDbDesktopPlaylistStore.DirectCatalogFailure<SelectedDirectNativeCatalog?, SharedPlaybackMedia>(nativeSelection);
-            if (selection is not null)
-                return await ResolveNativeAsync(native, target, selection, track, token).ConfigureAwait(false);
+            if (selection is { } owner)
+            {
+                var opened = await native.OpenAsync(target, owner, false, token).ConfigureAwait(false);
+                if (opened is not Outcome<DirectNativeCatalogViews.CatalogView>.Success { Value: var view })
+                    return LiteDbDesktopPlaylistStore.DirectCatalogFailure<DirectNativeCatalogViews.CatalogView, SharedPlaybackMedia>(opened);
+                var verified = await ResolveNativeAsync(view, target, owner, track, token).ConfigureAwait(false);
+                if (!preparePolicy || verified is not Outcome<SharedPlaybackMedia>.Success { Value: var file })
+                    return verified;
+                var input = await view.Reader.ReadDirectPlaybackPolicyInputAsync(owner.Binding.LibraryId,
+                    target, track, albumContext, token).ConfigureAwait(false);
+                if (input is not Outcome<NativePlaybackPolicyInput>.Success { Value: var settings })
+                    return LiteDbDesktopPlaylistStore.DirectCatalogFailure<NativePlaybackPolicyInput, SharedPlaybackMedia>(input);
+                var policy = await policyResolver.ResolveAsync(settings, token, file.LocalPath).ConfigureAwait(false);
+                return policy is Outcome<ResolvedNativePlaybackPolicy>.Success { Value: var result }
+                    ? new Outcome<SharedPlaybackMedia>.Success(file with { Policy = result })
+                    : LiteDbDesktopPlaylistStore.DirectCatalogFailure<ResolvedNativePlaybackPolicy, SharedPlaybackMedia>(policy);
+            }
         }
         var received = await store.ReadDirectReceivedAudioAsync(target, track, token).ConfigureAwait(false);
         if (received is not Outcome<DirectPeerReceivedAudio?>.Success { Value: var receipt })
@@ -122,12 +148,11 @@ internal sealed class DirectCatalogPlayback(LiteDbDesktopPlaylistStore store, Li
         };
     }
 
-    private async Task<Outcome<SharedPlaybackMedia>> ResolveNativeAsync(DirectNativeCatalogViews views, DirectPeerCatalogTarget target,
+    /// <summary>Verifies the native audio against the current receipt in the admitted view.</summary>
+    /// <remarks>2026-12-27: Share the opened view between native media verification and policy selection for TR-PLAYBACKPROFILE-ARCH-001#ac-contract.</remarks>
+    private async Task<Outcome<SharedPlaybackMedia>> ResolveNativeAsync(DirectNativeCatalogViews.CatalogView opened, DirectPeerCatalogTarget target,
         SelectedDirectNativeCatalog selected, Guid track, CancellationToken token)
     {
-        var view = await views.OpenAsync(target, selected, false, token).ConfigureAwait(false);
-        if (view is not Outcome<DirectNativeCatalogViews.CatalogView>.Success { Value: var opened })
-            return LiteDbDesktopPlaylistStore.DirectCatalogFailure<DirectNativeCatalogViews.CatalogView, SharedPlaybackMedia>(view);
         var recordHistory = opened.Selection is { IsActive: true };
         var relativePath = opened.Reader.NativeRelativePath(track);
         if (selected.IsSource)

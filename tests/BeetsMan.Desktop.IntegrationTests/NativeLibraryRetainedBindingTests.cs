@@ -154,6 +154,62 @@ public sealed partial class NativeLibraryRetainedBindingTests
             direct.Routes.SendAsync(command, new(context with { CorrelationId = Guid.NewGuid() }, Guid.NewGuid()), token);
     }
 
+    /// <summary>Checks prepared policy from an admitted alternate file and verifies its saved gain revision.</summary>
+    /// <remarks>2026-12-27: Bind the proven policy assertions to TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
+    [Fact]
+    public async Task DirectPlaybackPolicyPreservesRecordingAndAlbumWithVerifiedMedia()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var fixture = new RetainedCatalogFixture();
+        await fixture.SeedDirectAsync(token);
+        using var store = LiteDbDesktopPlaylistStore.Open(fixture.AppStore, false);
+        var album = Key(21);
+        var occurrence = new QueueEntry(Key(209), Key(31), album);
+        var direct = await fixture.AttachDirectAsync(store, token, [occurrence]);
+        var library = direct.Catalog.Library;
+        var alternate = Key(32);
+        var trackEq = BuiltInPlaybackProfiles.All[2].ProfileId;
+        var albumEq = BuiltInPlaybackProfiles.All[4].ProfileId;
+        var crossfade = TimeSpan.FromSeconds(2);
+        var expected = new DirectPlaybackPolicyContractTests.Expected(Path.Combine(direct.Root, "single.flac"), trackEq, albumEq, 6, crossfade);
+        var details = Accepted(await direct.Routes.QueryAsync(new GetNativeTrackDetails(occurrence.TrackId, direct.Catalog.LocalCatalog),
+            direct.Context, token));
+        _ = Accepted(await SendAsync(new ConfirmTrackDetailsVersion(details.File.Identity, alternate,
+            RecordingClassification.LivePerformance, details.Versions.Revision)));
+
+        INativePlaybackPolicyStore options = store;
+        var baseline = Accepted(await options.ReadPolicyAsync(token));
+        var prior = Accepted(await options.SavePolicyAsync(baseline, baseline with { LoudnessEnabled = true, TargetLufs = -22 }, token));
+        _ = Accepted(await options.SaveTrackAsync(new(library, occurrence.TrackId, 0, IntegratedLufs: -11,
+            EqProfileId: BuiltInPlaybackProfiles.All[6].ProfileId), token));
+        _ = Accepted(await options.SaveTrackAsync(new(library, alternate, 0, -24, 2, prior.TargetRevision, crossfade.Ticks, trackEq), token));
+        _ = Accepted(await options.SaveAlbumAsync(new(library, album, 0, albumEq), token));
+        var current = Accepted(await options.SavePolicyAsync(prior, prior with { TargetLufs = -18 }, token));
+
+        var play = new PlayRecordingVersion(direct.Session, occurrence.EntryId, alternate);
+        var first = Accepted(await SendAsync(play));
+        var (initialPath, initialPolicy) = Assert.Single(direct.Player.PreparedPolicies);
+        var rebuilt = Accepted(await options.ReadTrackAsync(library, alternate, token));
+        Assert.Equal(current.TargetRevision, rebuilt.GainTargetRevision);
+        Assert.Equal(expected.Gain, rebuilt.GainOffsetDb);
+        _ = Accepted(await options.SaveTrackAsync(rebuilt with { EqProfileId = null }, token));
+
+        var second = Accepted(await SendAsync(play));
+        Assert.Equal(2, direct.Player.PreparedPolicies.Count);
+        var (finalPath, finalPolicy) = direct.Player.PreparedPolicies[1];
+        DirectPlaybackPolicyContractTests.Verify(expected, new(initialPath, initialPolicy.EqualizerSource, initialPolicy.Equalizer?.ProfileId,
+            initialPolicy.RequestedGainDb, initialPolicy.OutgoingCrossfadeOffset,
+            finalPath, finalPolicy.EqualizerSource, finalPolicy.Equalizer?.ProfileId, finalPolicy.RequestedGainDb, finalPolicy.OutgoingCrossfadeOffset));
+        Assert.Equal(occurrence.EntryId, first.ActiveQueueEntryId);
+        Assert.Equal(occurrence.EntryId, second.ActiveQueueEntryId);
+        Assert.Equal(alternate, second.Recording?.SelectedTrackId);
+        Assert.Null(Accepted(await options.ReadTrackAsync(library, occurrence.TrackId, token)).GainOffsetDb);
+        fixture.VerifyReadOnly();
+
+        Task<Outcome<T>> SendAsync<T>(ICommand<T> command) =>
+            direct.Routes.SendAsync(command, new(direct.Context with { CorrelationId = Guid.NewGuid() }, Guid.NewGuid()), token);
+    }
+
     /// <summary>Reads the admitted Direct catalog and persists only its selected recording's local playback option.</summary>
     /// <remarks>2026-12-27: Bind the exact Direct owner and wrong-catalog rejection for FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
     [Fact]
@@ -242,10 +298,11 @@ public sealed partial class NativeLibraryRetainedBindingTests
 
     /// <summary>Captures actual player dispatch at the terminal playback seam using the real scoped media resolver.</summary>
     private sealed class PlayerWitness(CatalogIdentity catalog, Func<Guid, CancellationToken, Task<string?>> resolve)
-        : IPlaybackTransportTarget, IPlaybackFileTarget
+        : IPlaybackTransportTarget, IPlaybackPolicyFileTarget
     {
         private DeckState? current;
         internal List<PlayerDispatch> Dispatches { get; } = [];
+        internal List<(string Path, ResolvedNativePlaybackPolicy Policy)> PreparedPolicies { get; } = [];
         internal Dictionary<Guid, string> LocalPaths { get; } = [];
 
         public async Task<Outcome<DeckState>> ChangeAsync(DeckId deck, Guid track, TimeSpan? position, TransportStatus status, CancellationToken token)
@@ -269,6 +326,15 @@ public sealed partial class NativeLibraryRetainedBindingTests
             Dispatches.Add(new(catalog, Number(track), path));
             current = new(deck, track, position, TimeSpan.FromSeconds(90), status, true, 1);
             return Task.FromResult<Outcome<DeckState>>(new Outcome<DeckState>.Success(current));
+        }
+
+        /// <inheritdoc />
+        /// <remarks>2026-12-27: Observe the prepared native file and policy for TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
+        public Task<Outcome<DeckState>> PrepareFileWithPolicyAsync(DeckId deck, Guid track, string path, TimeSpan position,
+            TransportStatus status, ResolvedNativePlaybackPolicy policy, CancellationToken token)
+        {
+            PreparedPolicies.Add((path, policy));
+            return PrepareFileAsync(deck, track, path, position, status, token);
         }
 
         public Task<Outcome<DeckState>> SeekAsync(DeckId deck, Guid track, TimeSpan position, CancellationToken token) =>

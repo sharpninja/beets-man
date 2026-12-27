@@ -22,15 +22,8 @@ public sealed partial class LiteDbCatalogReader
                 native.Rows.Binding.LocalCatalogId != expected.Scope.LocalCatalogId || trackId != expected.TrackId ||
                 availability != TrackAvailability.Downloaded || path is null || !string.Equals(path, expected.LocalPath, StringComparison.Ordinal)))
                 return new Outcome<(TrackAvailability, string?, NativePlaybackPolicyInput?)>.Conflict("recording-source-changed", null);
-            NativePlaybackPolicyInput? input = null;
-            if (availability == TrackAvailability.Downloaded && native is not null &&
-                native.Rows.Tracks.TryGetValue(trackId, out var item))
-            {
-                var genre = ReadText(item, "Genre");
-                ImmutableArray<string> tags = string.IsNullOrWhiteSpace(genre) ? [] : [genre];
-                var album = albumContext is { } id && native.Rows.Albums.ContainsKey(id) ? id : (Guid?)null;
-                input = new(native.Rows.Binding.LibraryId, trackId, album, tags);
-            }
+            var input = availability == TrackAvailability.Downloaded && native is not null
+                ? ReadNativePolicyInput(native, trackId, albumContext) : null;
             return new Outcome<(TrackAvailability, string?, NativePlaybackPolicyInput?)>.Success((availability, path, input));
         }, token).ConfigureAwait(false);
 
@@ -46,6 +39,34 @@ public sealed partial class LiteDbCatalogReader
             default:
                 return SoundFlowPolicyFailure(resolved);
         }
+    }
+
+    /// <summary>Reads the actual recording's policy input from the admitted Direct view.</summary>
+    /// <remarks>2026-12-27: Bind EQ and gain to the verified Direct catalog rather than a same-ID private track for TR-PLAYBACKPROFILE-ARCH-001#ac-contract.</remarks>
+    internal Task<Outcome<NativePlaybackPolicyInput>> ReadDirectPlaybackPolicyInputAsync(Guid library,
+        DirectPeerCatalogTarget target, Guid track, Guid? albumContext, CancellationToken token) =>
+        store.ReadAsync<NativePlaybackPolicyInput>(database =>
+        {
+            var native = Volatile.Read(ref nativeCatalog);
+            if (native is null || batchScope is not { } scope || scope.NativeDirectCatalog != target || native.Agreement != target.AgreementId ||
+                native.Rows.Binding.LibraryId != library || native.Rows.Binding.LocalCatalogId != target.LocalCatalogId)
+                return new Outcome<NativePlaybackPolicyInput>.Conflict("recording-source-changed", null);
+            var catalog = ReadCatalogDocuments(database, ReadLocalMaintenance(scope.OriginInstanceId), native);
+            return catalog.IncludesTrack(track) && ReadNativePolicyInput(native, track, albumContext) is { } input
+                ? new Outcome<NativePlaybackPolicyInput>.Success(input)
+                : new Outcome<NativePlaybackPolicyInput>.Conflict("recording-source-changed", null);
+        }, token);
+
+    /// <summary>Derives the same policy identity and explicit album context for private and Direct recordings.</summary>
+    /// <remarks>2026-12-27: Reuse one exact native recording projection for FR-PLAYBACKPROFILE-001#ac-genre-eq.</remarks>
+    private static NativePlaybackPolicyInput? ReadNativePolicyInput(NativeCatalogState native, Guid track, Guid? albumContext)
+    {
+        if (!native.Rows.Tracks.TryGetValue(track, out var item))
+            return null;
+        var genre = ReadText(item, "Genre");
+        ImmutableArray<string> tags = string.IsNullOrWhiteSpace(genre) ? [] : [genre];
+        var album = albumContext is { } id && native.Rows.Albums.ContainsKey(id) ? id : (Guid?)null;
+        return new(native.Rows.Binding.LibraryId, track, album, tags);
     }
 
     /// <summary>Forwards the exact catalog or preference failure to the transport.</summary>

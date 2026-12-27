@@ -9,7 +9,8 @@ namespace BeetsMan.Desktop.Adapters.Playback;
 /// <remarks>2026-11-24: Bind cached media to the native backend for FR-PLAYER-001#ac-transport and FR-LIBRARY-001#ac-offline.</remarks>
 /// <remarks>2026-11-25: Share the native application adapter with mixer and EQ commands for FR-PLAYER-001#ac-mix.</remarks>
 /// <remarks>2026-11-30: Prepare verified shared media directly for TR-PEERSYNC-ARCH-001#ac-scoped-effects.</remarks>
-public sealed class SoundFlowPlaybackTransport(LiteDbCatalogReader catalog, SoundFlowDecks decks, IPlaybackLoudnessAnalyzer? analysis = null) : IPlaybackTransportTarget, IPlaybackMixTarget, IPlaybackFileTarget, IPlaybackOccurrenceTarget, IPlaybackRecordingTarget
+public sealed class SoundFlowPlaybackTransport(LiteDbCatalogReader catalog, SoundFlowDecks decks, IPlaybackLoudnessAnalyzer? analysis = null)
+    : IPlaybackTransportTarget, IPlaybackMixTarget, IPlaybackPolicyFileTarget, IPlaybackOccurrenceTarget, IPlaybackRecordingTarget
 {
     /// <inheritdoc />
     public async Task<Outcome<DeckState>> ChangeAsync(DeckId deck, Guid trackId, TimeSpan? startPosition, TransportStatus status,
@@ -57,6 +58,12 @@ public sealed class SoundFlowPlaybackTransport(LiteDbCatalogReader catalog, Soun
     /// <inheritdoc />
     public Task<Outcome<DeckState>> PrepareFileAsync(DeckId deck, Guid track, string path, TimeSpan position, TransportStatus status,
         CancellationToken token) => decks.PrepareAsync(deck, track, path, position, status, token);
+
+    /// <inheritdoc />
+    /// <remarks>2026-12-27: Apply the admitted Direct owner's immutable policy for TR-PLAYBACKPROFILE-ARCH-001#ac-contract.</remarks>
+    public Task<Outcome<DeckState>> PrepareFileWithPolicyAsync(DeckId deck, Guid track, string path, TimeSpan position,
+        TransportStatus status, ResolvedNativePlaybackPolicy policy, CancellationToken token) =>
+        decks.PrepareAsync(deck, track, path, position, status, policy, token);
 
     /// <inheritdoc />
     public Task<Outcome<DeckState>> SeekAsync(DeckId deck, Guid trackId, TimeSpan position, CancellationToken cancellationToken) =>

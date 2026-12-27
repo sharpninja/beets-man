@@ -249,8 +249,7 @@ internal sealed class NativeTrackDetailsDialog
             if (albumOnly || profilesOnly)
             {
                 var pendingAlbum = (albumProfiles.SelectedItem as ProfileChoice)?.Id;
-                if (profilesOnly)
-                    ProjectTrackProfiles(state, (profiles.SelectedItem as ProfileChoice)?.Id);
+                ProjectTrackProfiles(state, (profiles.SelectedItem as ProfileChoice)?.Id);
                 ProjectAlbum(state, pendingAlbum, preserveDraft: profilesOnly && !albumOnly);
                 return;
             }
@@ -326,9 +325,30 @@ internal sealed class NativeTrackDetailsDialog
     /// <remarks>2026-12-27: Keep saved curves and assignments independent for FR-PLAYBACKPROFILE-001#ac-eq-profiles.</remarks>
     private void ProjectTrackProfiles(NativeTrackDetailsSnapshot state, Guid? selected)
     {
-        var choices = state.Profiles.Select(profile => new ProfileChoice(profile.ProfileId, profile.Name)).Prepend(new(null, "Inherited")).ToArray();
+        var inherited = new ProfileChoice(null, InheritedProfileLabel(state));
+        var choices = state.Profiles.Select(profile => new ProfileChoice(profile.ProfileId, profile.Name)).Prepend(inherited).ToArray();
         profiles.ItemsSource = choices;
         profiles.SelectedItem = choices.FirstOrDefault(choice => choice.Id == selected) ?? choices[0];
+    }
+
+    /// <summary>Names the saved fallback for the opened track and, when assigned, its displayed album.</summary>
+    /// <remarks>2026-12-27: Present inheritance under FR-PLAYBACKPROFILE-001#ac-track-details without making an active-deck claim.</remarks>
+    private static string InheritedProfileLabel(NativeTrackDetailsSnapshot state)
+    {
+        var albumProfile = state.AlbumOptions?.EqProfileId;
+        if (state.PlaybackPolicy is null && albumProfile is null)
+            return "Inherited profile unavailable";
+        var policy = state.PlaybackPolicy ?? NativePlaybackPolicy.Default;
+        var genre = state.CatalogTags.Tags.GetValueOrDefault("genre");
+        var (profileId, source) = policy.SelectInheritedEqualizer(albumProfile, string.IsNullOrWhiteSpace(genre) ? [] : [genre]);
+        if (profileId is null)
+            return "Inherited from player defaults";
+        var profile = state.Profiles.FirstOrDefault(choice => choice.ProfileId == profileId);
+        if (profile is null)
+            return "Inherited profile unavailable";
+        return source == PlaybackProfileSource.Album
+            ? $"Inherited in {state.File.Album?.Name} · {profile.Name}"
+            : $"Inherited from genre · {profile.Name}";
     }
 
     /// <summary>Projects the profile of the exact native album, independently of the track editor.</summary>

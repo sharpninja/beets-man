@@ -58,23 +58,16 @@ public sealed class NativePlaybackPolicyResolver(INativePlaybackPolicyStore stor
         }
 
         var offset = options.CrossfadeOffsetTicks is { } ticks ? TimeSpan.FromTicks(ticks) : (TimeSpan?)null;
-        var assigned = options.EqProfileId;
-        var source = PlaybackProfileSource.Track;
-        if (assigned is null && track.StableAlbumId is { } album)
+        Guid? albumProfile = null;
+        if (options.EqProfileId is null && track.StableAlbumId is { } album)
         {
             var albumRead = await store.ReadAlbumAsync(track.LibraryId, album, token).ConfigureAwait(false);
             if (albumRead is not Outcome<NativeAlbumPlaybackOptions>.Success { Value: var albumOptions })
                 return ForwardFailure(albumRead);
-            assigned = albumOptions.EqProfileId;
-            source = PlaybackProfileSource.Album;
+            albumProfile = albumOptions.EqProfileId;
         }
-
-        if (assigned is null && settings.GenreEqEnabled && !track.Genres.IsDefaultOrEmpty)
-        {
-            var tags = track.Genres.Select(NativePlaybackPolicy.NormalizeGenre).ToHashSet(StringComparer.Ordinal);
-            assigned = settings.OrderedGenreMappings.FirstOrDefault(mapping => tags.Contains(mapping.Genre))?.ProfileId;
-            source = PlaybackProfileSource.Genre;
-        }
+        var (assigned, source) = options.EqProfileId is { } explicitProfile
+            ? ((Guid?)explicitProfile, PlaybackProfileSource.Track) : settings.SelectInheritedEqualizer(albumProfile, track.Genres);
 
         var resolved = new ResolvedNativePlaybackPolicy(gain, offset, null, PlaybackProfileSource.PlayerDefault, measured?.TruePeakDb)
         {

@@ -18,6 +18,21 @@ public sealed record NativePlaybackPolicy(bool LoudnessEnabled, double TargetLuf
 
     /// <summary>Uses the same key for matching stored tags and user selections.</summary>
     public static string NormalizeGenre(string value) => value.Trim().ToUpperInvariant();
+
+    /// <summary>Returns the saved EQ fallback for the caller's album context and track genres.</summary>
+    /// <remarks>2026-12-27: Share playback and Track Details inheritance for FR-PLAYBACKPROFILE-001#ac-eq-profiles and ac-genre-eq.</remarks>
+    public (Guid? ProfileId, PlaybackProfileSource Source) SelectInheritedEqualizer(Guid? albumProfile, ImmutableArray<string> genres)
+    {
+        if (albumProfile is { } album)
+            return (album, PlaybackProfileSource.Album);
+        if (GenreEqEnabled && !genres.IsDefaultOrEmpty)
+        {
+            var tags = genres.Select(NormalizeGenre).ToHashSet(StringComparer.Ordinal);
+            if (OrderedGenreMappings.FirstOrDefault(mapping => tags.Contains(mapping.Genre)) is { } match)
+                return (match.ProfileId, PlaybackProfileSource.Genre);
+        }
+        return (null, PlaybackProfileSource.PlayerDefault);
+    }
 }
 
 /// <summary>Names the origin of the single effective EQ curve used for playback.</summary>

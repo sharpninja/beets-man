@@ -78,8 +78,10 @@ public sealed record TrackDetailsVersionInfo(Guid StableTrackId, string Title, l
 
 /// <summary>Contains the opened tag, audio, and app option inputs for one exact recording.</summary>
 /// <remarks>2026-12-27: Keep native and app revisions separate for TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
+/// <remarks>2026-12-27: Read the saved fallback for FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
 public sealed record NativeTrackDetailsSnapshot(NativeTrackDetailsFile File, TrackTagSnapshot CatalogTags, NativeTrackDetailsMedia? Embedded,
-    NativeTrackPlaybackOptions Options, StoredRecordingVersions Versions, ImmutableArray<NativePlaybackProfile> Profiles, string? MetadataSource, ImmutableArray<TrackDetailsVersionInfo> VersionRows, NativeAlbumPlaybackOptions? AlbumOptions = null);
+    NativeTrackPlaybackOptions Options, StoredRecordingVersions Versions, ImmutableArray<NativePlaybackProfile> Profiles, string? MetadataSource,
+    ImmutableArray<TrackDetailsVersionInfo> VersionRows, NativeAlbumPlaybackOptions? AlbumOptions = null, NativePlaybackPolicy? PlaybackPolicy = null);
 
 /// <summary>Distinguishes an absent draft, accepted write, stale edit, and actionable failure.</summary>
 /// <remarks>2026-12-27: Display each owner's outcome for FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>

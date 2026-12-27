@@ -62,6 +62,8 @@ public sealed class NativeTrackDetailsHandlers(INativeTrackDetailsSource source,
         if (savedProfiles is not Outcome<ImmutableArray<NativePlaybackProfile>>.Success { Value: var profiles })
             return LibraryBatchHandlers.CopyFailure<ImmutableArray<NativePlaybackProfile>, NativeTrackDetailsSnapshot>(savedProfiles);
 
+        // 2026-12-27: Read saved inheritance without running gain analysis or committing playback options.
+        var policy = (await options.ReadPolicyAsync(token).ConfigureAwait(false) as Outcome<NativePlaybackPolicy>.Success)?.Value;
         var configured = await dispatcher.QueryAsync(new GetPreference(MetadataProviderPreferences.Source), context, token).ConfigureAwait(false);
         var provider = (configured as Outcome<EffectivePreference>.Success)?.Value.Value as PreferenceValue.Text;
         var read = file.LocalPath is { } path ? await media.ReadDetailsMediaAsync(path, token).ConfigureAwait(false) : null;
@@ -79,7 +81,7 @@ public sealed class NativeTrackDetailsHandlers(INativeTrackDetailsSource source,
         if (recheck is not Outcome<NativeTrackDetailsFile>.Success { Value.Identity: var identity } || identity != file.Identity)
             return new Outcome<NativeTrackDetailsSnapshot>.Conflict("track-details-owner-changed", null);
         return new Outcome<NativeTrackDetailsSnapshot>.Success(new(file, catalogTags, (read as Outcome<NativeTrackDetailsMedia>.Success)?.Value,
-            trackOptions, versionsRead, profiles, provider?.Value, versionRows.MoveToImmutable(), albumOptions));
+            trackOptions, versionsRead, profiles, provider?.Value, versionRows.MoveToImmutable(), albumOptions, policy));
     }
 
     /// <inheritdoc />

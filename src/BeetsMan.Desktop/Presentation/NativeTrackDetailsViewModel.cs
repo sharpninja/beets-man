@@ -62,10 +62,29 @@ public sealed partial class NativeTrackDetailsViewModel(PresentationServices ser
 
     /// <summary>Requests suggestions without editing the catalog or the playback session.</summary>
     [RelayCommand]
-    private Task LookupMetadataAsync(CancellationToken token) =>
+    private Task LookupMetadataAsync(CancellationToken token) => ReadMetadataAsync(null, token);
+
+    /// <summary>Retries with an explicitly offered source without saving it as the listener's preference.</summary>
+    /// <remarks>2026-12-27: Keep provider recovery one-time for FR-MEDIAWORKFLOW-001#ac-explicit-provider.</remarks>
+    [RelayCommand]
+    private Task RecoverMetadataAsync(MetadataRecoveryAction? action, CancellationToken token)
+    {
+        if (action is not { } offered || Lookup?.Alternatives.Contains(offered) != true)
+            return Task.CompletedTask;
+        return offered switch
+        {
+            MetadataRecoveryAction.MusicBrainz => ReadMetadataAsync(MetadataProviderPreferences.MusicBrainz, token),
+            MetadataRecoveryAction.EmbeddedTags => ReadMetadataAsync(MetadataProviderPreferences.EmbeddedTags, token),
+            _ => Task.CompletedTask
+        };
+    }
+
+    /// <summary>Fences every lookup result to the current modal owner and exact recording.</summary>
+    /// <remarks>2026-12-27: Reject delayed results after switching catalog or track for FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
+    private Task ReadMetadataAsync(string? provider, CancellationToken token) =>
         HasCurrentOwner && Snapshot is { File.Identity: var identity }
-            ? ReadAsync(new LookupNativeTrackDetailsMetadata(identity), "track-details-lookup", result => Lookup = result, token,
-                _ => Snapshot?.File.Identity == identity)
+            ? ReadAsync(new LookupNativeTrackDetailsMetadata(identity, provider), "track-details-lookup", result => Lookup = result, token,
+                _ => HasCurrentOwner && Snapshot?.File.Identity == identity)
             : Task.CompletedTask;
 
     /// <summary>Applies the staged tag and option parts to their two owners and refreshes accepted values.</summary>

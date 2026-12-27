@@ -14,7 +14,7 @@ namespace BeetsMan.Desktop.Bootstrap;
 /// <summary>Binds the native Library workflows to each selected catalog, batch and local file owner.</summary>
 /// <remarks>2026-12-13: FR-NATIVELIBRARY-001#ac-import-retag, ac-bulk-review and ac-native-update-write compose the approved native management requests in every desktop mode.</remarks>
 internal sealed class NativeIntakeComposition(IMetadataLookup metadata, MediaJobCoordinator mediaJobs,
-    INativeImportSourcePicker? picker, ILogger logger)
+    INativeImportSourcePicker? picker, ILogger logger, Guid metadataListener)
 {
     /// <summary>Registers the commands against the selected owner, batch and stock worker.</summary>
     internal void Register(RequestDispatcher.Builder routes, LiteDbDesktopPlaylistStore store,
@@ -22,7 +22,7 @@ internal sealed class NativeIntakeComposition(IMetadataLookup metadata, MediaJob
     {
         var files = new NativeImportFiles(new NativeImportTagReader(logger), new NativeImportReplacementFileOwner());
         var intake = new NativeGuidedImportHandlers(catalog, store, worker, metadata, files, store, mediaJobs.HandleAsync,
-            picker, _ => batches, logger, defaults: store);
+            picker, _ => batches, logger, defaults: store, metadataListener: metadataListener);
         intake.Register(routes);
         var tags = new NativeTagEffectHandlers(catalog, store, worker, store, new DesktopNativeTagEffectFiles(logger), _ => batches);
         tags.Register(routes);

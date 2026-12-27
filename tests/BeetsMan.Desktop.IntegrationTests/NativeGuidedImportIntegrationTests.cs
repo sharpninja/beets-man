@@ -128,7 +128,8 @@ public sealed partial class NativeGuidedImportIntegrationTests
         await root.PrepareAsync(token);
         using var store = LiteDbDesktopPlaylistStore.Open(root.AppDatabase, true);
         var binding = await root.BindAsync(store, token);
-        var handlers = root.Create(store, binding);
+        var desktopListener = Guid.NewGuid();
+        var handlers = root.Create(store, binding, metadataListener: desktopListener);
         var baseline = await root.ObserveAsync(token);
         var original = await BeginAsync("intake/Open Water");
         var originalSource = Assert.Single(original.Sources);
@@ -139,6 +140,8 @@ public sealed partial class NativeGuidedImportIntegrationTests
         var unsupported = Assert.IsType<MetadataLookupResult>(Assert.Single(unavailable.Sources).Lookup);
         Assert.Equal((MetadataLookupStatus.Unsupported, MetadataCapability.DiscId, Oracle.DiscOnlyProvider),
             (unsupported.Status, unsupported.Provider.Capabilities, unsupported.Provider.Id));
+        Assert.Equal(desktopListener, unsupported.Subject.ListenerId);
+        Assert.Equal(binding.LocalCatalogId, unsupported.Subject.NativeCatalogId);
         Assert.Equal([MetadataRecoveryAction.MusicBrainz, MetadataRecoveryAction.EmbeddedTags], unsupported.Alternatives);
         Assert.Empty(unsupported.Candidates);
         Assert.Empty(root.LookupCalls);
@@ -211,6 +214,7 @@ public sealed partial class NativeGuidedImportIntegrationTests
             else
             {
                 var call = Assert.Single(root.LookupCalls);
+                Assert.Equal(desktopListener, call.Subject.ListenerId);
                 Assert.Equal((MetadataProviderPreferences.MusicBrainz, MetadataCapability.Album, "Open Water",
                     originalSource.Source.Id.ToString("N"), binding.LocalCatalogId),
                     (call.ProviderId, call.Required, call.Album, call.Subject.NativeIdentity, call.Subject.NativeCatalogId));
@@ -581,11 +585,12 @@ public sealed partial class NativeGuidedImportIntegrationTests
 
         internal NativeGuidedImportHandlers Create(LiteDbDesktopPlaylistStore store, NativeLibraryBinding binding, IMetadataNetworkProvider? musicBrainz = null,
             INativeImportSourcePicker? picker = null, IMetadataLookup? metadataLookup = null,
-            Func<PrepareMediaJobImport, CommandContext, CancellationToken, Task<Outcome<MediaImportDraft>>>? prepareMedia = null) =>
+            Func<PrepareMediaJobImport, CommandContext, CancellationToken, Task<Outcome<MediaImportDraft>>>? prepareMedia = null,
+            Guid? metadataListener = null) =>
             new(new Owner(binding, origin), store, new StockWorker(WorkerApplyRequests), metadataLookup ??
-                new MetadataProviderHandlers(origin, preferences, CreateMetadataCatalog(musicBrainz), new EmbeddedMetadataReader(NullLogger.Instance)),
+                new MetadataProviderHandlers(metadataListener ?? origin, preferences, CreateMetadataCatalog(musicBrainz), new EmbeddedMetadataReader(NullLogger.Instance)),
                 new NativeImportFiles(tags, new NativeImportReplacementFileOwner()), store,
-                prepareMedia ?? PrepareMediaAsync, picker, logger: NullLogger.Instance, defaults: store);
+                prepareMedia ?? PrepareMediaAsync, picker, logger: NullLogger.Instance, defaults: store, metadataListener: metadataListener);
 
         internal Task AddMediaAsync(string relative, string title, string album, string artist, CancellationToken token, uint track = 1) =>
             MediaAsync(relative, title, album, artist, token, track);

@@ -84,7 +84,8 @@ public sealed partial class NativeGuidedImportHandlers
             if (root.RetagTarget is not null || provider is null && decision.Choice != ImportChoiceKind.UseMatch)
                 return await PlanAsync(scope, prepared, decision, token).ConfigureAwait(false);
             var first = inspected.Members[0];
-            var subject = new MetadataLookupSubject(scope.OriginInstanceId, MetadataConsumer.GuidedImport,
+            // 2026-12-27: Keep the Direct catalog scope and use the desktop listener preference for FR-MEDIAWORKFLOW-001#ac-explicit-provider.
+            var subject = new MetadataLookupSubject(metadataListener ?? scope.OriginInstanceId, MetadataConsumer.GuidedImport,
                 root.Descriptor.Id.ToString("N"), scope.Binding.LocalCatalogId);
             var lookup = await files.WithMemberFileAsync(data, first.Source, path => metadata.LookupAsync(
                 new LookupMetadata(subject, new MetadataLookupFacts(Album: NullIfEmpty(first.Tags.Album),

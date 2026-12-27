@@ -26,6 +26,8 @@ internal sealed class NativeTrackDetailsDialog
     private readonly Func<IEnumerable<CatalogRow>> knownTracks;
     private readonly TextBlock title = new() { FontSize = 23, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock source = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock lookupStatus = Named(new TextBlock { IsVisible = false, TextWrapping = TextWrapping.Wrap },
+        "TrackDetails.Tags.LookupStatus", "Metadata lookup result");
     private readonly TextBlock format = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock gain = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock message = new() { TextWrapping = TextWrapping.Wrap };
@@ -45,6 +47,10 @@ internal sealed class NativeTrackDetailsDialog
     private readonly Button save;
     private readonly Button lookup;
     private readonly Button useSuggestion;
+    private readonly Button tryMusicBrainz = Named(new Button { Content = "Try MusicBrainz once", IsVisible = false },
+        "TrackDetails.Tags.TryMusicBrainz", "Try MusicBrainz for this lookup");
+    private readonly Button readEmbedded = Named(new Button { Content = "Read embedded tags", IsVisible = false },
+        "TrackDetails.Tags.ReadEmbedded", "Read embedded tags for this lookup");
     private readonly TabControl tabs;
     private NativeTrackDetailsSnapshot? displayed;
 
@@ -68,6 +74,10 @@ internal sealed class NativeTrackDetailsDialog
 
         lookup = Named(new Button { Content = "Look up metadata" }, "TrackDetails.Tags.Lookup", "Look up metadata");
         lookup.Click += async (_, _) => await model.LookupMetadataCommand.ExecuteAsync(null);
+        tryMusicBrainz.Command = model.RecoverMetadataCommand;
+        tryMusicBrainz.CommandParameter = MetadataRecoveryAction.MusicBrainz;
+        readEmbedded.Command = model.RecoverMetadataCommand;
+        readEmbedded.CommandParameter = MetadataRecoveryAction.EmbeddedTags;
         useSuggestion = Named(new Button { Content = "Use suggestion", IsVisible = false }, "TrackDetails.Tags.UseSuggestion", "Use selected metadata suggestion");
         useSuggestion.Click += (_, _) =>
         {
@@ -77,7 +87,8 @@ internal sealed class NativeTrackDetailsDialog
 
         var tagPanel = new StackPanel
         {
-            Children = { source, format, new WrapPanel { Children = { lookup, suggestions, useSuggestion } }.WithSpacing(itemGap: 8, lineGap: 6), fields }
+            Children = { source, format, new WrapPanel
+                { Children = { lookup, suggestions, useSuggestion, tryMusicBrainz, readEmbedded } }.WithSpacing(itemGap: 8, lineGap: 6), lookupStatus, fields }
         }.WithSpacing(gap: 9);
         var saveAlbum = Named(new Button { Content = "Save album profile" }, "TrackDetails.Playback.SaveAlbumProfile", "Save album EQ profile");
         saveAlbum.Click += async (_, _) =>
@@ -282,7 +293,25 @@ internal sealed class NativeTrackDetailsDialog
         suggestions.ItemsSource = matches;
         suggestions.IsVisible = matches is { Length: > 0 };
         useSuggestion.IsVisible = suggestions.IsVisible;
+        ProjectLookupResult();
         message.Text = model.Failure is { } failure ? failure.Code : FormatSave(model.SaveResult);
+    }
+
+    /// <summary>Shows the actual lookup provider and the one-time recovery it offers.</summary>
+    /// <remarks>2026-12-27: Expose unsupported sources and reviewable results under FR-MEDIAWORKFLOW-001#ac-explicit-provider.</remarks>
+    private void ProjectLookupResult()
+    {
+        var result = model.Lookup;
+        tryMusicBrainz.IsVisible = result?.Alternatives.Contains(MetadataRecoveryAction.MusicBrainz) == true;
+        readEmbedded.IsVisible = result?.Alternatives.Contains(MetadataRecoveryAction.EmbeddedTags) == true;
+        lookupStatus.Text = result switch
+        {
+            { Status: MetadataLookupStatus.Unsupported, Provider.Label: var label } => $"{label} does not support track lookup.",
+            { Status: MetadataLookupStatus.NoMatch, Provider.Label: var label } => $"No track match from {label}.",
+            { Provider.Label: var label } => $"Suggestions from {label}",
+            _ => null
+        };
+        lookupStatus.IsVisible = lookupStatus.Text is not null;
     }
 
     /// <summary>Refreshes reusable profile choices while retaining the requested track selection.</summary>

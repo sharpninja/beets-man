@@ -25,7 +25,7 @@ namespace BeetsMan.Desktop.IntegrationTests;
 /// <remarks>2026-12-27: Bind scoped owner and partial-save assertions for TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
 [Collection(RemoteControlTestApp.CollectionName)]
 [Trait("Category", "Integration")]
-public sealed class NativeTrackDetailsBindingTests
+public sealed partial class NativeTrackDetailsBindingTests
 {
     /// <summary>Opens one exact file, keeps playback paused, and saves only the accepted app options.</summary>
     [Fact]
@@ -214,7 +214,8 @@ public sealed class NativeTrackDetailsBindingTests
     }
 
     /// <summary>Creates scoped native identity, a real file and an independent rejected native tag owner.</summary>
-    private static async Task<Fixture> OpenAsync(DirectoryInfo folder, CancellationToken token, Func<Guid, Guid?>? observeCatalog = null)
+    private static async Task<Fixture> OpenAsync(DirectoryInfo folder, CancellationToken token,
+        Func<Guid, Guid?>? observeCatalog = null, MetadataFixture? metadata = null)
     {
         var database = LiteDbDesktopPlaylistStore.Open(Path.Combine(folder.FullName, "desktop.db"), allowCreate: true);
         var library = Guid.NewGuid();
@@ -241,16 +242,20 @@ public sealed class NativeTrackDetailsBindingTests
             var routes = ContinuousTestCatalog.Register(new RequestDispatcher.Builder(), new DetailsCatalog(track))
                 .RegisterQuery<GetTrackTags, TrackTagSnapshot>(native).RegisterCommand<EditTrackTags, LibraryJobReceipt>(native);
             new ShellHandlers(shell, null).Register(routes);
-            new PlaybackPreferenceHandlers(library, database).Register(routes);
+            var preferences = new PlaybackPreferenceHandlers(library, database,
+                canSelectMetadataProvider: metadata is null ? null : metadata.Catalog.CanSelect);
+            preferences.Register(routes);
             IRequestDispatcher dispatcher = null!;
             var input = new NativeTrackDetailsFile(mapping, "Night Drive", media, new(album, "Open Water"));
+            IMetadataLookup lookup = metadata is null ? new NoMetadataLookup() :
+                new MetadataProviderHandlers(metadata.Listener, preferences, metadata.Catalog, metadata.Embedded);
             new NativeTrackDetailsHandlers(new Source(input), new NativeTrackDetailsMediaReader(NullLogger.Instance),
-                database, database, new NoMetadataLookup(), () => dispatcher).Register(routes);
+                database, database, lookup, () => dispatcher, metadataListener: metadata?.Listener).Register(routes);
             dispatcher = routes.Build();
             var playback = new PlaybackPresentation(shell.PlaybackSessionId);
             playback.Apply(new(playback.SessionId, 1, new(1, [new(occurrence, track)], false),
                 PlaybackCapabilities.Transport, TransportStatus.Paused, track, TimeSpan.FromSeconds(1), ActiveQueueEntryId: occurrence));
-            var services = new PresentationServices(dispatcher, new AvaloniaUiScheduler());
+            var services = new PresentationServices(dispatcher, new AvaloniaUiScheduler(), metadata?.CatalogActor);
             var model = new NativeTrackDetailsViewModel(services, Guid.NewGuid(), () => observeCatalog is null ? catalog : observeCatalog(catalog), playback);
             return new(database, services, shell, model, native, playback, track, occurrence);
         }

@@ -55,7 +55,7 @@ public sealed record SaveTrackDetailsProfile(NativeEntityKey Track, NativePlayba
 
 /// <summary>Requests lookup suggestions for the same verified native Item without modifying its tags.</summary>
 /// <remarks>2026-12-27: Use the configured provider for Track Details under FR-MEDIAWORKFLOW-001#ac-explicit-provider.</remarks>
-public sealed record LookupNativeTrackDetailsMetadata(NativeEntityKey Identity) : IQuery<MetadataLookupResult>;
+public sealed record LookupNativeTrackDetailsMetadata(NativeEntityKey Identity, string? OneTimeProviderId = null) : IQuery<MetadataLookupResult>;
 
 /// <summary>Displays one confirmed related file within the same native catalog.</summary>
 /// <remarks>2026-12-27: Identify alternate recordings by their exact native Item for FR-TRACKVERSION-001#ac-confirmed-versions.</remarks>

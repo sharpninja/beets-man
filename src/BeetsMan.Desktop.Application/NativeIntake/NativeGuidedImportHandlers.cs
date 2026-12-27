@@ -20,7 +20,7 @@ public sealed partial class NativeGuidedImportHandlers(INativeManagementOwnerRes
     INativeLibraryWorker worker, IMetadataLookup metadata, NativeImportFiles files, INativeLibraryBindingStore entityKeys,
     Func<PrepareMediaJobImport, CommandContext, CancellationToken, Task<Outcome<MediaImportDraft>>> prepareMedia,
     INativeImportSourcePicker? picker = null, Func<RequestContext, LibraryBatchHandlers?>? batches = null, ILogger? logger = null,
-    INativeImportDefaultStore? defaults = null) :
+    INativeImportDefaultStore? defaults = null, Guid? metadataListener = null) :
     ICommandHandler<SelectNativeImportSources, NativeImportSourceSelection>,
     ICommandHandler<BeginNativeImport, NativeImportReview>, ICommandHandler<ReviseNativeImport, NativeImportReview>,
     ICommandHandler<ApplyNativeImport, NativeImportReceipt>, IQueryHandler<GetNativeImport, NativeImportSnapshot>,

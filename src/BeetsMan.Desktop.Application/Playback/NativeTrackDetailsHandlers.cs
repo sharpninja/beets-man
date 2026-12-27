@@ -10,7 +10,8 @@ namespace BeetsMan.Desktop.Application.Playback;
 /// <summary>Coordinates the read-only dialog and separately acknowledged native and app writes.</summary>
 /// <remarks>2026-12-27: Retain the exact selected owner and partial outcomes for FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
 public sealed class NativeTrackDetailsHandlers(INativeTrackDetailsSource source, INativeTrackDetailsMediaReader media,
-    INativePlaybackPolicyStore options, IRecordingVersionStore versions, IMetadataLookup metadata, Func<IRequestDispatcher> commands) :
+    INativePlaybackPolicyStore options, IRecordingVersionStore versions, IMetadataLookup metadata, Func<IRequestDispatcher> commands,
+    Guid? metadataListener = null) :
     IQueryHandler<GetNativeTrackDetails, NativeTrackDetailsSnapshot>,
     ICommandHandler<SaveNativeTrackDetails, NativeTrackDetailsSaveResult>,
     ICommandHandler<SaveTrackDetailsAlbumProfile, NativeAlbumPlaybackOptions>,
@@ -133,13 +134,20 @@ public sealed class NativeTrackDetailsHandlers(INativeTrackDetailsSource source,
         var tags = await commands().QueryAsync(new GetTrackTags(query.Identity.StableEntityId), context, token).ConfigureAwait(false);
         if (tags is not Outcome<TrackTagSnapshot>.Success { Value: var catalogTags })
             return LibraryBatchHandlers.CopyFailure<TrackTagSnapshot, MetadataLookupResult>(tags);
-        if (context.OriginInstanceId is not { } listener)
+        if (context.OriginInstanceId is not { } catalogActor)
             return new Outcome<MetadataLookupResult>.Invalid([new("track-details-listener-unavailable")]);
 
-        var subject = new MetadataLookupSubject(listener, MetadataConsumer.TrackDetails,
+        // 2026-12-27: The Direct agreement authorizes catalog reads, while the desktop owns metadata preferences for FR-MEDIAWORKFLOW-001#ac-explicit-provider.
+        var subject = new MetadataLookupSubject(metadataListener ?? catalogActor, MetadataConsumer.TrackDetails,
             query.Identity.StableEntityId.ToString("D"), query.Identity.LocalCatalogId);
-        return await metadata.LookupAsync(new(subject, new(Album: catalogTags.Tags.GetValueOrDefault("album"),
-            Artist: catalogTags.Tags.GetValueOrDefault("artist"), TrackTitle: file.Title, EmbeddedFile: file.LocalPath)), token).ConfigureAwait(false);
+        var result = await metadata.LookupAsync(new(subject, new(Album: catalogTags.Tags.GetValueOrDefault("album"),
+            Artist: catalogTags.Tags.GetValueOrDefault("artist"), TrackTitle: file.Title, EmbeddedFile: file.LocalPath),
+            query.OneTimeProviderId), token).ConfigureAwait(false);
+        if (result is Outcome<MetadataLookupResult>.Success { Value: var suggested } &&
+            (suggested.Subject != subject || suggested.Required != MetadataCapability.Track ||
+                query.OneTimeProviderId is { } selected && !string.Equals(suggested.Provider.Id, selected, StringComparison.Ordinal)))
+            return new Outcome<MetadataLookupResult>.Conflict("track-details-metadata-source-changed", null);
+        return result;
     }
 
     /// <summary>Verifies actual publication or reports an acknowledged pending native edit.</summary>

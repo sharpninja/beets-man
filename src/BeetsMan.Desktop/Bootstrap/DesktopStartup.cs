@@ -313,7 +313,7 @@ public sealed partial class DesktopStartup : IAsyncDisposable
             var mediaJobs = RegisterMediaJobs(routes, store, metadata, settings.DatabasePath);
             // 2026-12-13: FR-NATIVELIBRARY-001#ac-import-retag uses the verified local owner with the accepted media provider.
             var nativeIntake = new NativeIntakeComposition(metadata, mediaJobs, nativeImportPicker,
-                diagnostics.CreateLogger("Desktop.NativeIntake"));
+                diagnostics.CreateLogger("Desktop.NativeIntake"), origin);
             nativeIntake.Register(routes, store, nativeWorker, catalog, batches);
             native.UseLibraryBatch(batches);
             // 2026-11-25: Bind local Settings commands and opt-in platform lifetime for FR-SETTINGS-001#ac-shortcuts.
@@ -350,7 +350,7 @@ public sealed partial class DesktopStartup : IAsyncDisposable
             // 2026-12-27: Use the same Details behavior for the private and admitted Direct catalog routes under FR-PLAYBACKPROFILE-001#ac-track-details.
             void RegisterTrackDetails(RequestDispatcher.Builder destination, LiteDbCatalogReader reader, Func<IRequestDispatcher> commands)
             {
-                new NativeTrackDetailsHandlers(reader, detailsMedia, store, store, metadata, commands).Register(destination);
+                new NativeTrackDetailsHandlers(reader, detailsMedia, store, store, metadata, commands, metadataListener: origin).Register(destination);
                 new TrackDetailsVersionHandlers(reader, store).Register(destination);
             }
             // 2026-11-25: Route approved plugin actions through the same dispatcher for FR-PLUGINS-001#ac-visualize.

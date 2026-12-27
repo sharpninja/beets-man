@@ -140,7 +140,8 @@ public sealed partial class NativeTrackDetailsViewModel(PresentationServices ser
     [RelayCommand]
     private async Task PlayVersionAsync(Guid alternate, CancellationToken token)
     {
-        if (directScope is not null || !HasCurrentOwner || Snapshot is not { } read || alternate == Guid.Empty || playback.State is not { Queue.DirectCatalog: null } state)
+        if (!HasCurrentOwner || Snapshot is not { } read || alternate == Guid.Empty || playback.State is not { } state ||
+            state.Queue.DirectCatalog != directScope)
             return;
         var subject = read.File.Identity.StableEntityId;
         var occurrence = state.Queue.Entries.FirstOrDefault(item => item.TrackId == subject && item.EntryId == state.ActiveQueueEntryId)

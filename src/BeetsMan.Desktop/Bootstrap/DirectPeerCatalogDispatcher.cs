@@ -29,7 +29,8 @@ internal sealed class DirectPeerCatalogDispatcher(RequestDispatcher primary, Lit
             return primary.SendAsync(command, context, cancellationToken);
         return context.Request.DirectCatalog is { } target
             ? RouteAsync(target, context.Request, command.GetType(), command.GetType() != typeof(RevertLibraryBatch) &&
-                command is not (LoadPlaylistQueue or PlayQueueEntry or Transport or Seek or RefreshNativeLibraryCatalog),
+                command is not (LoadPlaylistQueue or PlayQueueEntry or PlayRecordingVersion or DecideRecordingFallback or
+                    SetRecordingMode or Transport or Seek or RefreshNativeLibraryCatalog),
                 (dispatcher, destination) => dispatcher.SendAsync(command, context with { Request = destination }, cancellationToken), cancellationToken)
             : primary.SendAsync(command, context, cancellationToken);
     }
@@ -101,7 +102,8 @@ internal sealed class DirectPeerCatalogDispatcher(RequestDispatcher primary, Lit
 
     private static bool UsesPlayer(Type request) => request == typeof(LoadPlaylistQueue) || request == typeof(EditQueue) ||
         request == typeof(EnqueueTracks) || request == typeof(SetQueueAutoSave) || request == typeof(PlayQueueEntry) ||
-        request == typeof(Transport) || request == typeof(Seek);
+        request == typeof(Transport) || request == typeof(Seek) || request == typeof(PlayRecordingVersion) ||
+        request == typeof(DecideRecordingFallback) || request == typeof(SetRecordingMode);
 
     /// <summary>Returns the queue publication owner for the selected binding.</summary>
     /// <remarks>2026-11-30: Reuse one batch and playlist owner per agreement for FR-PLAYER-001#ac-queue-autosave.</remarks>

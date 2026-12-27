@@ -96,17 +96,12 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<AdvancePla
         QueueEntry entry, CancellationToken token)
     {
         var catalog = playlistBinding?.DirectCatalog;
-        RecordingVersionDecision? decision = null;
         // 2026-12-27: Resolve a fade's incoming occurrence using the same exact recording policy as ordinary playback for FR-TRACKVERSION-001#ac-album-precedence.
-        if (catalog is null && recordingSources is not null)
-        {
-            var resolved = await recordingSources.ResolveOccurrenceAsync(entry, recordingMode, null, token).ConfigureAwait(false);
-            if (resolved is not Outcome<RecordingVersionDecision?>.Success success)
-                return CopyFailure(resolved);
-            decision = success.Value;
-            if (decision is not null && decision is not { Disposition: RecordingVersionDisposition.Play, File: not null })
-                return Success();
-        }
+        var resolved = await ResolveRecordingAsync(entry, recordingMode, null, token).ConfigureAwait(false);
+        if (resolved is not Outcome<RecordingVersionDecision?>.Success { Value: var decision })
+            return CopyFailure(resolved);
+        if (decision is not null && decision is not { Disposition: RecordingVersionDisposition.Play, File: not null })
+            return Success();
         var alreadyCued = state.Decks.FirstOrDefault(deck => deck.DeckId == incomingDeck && deck.TrackId == entry.TrackId &&
             deck is { Ready: true, Status: TransportStatus.Stopped } && deck.Position == TimeSpan.Zero &&
             sharedDecks.GetValueOrDefault(incomingDeck)?.Target == catalog);

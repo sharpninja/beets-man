@@ -40,7 +40,7 @@ public sealed partial class PlaybackSessionHandlers :
     public Task<Outcome<PlaybackState>> HandleAsync(SetRecordingMode command, CommandContext context, CancellationToken token) =>
         RunCommandAsync(command.SessionId, command, context, ct =>
         {
-            if (!Enum.IsDefined(command.Mode) || recordingSources is null)
+            if (!Enum.IsDefined(command.Mode) || (recordingSources is null && sharedPlayback is null))
                 return Task.FromResult(Invalid("invalid-recording-mode"));
             recordingMode = command.Mode;
             recordingOffer = null;
@@ -52,7 +52,7 @@ public sealed partial class PlaybackSessionHandlers :
     public Task<Outcome<PlaybackState>> HandleAsync(PlayRecordingVersion command, CommandContext context, CancellationToken token) =>
         RunCommandAsync(command.SessionId, command, context, async ct =>
         {
-            if (!MatchesQueueCatalog(context.Request) || command.StableTrackId == Guid.Empty ||
+            if (context.Request.DirectCatalog != playlistBinding?.DirectCatalog || command.StableTrackId == Guid.Empty ||
                 state.Queue.Entries.FirstOrDefault(entry => entry.EntryId == command.EntryId) is not { } occurrence)
                 return Invalid("recording-occurrence-unavailable");
             return await StartRecordingEntryAsync(occurrence, TimeSpan.Zero, true, command.StableTrackId, ct).ConfigureAwait(false);
@@ -62,7 +62,7 @@ public sealed partial class PlaybackSessionHandlers :
     public Task<Outcome<PlaybackState>> HandleAsync(DecideRecordingFallback command, CommandContext context, CancellationToken token) =>
         RunCommandAsync(command.SessionId, command, context, async ct =>
         {
-            if (!MatchesQueueCatalog(context.Request) || recordingSources is null ||
+            if (context.Request.DirectCatalog != playlistBinding?.DirectCatalog ||
                 recordingOffer is not { } offer || offer.Id != command.OfferId || offer.QueueRevision != state.Queue.QueueRevision ||
                 offer.Mode != recordingMode || !state.Queue.Entries.Contains(offer.Occurrence))
                 return Invalid("recording-offer-stale");
@@ -72,7 +72,7 @@ public sealed partial class PlaybackSessionHandlers :
                 SetRecordingReadback(new(recordingMode, state.Recording?.SelectedTrackId));
                 return Success();
             }
-            var rechecked = await recordingSources.ResolveOccurrenceAsync(offer.Occurrence, offer.Mode, offer.ExplicitTrackId, ct).ConfigureAwait(false);
+            var rechecked = await ResolveRecordingAsync(offer.Occurrence, offer.Mode, offer.ExplicitTrackId, ct).ConfigureAwait(false);
             if (rechecked is not Outcome<RecordingVersionDecision?>.Success { Value: { } latest } ||
                 latest.Disposition != RecordingVersionDisposition.Offer || latest.File != offer.File)
             {
@@ -87,11 +87,7 @@ public sealed partial class PlaybackSessionHandlers :
         Guid? explicitTrack, CancellationToken token)
     {
         recordingOffer = null;
-        if (recordingSources is null || playlistBinding?.DirectCatalog is not null)
-            return explicitTrack is null
-                ? await StartDefaultRecordingAsync(entry, position, token, newOccurrence).ConfigureAwait(false)
-                : Invalid("recording-catalog-unavailable");
-        var lookup = await recordingSources.ResolveOccurrenceAsync(entry, recordingMode, explicitTrack, token).ConfigureAwait(false);
+        var lookup = await ResolveRecordingAsync(entry, recordingMode, explicitTrack, token).ConfigureAwait(false);
         if (lookup is not Outcome<RecordingVersionDecision?>.Success { Value: var decision })
             return CopyFailure(lookup);
         if (decision is null)
@@ -109,6 +105,17 @@ public sealed partial class PlaybackSessionHandlers :
         else
             SetRecordingReadback(new(recordingMode, state.Recording?.SelectedTrackId, Reason: decision.Reason));
         return Success();
+    }
+
+    /// <summary>Queries only the queue's actual owner, including for fallback and automatic fade.</summary>
+    /// <remarks>2026-12-27: Never resolve a Direct occurrence in the private catalog under FR-TRACKVERSION-001#ac-album-precedence.</remarks>
+    private Task<Outcome<RecordingVersionDecision?>> ResolveRecordingAsync(QueueEntry entry, RecordingSelectionMode mode,
+        Guid? explicitTrack, CancellationToken token)
+    {
+        var operation = playlistBinding?.DirectCatalog is { } direct
+            ? sharedPlayback?.ResolveRecordingAsync(direct, entry, mode, explicitTrack, token)
+            : recordingSources?.ResolveOccurrenceAsync(entry, mode, explicitTrack, token);
+        return operation ?? Task.FromResult<Outcome<RecordingVersionDecision?>>(new Outcome<RecordingVersionDecision?>.Success(null));
     }
 
     /// <summary>Prepares the selected file while retaining the logical queue track and occurrence IDs.</summary>
@@ -136,6 +143,9 @@ public sealed partial class PlaybackSessionHandlers :
     private async Task<Outcome<DeckState>> PrepareSelectedRecordingAsync(IPlaybackTransportTarget target, DeckId deck,
         QueueEntry entry, RecordingVersionCandidate file, TimeSpan position, TransportStatus status, CancellationToken token)
     {
+        if (playlistBinding?.DirectCatalog is { } direct)
+            return await PrepareDeckAsync(target, deck, entry.TrackId, position, status, direct, token, entry.AlbumContextId, file)
+                .ConfigureAwait(false);
         Outcome<DeckState> applied;
         if (target is IPlaybackRecordingTarget recordings)
             applied = await recordings.PrepareRecordingAsync(deck, entry, file, position, status, token).ConfigureAwait(false);

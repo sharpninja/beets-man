@@ -207,6 +207,11 @@ public sealed partial class PlaybackViewModel : PresentationViewModel
     private Task DecideRecordingFallbackAsync(bool accept, CancellationToken token) => State?.Recording?.OfferId is { } offer
         ? Send(new DecideRecordingFallback(playback.SessionId, offer, accept), token) : Task.CompletedTask;
 
+    /// <inheritdoc />
+    /// <remarks>2026-12-27: Resolve recording mode and confirmation through the current Direct queue owner for FR-TRACKVERSION-001#ac-album-precedence.</remarks>
+    protected override DirectPeerCatalogTarget? CatalogForRequest(object request) =>
+        request is SetRecordingMode or DecideRecordingFallback ? State?.Queue.DirectCatalog : base.CatalogForRequest(request);
+
     private Task Send(ICommand<PlaybackState> request, CancellationToken token) =>
         WriteAsync(request, playback.Apply, token, playback.Accepts);
 }

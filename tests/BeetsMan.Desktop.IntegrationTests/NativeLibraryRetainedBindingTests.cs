@@ -101,6 +101,59 @@ public sealed partial class NativeLibraryRetainedBindingTests
         await VerifyOfflineAsync(offline, fixture, token);
     }
 
+    /// <summary>Runs the scripted Direct recording assertions against the admitted native media and actual player routes.</summary>
+    /// <remarks>2026-12-27: Bind TEST-TRACKVERSION-001#ac-mock-then-bind and FR-TRACKVERSION-001#ac-album-precedence.</remarks>
+    [Fact]
+    public async Task DirectVersionRetainsOccurrenceAndAgreementWithVerifiedMedia()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var fixture = new RetainedCatalogFixture();
+        await fixture.SeedDirectAsync(token);
+        using var store = LiteDbDesktopPlaylistStore.Open(fixture.AppStore, false);
+        var setupFirst = new QueueEntry(Key(201), Key(31));
+        var setupSecond = new QueueEntry(Key(209), Key(31), Key(21));
+        var direct = await fixture.AttachDirectAsync(store, token, [setupFirst, setupSecond]);
+        var setup = new DirectRecordingPlaybackTests.Scenario
+        {
+            Owner = Assert.IsType<DirectPeerCatalogTarget>(direct.Context.DirectCatalog),
+            First = setupFirst,
+            Second = setupSecond,
+            Alternate = Key(32),
+            AlternateFile = Path.Combine(direct.Root, "single.flac")
+        };
+        var details = Accepted(await direct.Routes.QueryAsync(new GetNativeTrackDetails(setup.First.TrackId, direct.Catalog.LocalCatalog),
+            direct.Context, token));
+        _ = Accepted(await SendAsync(new ConfirmTrackDetailsVersion(details.File.Identity, setup.Alternate,
+            RecordingClassification.LivePerformance, details.Versions.Revision), direct.Context));
+        var play = new PlayRecordingVersion(direct.Session, setup.Second.EntryId, setup.Alternate);
+        var started = Accepted(await SendAsync(play, direct.Context));
+        var prepared = Assert.Single(direct.Player.Dispatches);
+        var pause = new Transport(direct.Session, TransportAction.Pause);
+        var rejected = await SendAsync(pause, direct.Context with { DirectCatalog = setup.Foreign });
+        var paused = Accepted(await SendAsync(pause, direct.Context));
+        var bytes = await File.ReadAllBytesAsync(setup.AlternateFile, token);
+        try
+        {
+            // Retain the file length to distinguish full verification from a presence or length check.
+            await File.WriteAllBytesAsync(setup.AlternateFile, [8, 5, 2], token);
+            var unavailable = Accepted(await SendAsync(play, direct.Context));
+            DirectRecordingPlaybackTests.Verify(setup, new(Assert.IsType<DirectPeerCatalogTarget>(started.Queue.DirectCatalog),
+                Assert.IsType<Guid>(started.Recording?.SelectedTrackId), prepared.AbsolutePath,
+                Assert.IsType<Guid>(started.ActiveQueueEntryId), Assert.IsType<Guid>(started.ActiveTrackId), started.Queue.Entries,
+                paused.Status == TransportStatus.Paused, rejected is Outcome<PlaybackState>.Success, direct.Player.Dispatches.Count,
+                unavailable.Recording?.Reason == "explicit-version-unavailable"));
+            Assert.Equal(TransportStatus.Paused, unavailable.Status);
+        }
+        finally
+        {
+            await File.WriteAllBytesAsync(setup.AlternateFile, bytes, CancellationToken.None);
+        }
+        fixture.VerifyReadOnly();
+
+        Task<Outcome<T>> SendAsync<T>(ICommand<T> command, RequestContext context) =>
+            direct.Routes.SendAsync(command, new(context with { CorrelationId = Guid.NewGuid() }, Guid.NewGuid()), token);
+    }
+
     /// <summary>Reads the admitted Direct catalog and persists only its selected recording's local playback option.</summary>
     /// <remarks>2026-12-27: Bind the exact Direct owner and wrong-catalog rejection for FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
     [Fact]
@@ -467,7 +520,8 @@ public sealed partial class NativeLibraryRetainedBindingTests
             return Attach(reader, Assert.IsType<NativeLibraryBinding>(opened.Binding), () => 0, () => 0);
         }
 
-        internal async Task<AttachedCatalog> AttachDirectAsync(LiteDbDesktopPlaylistStore store, CancellationToken token)
+        internal async Task<AttachedCatalog> AttachDirectAsync(LiteDbDesktopPlaylistStore store, CancellationToken token,
+            ImmutableArray<QueueEntry>? entriesOverride = null)
         {
             var job = Assert.IsType<DirectNativeBaselineJob>(direct);
             var target = new DirectPeerCatalogTarget(job.AgreementId, job.LocalCatalogId);
@@ -478,12 +532,13 @@ public sealed partial class NativeLibraryRetainedBindingTests
                 builder.RegisterQuery<GetPreference, EffectivePreference>(new PlaybackPreferenceHandlers(catalog.Binding.LibraryId, store));
                 new NativeTrackDetailsHandlers(reader, new NativeTrackDetailsMediaReader(NullLogger.Instance),
                     store, store, new PassiveTrackDetailsMetadata(), commands).Register(builder);
+                new TrackDetailsVersionHandlers(reader, store).Register(builder);
             });
             var view = Accepted(await views.OpenAsync(target, catalog, false, token));
             var shared = new DirectCatalogPlayback(store, view.Reader, job.MusicRoot, views);
             var player = new PlayerWitness(Primary, (_, _) => throw new InvalidOperationException("Replica playback used a private lookup."));
             var session = Guid.NewGuid();
-            var entries = new[] { 31, 32, 91 }.Select(id => new QueueEntry(Key(1000 + id), Key(id))).ToImmutableArray();
+            var entries = entriesOverride ?? new[] { 31, 32, 91 }.Select(id => new QueueEntry(Key(1000 + id), Key(id))).ToImmutableArray();
             var checkpoint = new PlaybackCheckpoint(session, 1, 1, entries, null, TimeSpan.Zero, false, RepeatMode.Off,
                 new(new(Key(301), 1), "Driving") { DirectCatalog = target });
             Accepted(await store.SaveCheckpointAsync(checkpoint, 0, token));

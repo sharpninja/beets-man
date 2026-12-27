@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Adapters.PeerSync;
 using BeetsMan.Desktop.Application.Library;
@@ -16,6 +17,57 @@ internal sealed class DirectCatalogPlayback(LiteDbDesktopPlaylistStore store, Li
     DirectNativeCatalogViews? native = null) : ISharedPlaybackCatalog
 {
     private readonly LocalCatalogMedia media = new(musicRoot);
+
+    /// <inheritdoc />
+    /// <remarks>2026-12-27: Verify every eligible file under the admitted Direct owner for FR-TRACKVERSION-001#ac-album-precedence.</remarks>
+    public async Task<Outcome<RecordingVersionDecision?>> ResolveRecordingAsync(DirectPeerCatalogTarget target, QueueEntry occurrence,
+        RecordingSelectionMode mode, Guid? explicitTrack, CancellationToken token)
+    {
+        if (native is null)
+            return Legacy();
+        var selection = await store.ReadDirectNativeCatalogAsync(target, false, token).ConfigureAwait(false);
+        if (selection is not Outcome<SelectedDirectNativeCatalog?>.Success { Value: var owner })
+            return LiteDbDesktopPlaylistStore.DirectCatalogFailure<SelectedDirectNativeCatalog?, RecordingVersionDecision?>(selection);
+        if (owner is null)
+            return Legacy();
+        var opened = await native.OpenAsync(target, owner, false, token).ConfigureAwait(false);
+        if (opened is not Outcome<DirectNativeCatalogViews.CatalogView>.Success { Value: var view })
+            return LiteDbDesktopPlaylistStore.DirectCatalogFailure<DirectNativeCatalogViews.CatalogView, RecordingVersionDecision?>(opened);
+        var scope = new RecordingCatalogScope(owner.Binding.LibraryId, target.LocalCatalogId);
+        var request = await view.Reader.ReadRecordingRequestAsync(new(scope, occurrence, mode, explicitTrack),
+            new(Guid.NewGuid(), owner.LocalInstanceId) { DirectCatalog = target }, verifyLocalFiles: false, token).ConfigureAwait(false);
+        if (request is not Outcome<RecordingVersionRequest>.Success { Value: var facts })
+            return LiteDbDesktopPlaylistStore.DirectCatalogFailure<RecordingVersionRequest, RecordingVersionDecision?>(request);
+        if (mode == RecordingSelectionMode.Automatic && explicitTrack is null && facts.AlbumContextResolved &&
+            facts.ConfirmedVersions.IsEmpty)
+            return Legacy();
+        if (facts is not { AlbumContextResolved: true, Original: { } original })
+            return Resolve(facts);
+
+        var candidates = ImmutableArray.CreateBuilder<RecordingVersionCandidate>();
+        RecordingVersionCandidate? verifiedOriginal = null;
+        foreach (var candidate in facts.ConfirmedVersions.Prepend(original))
+        {
+            var mediaResult = await ResolveNativeAsync(native, target, owner, candidate.TrackId, token).ConfigureAwait(false);
+            var verified = mediaResult switch
+            {
+                Outcome<SharedPlaybackMedia>.Success { Value: var found } => candidate with { LocalPath = found.LocalPath },
+                Outcome<SharedPlaybackMedia>.DependencyFailure { Code: "shared-media-unavailable" } => candidate,
+                _ => null
+            };
+            if (verified is null)
+                return LiteDbDesktopPlaylistStore.DirectCatalogFailure<SharedPlaybackMedia, RecordingVersionDecision?>(mediaResult);
+            if (candidate.TrackId == original.TrackId)
+                verifiedOriginal = verified;
+            else
+                candidates.Add(verified);
+        }
+        return Resolve(facts with { Original = verifiedOriginal, ConfirmedVersions = candidates.ToImmutable() });
+
+        static Outcome<RecordingVersionDecision?> Legacy() => new Outcome<RecordingVersionDecision?>.Success(null);
+        static Outcome<RecordingVersionDecision?> Resolve(RecordingVersionRequest facts) =>
+            new Outcome<RecordingVersionDecision?>.Success(RecordingVersionResolver.Resolve(facts));
+    }
 
     /// <inheritdoc />
     public async Task<Outcome<SharedPlaybackMedia>> ResolveAsync(DirectPeerCatalogTarget target, Guid track, CancellationToken token)

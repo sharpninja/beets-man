@@ -27,6 +27,12 @@ public interface ISharedPlaybackCatalog
     /// <summary>Resolves the selected track to an approved file on this desktop.</summary>
     Task<Outcome<SharedPlaybackMedia>> ResolveAsync(DirectPeerCatalogTarget target, Guid track, CancellationToken token);
 
+    /// <summary>Resolves recording choices within the selected native agreement, or returns no policy for a legacy catalog.</summary>
+    /// <remarks>2026-12-27: Preserve the agreement and occurrence for FR-TRACKVERSION-001#ac-album-precedence.</remarks>
+    Task<Outcome<RecordingVersionDecision?>> ResolveRecordingAsync(DirectPeerCatalogTarget target, QueueEntry occurrence,
+        RecordingSelectionMode mode, Guid? explicitTrack, CancellationToken token) =>
+        Task.FromResult<Outcome<RecordingVersionDecision?>>(new Outcome<RecordingVersionDecision?>.Success(null));
+
     /// <summary>Commits the observed play and the playback checkpoint together.</summary>
     Task<Outcome<SharedPlaybackCheckpoint>> SavePlayAsync(DirectPeerCatalogTarget target, PlaybackCheckpoint checkpoint, long revision,
         RecordPlay play, CancellationToken token);
@@ -67,14 +73,15 @@ public sealed partial class PlaybackSessionHandlers
     /// <remarks>2026-11-30: Prevent same-ID fallback during direct playback and automatic fade for TR-PEERSYNC-ARCH-001#ac-scoped-effects.</remarks>
     /// <remarks>2026-12-27: Preserve a private occurrence's explicit album context for FR-TRACKVERSION-001#ac-album-precedence.</remarks>
     private async Task<Outcome<DeckState>> PrepareDeckAsync(IPlaybackTransportTarget transport, DeckId deck, Guid track,
-        TimeSpan position, TransportStatus status, DirectPeerCatalogTarget? catalog, CancellationToken token, Guid? albumContext = null)
+        TimeSpan position, TransportStatus status, DirectPeerCatalogTarget? catalog, CancellationToken token, Guid? albumContext = null,
+        RecordingVersionCandidate? recording = null)
     {
         Outcome<DeckState> prepared;
         if (catalog is { } target)
         {
             if (sharedPlayback is null || transport is not IPlaybackFileTarget output)
                 return SharedMediaUnavailable<DeckState>();
-            var resolved = await sharedPlayback.ResolveAsync(target, track, token).ConfigureAwait(false);
+            var resolved = await sharedPlayback.ResolveAsync(target, recording?.TrackId ?? track, token).ConfigureAwait(false);
             if (resolved is not Outcome<SharedPlaybackMedia>.Success { Value: var media })
                 return resolved switch
                 {
@@ -84,6 +91,9 @@ public sealed partial class PlaybackSessionHandlers
                     Outcome<SharedPlaybackMedia>.DependencyFailure failure => new Outcome<DeckState>.DependencyFailure(failure.Code, failure.Retryable),
                     _ => throw new InvalidOperationException("Unexpected shared media resolution result.")
                 };
+            if (recording is not null && !string.Equals(recording.LocalPath, media.LocalPath,
+                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+                return SharedMediaUnavailable<DeckState>();
             prepared = await output.PrepareFileAsync(deck, track, media.LocalPath, position, status, token).ConfigureAwait(false);
             if (prepared is Outcome<DeckState>.Success { Value: var loaded } && MatchesDeck(loaded, deck, track))
             {

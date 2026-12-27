@@ -344,15 +344,30 @@ public sealed partial class NativeWhitespaceScreenTests
     /// <summary>Drives visible, enabled native controls and observes their layout through RemoteControl.</summary>
     private sealed class RemoteWindow(RemoteControl.RemoteControlClient client, Metadata headers, string control, CancellationToken token)
     {
+        /// <summary>Allows an ordinary control to settle after the fixture connects.</summary>
+        private static readonly TimeSpan ControlDeadline = TimeSpan.FromSeconds(15);
+        /// <summary>Allows the launch and provisioning surfaces to finish within the native startup budget.</summary>
+        private static readonly TimeSpan StartupDeadline = TimeSpan.FromSeconds(30);
         private int captureSequence;
 
-        internal async Task<TreeNode> Find(string id, bool? enabled = null, Func<TreeNode, bool>? observed = null)
+        /// <summary>Waits for the identified control and records the visible navigation when it cannot be reached.</summary>
+        /// <param name="id">The target automation ID.</param>
+        /// <param name="enabled">The required enabled state, if applicable.</param>
+        /// <param name="observed">An optional additional condition on the visible control.</param>
+        /// <param name="waitForStartup">Whether to use the startup budget when a launch or provisioning surface is visible.</param>
+        /// <returns>The matching visible node with the requested state.</returns>
+        /// <remarks>2026-12-27: Distinguish the current startup and workspace surfaces in failures under TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
+        internal async Task<TreeNode> Find(string id, bool? enabled = null, Func<TreeNode, bool>? observed = null,
+            bool waitForStartup = false)
         {
             var timeout = Stopwatch.StartNew();
+            var deadline = ControlDeadline;
             TreeSnapshot? last = null;
-            while (timeout.Elapsed < TimeSpan.FromSeconds(15))
+            while (timeout.Elapsed < deadline)
             {
                 last = await Snapshot();
+                if (waitForStartup && last.Nodes.Any(node => (node.AutomationId is "Startup.Working" or "Startup.Splash") && IsVisible(node)))
+                    deadline = StartupDeadline;
                 var result = last.Nodes.SingleOrDefault(node => node.AutomationId == id && IsVisible(node) &&
                     node.Bounds.Width > 0 && node.Bounds.Height > 0 &&
                     (enabled is null || IsEnabled(node) == enabled) && (observed?.Invoke(node) ?? true));
@@ -363,7 +378,10 @@ public sealed partial class NativeWhitespaceScreenTests
             var related = last?.Nodes.Where(node => node.AutomationId == id || node.AutomationId == "Settings.Status" ||
                 node.AutomationId == Apply || node.AutomationId == Picker)
                 .Select(node => $"{node.AutomationId} visible={IsVisible(node)} enabled={IsEnabled(node)} x={node.AbsoluteBounds.X}");
-            throw new InvalidOperationException($"The native control '{id}' did not reach its expected state. {string.Join(", ", related ?? [])}");
+            var visible = last?.Nodes.Where(node => IsVisible(node) && !string.IsNullOrEmpty(node.AutomationId))
+                .Select(node => node.AutomationId).Distinct(StringComparer.Ordinal).Take(40);
+            throw new InvalidOperationException($"The native control '{id}' did not reach its expected state. " +
+                $"Related nodes [{string.Join(", ", related ?? [])}]. Visible automation IDs [{string.Join(", ", visible ?? [])}].");
         }
 
         // The protocol's IsEnabled exposes the styled value. A disabled Toolkit command only changes Avalonia's effective value.
@@ -397,9 +415,11 @@ public sealed partial class NativeWhitespaceScreenTests
             Assert.False(tree.Nodes.Any(node => node.AutomationId == hidden && IsVisible(node)), $"'{hidden}' is visible at this window width.");
         }
 
+        /// <summary>Enters Appearance after the native workspace is reachable.</summary>
+        /// <remarks>2026-12-27: Allow the observed first-run work to finish within the native startup budget for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
         internal async Task OpenAppearance()
         {
-            await Click("Workspace.Settings");
+            await Click("Workspace.Settings", waitForStartup: true);
             await Find("Settings.Back", enabled: true);
             var tree = await Snapshot();
             if (!tree.Nodes.Any(node => node.AutomationId == "Settings.Appearance" && IsVisible(node)) &&
@@ -551,9 +571,13 @@ public sealed partial class NativeWhitespaceScreenTests
         private static string Heading(TreeNode node) =>
             node.Properties.FirstOrDefault(property => property.Name is "Text")?.Value ?? node.AutomationName;
 
-        internal async Task Click(string id)
+        /// <summary>Invokes one visible and enabled control after the expected surface is ready.</summary>
+        /// <param name="id">The target automation ID.</param>
+        /// <param name="waitForStartup">Whether to allow the observed startup surface to finish first.</param>
+        /// <remarks>2026-12-27: Keep ordinary control deadlines separate from startup for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
+        internal async Task Click(string id, bool waitForStartup = false)
         {
-            var node = await Find(id, enabled: true);
+            var node = await Find(id, enabled: true, waitForStartup: waitForStartup);
             var response = await client.InvokeClickAsync(new InvokeClickRequest { NodeId = node.Id }, headers, DateTime.UtcNow.AddSeconds(10), token);
             Assert.True(response.Succeeded, response.Message);
         }

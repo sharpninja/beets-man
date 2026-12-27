@@ -73,6 +73,11 @@ public static partial class Program
         }
 
         await Click("Settings.Library");
+        // 2026-12-27: Await actual native settings I/O before checking its view projection for TEST-SETTINGS-002#ac-fluent-settings-desktop.
+        await Settle(() => model.LoadNativeLibrarySettingsCommand.ExecutionTask is not null ||
+            model.NativeLibrarySettings?.ProfileImportDefaults is not null);
+        if (model.LoadNativeLibrarySettingsCommand.ExecutionTask is { } load)
+            await load.WaitAsync(token);
         await Settle(() => model.NativeLibrarySettings?.ProfileImportDefaults is not null);
         var card = Find<Border>(NativeSettings);
         var initialPadding = card.Padding.Left;
@@ -116,6 +121,9 @@ public static partial class Program
         try
         {
             await Click(NativeSettings + ".Apply");
+            // 2026-12-27: Observe the accepted write before requiring the form to settle under TEST-SETTINGS-002#ac-fluent-settings-desktop.
+            var execution = Assert.IsAssignableFrom<Task>(model.ApplyNativeImportDefaultCommand.ExecutionTask);
+            await execution.WaitAsync(token);
             await Settle(() => model.NativeImportReview is null && !model.IsInteractionBlocked);
         }
         finally { model.PropertyChanged -= ObserveBusy; }
@@ -220,18 +228,29 @@ public static partial class Program
         T Find<T>(string id) where T : Control =>
             Assert.Single(window.GetVisualDescendants().OfType<T>(), item => AutomationProperties.GetAutomationId(item) == id);
 
-        async Task Settle(Func<bool>? predicate = null)
+        // 2026-12-27: Identify the unfulfilled UI condition under TEST-SETTINGS-002#ac-fluent-settings-desktop.
+        async Task Settle(Func<bool>? predicate = null,
+            [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(predicate))] string? condition = null)
         {
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
             deadline.CancelAfter(TimeSpan.FromSeconds(10));
-            do
+            try
             {
-                await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.ApplicationIdle);
-                window.UpdateLayout();
-                if (predicate is null || predicate())
-                    return;
-                await Task.Delay(25, deadline.Token);
-            } while (true);
+                do
+                {
+                    await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.ApplicationIdle);
+                    window.UpdateLayout();
+                    if (predicate is null || predicate())
+                        return;
+                    await Task.Delay(25, deadline.Token);
+                } while (true);
+            }
+            catch (OperationCanceledException error) when (!token.IsCancellationRequested)
+            {
+                throw new TimeoutException(
+                    $"The native Settings condition {condition} did not settle. Route {models.Shell.State?.Route.Workspace}, " +
+                    $"category {model.Category?.CategoryId}, client size {window.ClientSize}, theme {window.ActualThemeVariant}.", error);
+            }
         }
 
         async Task Resize(int width, int height)

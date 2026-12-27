@@ -90,9 +90,9 @@ public sealed class ShortcutCaptureBindingTests
             var window = new Window { Content = root, Width = 1280, Height = 800 };
             try
             {
-                await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, deadline) =>
+                await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, _) =>
                 {
-                    var probe = new CaptureBinding(window, root, shell, shortcuts, settings, transport, client, headers, deadline, token);
+                    var probe = new CaptureBinding(window, root, shell, shortcuts, settings, transport, client, headers, token);
                     await Task.Run(() => verify(probe), token);
                 }, token, maxSnapshotBytes: 16 * 1024 * 1024);
             }
@@ -103,7 +103,7 @@ public sealed class ShortcutCaptureBindingTests
 
     private sealed class CaptureBinding(Window window, LibraryView root, ShellViewModel shell, ShortcutsViewModel shortcuts,
         SettingsViewModel settings, PlaybackProbe playback,
-        RemoteControl.RemoteControlClient client, Metadata headers, DateTime deadline, CancellationToken token) : ICaptureObservation
+        RemoteControl.RemoteControlClient client, Metadata headers, CancellationToken token) : ICaptureObservation
     {
         private const string LibraryAction = "Open Library";
         private const string FocusAction = "Focus search";
@@ -227,13 +227,16 @@ public sealed class ShortcutCaptureBindingTests
             await Settle();
         }
 
+        /// <summary>Verifies a control is ready and invokes its action with bounded RemoteControl calls.</summary>
+        /// <param name="id">The automation ID of the expected visible and enabled control.</param>
+        /// <remarks>2026-12-27: Start each RPC deadline at the call rather than sharing the window launch deadline while exercising TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
         private async Task Click(string id)
         {
             Control<Control>(id).BringIntoView();
             await Settle();
-            var snapshot = await client.GetSnapshotAsync(new GetSnapshotRequest(), headers, deadline, token);
+            var snapshot = await client.GetSnapshotAsync(new GetSnapshotRequest(), headers, DateTime.UtcNow.AddSeconds(15), token);
             var button = Assert.Single(snapshot.Nodes, node => node.AutomationId == id && node.IsVisible && node.IsEnabled);
-            var applied = await client.InvokeClickAsync(new InvokeClickRequest { NodeId = button.Id }, headers, deadline, token);
+            var applied = await client.InvokeClickAsync(new InvokeClickRequest { NodeId = button.Id }, headers, DateTime.UtcNow.AddSeconds(15), token);
             Assert.True(applied.Succeeded, applied.Message);
             if (id == "SCR32.C01")
                 await Assert.IsAssignableFrom<Task>(shortcuts.BeginCaptureCommand.ExecutionTask).WaitAsync(token);

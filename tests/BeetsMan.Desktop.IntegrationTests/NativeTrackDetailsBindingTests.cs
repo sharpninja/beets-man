@@ -1,5 +1,7 @@
 using System.Collections.Immutable;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.VisualTree;
 using Avalonia.Headless;
 using Avalonia.RemoteControl.Protocol.V1;
 using BeetsMan.Desktop.Adapters.Persistence;
@@ -7,8 +9,10 @@ using BeetsMan.Desktop.Adapters.Playback;
 using BeetsMan.Desktop.Application.Configuration;
 using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.HostLibrary;
+using BeetsMan.Desktop.Application.Library;
 using BeetsMan.Desktop.Application.MetadataProviders;
 using BeetsMan.Desktop.Application.Playback;
+using BeetsMan.Desktop.Application.PresentationState;
 using BeetsMan.Desktop.Presentation;
 using BeetsMan.Desktop.Views;
 using BeetsMan.Host.Contracts.V1;
@@ -37,21 +41,32 @@ public sealed class NativeTrackDetailsBindingTests
                 var selected = await OpenAsync(folder, token);
                 using var db = selected.Database;
                 using var model = selected.Model;
-                var dialog = selected.Dialog;
-                var library = OpenButton("Test.Library.TrackDetails", () => dialog.OpenAsync(selected.Track));
-                var player = OpenButton("Test.NowPlaying.TrackDetails", () => dialog.OpenAsync(selected.Track));
-                var frame = WorkspaceDialog.Attach(new Grid { Children = { new StackPanel { Children = { library, player } } } }, dialog.Dialog);
-                var window = new Window { Width = 900, Height = 700, Content = frame };
+                using var shell = new ShellViewModel(selected.Services, selected.Shell.WindowId, selected.Shell);
+                using var library = new LibraryViewModel(selected.Services, Guid.NewGuid(), selected.Playback);
+                using var draft = new PlaylistDraftViewModel(selected.Services, Guid.NewGuid(), selected.Playback);
+                using var player = new PlaybackViewModel(selected.Services, selected.Playback);
+                using var queue = new QueueViewModel(selected.Services, selected.Playback);
+                var view = new LibraryView(library, draft, shell: shell, player: player, queue: queue, trackDetailsModel: model);
+                var window = new Window { Width = 1140, Height = 710, Content = view };
                 await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, deadline) =>
                 {
-                    await ClickAsync("Test.Library.TrackDetails");
+                    await ClickAsync("Library.Tracks");
+                    await Assert.IsAssignableFrom<Task>(library.NavigateLibraryTracksCommand.ExecutionTask).WaitAsync(token);
+                    window.UpdateLayout();
+                    var grid = Assert.Single(view.GetVisualDescendants().OfType<DataGrid>(),
+                        item => AutomationProperties.GetAutomationId(item) == "Library.Details");
+                    grid.SelectedItem = Assert.Single(grid.ItemsSource!.Cast<LibraryView.LibraryDetail>(),
+                        item => item.Catalog.Id == selected.Track);
+                    await ClickAsync("Library.TrackDetails");
                     await Assert.IsAssignableFrom<Task>(model.OpenCommand.ExecutionTask).WaitAsync(token);
                     var opened = Assert.IsType<NativeTrackDetailsSnapshot>(model.Snapshot);
                     Assert.Equal(selected.Track, opened.File.Identity.StableEntityId);
                     Assert.Equal("Night Drive", opened.File.Title);
                     Assert.Contains("48 kHz", opened.Embedded?.Format);
                     await ClickAsync("TrackDetails.Close");
-                    await ClickAsync("Test.NowPlaying.TrackDetails");
+                    await ClickAsync("Workspace.NowPlaying");
+                    await Assert.IsAssignableFrom<Task>(shell.NavigateCommand.ExecutionTask).WaitAsync(token);
+                    await ClickAsync("Player.NowPlaying.TrackDetails");
                     await Assert.IsAssignableFrom<Task>(model.OpenCommand.ExecutionTask).WaitAsync(token);
                     Assert.Equal(opened.File.Identity, model.Snapshot!.File.Identity);
 
@@ -71,13 +86,15 @@ public sealed class NativeTrackDetailsBindingTests
 
                     async Task ClickAsync(string id)
                     {
-                        var node = await FindAsync(id);
+                        window.UpdateLayout();
+                    var node = await FindAsync(id);
                         Assert.True((await client.InvokeClickAsync(new InvokeClickRequest { NodeId = node.Id }, headers, deadline, token)).Succeeded);
                     }
 
                     async Task SetAsync(string id, string property, string value)
                     {
-                        var node = await FindAsync(id);
+                        window.UpdateLayout();
+                    var node = await FindAsync(id);
                         var edit = await client.SetPropertyAsync(new SetPropertyRequest { NodeId = node.Id, PropertyName = property, Value = value },
                             headers, deadline, token);
                         Assert.True(edit.Succeeded, edit.Message);
@@ -204,20 +221,23 @@ public sealed class NativeTrackDetailsBindingTests
             var media = Path.Combine(folder.FullName, "night-drive.wav");
             SoundFlowSeekIntegrationTests.WriteWave(media, frequency: 1000);
             var native = new RejectedNativeTags(track);
-            var routes = new RequestDispatcher.Builder().RegisterQuery<GetTrackTags, TrackTagSnapshot>(native)
-                .RegisterCommand<EditTrackTags, LibraryJobReceipt>(native);
+            var shell = new ShellState(Guid.NewGuid(), 0, new(Workspace.Library), PresentationMode.Normal,
+                PresentationMode.Normal, Guid.NewGuid(), []);
+            var routes = ContinuousTestCatalog.Register(new RequestDispatcher.Builder(), new DetailsCatalog(track))
+                .RegisterQuery<GetTrackTags, TrackTagSnapshot>(native).RegisterCommand<EditTrackTags, LibraryJobReceipt>(native);
+            new ShellHandlers(shell, null).Register(routes);
             new PlaybackPreferenceHandlers(library, database).Register(routes);
             IRequestDispatcher dispatcher = null!;
             var input = new NativeTrackDetailsFile(mapping, "Night Drive", media);
             new NativeTrackDetailsHandlers(new Source(input), new NativeTrackDetailsMediaReader(NullLogger.Instance),
                 database, database, new NoMetadataLookup(), () => dispatcher).Register(routes);
             dispatcher = routes.Build();
-            var playback = new PlaybackPresentation(Guid.NewGuid());
+            var playback = new PlaybackPresentation(shell.PlaybackSessionId);
             playback.Apply(new(playback.SessionId, 1, new(1, [new(occurrence, track)], false),
                 PlaybackCapabilities.Transport, TransportStatus.Paused, track, TimeSpan.FromSeconds(1), ActiveQueueEntryId: occurrence));
             var services = new PresentationServices(dispatcher, new AvaloniaUiScheduler());
             var model = new NativeTrackDetailsViewModel(services, Guid.NewGuid(), () => observeCatalog is null ? catalog : observeCatalog(catalog), playback);
-            return new(database, new(model, () => []), model, native, playback, track, occurrence);
+            return new(database, services, shell, model, native, playback, track, occurrence);
         }
         catch
         {
@@ -226,13 +246,19 @@ public sealed class NativeTrackDetailsBindingTests
         }
     }
 
-    /// <summary>Opens the shared view with the single native track passed by the entry point.</summary>
-    private static Button OpenButton(string id, Func<Task> action)
+    /// <summary>Provides one exact native track row to the stock Library grid.</summary>
+    /// <remarks>2026-12-27: Mount the real Library and Now Playing entry points for FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
+    private sealed class DetailsCatalog(Guid track) : IQueryHandler<BrowseCatalog, CatalogPage>
     {
-        var result = new Button { Content = "Track Details" };
-        Avalonia.Automation.AutomationProperties.SetAutomationId(result, id);
-        result.Click += async (_, _) => await action();
-        return result;
+        /// <inheritdoc />
+        public Task<Outcome<CatalogPage>> HandleAsync(BrowseCatalog query, RequestContext context, CancellationToken token)
+        {
+            ImmutableArray<CatalogRow> rows = query.Category == CatalogCategory.Tracks
+                ? [new(track, "Night Drive", [track], Availability: TrackAvailability.Downloaded) { NativeEntityRevision = 1 }]
+                : [];
+            return Task.FromResult<Outcome<CatalogPage>>(new Outcome<CatalogPage>.Success(
+                new(query.Category, query.Filter, query.Sort, 1, rows)));
+        }
     }
 
     /// <summary>Retains the single exact recording used by the test.</summary>
@@ -277,6 +303,6 @@ public sealed class NativeTrackDetailsBindingTests
     }
 
     /// <summary>Holds the real app database and modal owners.</summary>
-    private sealed record Fixture(LiteDbDesktopPlaylistStore Database, NativeTrackDetailsDialog Dialog, NativeTrackDetailsViewModel Model,
+    private sealed record Fixture(LiteDbDesktopPlaylistStore Database, PresentationServices Services, ShellState Shell, NativeTrackDetailsViewModel Model,
         RejectedNativeTags Native, PlaybackPresentation Playback, Guid Track, Guid Occurrence);
 }

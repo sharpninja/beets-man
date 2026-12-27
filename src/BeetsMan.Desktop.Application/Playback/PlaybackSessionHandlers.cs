@@ -537,7 +537,16 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
                 if (sessionId != state.SessionId)
                     return Invalid("playback-session-not-found");
                 var ready = await RestoreAsync(token).ConfigureAwait(false);
-                return ready is Outcome<PlaybackState>.Success ? await operation(token).ConfigureAwait(false) : ready;
+                if (ready is not Outcome<PlaybackState>.Success)
+                    return ready;
+                var result = await operation(token).ConfigureAwait(false);
+                // 2026-12-27: Attach only the selected backend receipt under FR-PLAYBACKPROFILE-001#ac-eq-profiles.
+                return result is Outcome<PlaybackState>.Success success
+                    ? new Outcome<PlaybackState>.Success(success.Value with
+                    {
+                        AppliedEqualizer = (Backend as IPlaybackEqualizerReadback)?.ReadAppliedEqualizer()
+                    })
+                    : result;
             }
             finally { gate.Release(); }
         }

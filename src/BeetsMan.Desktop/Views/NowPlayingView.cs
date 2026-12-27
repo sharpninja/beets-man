@@ -28,6 +28,7 @@ internal sealed class NowPlayingView : UserControl
     private readonly TextBlock title = new() { FontSize = 36, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock details = new() { FontSize = 18, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock status = new();
+    private readonly TextBlock playbackEqualizer = new() { IsVisible = false, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock nextName = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock volumeCaption = new() { MinWidth = 48 };
     private readonly TextBlock failure = new() { TextWrapping = TextWrapping.Wrap };
@@ -57,6 +58,7 @@ internal sealed class NowPlayingView : UserControl
         AutomationProperties.SetAutomationId(this, "NowPlaying.Workspace");
         AutomationProperties.SetAutomationId(title, "Player.NowPlaying.Title");
         AutomationProperties.SetAutomationId(status, "Player.NowPlaying.Status");
+        AutomationProperties.SetAutomationId(playbackEqualizer, "Player.NowPlaying.ActiveEqualizer");
         AutomationProperties.SetAutomationId(nextName, "Player.NowPlaying.UpNext");
         AutomationProperties.SetAutomationId(waveform, "Player.NowPlaying.Waveform");
         AutomationProperties.SetName(waveform, "Playback waveform");
@@ -90,7 +92,7 @@ internal sealed class NowPlayingView : UserControl
         Grid.SetColumn(volume, 1);
         Grid.SetColumn(volumeCaption, 2);
         var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center,
-            Children = { status, title, details, waveform, policy, volumeRow, failure } }.WithSpacing(gap: 15);
+            Children = { status, title, details, playbackEqualizer, waveform, policy, volumeRow, failure } }.WithSpacing(gap: 15);
         var hero = new Grid { ColumnDefinitions = new ColumnDefinitions("1*,1.7*"), Children = { artwork, info } }.WithSpacing(columnGap: 26);
         Grid.SetColumn(info, 1);
         upcoming = new StackPanel { Children = { new TextBlock { Text = "Up next", FontWeight = FontWeight.SemiBold }, nextName } }.WithSpacing(gap: 3);
@@ -200,10 +202,29 @@ internal sealed class NowPlayingView : UserControl
         var track = id.HasValue ? findTrack(id.Value) : null;
         title.Text = track?.Title ?? (id.HasValue ? "Track" : "No track selected");
         details.Text = string.Join(" · ", new[] { track?.Artist, track?.Album }.Where(value => !string.IsNullOrWhiteSpace(value)));
+        var applied = state?.AppliedEqualizer;
+        playbackEqualizer.IsVisible = state?.ActiveTrackId is not null && applied is not null;
+        playbackEqualizer.Text = applied switch
+        {
+            { Bypassed: true } => "Equalizer bypassed",
+            { ProfileName: { } profile, Source: var source } => $"{profile} · {EqualizerSourceName(source)}",
+            not null => "Player default equalizer",
+            _ => null
+        };
         var next = state is null ? null : KnownNext(state);
         upcoming.IsVisible = next.HasValue;
         nextName.Text = next.HasValue ? findTrack(next.Value)?.Title ?? "Track" : string.Empty;
     }
+
+    /// <summary>Displays the source reported for the profile the mixer actually applied.</summary>
+    /// <remarks>2026-12-27: Disclose the active selection for FR-PLAYBACKPROFILE-001#ac-eq-profiles.</remarks>
+    private static string EqualizerSourceName(PlaybackProfileSource source) => source switch
+    {
+        PlaybackProfileSource.Track => "Track equalizer",
+        PlaybackProfileSource.Album => "Album equalizer",
+        PlaybackProfileSource.Genre => "Genre equalizer",
+        _ => "Player default equalizer"
+    };
 
     private static Guid? KnownNext(PlaybackState state)
     {

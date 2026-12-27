@@ -16,7 +16,7 @@ namespace BeetsMan.Desktop.Adapters.Playback;
 /// <remarks>2026-11-26: Exercise native-engine initialization failures for FR-PLAYER-001#ac-transport and FR-CLI-001#ac-switch.</remarks>
 /// <remarks>2026-11-30: Prepare selected shared media for TR-PEERSYNC-ARCH-001#ac-scoped-effects.</remarks>
 internal sealed class SoundFlowPlaybackOutput(LiteDbCatalogReader catalog, Func<MiniAudioEngine>? createEngine = null)
-    : IDesktopPlaybackOutput, IPlaybackMixTarget, IPlaybackVisualizationSource, IPlaybackFileTarget
+    : IDesktopPlaybackOutput, IPlaybackMixTarget, IPlaybackVisualizationSource, IPlaybackFileTarget, IPlaybackOutputEndpointSource
 {
     private OutputGraph? graph;
     private PlaybackMixSettings initialMix = PlaybackMixSettings.Default;
@@ -29,6 +29,16 @@ internal sealed class SoundFlowPlaybackOutput(LiteDbCatalogReader catalog, Func<
     /// <inheritdoc />
     public Task<Outcome<DeckState>> PrepareFileAsync(DeckId deck, Guid track, string path, TimeSpan position, TransportStatus status,
         CancellationToken token) => UseAsync(output => output.PrepareFileAsync(deck, track, path, position, status, token), token);
+
+    /// <inheritdoc />
+    /// <remarks>2026-12-27: Report the live MiniAudio stream without inferring app-stream bypass from the device name or route for FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
+    public PlaybackOutputEndpoint? ReadOutputEndpoint()
+    {
+        var active = Volatile.Read(ref graph);
+        if (active is not { Device.IsRunning: true, Device.Info: { } info } || info.Id == IntPtr.Zero)
+            return null;
+        return new(active.Engine.ActiveBackend.ToString(), info.Id.ToInt64().ToString("X", System.Globalization.CultureInfo.InvariantCulture), active.StreamId, info.Name, false);
+    }
 
     /// <inheritdoc />
     public Task<Outcome<DeckState>> ReadAsync(DeckId deck, Guid trackId, CancellationToken token) =>
@@ -95,7 +105,7 @@ internal sealed class SoundFlowPlaybackOutput(LiteDbCatalogReader catalog, Func<
             var visualization = new SoundFlowVisualizationCapture(device.Format);
             device.MasterMixer.AddAnalyzer(visualization);
             device.Start();
-            return new(engine, device, decks, new(catalog, decks), visualization);
+            return new(engine, device, decks, new(catalog, decks), visualization, Guid.NewGuid());
         }
         catch
         {
@@ -118,8 +128,8 @@ internal sealed class SoundFlowPlaybackOutput(LiteDbCatalogReader catalog, Func<
         }
     }
 
-    private sealed record OutputGraph(AudioEngine Engine, AudioPlaybackDevice Device, SoundFlowDecks Decks,
-        SoundFlowPlaybackTransport Transport, SoundFlowVisualizationCapture Visualization) : IDisposable
+    private sealed record OutputGraph(MiniAudioEngine Engine, AudioPlaybackDevice Device, SoundFlowDecks Decks,
+        SoundFlowPlaybackTransport Transport, SoundFlowVisualizationCapture Visualization, Guid StreamId) : IDisposable
     {
         public void Dispose() => Release(Engine, Device, Decks);
     }

@@ -326,14 +326,14 @@ public sealed partial class DesktopStartup : IAsyncDisposable
             session = new PlaybackSessionHandlers(playback, DeckId.A, audio, queuePlaylists: queue,
                 historyScope: new LibraryRecordScope(library, origin), restartPreference: preferences, fadePreference: preferences,
                 cli: new(cliProfiles, profile => new CliPlaybackOutput(profile, catalog.ResolveTrackAsync)),
-                sharedQueuePlaylists: target => directCatalogs.QueueFor(target), sharedPlayback: directPlayback);
+                sharedQueuePlaylists: target => directCatalogs.QueueFor(target), sharedPlayback: directPlayback, outputProcessingPreference: preferences);
             IRequestDispatcher dispatcher = null!;
             // 2026-11-25: Route approved plugin actions through the same dispatcher for FR-PLUGINS-001#ac-visualize.
             new PluginActionHandlers(plugins.Supervisor, playback.SessionId, () => dispatcher).Register(routes);
             var visualization = new VisualizationSession(playback.SessionId, audio as IPlaybackVisualizationSource,
                 session.ReadVisualizationContext, plugins.Supervisor);
             visualization.Register(routes);
-            var primary = session.Register(routes).Build(typeof(GetPlaybackState), typeof(InitializePlayback),
+            var primary = session.Register(routes).Build(typeof(GetPlaybackState), typeof(GetPlaybackOutputProcessing), typeof(InitializePlayback),
                 typeof(GetDiagnostics), typeof(OpenLogFolder), typeof(GetMediaSyncState),
                 typeof(GetDirectPeerState), typeof(SetPeerDiscoveryEnabled), typeof(CreateDirectPeerProposal),
                 typeof(DecideDirectPeerProposal), typeof(RevokeDirectPeerAgreement), typeof(StartDirectPeerSync), typeof(GetDirectPeerCatalogPage),

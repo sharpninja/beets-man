@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Collections.Immutable;
 using System.Security.Cryptography;
 using BeetsMan.Desktop.Application.Dispatch;
+using BeetsMan.Desktop.Application.Library;
 using BeetsMan.Desktop.Application.Replication;
 
 namespace BeetsMan.Desktop.Application.Playback;
@@ -34,11 +35,12 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
     IPlaybackCheckpointStore? checkpoints = null, QueuePlaylistPublication? queuePlaylists = null,
     LibraryRecordScope? historyScope = null, TimeProvider? clock = null, IPlaybackRestartPreference? restartPreference = null,
     IPlaybackFadePreference? fadePreference = null, CliPlaybackRegistration? cli = null,
-    Func<DirectPeerCatalogTarget, QueuePlaylistPublication>? sharedQueuePlaylists = null, ISharedPlaybackCatalog? sharedPlayback = null) :
+    Func<DirectPeerCatalogTarget, QueuePlaylistPublication>? sharedQueuePlaylists = null, ISharedPlaybackCatalog? sharedPlayback = null,
+    IPlaybackOutputProcessingPreference? outputProcessingPreference = null) :
     IQueryHandler<GetPlaybackState, PlaybackState>, ICommandHandler<Seek, PlaybackState>, ICommandHandler<Transport, PlaybackState>,
     ICommandHandler<EnqueueTracks, PlaybackState>, ICommandHandler<CueDeck, PlaybackState>,
     ICommandHandler<PlayQueueEntry, PlaybackState>,
-    ICommandHandler<SetQueuePlaybackOptions, PlaybackState>
+    ICommandHandler<SetQueuePlaybackOptions, PlaybackState>, IQueryHandler<GetPlaybackOutputProcessing, PlaybackOutputProcessingSnapshot>
 {
     private readonly SemaphoreSlim gate = new(1, 1);
     private PlaybackState state = initialState with
@@ -65,6 +67,7 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
     private IPlaybackMixTarget? MixBackend => Backend as IPlaybackMixTarget;
     private readonly IPlaybackRestartPreference? startupPreference = restartPreference;
     private readonly IPlaybackFadePreference? automaticFadePreference = fadePreference;
+    private readonly PlaybackOutputProcessing outputProcessing = new();
     private long checkpointRevision;
     private bool checkpointPending;
     /// <summary>Remembers operations that changed audio but failed to save their checkpoint in this session.</summary>
@@ -100,7 +103,31 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
             .RegisterCommand<SetMix, PlaybackState>(this).RegisterCommand<SetEqualizer, PlaybackState>(this)
         .RegisterCommand<AdvancePlayback, PlaybackState>(this)
         .RegisterQuery<GetPlaybackStrategyProposal, PlaybackStrategyProposal>(this)
+        .RegisterQuery<GetPlaybackOutputProcessing, PlaybackOutputProcessingSnapshot>(this)
         .RegisterCommand<ChangePlaybackStrategy, PlaybackState>(this);
+
+    /// <inheritdoc />
+    /// <remarks>2026-12-27: Keep the settings projection scoped to the selected playback backend for FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
+    public async Task<Outcome<PlaybackOutputProcessingSnapshot>> HandleAsync(GetPlaybackOutputProcessing query, RequestContext context,
+        CancellationToken token)
+    {
+        var preference = outputProcessingPreference is null
+            ? new Outcome<bool>.Success(false)
+            : await outputProcessingPreference.ReadOutputProcessingPreferenceAsync(token).ConfigureAwait(false);
+        if (preference is not Outcome<bool>.Success success)
+            return LibraryBatchHandlers.CopyFailure<bool, PlaybackOutputProcessingSnapshot>(preference);
+        await gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            outputProcessing.Select((Backend as IPlaybackOutputEndpointSource)?.ReadOutputEndpoint());
+            outputProcessing.Request(success.Value);
+            return new Outcome<PlaybackOutputProcessingSnapshot>.Success(outputProcessing.Read());
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
 
     /// <inheritdoc />
     public Task<Outcome<PlaybackState>> HandleAsync(GetPlaybackState query, RequestContext context, CancellationToken token) =>

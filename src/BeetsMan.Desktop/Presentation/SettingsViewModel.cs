@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using BeetsMan.Desktop.Application.Configuration;
 using BeetsMan.Desktop.Application.MediaSync;
+using BeetsMan.Desktop.Application.Playback;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -24,6 +25,7 @@ public sealed partial class SettingsViewModel(PresentationServices services, Gui
 {
     [ObservableProperty, NotifyPropertyChangedFor(nameof(EffectiveAppearance))] private PreferenceCategorySnapshot? category;
     [ObservableProperty] private EffectivePreference? preference;
+    [ObservableProperty] private PlaybackOutputProcessingSnapshot? outputProcessing;
     [ObservableProperty] private PreferenceEdit? appearanceDraft;
     [ObservableProperty] private EffectivePreference? effectiveWhitespace;
     [ObservableProperty] private PreferenceEdit? whitespaceDraft;
@@ -217,13 +219,28 @@ public sealed partial class SettingsViewModel(PresentationServices services, Gui
         Category = result;
     }
 
-    private Task ReadCategoryAsync(string categoryId, CancellationToken token) =>
-        ReadAsync(new GetPreferenceCategory(categoryId), "category", ApplyCategory, token,
-            result => result.CategoryId == categoryId && (Category?.CategoryId != categoryId || AcceptsCategoryWrite(result)));
+    private async Task ReadCategoryAsync(string categoryId, CancellationToken token)
+    {
+        if (await ReadAsync(new GetPreferenceCategory(categoryId), "category", ApplyCategory, token,
+            result => result.CategoryId == categoryId && (Category?.CategoryId != categoryId || AcceptsCategoryWrite(result))) &&
+            categoryId == PlaybackPreferences.Category)
+            await ReadOutputProcessingAsync(token);
+    }
 
     private Task ApplyLocalAsync(PreferenceBatch changes, CancellationToken token) =>
         WriteAsync(new SetLocalPreferences(changes.CategoryId, changes.Changes, changes.Revision), ApplyCategory, token,
-            result => result.CategoryId == changes.CategoryId && AcceptsCategoryWrite(result));
+            result => result.CategoryId == changes.CategoryId && AcceptsCategoryWrite(result),
+            afterResult: changes.Changes.ContainsKey(PlaybackPreferences.SystemProcessingBypass) ? () => ReadOutputProcessingAsync(token) : null);
+
+    /// <summary>Refreshes live playback capability independently of the saved output preference.</summary>
+    /// <remarks>2026-12-27: Avoid treating a preference write as device proof for FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
+    [RelayCommand]
+    private Task ReadOutputProcessingAsync(CancellationToken token) =>
+        Category is { CategoryId: PlaybackPreferences.Category } playback &&
+        playback.Preferences.Any(item => item.Key == PlaybackPreferences.SystemProcessingBypass)
+            ? ReadAsync(new GetPlaybackOutputProcessing(), "output-processing", result => OutputProcessing = result, token,
+                _ => Category is { CategoryId: PlaybackPreferences.Category }, preserveFailure: true)
+            : Task.CompletedTask;
 
     /// <summary>Publishes the single accepted preference and updates the cached category revision.</summary>
     /// <remarks>2026-11-28: Only a result for the whitespace key advances its applied value. A theme-only result can rebase the cached category without promoting a cached whitespace value for FR-SETTINGS-001#ac-ui-whitespace.</remarks>

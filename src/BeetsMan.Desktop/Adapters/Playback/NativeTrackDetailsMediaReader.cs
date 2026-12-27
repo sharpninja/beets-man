@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Globalization;
+using BeetsMan.Desktop.Adapters.MetadataProviders;
 using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.Playback;
 using Microsoft.Extensions.Logging;
@@ -31,6 +32,9 @@ internal sealed class NativeTrackDetailsMediaReader(ILogger logger) : INativeTra
             AddNumber("year", tag.Year);
             AddNumber("track", tag.Track);
             AddNumber("disc", tag.Disc);
+            // 2026-12-27: Reuse the native import field reader under FR-PLAYBACKPROFILE-001#ac-track-details.
+            foreach (var field in NativeImportTagReader.ReadExtendedTags(tag))
+                Add(field.Name, field.Value);
             var props = file.Properties;
             var type = Path.GetExtension(path).TrimStart('.').ToUpperInvariant();
             var channels = props.AudioChannels switch { 1 => "mono", 2 => "stereo", > 2 => FormattableString.Invariant($"{props.AudioChannels} channels"), _ => null };

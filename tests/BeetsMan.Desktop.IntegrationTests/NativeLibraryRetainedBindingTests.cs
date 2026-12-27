@@ -212,12 +212,13 @@ public sealed partial class NativeLibraryRetainedBindingTests
 
     /// <summary>Reads the admitted Direct catalog and persists only its selected recording's local playback option.</summary>
     /// <remarks>2026-12-27: Bind the exact Direct owner and wrong-catalog rejection for FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
+    /// <remarks>2026-12-27: Bind extended fields from the exact native catalog record even without a local file.</remarks>
     [Fact]
     public async Task DirectTrackDetailsUsesTheAdmittedNativeOwner()
     {
         var token = TestContext.Current.CancellationToken;
         using var fixture = new RetainedCatalogFixture();
-        await fixture.SeedDirectAsync(token);
+        await fixture.SeedDirectAsync(token, trackDetailsTags: true);
         using var store = LiteDbDesktopPlaylistStore.Open(fixture.AppStore, false);
         var direct = await fixture.AttachDirectAsync(store, token);
         var request = new GetNativeTrackDetails(Key(31), direct.Catalog.LocalCatalog);
@@ -226,6 +227,9 @@ public sealed partial class NativeLibraryRetainedBindingTests
         Assert.Equal(direct.Catalog.LocalCatalog, before.File.Identity.LocalCatalogId);
         Assert.Equal(Key(31), before.File.Identity.StableEntityId);
         Assert.NotEmpty(before.CatalogTags.Tags);
+        Assert.Equal("Catalog composer", before.File.ExtendedCatalogTags?.GetValueOrDefault("composer"));
+        Assert.Equal("Catalog comment", before.File.ExtendedCatalogTags?.GetValueOrDefault("comments"));
+        Assert.Null(before.Embedded);
 
         var wrong = await direct.Routes.QueryAsync(request with { LocalCatalogId = Guid.NewGuid() }, direct.Context, token);
         Assert.Equal("track-details-owner-changed", Assert.IsType<Outcome<NativeTrackDetailsSnapshot>.Conflict>(wrong).Code);
@@ -238,8 +242,11 @@ public sealed partial class NativeLibraryRetainedBindingTests
         Assert.Equal(profile, after.Options.EqProfileId);
         Assert.Equal(before.CatalogTags.CatalogRevision, after.CatalogTags.CatalogRevision);
         Assert.Equal(before.CatalogTags.Tags.OrderBy(pair => pair.Key), after.CatalogTags.Tags.OrderBy(pair => pair.Key));
-        Assert.Null(Accepted(await direct.Routes.QueryAsync(new GetNativeTrackDetails(Key(32), direct.Catalog.LocalCatalog),
-            direct.Context, token)).Options.EqProfileId);
+        var alternate = Accepted(await direct.Routes.QueryAsync(new GetNativeTrackDetails(Key(32), direct.Catalog.LocalCatalog),
+            direct.Context, token));
+        Assert.Null(alternate.Options.EqProfileId);
+        Assert.Equal("Other composer", alternate.File.ExtendedCatalogTags?.GetValueOrDefault("composer"));
+        Assert.Null(alternate.File.ExtendedCatalogTags?.GetValueOrDefault("comments"));
         fixture.VerifyReadOnly();
     }
 
@@ -452,7 +459,9 @@ public sealed partial class NativeLibraryRetainedBindingTests
                 new(NativeReplicaMedia.FileId(scope, path), path, bytes.Length, Convert.ToHexString(SHA256.HashData(bytes)), [Key(id)]);
         }
 
-        internal async Task SeedDirectAsync(CancellationToken token, (int Entry, int Track)[]? occurrences = null)
+        /// <summary>Seeds an admitted Direct baseline with optional exact-recording extended tag fixtures.</summary>
+        /// <remarks>2026-12-27: Supply distinct catalog values for FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
+        internal async Task SeedDirectAsync(CancellationToken token, (int Entry, int Track)[]? occurrences = null, bool trackDetailsTags = false)
         {
             using var targetSigning = ECDsa.Create(ECCurve.NamedCurves.nistP256);
             using var sourceSigning = ECDsa.Create(ECCurve.NamedCurves.nistP256);
@@ -500,6 +509,17 @@ public sealed partial class NativeLibraryRetainedBindingTests
             var records = PrimaryRecords();
             var playlist = new CatalogSnapshotRecord(7, new(CatalogEntityKind.Playlist, CatalogEntityOperation.Upsert, Key(301),
                 new ReplicaPlaylist("Driving", 1, [.. (occurrences ?? DefaultOccurrences).Select(Occurrence)])));
+            if (trackDetailsTags)
+            {
+                records[1] = records[1] with { Record = records[1].Record with
+                {
+                    Fields = [new("composer", NativeFieldKind.Text, "Catalog composer"), new("comments", NativeFieldKind.Text, "Catalog comment")]
+                } };
+                records[2] = records[2] with { Record = records[2].Record with
+                {
+                    Fields = [new("composer", NativeFieldKind.Text, "Other composer")]
+                } };
+            }
             var manifest = new NativeReplicaBaselineManifest(1, key, local.InstanceId, consent.Revision, digest, 42, records, [playlist]);
             var intent = new NativeReplicaProvisioningIntent(1, key, Primary.LocalCatalog, NativeReplicaBaselineProtocol.Digest(manifest),
                 manifest.StartingCheckpoint, stage.FullName, locations, records);

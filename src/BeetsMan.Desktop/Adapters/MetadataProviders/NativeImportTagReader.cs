@@ -21,32 +21,10 @@ internal sealed class NativeImportTagReader(ILogger logger) : INativeImportTagRe
             using var file = TagLib.File.Create(path, TagLib.ReadStyle.Average);
             token.ThrowIfCancellationRequested();
             var tag = file.Tag;
-            var fields = ImmutableArray.CreateBuilder<NativeField>();
-            Add("title_sort", tag.TitleSort);
-            Add("artist_sort", string.Join("; ", tag.PerformersSort));
-            Add("albumartist_sort", string.Join("; ", tag.AlbumArtistsSort));
-            Add("composer", string.Join("; ", tag.Composers));
-            Add("comments", tag.Comment);
-            Add("lyrics", tag.Lyrics);
-            Add("mb_albumid", tag.MusicBrainzReleaseId);
-            Add("mb_trackid", tag.MusicBrainzTrackId);
-            AddNumber("tracktotal", tag.TrackCount);
-            AddNumber("disctotal", tag.DiscCount);
             var media = new NativeImportTags(Value(tag.Title), string.Join("; ", tag.Performers), Value(tag.Album),
                 string.Join("; ", tag.AlbumArtists), string.Join("; ", tag.Genres), Number(tag.Year), Number(tag.Track),
-                Number(tag.Disc), file.Properties.Duration.TotalSeconds, fields.ToImmutable());
+                Number(tag.Disc), file.Properties.Duration.TotalSeconds, ReadExtendedTags(tag));
             return new Outcome<NativeImportTags>.Success(media);
-
-            void Add(string name, string? value)
-            {
-                if (!string.IsNullOrWhiteSpace(value)) fields.Add(new(name, NativeFieldKind.Text, value.Trim()));
-            }
-
-            void AddNumber(string name, uint value)
-            {
-                if (value > 0)
-                    fields.Add(new(name, NativeFieldKind.Integer, value.ToString(System.Globalization.CultureInfo.InvariantCulture)));
-            }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or TagLib.CorruptFileException or
             TagLib.UnsupportedFormatException or ArgumentException or NotSupportedException)
@@ -54,6 +32,35 @@ internal sealed class NativeImportTagReader(ILogger logger) : INativeImportTagRe
             logger.LogWarning(error, "Could not inspect native import embedded metadata.");
             return new Outcome<NativeImportTags>.DependencyFailure("native-import-tags-unavailable",
                 error is IOException or UnauthorizedAccessException);
+        }
+    }
+
+    /// <summary>Reads the extended metadata shared by guided import and Track Details.</summary>
+    /// <remarks>2026-12-27: Reuse embedded field extraction under FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
+    internal static ImmutableArray<NativeField> ReadExtendedTags(TagLib.Tag tag)
+    {
+        var fields = ImmutableArray.CreateBuilder<NativeField>();
+        Add("title_sort", tag.TitleSort);
+        Add("artist_sort", string.Join("; ", tag.PerformersSort));
+        Add("albumartist_sort", string.Join("; ", tag.AlbumArtistsSort));
+        Add("composer", string.Join("; ", tag.Composers));
+        Add("comments", tag.Comment);
+        Add("lyrics", tag.Lyrics);
+        Add("mb_albumid", tag.MusicBrainzReleaseId);
+        Add("mb_trackid", tag.MusicBrainzTrackId);
+        AddNumber("tracktotal", tag.TrackCount);
+        AddNumber("disctotal", tag.DiscCount);
+        return fields.ToImmutable();
+
+        void Add(string name, string? value)
+        {
+            if (!string.IsNullOrWhiteSpace(value)) fields.Add(new(name, NativeFieldKind.Text, value.Trim()));
+        }
+
+        void AddNumber(string name, uint value)
+        {
+            if (value > 0)
+                fields.Add(new(name, NativeFieldKind.Integer, value.ToString(System.Globalization.CultureInfo.InvariantCulture)));
         }
     }
 

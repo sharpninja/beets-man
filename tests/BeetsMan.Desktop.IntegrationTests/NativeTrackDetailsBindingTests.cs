@@ -28,6 +28,7 @@ namespace BeetsMan.Desktop.IntegrationTests;
 public sealed partial class NativeTrackDetailsBindingTests
 {
     /// <summary>Opens one exact file, keeps playback paused, and saves only the accepted app options.</summary>
+    /// <remarks>2026-12-27: Bind both extended tag owner projections to the shared dialog for FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
     [Fact]
     public async Task SharedDialogPreservesPausedPlaybackAndTheRejectedNativeDraft()
     {
@@ -38,7 +39,7 @@ public sealed partial class NativeTrackDetailsBindingTests
             var folder = Directory.CreateTempSubdirectory("beets-track-details-bound-");
             try
             {
-                var selected = await OpenAsync(folder, token);
+                var selected = await OpenAsync(folder, token, extendedTags: true);
                 using var db = selected.Database;
                 using var model = selected.Model;
                 using var shell = new ShellViewModel(selected.Services, selected.Shell.WindowId, selected.Shell);
@@ -63,12 +64,14 @@ public sealed partial class NativeTrackDetailsBindingTests
                     Assert.Equal(selected.Track, opened.File.Identity.StableEntityId);
                     Assert.Equal("Night Drive", opened.File.Title);
                     Assert.Contains("48 kHz", opened.Embedded?.Format);
+                    AssertExtendedTags();
                     await ClickAsync("TrackDetails.Close");
                     await ClickAsync("Workspace.NowPlaying");
                     await Assert.IsAssignableFrom<Task>(shell.NavigateCommand.ExecutionTask).WaitAsync(token);
                     await ClickAsync("Player.NowPlaying.TrackDetails");
                     await Assert.IsAssignableFrom<Task>(model.OpenCommand.ExecutionTask).WaitAsync(token);
                     Assert.Equal(opened.File.Identity, model.Snapshot!.File.Identity);
+                    AssertExtendedTags();
 
                     await SetAsync("TrackDetails.Tags.genre", "Text", "Alternative Rock");
                     await SetAsync("TrackDetails.Playback", "IsSelected", "true");
@@ -96,7 +99,28 @@ public sealed partial class NativeTrackDetailsBindingTests
                     Assert.Equal(TimeSpan.FromSeconds(1).Ticks, model.Snapshot.Options.CrossfadeOffsetTicks);
                     Assert.Equal(TransportStatus.Paused, selected.Playback.State!.Status);
                     Assert.Equal(selected.Occurrence, selected.Playback.State.ActiveQueueEntryId);
-                    Assert.Single(selected.Native.Requests);
+                    var request = Assert.Single(selected.Native.Requests);
+                    Assert.Equal("genre", Assert.Single(request.TagChanges).Key);
+
+                    void AssertExtendedTags()
+                    {
+                        window.UpdateLayout();
+                        var editors = view.GetVisualDescendants().OfType<TextBox>().ToArray();
+                        var embedded = view.GetVisualDescendants().OfType<TextBlock>().ToArray();
+                        AssertTag("title", "Catalog title", "Embedded title", editable: true);
+                        AssertTag("composer", "Catalog composer", "Embedded composer", editable: false);
+                        AssertTag("comments", "Catalog comment", null, editable: false);
+                        AssertTag("tracktotal", null, "12", editable: false);
+
+                        void AssertTag(string key, string? catalogText, string? embeddedText, bool editable)
+                        {
+                            var editor = Assert.Single(editors, item => AutomationProperties.GetAutomationId(item) == $"TrackDetails.Tags.{key}");
+                            Assert.Equal(catalogText, editor.Text);
+                            Assert.Equal(!editable, editor.IsReadOnly);
+                            var tag = Assert.Single(embedded, item => AutomationProperties.GetAutomationId(item) == $"TrackDetails.Tags.Embedded.{key}");
+                            Assert.Equal($"Embedded: {embeddedText ?? "empty"}", tag.Text);
+                        }
+                    }
 
                     async Task ClickAsync(string id)
                     {
@@ -214,8 +238,9 @@ public sealed partial class NativeTrackDetailsBindingTests
     }
 
     /// <summary>Creates scoped native identity, a real file and an independent rejected native tag owner.</summary>
+    /// <remarks>2026-12-27: Retain deliberately different catalog and embedded fixtures for FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
     private static async Task<Fixture> OpenAsync(DirectoryInfo folder, CancellationToken token,
-        Func<Guid, Guid?>? observeCatalog = null, MetadataFixture? metadata = null)
+        Func<Guid, Guid?>? observeCatalog = null, MetadataFixture? metadata = null, bool extendedTags = false)
     {
         var database = LiteDbDesktopPlaylistStore.Open(Path.Combine(folder.FullName, "desktop.db"), allowCreate: true);
         var library = Guid.NewGuid();
@@ -236,7 +261,15 @@ public sealed partial class NativeTrackDetailsBindingTests
 
             var media = Path.Combine(folder.FullName, "night-drive.wav");
             SoundFlowSeekIntegrationTests.WriteWave(media, frequency: 1000);
-            var native = new RejectedNativeTags(track);
+            if (extendedTags)
+            {
+                using var tagged = TagLib.File.Create(media);
+                tagged.Tag.Title = "Embedded title";
+                tagged.Tag.Composers = ["Embedded composer"];
+                tagged.Tag.TrackCount = 12;
+                tagged.Save();
+            }
+            var native = new RejectedNativeTags(track, extendedTags);
             var shell = new ShellState(Guid.NewGuid(), 0, new(Workspace.Library), PresentationMode.Normal,
                 PresentationMode.Normal, Guid.NewGuid(), []);
             var routes = ContinuousTestCatalog.Register(new RequestDispatcher.Builder(), new DetailsCatalog(track))
@@ -246,7 +279,10 @@ public sealed partial class NativeTrackDetailsBindingTests
                 canSelectMetadataProvider: metadata is null ? null : metadata.Catalog.CanSelect);
             preferences.Register(routes);
             IRequestDispatcher dispatcher = null!;
-            var input = new NativeTrackDetailsFile(mapping, "Night Drive", media, new(album, "Open Water"));
+            var extendedCatalog = extendedTags
+                ? ImmutableDictionary<string, string>.Empty.Add("composer", "Catalog composer").Add("comments", "Catalog comment")
+                : null;
+            var input = new NativeTrackDetailsFile(mapping, "Night Drive", media, new(album, "Open Water"), extendedCatalog);
             IMetadataLookup lookup = metadata is null ? new NoMetadataLookup() :
                 new MetadataProviderHandlers(metadata.Listener, preferences, metadata.Catalog, metadata.Embedded);
             new NativeTrackDetailsHandlers(new Source(input), new NativeTrackDetailsMediaReader(NullLogger.Instance),
@@ -292,8 +328,11 @@ public sealed partial class NativeTrackDetailsBindingTests
     }
 
     /// <summary>Provides the owner's original tag view and rejects its independent write.</summary>
-    private sealed class RejectedNativeTags(Guid track) : IQueryHandler<GetTrackTags, TrackTagSnapshot>, ICommandHandler<EditTrackTags, LibraryJobReceipt>
+    private sealed class RejectedNativeTags(Guid track, bool extendedTags) : IQueryHandler<GetTrackTags, TrackTagSnapshot>, ICommandHandler<EditTrackTags, LibraryJobReceipt>
     {
+        private readonly ImmutableDictionary<string, string> tags = extendedTags
+            ? ImmutableDictionary<string, string>.Empty.Add("genre", "Rock").Add("title", "Catalog title")
+            : ImmutableDictionary<string, string>.Empty.Add("genre", "Rock");
         internal List<EditTrackTags> Requests { get; } = [];
         internal Task? DelayResponse { get; set; }
         internal TaskCompletionSource WriteStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -301,7 +340,7 @@ public sealed partial class NativeTrackDetailsBindingTests
         /// <inheritdoc />
         public Task<Outcome<TrackTagSnapshot>> HandleAsync(GetTrackTags query, RequestContext context, CancellationToken token) =>
             Task.FromResult<Outcome<TrackTagSnapshot>>(new Outcome<TrackTagSnapshot>.Success(
-                new(track, 12, ImmutableDictionary<string, string>.Empty.Add("genre", "Rock"))));
+                new(track, 12, tags)));
 
         /// <inheritdoc />
         public async Task<Outcome<LibraryJobReceipt>> HandleAsync(EditTrackTags command, CommandContext context, CancellationToken token)

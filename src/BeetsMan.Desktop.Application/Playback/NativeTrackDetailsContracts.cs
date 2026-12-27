@@ -8,7 +8,22 @@ namespace BeetsMan.Desktop.Application.Playback;
 
 /// <summary>Captures a visible native Item and its verified, optionally available local file.</summary>
 /// <remarks>2026-12-27: Preserve the exact recording identity in FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
-public sealed record NativeTrackDetailsFile(NativeEntityKey Identity, string Title, string? LocalPath, NativeTrackDetailsAlbum? Album = null);
+public sealed record NativeTrackDetailsFile(NativeEntityKey Identity, string Title, string? LocalPath, NativeTrackDetailsAlbum? Album = null,
+    ImmutableDictionary<string, string>? ExtendedCatalogTags = null);
+
+/// <summary>Names extended track tags that can be read from both native metadata and embedded media.</summary>
+/// <remarks>2026-12-27: Expose the supported extended fields without granting native writes under FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
+public static class TrackDetailsExtendedTags
+{
+    /// <summary>Returns the ordered extended tag keys and screen labels.</summary>
+    public static ImmutableArray<(string Key, string Label)> Fields { get; } =
+    [
+        ("title_sort", "Title sort"), ("artist_sort", "Artist sort"), ("albumartist_sort", "Album artist sort"),
+        ("composer", "Composer"), ("comments", "Comments"), ("lyrics", "Lyrics"),
+        ("mb_albumid", "MusicBrainz release ID"), ("mb_trackid", "MusicBrainz track ID"),
+        ("tracktotal", "Track total"), ("disctotal", "Disc total")
+    ];
+}
 
 /// <summary>Identifies the exact native album attached to the selected Item.</summary>
 /// <remarks>2026-12-27: Scope album profile edits for FR-PLAYBACKPROFILE-001#ac-eq-profiles.</remarks>

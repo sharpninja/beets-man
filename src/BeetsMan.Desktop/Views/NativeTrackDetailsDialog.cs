@@ -44,6 +44,7 @@ internal sealed class NativeTrackDetailsDialog
     private readonly NativePlaybackProfileEditor profileEditor;
     private readonly Dictionary<string, TextBox> editors = new(StringComparer.Ordinal);
     private readonly Dictionary<string, TextBlock> embedded = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, TextBox> extendedCatalog = new(StringComparer.Ordinal);
     private readonly Button save;
     private readonly Button lookup;
     private readonly Button useSuggestion;
@@ -63,7 +64,8 @@ internal sealed class NativeTrackDetailsDialog
         foreach (var (key, label) in Editable)
         {
             var editor = Named(new TextBox(), $"TrackDetails.Tags.{key}", $"Catalog {label}");
-            var file = new TextBlock { TextWrapping = TextWrapping.Wrap };
+            var file = Named(new TextBlock { TextWrapping = TextWrapping.Wrap },
+                $"TrackDetails.Tags.Embedded.{key}", $"Embedded {label}");
             editors.Add(key, editor);
             embedded.Add(key, file);
             fields.Children.Add(new StackPanel
@@ -72,6 +74,7 @@ internal sealed class NativeTrackDetailsDialog
             }.WithSpacing(gap: 3));
         }
 
+        AddExtendedTagRows(fields);
         lookup = Named(new Button { Content = "Look up metadata" }, "TrackDetails.Tags.Lookup", "Look up metadata");
         lookup.Click += async (_, _) => await model.LookupMetadataCommand.ExecuteAsync(null);
         tryMusicBrainz.Command = model.RecoverMetadataCommand;
@@ -274,6 +277,11 @@ internal sealed class NativeTrackDetailsDialog
                     editors[key].Text = state.CatalogTags.Tags.GetValueOrDefault(key);
                 embedded[key].Text = state.Embedded?.Tags.GetValueOrDefault(key) is { } tag ? $"Embedded: {tag}" : "Embedded: empty";
             }
+            foreach (var (key, _) in TrackDetailsExtendedTags.Fields)
+            {
+                extendedCatalog[key].Text = state.File.ExtendedCatalogTags?.GetValueOrDefault(key);
+                embedded[key].Text = state.Embedded?.Tags.GetValueOrDefault(key) is { } tag ? $"Embedded: {tag}" : "Embedded: empty";
+            }
             if (!retainedOptions)
             {
                 fade.Text = state.Options.CrossfadeOffsetTicks is { } ticks
@@ -335,6 +343,25 @@ internal sealed class NativeTrackDetailsDialog
         albumProfiles.ItemsSource = choices;
         var selected = preserveDraft ? draft : state.AlbumOptions!.EqProfileId;
         albumProfiles.SelectedItem = choices.FirstOrDefault(choice => choice.Id == selected) ?? choices[0];
+    }
+
+    /// <summary>Adds read-only extended catalog fields with a separate embedded value for each field.</summary>
+    /// <remarks>2026-12-27: Keep read-only fields out of the approved native patch under FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
+    private void AddExtendedTagRows(StackPanel fields)
+    {
+        foreach (var (key, label) in TrackDetailsExtendedTags.Fields)
+        {
+            var catalog = Named(new TextBox { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, PlaceholderText = "Empty" },
+                $"TrackDetails.Tags.{key}", $"Catalog {label} (read-only)");
+            var file = Named(new TextBlock { TextWrapping = TextWrapping.Wrap },
+                $"TrackDetails.Tags.Embedded.{key}", $"Embedded {label}");
+            extendedCatalog.Add(key, catalog);
+            embedded.Add(key, file);
+            fields.Children.Add(new StackPanel
+            {
+                Children = { new TextBlock { Text = $"{label} (read-only)", FontWeight = FontWeight.SemiBold }, catalog, file }
+            }.WithSpacing(gap: 3));
+        }
     }
 
     /// <summary>Copies the selected provider suggestion into the draft without publishing it.</summary>

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using BeetsMan.Desktop.Application.Configuration;
 using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.Library;
@@ -32,7 +33,24 @@ public sealed partial class LiteDbCatalogReader : INativeTrackDetailsSource
             if (row["AlbumId"].IsGuid && native.Rows.Albums.TryGetValue(row["AlbumId"].AsGuid, out var albumRow) &&
                 store.ReadPlaybackNativeKey(new(binding.LibraryId, binding.LocalCatalogId), NativeEntityKind.Album, row["AlbumId"].AsGuid) is { } albumKey)
                 album = new(albumKey, ReadText(albumRow, "Title") ?? "Album");
+            var record = native.Rows.NativeRecords.FirstOrDefault(entry => entry.StableEntityId == trackId &&
+                entry.Record.Kind == NativeEntityKind.Item && entry.Record.NativeKey == identity.NativeKey &&
+                string.Equals(entry.Record.IdentityDigest, identity.NativeIdentityDigest, StringComparison.OrdinalIgnoreCase))?.Record;
             return new Outcome<NativeTrackDetailsFile>.Success(new(identity, ReadText(row, "Title") ?? string.Empty,
-                availability == TrackAvailability.Downloaded ? path : null, album));
+                availability == TrackAvailability.Downloaded ? path : null, album, ReadExtendedCatalogTags(record)));
         }, token);
+
+    /// <summary>Projects only supported extended values from the exact native Item.</summary>
+    /// <remarks>2026-12-27: Keep catalog values independent of file tags under FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
+    private static ImmutableDictionary<string, string> ReadExtendedCatalogTags(NativeEntityRecord? record)
+    {
+        var tags = ImmutableDictionary.CreateBuilder<string, string>(StringComparer.Ordinal);
+        foreach (var (key, _) in TrackDetailsExtendedTags.Fields)
+        {
+            var value = record?.Fields.FirstOrDefault(field => string.Equals(field.Name, key, StringComparison.Ordinal))?.Value;
+            if (!string.IsNullOrEmpty(value))
+                tags.Add(key, value);
+        }
+        return tags.ToImmutable();
+    }
 }

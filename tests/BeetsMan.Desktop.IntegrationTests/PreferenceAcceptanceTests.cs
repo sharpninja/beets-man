@@ -31,7 +31,7 @@ public sealed partial class SETTINGSAcceptanceTests
             var accepted = await WriteShared(connected, fade, original, 0);
             Assert.Equal(1, Success(accepted).HostRevision);
             var recorded = host.LastChange;
-            foreach (var key in new[] { PlaybackPreferences.ResumeAfterRestart, "credentials", "library-local-path", "plugin-trust", "system-shortcut-registration" })
+            foreach (var key in new[] { PlaybackPreferences.ResumeAfterRestart, PlaybackPreferences.SystemProcessingBypass, "credentials", "library-local-path", "plugin-trust", "system-shortcut-registration" })
                 Assert.Equal("invalid-shared-playback-preference", Assert.Single(Assert.IsType<Outcome<PreferenceCategorySnapshot>.Invalid>(
                     await WriteShared(connected, key, new PreferenceValue.Flag(true), 1)).Issues).Code);
             Assert.Same(recorded, host.LastChange);

@@ -18,6 +18,7 @@ public sealed partial class PlaybackSettingsAdaptiveMockTests
     private const string CurrentProof = "Show active bypass after verification for the exact current backend, stream and endpoint.";
     private const string ChangedSelection = "Changing the selected backend, stream or endpoint invalidates previously displayed active bypass.";
     private const string StaleProof = "Keep the current card advisory after verification for a stale backend, stream or endpoint.";
+    private const string StaleFailure = "A late failure for the previous selection must leave current verified bypass active.";
     private const string ReportedCapability = "Show the current playback capability independently of the endpoint display name.";
     private const string NoEarlyActive = "Apply publishes only the requested advisory before backend verification.";
     private const string HeldConfirmation = "An observed held verification must not publish or read back before the backend completes.";
@@ -64,7 +65,13 @@ public sealed partial class PlaybackSettingsAdaptiveMockTests
     [InlineData("backend", "", "AcceptsForeignBypass", StaleProof)]
     [InlineData("stream", "", "AcceptsForeignBypass", StaleProof)]
     [InlineData("endpoint", "", "AcceptsForeignBypass", StaleProof)]
+    [InlineData("backend", "", "AcceptsForeignFailedVerification", StaleFailure)]
+    [InlineData("stream", "", "AcceptsForeignFailedVerification", StaleFailure)]
+    [InlineData("endpoint", "", "AcceptsForeignFailedVerification", StaleFailure)]
     [InlineData("stream", "reuses-stale-visible-proof", "None", ChangedSelection)]
+    [InlineData("stream", "publishes-stale-failure", "None", StaleFailure)]
+    [InlineData("backend", "silently-mutates-leveling-on-stale-failure", "None", StaleFailure)]
+    [InlineData("endpoint", "skips-current-failure-refresh", "None", FailedProof)]
     public async Task AdaptiveOutputRejectsWrongBackendOrStreamOrEndpointProof(string dimension, string fault, string ownerDefect, string rejection)
     {
         var failure = await Assert.ThrowsAnyAsync<XunitException>(() =>
@@ -268,6 +275,8 @@ public sealed partial class PlaybackSettingsAdaptiveMockTests
         await scenario.VerifyAsync(Studio, OutputProcessingState.Active, CurrentProof);
     }
 
+    /// <summary>Checks both success and failure notifications against the current output selection.</summary>
+    /// <remarks>2026-12-24: FR-PLAYBACKPROFILE-001#ac-system-processing and TEST-PLAYBACKPROFILE-001 verify that only the current selection can report a verification failure.</remarks>
     private static async Task VerifyChangedProofAsync(string dimension, bool connected, string fault, NativeAudioDefect ownerDefect)
     {
         var scenario = await OpenOutputScenarioAsync(connected, equalizer: false, leveling: true, fault, ownerDefect);
@@ -281,6 +290,23 @@ public sealed partial class PlaybackSettingsAdaptiveMockTests
         await scenario.VerifyAsync(next, OutputProcessingState.Requested, StaleProof);
         await scenario.Composition.Playback.ConfirmBypassAsync(next);
         await scenario.VerifyAsync(next, OutputProcessingState.Active, CurrentProof);
+        await scenario.View.ObserveOutputAsync();
+        var publications = new List<Page>();
+        scenario.View.OutputPublished += publications.Add;
+        await scenario.View.Playback.ConfirmAsync(Studio, verified: false);
+        var active = await scenario.Composition.Playback.ReadProcessingAsync();
+        var expectedOwner = new AudioProcessingReadback(next, Requested: true, Effective: OutputProcessingState.Active,
+            AppEqualizerEnabled: false, VerificationFailed: false, AppLevelingEnabled: true);
+        Assert.True(active == expectedOwner, StaleFailure);
+        Assert.All(publications, page => VerifyOutputProcessing(page, active, next, FriendlyName(next),
+            OutputProcessingState.Active, false, true, false, true, StaleFailure));
+
+        publications.Clear();
+        await scenario.View.Playback.ConfirmAsync(next, verified: false);
+        var failed = await scenario.Composition.Playback.ReadProcessingAsync();
+        Assert.True(publications.Count == 1, FailedProof);
+        VerifyOutputProcessing(publications[0], failed, next, FriendlyName(next), OutputProcessingState.Requested,
+            true, true, false, true, FailedProof);
     }
 
     private static async Task VerifyOutputCapabilityAsync(string fault)
@@ -328,6 +354,7 @@ public sealed partial class PlaybackSettingsAdaptiveMockTests
     {
         private readonly List<OutputEvent> events = [];
         internal Func<OutputNotice, Task>? OnChanged { get; set; }
+        internal (AudioEndpoint Endpoint, bool Verified)? CompletingVerification { get; private set; }
         internal int Count => events.Count;
 
         internal OutputEvent[] Since(int count) => [.. events.Skip(count)];
@@ -361,8 +388,18 @@ public sealed partial class PlaybackSettingsAdaptiveMockTests
 
             await owner.ConfirmBypassAsync(endpoint, verified);
             events.Add(new(OutputStep.VerificationCompleted, Endpoint: endpoint, Verified: verified));
-            await NotifyAsync(OutputNotice.VerificationCompleted);
+            CompletingVerification = (endpoint, verified);
+            try
+            {
+                await NotifyAsync(OutputNotice.VerificationCompleted);
+            }
+            finally
+            {
+                CompletingVerification = null;
+            }
         }
+
+        internal Task DisableLevelingForFaultAsync() => owner.SaveGainPolicyAsync(false, -16);
 
         internal async Task<AudioProcessingReadback> ReadAsync()
         {

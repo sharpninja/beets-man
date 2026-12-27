@@ -16,6 +16,10 @@ public static class PlaybackPreferences
     public const string ResumeAfterRestart = "playback.resumeAfterRestart";
     public const string AutomaticFadeDuration = SharedLibraryDefaults.AutomaticFadeDuration;
 
+    /// <summary>App-local preference for requesting native per-stream bypass.</summary>
+    /// <remarks>2026-12-27: Persist intent separately from capability for FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
+    public const string SystemProcessingBypass = "playback.systemProcessingBypass";
+
     /// <summary>Checks a registered local playback value. Null clears a local override.</summary>
     public static bool Accepts(string key, PreferenceValue? value) =>
         PreferenceRegistry.Find(key) is { Category: Category } definition && definition.Accepts(value);
@@ -27,7 +31,7 @@ public static class PlaybackPreferences
 /// <remarks>2026-11-25: Replicate a shared Appearance default and preserve the inherited source for FR-SETTINGS-001#ac-precedence.</remarks>
 public sealed partial class PlaybackPreferenceHandlers(Guid library, IDesktopPreferenceStore store, ILibraryRecordHost? host = null,
     Func<string, bool>? canSelectMetadataProvider = null) :
-    IPlaybackRestartPreference, IPlaybackFadePreference, IQueryHandler<GetPreference, EffectivePreference>, IQueryHandler<GetPreferenceCategory, PreferenceCategorySnapshot>,
+    IPlaybackRestartPreference, IPlaybackFadePreference, IPlaybackOutputProcessingPreference, IQueryHandler<GetPreference, EffectivePreference>, IQueryHandler<GetPreferenceCategory, PreferenceCategorySnapshot>,
     ICommandHandler<SetLocalOverride, EffectivePreference>, ICommandHandler<ClearLocalOverride, EffectivePreference>,
     ICommandHandler<SetLocalPreferences, PreferenceCategorySnapshot>, ICommandHandler<SetSharedPreferences, PreferenceCategorySnapshot>
 {
@@ -47,6 +51,11 @@ public sealed partial class PlaybackPreferenceHandlers(Guid library, IDesktopPre
     public async Task<Outcome<TimeSpan>> ReadFadeDurationAsync(CancellationToken token) =>
         Project(await store.ReadPreferencesAsync(library, PlaybackPreferences.Category, token).ConfigureAwait(false),
             values => ((PreferenceValue.Duration)FindEffective(values, PlaybackPreferences.AutomaticFadeDuration).Value).Value);
+
+    /// <inheritdoc />
+    public async Task<Outcome<bool>> ReadOutputProcessingPreferenceAsync(CancellationToken token) =>
+        Project(await store.ReadPreferencesAsync(library, PlaybackPreferences.Category, token).ConfigureAwait(false),
+            values => ((PreferenceValue.Flag)FindEffective(values, PlaybackPreferences.SystemProcessingBypass).Value).Value);
 
     /// <inheritdoc />
     public async Task<Outcome<EffectivePreference>> HandleAsync(GetPreference query, RequestContext context, CancellationToken token) =>

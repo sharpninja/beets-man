@@ -332,7 +332,7 @@ public sealed partial class DesktopStartup : IAsyncDisposable
                 historyScope: new LibraryRecordScope(library, origin), restartPreference: preferences, fadePreference: preferences,
                 cli: new(cliProfiles, profile => new CliPlaybackOutput(profile, catalog.ResolveTrackAsync)),
                 sharedQueuePlaylists: target => directCatalogs.QueueFor(target), sharedPlayback: directPlayback,
-                recordingSources: catalog);
+                recordingSources: catalog, outputProcessingPreference: preferences);
             IRequestDispatcher dispatcher = null!;
             new NativeTrackDetailsHandlers(catalog, new NativeTrackDetailsMediaReader(diagnostics.CreateLogger("Desktop.TrackDetails")),
                 store, store, metadata, () => dispatcher).Register(routes);
@@ -342,7 +342,7 @@ public sealed partial class DesktopStartup : IAsyncDisposable
             var visualization = new VisualizationSession(playback.SessionId, audio as IPlaybackVisualizationSource,
                 session.ReadVisualizationContext, plugins.Supervisor);
             visualization.Register(routes);
-            var primary = session.Register(routes).Build(typeof(GetPlaybackState), typeof(InitializePlayback),
+            var primary = session.Register(routes).Build(typeof(GetPlaybackState), typeof(GetPlaybackOutputProcessing), typeof(InitializePlayback),
                 typeof(GetDiagnostics), typeof(OpenLogFolder), typeof(GetMediaSyncState),
                 typeof(GetDirectPeerState), typeof(SetPeerDiscoveryEnabled), typeof(CreateDirectPeerProposal),
                 typeof(DecideDirectPeerProposal), typeof(RevokeDirectPeerAgreement), typeof(StartDirectPeerSync), typeof(GetDirectPeerCatalogPage),

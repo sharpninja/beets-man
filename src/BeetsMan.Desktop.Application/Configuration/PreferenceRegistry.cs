@@ -59,6 +59,7 @@ public static class PreferenceRegistry
     [
         new(PlaybackPreferences.ResumeAfterRestart, PlaybackPreferences.Category, new PreferenceValue.Flag(false)),
         new(PlaybackPreferences.AutomaticFadeDuration, PlaybackPreferences.Category, new PreferenceValue.Duration(TimeSpan.Zero), Shareable: true),
+        new(PlaybackPreferences.SystemProcessingBypass, PlaybackPreferences.Category, new PreferenceValue.Flag(false)),
         new(AppearancePreferences.Theme, AppearancePreferences.Category, new PreferenceValue.Text(SharedLibraryDefaults.FollowSystem), Shareable: true),
         new(AppearancePreferences.Whitespace, AppearancePreferences.Category, new PreferenceValue.Text(AppearancePreferences.Normal)),
         new(NotificationPreferences.SyncCompleted, NotificationPreferences.Category, new PreferenceValue.Flag(true), Shareable: true),

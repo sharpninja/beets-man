@@ -11,6 +11,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using BeetsMan.Desktop.Application.Configuration;
+using BeetsMan.Desktop.Application.Playback;
 using BeetsMan.Desktop.Application.Library;
 using BeetsMan.Desktop.Application.PresentationState;
 using BeetsMan.Desktop.Presentation;
@@ -36,6 +37,8 @@ internal sealed class SettingsView : UserControl
     private readonly ShellViewModel shell;
     private readonly ToggleSwitch resume = new() { OnContent = "On", OffContent = "Off" };
     private readonly TextBlock resumeSource = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly ToggleSwitch processingBypass = new() { OnContent = "On", OffContent = "Off" };
+    private readonly TextBlock processingStatus = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock playbackDescription = new() { Text = "This desktop only", TextWrapping = TextWrapping.Wrap };
     private readonly ComboBox theme = new() { ItemsSource = Themes, MinWidth = 190 };
     private readonly ComboBox whitespace = new() { ItemsSource = Densities, MinWidth = 190 };
@@ -90,6 +93,9 @@ internal sealed class SettingsView : UserControl
         AutomationProperties.SetAutomationId(resume, "Settings.Playback.Resume");
         AutomationProperties.SetName(resume, "Resume playback after restart");
         AutomationProperties.SetAutomationId(resumeSource, "Settings.Playback.ResumeSource");
+        AutomationProperties.SetAutomationId(processingBypass, "Settings.Playback.OutputProcessing.Bypass");
+        AutomationProperties.SetName(processingBypass, "Request system audio processing bypass");
+        AutomationProperties.SetAutomationId(processingStatus, "Settings.Playback.OutputProcessing.Status");
         AutomationProperties.SetAutomationId(playbackDescription, "Settings.Playback.ResumeScope");
         AutomationProperties.SetAutomationId(theme, "Settings.Appearance.Theme");
         AutomationProperties.SetName(theme, "Theme");
@@ -151,9 +157,13 @@ internal sealed class SettingsView : UserControl
         }
         var resumeCard = WorkspaceChrome.SettingCard("Resume playback after restart", "Settings.Playback.ResumeCard",
             resume, playbackDescription, resumeSource);
+        var refreshOutput = new Button { Content = "Check audio output" };
+        AutomationProperties.SetAutomationId(refreshOutput, "Settings.Playback.OutputProcessing.Refresh");
+        refreshOutput.Click += async (_, _) => await model.ReadOutputProcessingCommand.ExecuteAsync(null);
+        var processingCard = WorkspaceChrome.SettingCard("System audio processing", "Settings.Playback.OutputProcessing",
+            processingBypass, processingStatus, refreshOutput);
         nativePlayback = new(model);
-        playbackPane = new StackPanel { Children = { resumeCard } }.WithSpacing(gap: 10);
-        playbackPane.Children.Add(nativePlayback.Pane);
+        playbackPane = new StackPanel { Children = { resumeCard, processingCard, nativePlayback.Pane } }.WithSpacing(gap: 10);
         if (cli is not null && player is not null)
         {
             engines = new CliPlaybackPanel(cli, player, findTrack ?? (_ => null));
@@ -214,6 +224,7 @@ internal sealed class SettingsView : UserControl
         Content = WorkspaceDialog.Attach(settingsLayout, [.. dialogs]);
 
         resume.Click += async (_, _) => await ChangeResumeAsync();
+        processingBypass.Click += async (_, _) => await ChangePlaybackFlagAsync(PlaybackPreferences.SystemProcessingBypass);
         theme.SelectionChanged += (_, _) =>
         {
             if (!projecting && theme.SelectedItem is AppearanceOption option && EffectiveText(model.EffectiveAppearance) != option.Value)
@@ -283,11 +294,14 @@ internal sealed class SettingsView : UserControl
         Update();
     }
 
-    /// <summary>Saves only the desktop-local restart flag at the visible playback category revision.</summary>
-    private async Task ChangeResumeAsync()
+    /// <summary>Saves one desktop-local playback flag at the visible category revision.</summary>
+    /// <remarks>2026-12-27: Do not use the saved flag as proof of app-stream bypass for FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
+    private Task ChangeResumeAsync() => ChangePlaybackFlagAsync(PlaybackPreferences.ResumeAfterRestart);
+
+    private async Task ChangePlaybackFlagAsync(string key)
     {
         var category = model.Category;
-        var current = CurrentResume(category);
+        var current = CurrentPlaybackFlag(category, key);
         Project();
         if (model.IsWriting || category is null || current is not { CanEditLocal: true, Value: PreferenceValue.Flag flag })
             return;
@@ -401,6 +415,20 @@ internal sealed class SettingsView : UserControl
         resume.IsChecked = resumeValue?.Value is PreferenceValue.Flag { Value: true };
         resume.IsEnabled = resumeValue is { CanEditLocal: true } && !model.IsWriting;
         resumeSource.Text = DisplaySource(resumeValue?.Source);
+        var bypass = CurrentPlaybackFlag(category, PlaybackPreferences.SystemProcessingBypass);
+        processingBypass.IsChecked = bypass?.Value is PreferenceValue.Flag { Value: true };
+        processingBypass.IsEnabled = !model.IsWriting && bypass is { CanEditLocal: true } &&
+            (processingBypass.IsChecked == true || model.OutputProcessing?.Endpoint?.SupportsBypass == true);
+        processingStatus.Text = model.OutputProcessing switch
+        {
+            { State: PlaybackOutputProcessingState.Active, Endpoint: { } output } => $"Bypass active for Beets Man on {output.DisplayName}.",
+            { State: PlaybackOutputProcessingState.Requested, VerificationFailed: true } => "The active output could not verify bypass.",
+            { State: PlaybackOutputProcessingState.Requested } => "Bypass requested. Waiting for verification.",
+            { State: PlaybackOutputProcessingState.Disabled } => "System processing enabled. App-stream bypass available.",
+            { Endpoint: { } output } => $"App-stream bypass unavailable on {output.DisplayName}.",
+            not null => "No active output has verified app-stream bypass.",
+            _ => "Check the active audio output for bypass capability."
+        };
 
         var current = model.EffectiveAppearance;
         var choice = model.AppearanceDraft?.Value as PreferenceValue.Text;
@@ -577,8 +605,11 @@ internal sealed class SettingsView : UserControl
         }, DispatcherPriority.Loaded);
     }
 
-    private static EffectivePreference? CurrentResume(PreferenceCategorySnapshot? current) => current?.CategoryId == PlaybackPreferences.Category
-        ? current.Preferences.FirstOrDefault(item => item.Key == PlaybackPreferences.ResumeAfterRestart) : null;
+    private static EffectivePreference? CurrentResume(PreferenceCategorySnapshot? current) =>
+        CurrentPlaybackFlag(current, PlaybackPreferences.ResumeAfterRestart);
+
+    private static EffectivePreference? CurrentPlaybackFlag(PreferenceCategorySnapshot? current, string key) =>
+        current?.CategoryId == PlaybackPreferences.Category ? current.Preferences.FirstOrDefault(item => item.Key == key) : null;
     private static string? EffectiveText(EffectivePreference? preference) => (preference?.Value as PreferenceValue.Text)?.Value;
     private static AppearanceOption Lookup(string? value) => Themes.FirstOrDefault(option => option.Value == value) ?? Themes[0];
     private static TextBlock Heading(string text, int size) => new() { Text = text, FontSize = size, FontWeight = FontWeight.SemiBold };

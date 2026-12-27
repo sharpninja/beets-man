@@ -51,7 +51,16 @@ public sealed class PlaybackRestartIntegrationTests
                     .Add(fade, new PreferenceValue.Duration(TimeSpan.FromSeconds(2)));
                 var committed = Success(await bus.SendAsync(new SetLocalPreferences(PlaybackPreferences.Category, overrides, published.Revision),
                     new(context, Guid.NewGuid()), token));
-                Assert.All(committed.Preferences, value => Assert.Equal(PreferenceSource.LocalOverride, value.Source));
+                // 2026-12-27: A local playback batch leaves unrelated processing intent at its built-in value for FR-PLAYBACKPROFILE-001#ac-system-processing.
+                foreach (var (key, value) in overrides)
+                {
+                    var written = Assert.Single(committed.Preferences, item => item.Key == key);
+                    Assert.Equal(value, written.Value);
+                    Assert.Equal(PreferenceSource.LocalOverride, written.Source);
+                }
+                var untouched = Assert.Single(committed.Preferences, item => item.Key == PlaybackPreferences.SystemProcessingBypass);
+                Assert.Equal(new PreferenceValue.Flag(false), untouched.Value);
+                Assert.Equal(PreferenceSource.BuiltIn, untouched.Source);
                 Assert.IsType<Outcome<EffectivePreference>.Conflict>(await bus.SendAsync(new ClearLocalOverride(fade, 0), new(context, Guid.NewGuid()), token));
             }
             using (var reopened = LiteDbDesktopPlaylistStore.Open(path, allowCreate: false))

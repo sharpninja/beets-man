@@ -17,7 +17,8 @@ namespace BeetsMan.Desktop.Adapters.Playback;
 /// <remarks>2026-11-30: Prepare selected shared media for TR-PEERSYNC-ARCH-001#ac-scoped-effects.</remarks>
 internal sealed class SoundFlowPlaybackOutput(LiteDbCatalogReader catalog, Func<MiniAudioEngine>? createEngine = null,
     IPlaybackLoudnessAnalyzer? analysis = null) : IDesktopPlaybackOutput, IPlaybackMixTarget, IPlaybackVisualizationSource,
-    IPlaybackPolicyFileTarget, IPlaybackOccurrenceTarget, IPlaybackRecordingTarget, IPlaybackOutputEndpointSource, IPlaybackEqualizerReadback
+    IPlaybackPolicyFileTarget, IPlaybackOccurrenceTarget, IPlaybackRecordingTarget, IPlaybackOutputEndpointSource, IPlaybackEqualizerReadback,
+    IPlaybackLevelingReadback
 {
     private OutputGraph? graph;
     private PlaybackMixSettings initialMix = PlaybackMixSettings.Default;
@@ -39,6 +40,10 @@ internal sealed class SoundFlowPlaybackOutput(LiteDbCatalogReader catalog, Func<
 
     /// <inheritdoc />
     public AppliedPlaybackEqualizer? ReadAppliedEqualizer() => Volatile.Read(ref graph)?.Decks.ReadAppliedEqualizer();
+
+    /// <inheritdoc />
+    /// <remarks>2026-12-27: Project the current mixer's requested and applied gain for FR-PLAYBACKPROFILE-001#ac-loudness.</remarks>
+    public AppliedPlaybackLeveling? ReadAppliedLeveling() => Volatile.Read(ref graph)?.Decks.ReadAppliedLeveling();
 
     /// <inheritdoc />
     public TimeSpan? ReadPreparedCrossfadeOffset(DeckId deck, Guid track) =>

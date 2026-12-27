@@ -585,11 +585,12 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
                 if (ready is not Outcome<PlaybackState>.Success)
                     return ready;
                 var result = await operation(token).ConfigureAwait(false);
-                // 2026-12-27: Attach only the selected backend receipt under FR-PLAYBACKPROFILE-001#ac-eq-profiles.
+                // 2026-12-27: Attach the selected backend's EQ and gain receipts under FR-PLAYBACKPROFILE-001.
                 return result is Outcome<PlaybackState>.Success success
                     ? new Outcome<PlaybackState>.Success(success.Value with
                     {
-                        AppliedEqualizer = (Backend as IPlaybackEqualizerReadback)?.ReadAppliedEqualizer()
+                        AppliedEqualizer = (Backend as IPlaybackEqualizerReadback)?.ReadAppliedEqualizer(),
+                        AppliedLeveling = (Backend as IPlaybackLevelingReadback)?.ReadAppliedLeveling()
                     })
                     : result;
             }

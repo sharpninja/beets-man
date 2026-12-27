@@ -222,12 +222,19 @@ internal static class NativeAudioPolicyScenario
         AudioCallbackObserver observed, ImmutableArray<double> expected)
     {
         var rendered = observed.InCallback(() => owner.Render(plan, signal, observed));
-        Assert.True(observed.CallsInsideCallback == 0, "the render callback must avoid profile, repository, file, provider, logger and dispatcher work");
-        Assert.Contains(observed.Calls, call => !call.DuringCallback && call.Activity == AudioActivity.Repository);
-        Assert.Contains(observed.Calls, call => !call.DuringCallback && call.Activity == AudioActivity.Profile);
+        VerifyCallbackActivity(observed);
         Assert.True(rendered.Length == 3 && rendered.Max(Math.Abs) <= 0.900000001, "the callback renders the bounded mixed peak");
         for (var i = 0; i < expected.Length; i++)
             Assert.Equal(expected[i], rendered[i], 8);
+    }
+
+    /// <summary>Checks the same callback boundary for both scripted and real rendering.</summary>
+    /// <remarks>2026-12-27: Reuse the activity assertions for TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
+    internal static void VerifyCallbackActivity(AudioCallbackObserver observed)
+    {
+        Assert.True(observed.CallsInsideCallback == 0, "the render callback must avoid profile, repository, file, provider, logger and dispatcher work");
+        Assert.Contains(observed.Calls, call => !call.DuringCallback && call.Activity == AudioActivity.Repository);
+        Assert.Contains(observed.Calls, call => !call.DuringCallback && call.Activity == AudioActivity.Profile);
     }
 
     internal static void VerifyProfile(AudioProfile expected, AudioProfile actual)

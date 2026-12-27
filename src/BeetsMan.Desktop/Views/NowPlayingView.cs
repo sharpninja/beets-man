@@ -29,6 +29,7 @@ internal sealed class NowPlayingView : UserControl
     private readonly TextBlock details = new() { FontSize = 18, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock status = new();
     private readonly TextBlock playbackEqualizer = new() { IsVisible = false, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock playbackLeveling = new() { IsVisible = false, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock nextName = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock volumeCaption = new() { MinWidth = 48 };
     private readonly TextBlock failure = new() { TextWrapping = TextWrapping.Wrap };
@@ -67,6 +68,7 @@ internal sealed class NowPlayingView : UserControl
         AutomationProperties.SetAutomationId(title, "Player.NowPlaying.Title");
         AutomationProperties.SetAutomationId(status, "Player.NowPlaying.Status");
         AutomationProperties.SetAutomationId(playbackEqualizer, "Player.NowPlaying.ActiveEqualizer");
+        AutomationProperties.SetAutomationId(playbackLeveling, "Player.NowPlaying.Leveling");
         AutomationProperties.SetAutomationId(nextName, "Player.NowPlaying.UpNext");
         AutomationProperties.SetAutomationId(waveform, "Player.NowPlaying.Waveform");
         AutomationProperties.SetName(waveform, "Playback waveform");
@@ -115,7 +117,7 @@ internal sealed class NowPlayingView : UserControl
         Grid.SetColumn(volume, 1);
         Grid.SetColumn(volumeCaption, 2);
         var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center,
-            Children = { status, title, details, playbackEqualizer, waveform, policy, volumeRow, failure, recordingFeedback, recordingActions } }.WithSpacing(gap: 15);
+            Children = { status, title, details, playbackEqualizer, playbackLeveling, waveform, policy, volumeRow, failure, recordingFeedback, recordingActions } }.WithSpacing(gap: 15);
         var hero = new Grid { ColumnDefinitions = new ColumnDefinitions("1*,1.7*"), Children = { artwork, info } }.WithSpacing(columnGap: 26);
         Grid.SetColumn(info, 1);
         upcoming = new StackPanel { Children = { new TextBlock { Text = "Up next", FontWeight = FontWeight.SemiBold }, nextName } }.WithSpacing(gap: 3);
@@ -247,9 +249,29 @@ internal sealed class NowPlayingView : UserControl
             not null => "Player default equalizer",
             _ => null
         };
+        ProjectLeveling(state);
         var next = state is null ? null : KnownNext(state);
         upcoming.IsVisible = next.HasValue;
         nextName.Text = next.HasValue ? findTrack(next.Value)?.Title ?? "Track" : string.Empty;
+    }
+
+    /// <summary>Shows the audible deck's target and actual leveling correction.</summary>
+    /// <remarks>2026-12-27: Disclose a reduced correction when headroom limits FR-PLAYBACKPROFILE-001#ac-loudness.</remarks>
+    private void ProjectLeveling(PlaybackState? state)
+    {
+        if (state is not { Decks.IsDefaultOrEmpty: false, AppliedLeveling: { } applied } ||
+            !state.Decks.Any(deck => deck.DeckId == applied.Deck && deck.TrackId == applied.TrackId &&
+                deck.Status is TransportStatus.Playing or TransportStatus.Paused))
+        {
+            playbackLeveling.IsVisible = false;
+            playbackLeveling.Text = null;
+            return;
+        }
+        var target = string.Create(CultureInfo.CurrentCulture, $"Deck {applied.Deck} leveling target {applied.TargetLufs:0.#} LUFS");
+        playbackLeveling.Text = applied.HeadroomLimited
+            ? string.Create(CultureInfo.CurrentCulture, $"{target} · {applied.RequestedGainDb:+0.#;-0.#;0} dB requested · {applied.AppliedGainDb:+0.#;-0.#;0} dB applied (headroom limited)")
+            : string.Create(CultureInfo.CurrentCulture, $"{target} · {applied.AppliedGainDb:+0.#;-0.#;0} dB applied");
+        playbackLeveling.IsVisible = true;
     }
 
     /// <summary>Displays the source reported for the profile the mixer actually applied.</summary>

@@ -74,6 +74,27 @@ public sealed record PlaybackState(Guid SessionId, long Revision, QueueSnapshot 
     /// <remarks>2026-12-27: Surface the applied profile and its source for FR-PLAYBACKPROFILE-001#ac-eq-profiles.</remarks>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public AppliedPlaybackEqualizer? AppliedEqualizer { get; init; }
+
+    /// <summary>Gets the native mixer's leveling result for its selected deck.</summary>
+    /// <remarks>2026-12-27: Expose the target and applied gain for FR-PLAYBACKPROFILE-001#ac-loudness.</remarks>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public AppliedPlaybackLeveling? AppliedLeveling { get; init; }
+}
+
+/// <summary>Describes effective leveling after the headroom limit, before separate volume, fade, pan and EQ adjustments.</summary>
+/// <remarks>2026-12-27: Disclose the actual leveling correction associated with FR-PLAYBACKPROFILE-001#ac-loudness.</remarks>
+public sealed record AppliedPlaybackLeveling(DeckId Deck, Guid TrackId, double TargetLufs, double RequestedGainDb, double AppliedGainDb)
+{
+    /// <summary>Gets whether available headroom reduced the requested correction.</summary>
+    public bool HeadroomLimited => AppliedGainDb < RequestedGainDb;
+}
+
+/// <summary>Reads the leveling result published by the active native mixer.</summary>
+/// <remarks>2026-12-27: Keep the readback outside the callback for TR-PLAYBACKPROFILE-ARCH-001#ac-contract.</remarks>
+public interface IPlaybackLevelingReadback
+{
+    /// <summary>Gets the selected deck's leveling result, or null when no measured leveling applies.</summary>
+    AppliedPlaybackLeveling? ReadAppliedLeveling();
 }
 
 /// <summary>Describes the profile selected for the current native mixer output.</summary>

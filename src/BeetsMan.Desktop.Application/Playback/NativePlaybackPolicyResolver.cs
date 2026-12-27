@@ -12,6 +12,10 @@ public sealed record NativePlaybackPolicyInput(Guid LibraryId, Guid StableTrackI
 public sealed record ResolvedNativePlaybackPolicy(double RequestedGainDb, TimeSpan? OutgoingCrossfadeOffset,
     NativePlaybackProfile? Equalizer, PlaybackProfileSource EqualizerSource, double? SourceTruePeakDb = null)
 {
+    /// <summary>Gets the target when leveling has a measured or retained input for this recording.</summary>
+    /// <remarks>2026-12-27: Disclose an evaluated target under FR-PLAYBACKPROFILE-001#ac-loudness.</remarks>
+    public double? LoudnessTargetLufs { get; init; }
+
     /// <summary>Leaves the existing playback mixer controls effective.</summary>
     public static ResolvedNativePlaybackPolicy Default { get; } = new(0, null, null, PlaybackProfileSource.PlayerDefault);
 }
@@ -34,9 +38,11 @@ public sealed class NativePlaybackPolicyResolver(INativePlaybackPolicyStore stor
         var measured = settings.LoudnessEnabled && analysis is not null && mediaPath is not null
             ? await analysis.MeasureAsync(mediaPath, token).ConfigureAwait(false) : null;
         var gain = 0d;
+        double? targetLufs = null;
         // 2026-12-27: Resolve a stale target on the control path for FR-PLAYBACKPROFILE-001#ac-loudness.
         if (settings.LoudnessEnabled && (measured?.IntegratedLufs ?? options.IntegratedLufs) is { } integrated)
         {
+            targetLufs = settings.TargetLufs;
             gain = options.IntegratedLufs == integrated && options.GainTargetRevision == settings.TargetRevision && options.GainOffsetDb is { } stored
                 ? stored : settings.TargetLufs - integrated;
             if (!double.IsFinite(gain))
@@ -70,14 +76,18 @@ public sealed class NativePlaybackPolicyResolver(INativePlaybackPolicyStore stor
             source = PlaybackProfileSource.Genre;
         }
 
+        var resolved = new ResolvedNativePlaybackPolicy(gain, offset, null, PlaybackProfileSource.PlayerDefault, measured?.TruePeakDb)
+        {
+            LoudnessTargetLufs = targetLufs
+        };
         if (assigned is null)
-            return new Outcome<ResolvedNativePlaybackPolicy>.Success(new(gain, offset, null, PlaybackProfileSource.PlayerDefault, measured?.TruePeakDb));
+            return new Outcome<ResolvedNativePlaybackPolicy>.Success(resolved);
 
         var profile = await store.ReadProfileAsync(assigned.Value, token).ConfigureAwait(false);
         return profile switch
         {
             Outcome<NativePlaybackProfile?>.Success { Value: { } equalizer } =>
-                new Outcome<ResolvedNativePlaybackPolicy>.Success(new(gain, offset, equalizer, source, measured?.TruePeakDb)),
+                new Outcome<ResolvedNativePlaybackPolicy>.Success(resolved with { Equalizer = equalizer, EqualizerSource = source }),
             Outcome<NativePlaybackProfile?>.Success => new Outcome<ResolvedNativePlaybackPolicy>.DependencyFailure("playback-profile-not-found", false),
             _ => ForwardFailure(profile)
         };

@@ -121,6 +121,8 @@
     <Compile Include="../Shared/PlaybackRestartAssertions.cs" Link="PlaybackRestartAssertions.cs" />
     <Compile Include="../Shared/PlaybackMixAssertions.cs" Link="PlaybackMixAssertions.cs" />
     <Compile Include="../Shared/AutomaticFadeAssertions.cs" Link="AutomaticFadeAssertions.cs" />
+    <!-- 2026-12-27: Use the mock-gated TEST-PLAYBACKPROFILE-001 callback observations with the real mixer. -->
+    <Compile Include="../BeetsMan.Desktop.Tests/NativeAudioPolicyScenario.cs" Link="Contracts/NativeAudioPolicyScenario.cs" />
     <Compile Include="../Shared/QueueAutoSaveAssertions.cs" Link="QueueAutoSaveAssertions.cs" />
     <Compile Include="../Shared/CliProfileAssertions.cs" Link="CliProfileAssertions.cs" />
     <Compile Include="../Shared/CliRuntimeAssertions.cs" Link="CliRuntimeAssertions.cs" />

@@ -16,7 +16,7 @@ namespace BeetsMan.Desktop.Adapters.Playback;
 /// <summary>Owns the two local SoundFlow players attached to the supplied audio mixer.</summary>
 /// <remarks>2026-11-24: Bind FR-PLAYER-001#ac-transport and ac-mix to SoundFlow, MiniAudio, and FFmpeg under TR-PLAYER-ARCH-001.</remarks>
 /// <remarks>2026-11-25: Apply independent deck gain, linear manual crossfade, and master EQ for FR-PLAYER-001#ac-mix.</remarks>
-public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, IDisposable
+public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, IPlaybackLevelingReadback, IDisposable
 {
     private readonly object gate = new();
     private readonly Dictionary<DeckId, LoadedDeck> decks = [];
@@ -29,6 +29,7 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, ID
     private ImmutableArray<double> preparedBands = PlaybackMixSettings.Default.EqualizerBands;
     private bool preparedBypass;
     private AppliedPlaybackEqualizer? appliedEqualizer;
+    private AppliedPlaybackLeveling? appliedLeveling;
     private bool disposed;
 
     /// <summary>Creates a mixer graph and applies optional controls before a deck starts.</summary>
@@ -189,6 +190,7 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, ID
                 ClosePlayer(deck.Player);
             decks.Clear();
             Volatile.Write(ref appliedEqualizer, null);
+            Volatile.Write(ref appliedLeveling, null);
             if (equalizer is not null)
                 mixer.RemoveModifier(equalizer);
             disposed = true;
@@ -198,6 +200,10 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, ID
     /// <summary>Reads the last published mixer EQ selection from the control thread.</summary>
     /// <remarks>2026-12-27: Keep EQ readback aligned with the actual filter bank for FR-PLAYBACKPROFILE-001#ac-eq-profiles.</remarks>
     internal AppliedPlaybackEqualizer? ReadAppliedEqualizer() => Volatile.Read(ref appliedEqualizer);
+
+    /// <inheritdoc />
+    /// <remarks>2026-12-27: Return exactly the gain computed alongside the prepared mixer controls for FR-PLAYBACKPROFILE-001#ac-loudness.</remarks>
+    public AppliedPlaybackLeveling? ReadAppliedLeveling() => Volatile.Read(ref appliedLeveling);
 
     /// <summary>Reads the prepared offset without consulting the catalog or changing the owning deck.</summary>
     /// <remarks>2026-12-27: Fence the outgoing track read for FR-PLAYBACKPROFILE-001#ac-crossfade-offset.</remarks>
@@ -296,6 +302,7 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, ID
         var a = RequestedDeckGain(DeckId.A, settings);
         var b = RequestedDeckGain(DeckId.B, settings);
         var master = settings.MasterGain;
+        var headroomReductionDb = 0d;
         var applyNativeHeadroom = profile is not null || decks.Values.Any(deck => deck.Policy.RequestedGainDb != 0);
         if (applyNativeHeadroom && master > 0)
         {
@@ -306,7 +313,10 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, ID
             var sourceB = decks.GetValueOrDefault(DeckId.B)?.Policy.SourceTruePeakDb;
             var peak = (a * ToAmplitude(sourceA ?? 0) + b * ToAmplitude(sourceB ?? 0)) * scale * Math.Max(1, master * peakEqGain);
             if (peak > 1)
+            {
                 scale /= peak;
+                headroomReductionDb = 20 * Math.Log10(peak);
+            }
             a *= scale;
             b *= scale;
         }
@@ -319,6 +329,10 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, ID
         Volatile.Write(ref appliedEqualizer, selected is null
             ? null
             : new(selectedDeck, profile?.ProfileId, profile?.Name, selected.Policy.EqualizerSource, settings.EqualizerBypassed));
+        var audible = master > 0 && (selectedDeck == DeckId.A ? a : b) > 0;
+        Volatile.Write(ref appliedLeveling, audible && selected is { Policy.LoudnessTargetLufs: { } target }
+            ? new(selectedDeck, selected.TrackId, target, selected.Policy.RequestedGainDb, selected.Policy.RequestedGainDb - headroomReductionDb)
+            : null);
     }
 
     /// <summary>Combines the existing manual gain and blend with an already resolved track gain.</summary>

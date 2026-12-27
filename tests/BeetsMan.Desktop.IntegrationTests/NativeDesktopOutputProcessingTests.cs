@@ -33,10 +33,16 @@ public sealed class NativeDesktopOutputProcessingTests
             await SeedAsync(defaults, library, instance, track, token);
 
             SoundFlowPlaybackOutput? native = null;
-            await using var startup = new DesktopStartup(defaults, [], library, instance, reader => native = new SoundFlowPlaybackOutput(reader));
-            var ready = Assert.IsType<Outcome<DesktopStartupState>.Success>(await startup.StartAsync(token)).Value;
-            var app = Assert.IsType<SoundFlowPlaybackOutput>(native);
-            await ExerciseAsync(ready, app, track, token);
+            PlaybackOutputProcessingSnapshot beforeRestart;
+            await using (var startup = new DesktopStartup(defaults, [], library, instance, reader => native = new SoundFlowPlaybackOutput(reader)))
+            {
+                var ready = Success(await startup.StartAsync(token));
+                var app = Assert.IsType<SoundFlowPlaybackOutput>(native);
+                beforeRestart = await ExerciseAsync(ready, app, track, token);
+            }
+            await using var reopened = new DesktopStartup(defaults, [], library, instance, reader => native = new SoundFlowPlaybackOutput(reader));
+            var restarted = Success(await reopened.StartAsync(token));
+            await VerifyRestartedOutputAsync(restarted, Assert.IsType<SoundFlowPlaybackOutput>(native), track, beforeRestart, token);
         }
         finally { folder.Delete(recursive: true); }
     }
@@ -59,7 +65,8 @@ public sealed class NativeDesktopOutputProcessingTests
 
     /// <summary>Exercises the saved switch around a live tone and verifies continuity during paused handoffs.</summary>
     /// <remarks>2026-12-27: Correlate app-stream proof with the same playback occurrence for FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
-    private static async Task ExerciseAsync(DesktopStartupState ready, SoundFlowPlaybackOutput app, Guid track, CancellationToken token)
+    private static async Task<PlaybackOutputProcessingSnapshot> ExerciseAsync(DesktopStartupState ready,
+        SoundFlowPlaybackOutput app, Guid track, CancellationToken token)
     {
         var dispatcher = Assert.IsAssignableFrom<IRequestDispatcher>(ready.Workspace);
         var session = Assert.IsType<Guid>(ready.PlaybackSessionId);
@@ -108,6 +115,7 @@ public sealed class NativeDesktopOutputProcessingTests
             $"Rendered app stream {enabled.Endpoint?.StreamId}, backend {enabled.Endpoint?.BackendId}, endpoint {enabled.Endpoint?.EndpointId}, " +
             $"request {enabled.Requested}, state {enabled.State}, EQ amplitude {reference.Spectrum.Max():F4} to {changed.Spectrum.Max():F4}, " +
             $"paused occurrence {retained.ActiveQueueEntryId} at {retained.Position}.");
+        return restored;
 
         async Task<PlaybackState> SendAsync(ICommand<PlaybackState> command) =>
             Success(await dispatcher.SendAsync(command, new(request, Guid.NewGuid()), token).ConfigureAwait(false));
@@ -116,6 +124,37 @@ public sealed class NativeDesktopOutputProcessingTests
         async Task<long> SetAsync(bool value, long expected) =>
             Success(await dispatcher.SendAsync(new SetLocalOverride(PlaybackPreferences.SystemProcessingBypass,
                 new PreferenceValue.Flag(value), expected), new(request, Guid.NewGuid()), token).ConfigureAwait(false)).Revision;
+    }
+
+    /// <summary>Reopens the same desktop profile and requires fresh proof when the new app stream starts.</summary>
+    /// <remarks>2026-12-27: Bind the retained output preference and new stream identity for FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
+    private static async Task VerifyRestartedOutputAsync(DesktopStartupState ready, SoundFlowPlaybackOutput app, Guid track,
+        PlaybackOutputProcessingSnapshot beforeRestart, CancellationToken token)
+    {
+        var dispatcher = Assert.IsAssignableFrom<IRequestDispatcher>(ready.Workspace);
+        var session = Assert.IsType<Guid>(ready.PlaybackSessionId);
+        var request = new RequestContext(Guid.NewGuid(), null);
+        var noStream = Success(await dispatcher.QueryAsync(new GetPlaybackOutputProcessing(), request, token).ConfigureAwait(false));
+        Assert.True(noStream.Requested);
+        Assert.Null(noStream.Endpoint);
+        var playing = Success(await dispatcher.SendAsync(new EnqueueTracks(session, [track], EnqueueMode.PlayNow),
+            new(request, Guid.NewGuid()), token).ConfigureAwait(false));
+        Assert.Equal(TransportStatus.Playing, playing.Status);
+        var current = Success(await dispatcher.QueryAsync(new GetPlaybackOutputProcessing(), request, token).ConfigureAwait(false));
+        if (OperatingSystem.IsWindows())
+            VerifyEnabledRoute(beforeRestart, current);
+        else
+        {
+            Assert.True(current.Requested);
+            Assert.Equal(PlaybackOutputProcessingState.Unavailable, current.State);
+            if (beforeRestart.Endpoint is { } previous && current.Endpoint is { } active)
+                Assert.NotEqual(previous.StreamId, active.StreamId);
+        }
+        Assert.Equal(beforeRestart.Endpoint?.EndpointId, current.Endpoint?.EndpointId);
+        var frame = await LoudFrameAsync(app, 0, 0.012, token).ConfigureAwait(false);
+        TestContext.Current.TestOutputHelper?.WriteLine(
+            $"Reopened saved request {current.Requested}, state {current.State}, stream {current.Endpoint?.StreamId}, " +
+            $"endpoint {current.Endpoint?.EndpointId}, amplitude {frame.Spectrum.Max():F4}.");
     }
 
     /// <summary>Compares the selected platform's actual app-stream proof and endpoint to the prior observation.</summary>

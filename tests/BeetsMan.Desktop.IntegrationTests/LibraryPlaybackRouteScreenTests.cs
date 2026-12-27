@@ -36,6 +36,7 @@ public sealed class LibraryPlaybackRouteScreenTests
     ];
 
     /// <summary>Drives the artist, album and playback buttons and preserves newer Library navigation.</summary>
+    /// <remarks>2026-12-26: FR-LIBRARY-001#ac-browse gives each mounted navigation click a fresh deadline after a catalog or queue operation, preserving the frozen TEST-LIBRARY-002 assertions for the acknowledged route and selection.</remarks>
     [Theory]
     [InlineData("accepted", "correct", null)]
     [InlineData("failed", "correct", null)]

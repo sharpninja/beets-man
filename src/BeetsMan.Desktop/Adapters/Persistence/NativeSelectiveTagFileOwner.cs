@@ -46,6 +46,7 @@ internal sealed class NativeSelectiveTagFileOwner(ILogger logger)
     }
 
     /// <summary>Publishes only the verified new file and returns its independent readback, retaining the exact private original for settlement.</summary>
+    /// <remarks>2026-12-26: FR-NATIVELIBRARY-001#ac-native-update-write and TEST-NATIVELIBRARY-001#ac-mock-then-bind set the prior creation time through the private Windows candidate handle before persisting replacement proof. Recovery still requires the exact approved bytes, replacement owner and independently verified quarantined original.</remarks>
     internal static async Task<Outcome<NativeMaintenanceMedia>> ReplaceAsync(NativeLibraryBinding binding, Guid effect,
         NativeMaintenanceMedia expected, NativeMaintenanceMedia? priorExpectedReplacement, ImmutableArray<NativeField> approved,
         Func<NativeMaintenanceMedia, CancellationToken, Task<Outcome<bool>>> persistExpected, CancellationToken token)

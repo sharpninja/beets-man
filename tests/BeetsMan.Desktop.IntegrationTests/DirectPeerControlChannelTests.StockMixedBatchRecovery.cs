@@ -167,6 +167,7 @@ public sealed partial class DirectPeerControlChannelTests
     }
 
     /// <summary>Stages both selected stock records and the app-owned playlist through ordinary CQRS.</summary>
+    /// <remarks>2026-12-26: FR-LIBRARYREPLICA-001#ac-durable-reconciliation and TEST-LIBRARYREPLICA-001#ac-mock-then-bind report a failed stock tag read and whether the deadline was canceled before staging the edit. The original outcome still governs the assertion.</remarks>
     private static async Task<LibraryBatchReview> StageMixedStockReviewAsync(IRequestDispatcher bus, Guid profile, RequestContext request,
         MixedStockCatalog catalog, Guid first, Guid second, CancellationToken token)
     {

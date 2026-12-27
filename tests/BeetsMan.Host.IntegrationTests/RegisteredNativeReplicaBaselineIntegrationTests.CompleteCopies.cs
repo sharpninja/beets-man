@@ -36,6 +36,7 @@ public sealed partial class RegisteredNativeReplicaBaselineIntegrationTests
 
     /// <summary>Reopens and edits two stock Registered desktops offline before reconciling both authored streams.</summary>
     /// <remarks>2026-12-05: FR-LIBRARYREPLICA-001#ac-full-replica binds the approved album, singleton, audio and listener records to real owner stores and HTTPS.</remarks>
+    /// <remarks>2026-12-26: FR-LIBRARYREPLICA-001#ac-full-replica compares offline playback paths as native absolute paths while preserving portable paths in the independent catalog assertions.</remarks>
     [Fact]
     public async Task RegisteredCompleteWritableCopiesBindApprovedOfflineScenario()
     {
@@ -242,6 +243,8 @@ public sealed partial class RegisteredNativeReplicaBaselineIntegrationTests
         return result with { NativeShadowRows = reopened.GetCollection<BsonDocument>("catalog_tracks").Count() };
     }
 
+    /// <summary>Reads the stock replica and checks each playable file against its portable catalog entry.</summary>
+    /// <remarks>2026-12-26: FR-LIBRARYREPLICA-001#ac-full-replica and TEST-LIBRARYREPLICA-001#ac-mock-then-bind check the catalog relative path and its resolved native playback path independently before reading the digest.</remarks>
     private static async Task<DesktopReplica> ObserveCompleteNativeCopyAsync(CompleteRegisteredOwner owner, Guid instance, CancellationToken token)
     {
         var observed = await owner.Worker.InspectAsync(Locations(owner.Authority), token);

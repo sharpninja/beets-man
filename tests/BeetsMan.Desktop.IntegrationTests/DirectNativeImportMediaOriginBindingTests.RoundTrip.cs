@@ -152,6 +152,8 @@ public sealed partial class DirectPeerControlChannelTests
         Assert.Equal(previous, await File.ReadAllBytesAsync(Path.Combine(actor.TargetRoot, path), token));
     }
 
+    /// <summary>Verifies the approved direct-import generation is playable from its exact local file.</summary>
+    /// <remarks>2026-12-26: FR-LIBRARYREPLICA-001#ac-native-pending-track normalizes the portable wire path for comparison with the native playback path while still verifying the bytes and history decision.</remarks>
     private static async Task VerifyPlayableDirectImportGenerationAsync(MediaStoreFixture actor, LiteDbDesktopPlaylistStore target,
         Guid item, string path, byte[] verified, bool recordHistory, CancellationToken token)
     {

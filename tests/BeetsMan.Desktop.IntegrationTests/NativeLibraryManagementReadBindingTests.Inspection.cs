@@ -63,6 +63,7 @@ public sealed partial class NativeLibraryManagementReadBindingTests
 
     /// <summary>Rereads a formerly held native owner once the independent lock is released, without replacing its contents.</summary>
     /// <remarks>2026-12-13: FR-NATIVELIBRARY-001#ac-inspection retains the exact independently observed runtime resource and fresh readback on retry.</remarks>
+    /// <remarks>2026-12-26: FR-NATIVELIBRARY-001#ac-inspection and TEST-NATIVELIBRARY-001#ac-mock-then-bind hold the stock read blocker only during the initial inspection. The blocker is released before the independent byte observations and explicit same-owner retry.</remarks>
     [Fact]
     [Trait("Category", "NativeDesktop")]
     public async Task NativeLibraryInspectionRecoversAfterIndependentReadBlocker()
@@ -85,6 +86,8 @@ public sealed partial class NativeLibraryManagementReadBindingTests
     {
         internal const string Adapter = "BeetsMan.Desktop native beets";
 
+        /// <summary>Reads the selected stock owner, using the fixture blocker only around the initial inspection when enabled.</summary>
+        /// <remarks>2026-12-26: FR-NATIVELIBRARY-001#ac-inspection releases and stops the blocker even if the bound query or its assertions fail, keeping readback and retry separate.</remarks>
         public async Task<Inspection> InspectAsync(Owner owner)
         {
             Assert.Equal(fixture.ExpectedOwner, owner);

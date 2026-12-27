@@ -83,6 +83,10 @@ public sealed partial class NativeLibraryManagementReadBindingTests
         private readonly StockFixture fixture;
         private readonly bool blockInitialInspection;
 
+        /// <summary>Binds the read operations to the selected stock fixture.</summary>
+        /// <remarks>2026-12-26: FR-NATIVELIBRARY-001#ac-inspection and TEST-NATIVELIBRARY-001#ac-mock-then-bind select whether the initial inspection acquires the blocker independently of the recovery retry.</remarks>
+        /// <param name="fixture">The approved stock owner and its read routes.</param>
+        /// <param name="blockInitialInspection">Whether the initial inspection exercises the stock read blocker.</param>
         internal StockReadPort(StockFixture fixture, bool blockInitialInspection = false)
         {
             this.fixture = fixture;

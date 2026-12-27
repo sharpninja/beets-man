@@ -71,6 +71,7 @@ internal static class FluentSettingsInteractionDriver
     /// <remarks>2026-11-28: Operate each dedicated table in both mounted compositions for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
     /// <remarks>2026-11-28: Wait for the registered Library summary before observing the operator action.</remarks>
     /// <remarks>2026-11-28: Report the verified logical client size consistently on fractional-scale Windows displays.</remarks>
+    /// <remarks>2026-12-26: TEST-SETTINGS-002#ac-fluent-settings-desktop records the reset plan, dialog visibility, focus and navigation state when Appearance Reset Cancel exceeds its deadline. It observes the original action without clicking again.</remarks>
     private static async Task VerifyProjectedRoutes(Window window, DesktopPresentation models, bool connectedOperator,
         RemoteControl.RemoteControlClient client, Metadata headers, CancellationToken token, Action<string>? report, Action<string>? capture)
     {

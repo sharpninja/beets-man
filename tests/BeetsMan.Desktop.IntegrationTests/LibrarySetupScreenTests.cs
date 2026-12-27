@@ -30,6 +30,7 @@ public sealed class LibrarySetupScreenTests
         ImmutableDictionary<string, string>.Empty.Add("behavior", "review-suggested-matches"), ["chroma"], "/host/beets.yaml");
 
     /// <summary>Discriminates local paths, allowed operator actions, and exact host writes.</summary>
+    /// <remarks>2026-12-26: FR-BEETS-001#ac-open gives each mounted setup and import-default click a fresh deadline so navigation can be observed after the preceding configuration write has been acknowledged.</remarks>
     [Theory]
     [InlineData("existing", "correct", null)]
     [InlineData("initialize", "correct", null)]

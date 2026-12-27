@@ -178,7 +178,8 @@ internal sealed class DesktopApp(DesktopLifetimeFaults faults, BootstrapSettings
             hostName: hostName, tagEditor: hostName is null ? null : presentation.TagEdit, actionError: presentation.ActionError,
             replica: presentation.Replica, registry: presentation.Registry, directSync: directSync,
             maintenanceHost: presentation.HostLibrary, mediaJobs: presentation.MediaJobs, mediaImportTarget: presentation.CurrentMediaImportTarget,
-            mediaLogger: presentation.Services.Logger, nativeLibraryModel: presentation.NativeLibrary, nativeIntakeModel: presentation.NativeIntake);
+            mediaLogger: presentation.Services.Logger, nativeLibraryModel: presentation.NativeLibrary, nativeIntakeModel: presentation.NativeIntake,
+            trackDetailsModel: presentation.TrackDetails);
         view.AttachedToVisualTree += (_, _) =>
         {
             ApplyWhitespace();

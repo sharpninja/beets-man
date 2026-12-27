@@ -1,0 +1,344 @@
+using System.Collections.Immutable;
+using System.Globalization;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using BeetsMan.Desktop.Application.Library;
+using BeetsMan.Desktop.Application.MetadataProviders;
+using BeetsMan.Desktop.Application.Playback;
+using BeetsMan.Desktop.Presentation;
+
+namespace BeetsMan.Desktop.Views;
+
+/// <summary>Shows the exact native track with separate tag, playback option, and recording version views.</summary>
+/// <remarks>2026-12-27: Use the same modal for Library and Now Playing under FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
+internal sealed class NativeTrackDetailsDialog
+{
+    private static readonly (string Key, string Label)[] Editable =
+    [
+        ("title", "Title"), ("artist", "Artist"), ("album", "Album"), ("albumartist", "Album artist"),
+        ("genre", "Genre"), ("year", "Year"), ("track", "Track number"), ("disc", "Disc number")
+    ];
+
+    private readonly NativeTrackDetailsViewModel model;
+    private readonly Func<IEnumerable<CatalogRow>> knownTracks;
+    private readonly TextBlock title = new() { FontSize = 23, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock source = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock format = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock gain = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock message = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly TextBox fade = Named(new TextBox { PlaceholderText = "Use automatic duration", MinWidth = 160 },
+        "TrackDetails.Playback.FadeSeconds", "Crossfade start seconds before track end");
+    private readonly ComboBox profiles = Named(new ComboBox { MinWidth = 180 }, "TrackDetails.Playback.Equalizer", "Track equalizer profile");
+    private readonly ListBox versions = Named(new ListBox { MaxHeight = 230 }, "TrackDetails.Versions.List", "Confirmed versions");
+    private readonly ComboBox linkCandidates = Named(new ComboBox { MinWidth = 190 }, "TrackDetails.Versions.Candidate", "Alternate native track");
+    private readonly ComboBox classification = Named(new ComboBox { MinWidth = 130 }, "TrackDetails.Versions.Classification", "Recording classification");
+    private readonly ComboBox suggestions = Named(new ComboBox { IsVisible = false, MinWidth = 160 }, "TrackDetails.Tags.Suggestions", "Metadata suggestions");
+    private readonly Dictionary<string, TextBox> editors = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, TextBlock> embedded = new(StringComparer.Ordinal);
+    private readonly Button save;
+    private readonly Button lookup;
+    private readonly Button useSuggestion;
+    private readonly TabControl tabs;
+    private NativeTrackDetailsSnapshot? displayed;
+
+    /// <summary>Builds the dialog in the workspace modal host with reachable compact actions.</summary>
+    internal NativeTrackDetailsDialog(NativeTrackDetailsViewModel model, Func<IEnumerable<CatalogRow>> knownTracks)
+    {
+        this.model = model;
+        this.knownTracks = knownTracks;
+        var fields = new StackPanel().WithSpacing(gap: 5);
+        foreach (var (key, label) in Editable)
+        {
+            var editor = Named(new TextBox(), $"TrackDetails.Tags.{key}", $"Catalog {label}");
+            var file = new TextBlock { TextWrapping = TextWrapping.Wrap };
+            editors.Add(key, editor);
+            embedded.Add(key, file);
+            fields.Children.Add(new StackPanel
+            {
+                Children = { new TextBlock { Text = label, FontWeight = FontWeight.SemiBold }, editor, file }
+            }.WithSpacing(gap: 3));
+        }
+
+        lookup = Named(new Button { Content = "Look up metadata" }, "TrackDetails.Tags.Lookup", "Look up metadata");
+        lookup.Click += async (_, _) => await model.LookupMetadataCommand.ExecuteAsync(null);
+        useSuggestion = Named(new Button { Content = "Use suggestion", IsVisible = false }, "TrackDetails.Tags.UseSuggestion", "Use selected metadata suggestion");
+        useSuggestion.Click += (_, _) =>
+        {
+            if (suggestions.SelectedItem is Suggestion choice)
+                ApplySuggestion(choice.Candidate);
+        };
+
+        var tagPanel = new StackPanel
+        {
+            Children = { source, format, new WrapPanel { Children = { lookup, suggestions, useSuggestion } }.WithSpacing(itemGap: 8, lineGap: 6), fields }
+        }.WithSpacing(gap: 9);
+        var soundPanel = new StackPanel
+        {
+            Children =
+            {
+                gain,
+                WorkspaceChrome.SettingCard("Start crossfade before track end", "TrackDetails.Playback.FadeCard", fade,
+                    new TextBlock { Text = "Seconds", TextWrapping = TextWrapping.Wrap }),
+                WorkspaceChrome.SettingCard("Track EQ profile", "TrackDetails.Playback.EqualizerCard", profiles)
+            }
+        }.WithSpacing(gap: 9);
+        classification.ItemsSource = new[]
+        {
+            new ClassificationChoice(RecordingClassification.Unknown, "Unclassified"),
+            new ClassificationChoice(RecordingClassification.Studio, "Studio"),
+            new ClassificationChoice(RecordingClassification.LivePerformance, "Live performance"),
+            new ClassificationChoice(RecordingClassification.Karaoke, "Karaoke")
+        };
+        classification.SelectedIndex = 0;
+        var confirm = VersionAction("Confirm link", "TrackDetails.Versions.Confirm", async () =>
+        {
+            if (linkCandidates.SelectedItem is TrackChoice track && classification.SelectedItem is ClassificationChoice choice)
+                await model.ConfirmVersionCommand.ExecuteAsync(new TrackDetailsVersionEdit(track.Id, choice.Kind));
+        });
+        var playVersion = VersionAction("Play this version", "TrackDetails.Versions.Play", async () =>
+        {
+            if (versions.SelectedItem is VersionChoice version)
+                await model.PlayVersionCommand.ExecuteAsync(version.Row.StableTrackId);
+        });
+        var prefer = VersionAction("Prefer this version", "TrackDetails.Versions.Prefer", async () =>
+        {
+            if (versions.SelectedItem is VersionChoice version)
+                await model.PreferVersionCommand.ExecuteAsync(version.Row.StableTrackId);
+        });
+        var clear = VersionAction("Clear preference", "TrackDetails.Versions.Clear", () => model.PreferVersionCommand.ExecuteAsync(null));
+        var classify = VersionAction("Update classification", "TrackDetails.Versions.Mark", async () =>
+        {
+            if (versions.SelectedItem is VersionChoice version && classification.SelectedItem is ClassificationChoice choice)
+                await model.ConfirmVersionCommand.ExecuteAsync(new TrackDetailsVersionEdit(version.Row.StableTrackId, choice.Kind));
+        });
+        var versionPanel = new StackPanel
+        {
+            Children =
+            {
+                new WrapPanel { Children = { linkCandidates, classification, confirm } }.WithSpacing(itemGap: 8, lineGap: 6),
+                versions,
+                new WrapPanel { Children = { playVersion, prefer, clear, classify } }.WithSpacing(itemGap: 8, lineGap: 6)
+            }
+        }.WithSpacing(gap: 8);
+        tabs = new TabControl
+        {
+            ItemsSource = new[]
+            {
+                Named(new TabItem { Header = "Tags", Content = tagPanel }, "TrackDetails.Tags", "Tags"),
+                Named(new TabItem { Header = "Playback Options", Content = soundPanel }, "TrackDetails.Playback", "Playback Options"),
+                Named(new TabItem { Header = "Versions", Content = versionPanel }, "TrackDetails.Versions", "Versions")
+            }
+        };
+
+        save = Named(new Button { Content = "Save", IsEnabled = false }, "TrackDetails.Save", "Save track details");
+        save.Click += async (_, _) => await SaveAsync();
+        var close = Named(new Button { Content = "Close", Command = model.CloseCommand }, "TrackDetails.Close", "Close Track Details");
+        var refresh = Named(new Button { Content = "Reload", Command = model.ReloadCommand }, "TrackDetails.Reload", "Reload track details");
+        var actions = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, Children = { refresh, close, save } }.WithSpacing(itemGap: 8, lineGap: 6);
+        var content = new Grid
+        {
+            RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto"),
+            Children = { title, new ScrollViewer { Content = tabs }, message, actions }
+        }.WithSpacing(rowGap: 10);
+        Grid.SetRow(content.Children[1], 1);
+        Grid.SetRow(message, 2);
+        Grid.SetRow(actions, 3);
+        Dialog = Named(WorkspaceDialog.Frame(content, maxWidth: 850, centered: true), "TrackDetails.Dialog", "Track Details");
+        Dialog.IsVisible = false;
+        Dialog.KeyDown += (_, args) =>
+        {
+            if (args.Key != Key.Escape)
+                return;
+            model.CloseCommand.Execute(null);
+            args.Handled = true;
+        };
+        model.PropertyChanged += (_, _) => Project();
+    }
+
+    /// <summary>Provides the modal over either desktop source workspace.</summary>
+    internal Border Dialog { get; }
+
+    /// <summary>Reopens the same modal for the supplied exact track.</summary>
+    internal async Task OpenAsync(Guid track)
+    {
+        await model.OpenCommand.ExecuteAsync(track);
+        if (Dialog.IsVisible)
+            (save.IsEnabled ? (Control)save : tabs).Focus();
+    }
+
+    /// <summary>Projects accepted results while retaining the failed portion of a still-open edit.</summary>
+    private void Project()
+    {
+        Dialog.IsVisible = model.OpenedTrack.HasValue;
+        var state = model.Snapshot;
+        if (state is null)
+        {
+            title.Text = "Track Details";
+            save.IsEnabled = false;
+            lookup.IsEnabled = false;
+            tabs.IsVisible = false;
+            displayed = null;
+        }
+        else if (!ReferenceEquals(displayed, state))
+        {
+            var sameTrack = displayed?.File.Identity.StableEntityId == state.File.Identity.StableEntityId &&
+                displayed?.File.Identity.LocalCatalogId == state.File.Identity.LocalCatalogId;
+            var sameScope = sameTrack && displayed?.File.Identity.LibraryId == state.File.Identity.LibraryId;
+            var retainedTags = sameScope && model.SaveResult?.NativeTags.Disposition is TrackDetailsSaveDisposition.Failed or TrackDetailsSaveDisposition.Stale or TrackDetailsSaveDisposition.Pending;
+            var retainedOptions = sameScope && model.SaveResult?.PlaybackOptions.Disposition is TrackDetailsSaveDisposition.Failed or TrackDetailsSaveDisposition.Stale;
+            displayed = state;
+            if (!sameScope)
+                tabs.SelectedIndex = 0;
+            tabs.IsVisible = true;
+            title.Text = state.File.Title;
+            source.Text = state.MetadataSource switch
+            {
+                MetadataProviderPreferences.MusicBrainz => "Metadata source: MusicBrainz",
+                MetadataProviderPreferences.EmbeddedTags => "Metadata source: Embedded tags",
+                { } id => $"Metadata source: {id}",
+                _ => "Metadata source unavailable"
+            };
+            format.Text = state.Embedded is { Format.Length: > 0 } facts ? $"Audio format: {facts.Format}" : "Embedded audio facts unavailable";
+            gain.Text = state.Options.GainOffsetDb is { } value
+                ? $"Measured track gain: {value.ToString("+0.0;-0.0;0.0", CultureInfo.CurrentCulture)} dB" : "Measured track gain unavailable";
+            foreach (var (key, _) in Editable)
+            {
+                if (!retainedTags)
+                    editors[key].Text = state.CatalogTags.Tags.GetValueOrDefault(key);
+                embedded[key].Text = state.Embedded?.Tags.GetValueOrDefault(key) is { } tag ? $"Embedded: {tag}" : "Embedded: empty";
+            }
+            if (!retainedOptions)
+            {
+                fade.Text = state.Options.CrossfadeOffsetTicks is { } ticks
+                    ? TimeSpan.FromTicks(ticks).TotalSeconds.ToString("G", CultureInfo.CurrentCulture) : null;
+                var choices = state.Profiles.Select(profile => new ProfileChoice(profile.ProfileId, profile.Name)).Prepend(new(null, "Inherited")).ToArray();
+                profiles.ItemsSource = choices;
+                profiles.SelectedItem = choices.FirstOrDefault(profile => profile.Id == state.Options.EqProfileId) ?? choices[0];
+            }
+            versions.ItemsSource = state.VersionRows.Select(row => new VersionChoice(row)).ToArray();
+            linkCandidates.ItemsSource = knownTracks().Where(track => track.NativeEntityRevision is > 0 && track.TrackIds.Length == 1 &&
+                track.TrackIds[0] != state.File.Identity.StableEntityId).DistinctBy(track => track.TrackIds[0])
+                .Select(track => new TrackChoice(track.TrackIds[0], track.Title)).OrderBy(track => track.Title, StringComparer.CurrentCultureIgnoreCase).ToArray();
+            save.IsEnabled = true;
+            lookup.IsEnabled = true;
+        }
+
+        var matches = model.Lookup?.Candidates.Select(candidate => new Suggestion(candidate)).ToArray();
+        suggestions.ItemsSource = matches;
+        suggestions.IsVisible = matches is { Length: > 0 };
+        useSuggestion.IsVisible = suggestions.IsVisible;
+        message.Text = model.Failure is { } failure ? failure.Code : FormatSave(model.SaveResult);
+    }
+
+    /// <summary>Copies the selected provider suggestion into the draft without publishing it.</summary>
+    private void ApplySuggestion(MetadataCandidate value)
+    {
+        if (value.Title is { } name)
+            editors["title"].Text = name;
+        if (value.Artist is { } artist)
+            editors["artist"].Text = artist;
+        if (value.Album is { } album)
+            editors["album"].Text = album;
+        if (value.AlbumArtist is { } albumArtist)
+            editors["albumartist"].Text = albumArtist;
+    }
+
+    /// <summary>Submits only changed editable fields and the proposed independent app options.</summary>
+    private async Task SaveAsync()
+    {
+        if (displayed is not { } current)
+            return;
+        var tags = ImmutableDictionary.CreateBuilder<string, string?>(StringComparer.Ordinal);
+        foreach (var (key, editor) in editors)
+        {
+            var entered = string.IsNullOrWhiteSpace(editor.Text) ? null : editor.Text;
+            if (!string.Equals(entered, current.CatalogTags.Tags.GetValueOrDefault(key), StringComparison.Ordinal))
+                tags.Add(key, entered);
+        }
+        TimeSpan? offset = null;
+        if (!string.IsNullOrWhiteSpace(fade.Text))
+        {
+            if (!double.TryParse(fade.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out var seconds) ||
+                !double.IsFinite(seconds) || seconds < 0 || seconds >= TimeSpan.MaxValue.TotalSeconds)
+            {
+                message.Text = "Enter a nonnegative crossfade offset in seconds.";
+                fade.Focus();
+                return;
+            }
+            offset = TimeSpan.FromSeconds(seconds);
+        }
+        var eq = (profiles.SelectedItem as ProfileChoice)?.Id;
+        var optionsChanged = eq != current.Options.EqProfileId || offset?.Ticks != current.Options.CrossfadeOffsetTicks;
+        if (tags.Count > 0 || optionsChanged)
+            await model.SaveCommand.ExecuteAsync(new TrackDetailsDraft(tags.ToImmutable(), optionsChanged, eq, offset));
+    }
+
+    /// <summary>Shows the status of the two individual writers.</summary>
+    private static string FormatSave(NativeTrackDetailsSaveResult? result) => result is null ? string.Empty :
+        $"Catalog tags {FormatStage(result.NativeTags)}. Playback options {FormatStage(result.PlaybackOptions)}.";
+
+    /// <summary>Forwards actionable repository and pending job feedback to the modal.</summary>
+    private static string FormatStage(TrackDetailsSaveStage stage) => stage.Disposition switch
+    {
+        TrackDetailsSaveDisposition.Unchanged => "unchanged",
+        TrackDetailsSaveDisposition.Saved => "saved",
+        TrackDetailsSaveDisposition.Pending => "pending publication",
+        TrackDetailsSaveDisposition.Stale => "changed elsewhere. Reload to review and retry",
+        _ => stage.Code ?? "save failed"
+    };
+
+    /// <summary>Gives the control a stable automation identifier and display label.</summary>
+    private static T Named<T>(T ui, string id, string name) where T : Control
+    {
+        AutomationProperties.SetAutomationId(ui, id);
+        AutomationProperties.SetName(ui, name);
+        return ui;
+    }
+
+    /// <summary>Displays the user-facing EQ name while retaining its stable ID.</summary>
+    private sealed record ProfileChoice(Guid? Id, string Name)
+    {
+        /// <inheritdoc />
+        public override string ToString() => Name;
+    }
+
+    /// <summary>Creates a version action that acts only when its current input is available.</summary>
+    private static Button VersionAction(string label, string id, Func<Task> action)
+    {
+        var button = Named(new Button { Content = label }, id, label);
+        button.Click += async (_, _) => await action();
+        return button;
+    }
+
+    /// <summary>Displays a possible recording with its exact stable identity.</summary>
+    private sealed record TrackChoice(Guid Id, string Title)
+    {
+        /// <inheritdoc />
+        public override string ToString() => Title;
+    }
+
+    /// <summary>Shows a readable classification while carrying the domain value.</summary>
+    private sealed record ClassificationChoice(RecordingClassification Kind, string Label)
+    {
+        /// <inheritdoc />
+        public override string ToString() => Label;
+    }
+
+    /// <summary>Displays a confirmed recording and its retained preference.</summary>
+    private sealed record VersionChoice(TrackDetailsVersionInfo Row)
+    {
+        /// <inheritdoc />
+        public override string ToString() => Row.Preferred ? $"{Row.Title} · Preferred" : Row.Title;
+    }
+
+    /// <summary>Displays a provider's proposed title without changing the source recording.</summary>
+    private sealed record Suggestion(MetadataCandidate Candidate)
+    {
+        /// <inheritdoc />
+        public override string ToString() => string.Join(" · ", new[] { Candidate.Title, Candidate.Artist, Candidate.Album }
+            .Where(value => !string.IsNullOrWhiteSpace(value)));
+    }
+}

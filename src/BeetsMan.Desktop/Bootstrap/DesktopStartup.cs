@@ -334,6 +334,9 @@ public sealed partial class DesktopStartup : IAsyncDisposable
                 sharedQueuePlaylists: target => directCatalogs.QueueFor(target), sharedPlayback: directPlayback,
                 recordingSources: catalog);
             IRequestDispatcher dispatcher = null!;
+            new NativeTrackDetailsHandlers(catalog, new NativeTrackDetailsMediaReader(diagnostics.CreateLogger("Desktop.TrackDetails")),
+                store, store, metadata, () => dispatcher).Register(routes);
+            new TrackDetailsVersionHandlers(catalog, store).Register(routes);
             // 2026-11-25: Route approved plugin actions through the same dispatcher for FR-PLUGINS-001#ac-visualize.
             new PluginActionHandlers(plugins.Supervisor, playback.SessionId, () => dispatcher).Register(routes);
             var visualization = new VisualizationSession(playback.SessionId, audio as IPlaybackVisualizationSource,
@@ -374,7 +377,9 @@ public sealed partial class DesktopStartup : IAsyncDisposable
                 typeof(GetPluginPanel), typeof(SubmitPluginPanel), typeof(GetVisualization), typeof(GetVisualizationPreview), typeof(SelectVisualization),
                 typeof(GetShortcutBindings), typeof(ResolveContextualShortcut), typeof(AssignShortcut),
                 typeof(ResetShortcuts), typeof(SetGlobalPlaybackShortcuts), typeof(GetNativePlaybackSettings), typeof(SaveNativePlaybackSettings),
-                typeof(GetRecordingVersionDecision), typeof(SetRecordingMode), typeof(PlayRecordingVersion), typeof(DecideRecordingFallback));
+                typeof(GetRecordingVersionDecision), typeof(SetRecordingMode), typeof(PlayRecordingVersion), typeof(DecideRecordingFallback),
+                typeof(GetNativeTrackDetails), typeof(SaveNativeTrackDetails), typeof(LookupNativeTrackDetailsMetadata),
+                typeof(ConfirmTrackDetailsVersion), typeof(SaveTrackDetailsVersionPreference));
             // 2026-11-30: Route explicit library selections for FR-PEERSYNC-001#ac-committed-records.
             directCatalogs = new DirectPeerCatalogDispatcher(primary, store, origin, settings.MusicRoot, nativeDirectCatalogs);
             dispatcher = directCatalogs;

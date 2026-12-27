@@ -63,7 +63,8 @@ public sealed partial class LiteDbDesktopPlaylistStore : IRecordingVersionStore
     }, token), token);
 
     /// <summary>Reads an exact Item mapping only in the correctly bound owning catalog.</summary>
-    private NativeEntityKey? ReadRecordingItem(RecordingCatalogScope scope, Guid track)
+    /// <remarks>2026-12-27: Reuse the exact native Item mapping in Track Details for FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
+    internal NativeEntityKey? ReadRecordingItem(RecordingCatalogScope scope, Guid track)
     {
         if (scope.LibraryId == Guid.Empty || scope.LocalCatalogId == Guid.Empty || track == Guid.Empty ||
             !OwnsNativeCatalog(scope.LibraryId, scope.LocalCatalogId))

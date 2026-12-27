@@ -76,6 +76,7 @@ internal sealed partial class LibraryView : UserControl
     };
     private readonly Button play;
     private readonly Button enqueue;
+    private readonly Button? trackDetailsButton;
     private readonly Button openArtist;
     private readonly Button openAlbum;
     private readonly Button add;
@@ -119,7 +120,8 @@ internal sealed partial class LibraryView : UserControl
         Func<PointerPressedEventArgs, IDataTransfer, DragDropEffects, Task<DragDropEffects>>? transferCatalogDrag = null,
         HostLibraryViewModel? maintenanceHost = null, MediaJobViewModel? mediaJobs = null,
         Func<MediaImportTarget?>? mediaImportTarget = null, ILogger? mediaLogger = null,
-        NativeLibraryViewModel? nativeLibraryModel = null, NativeIntakeViewModel? nativeIntakeModel = null)
+        NativeLibraryViewModel? nativeLibraryModel = null, NativeIntakeViewModel? nativeIntakeModel = null,
+        NativeTrackDetailsViewModel? trackDetailsModel = null)
     {
         this.library = library;
         this.directSync = directSync;
@@ -153,8 +155,21 @@ internal sealed partial class LibraryView : UserControl
             ? new LibraryMaintenancePanel(libraryMaintenance, library, shell, hasHost || importHost is not null) : null;
         tags = guidedImport is not null && tagEditor is not null && shell is not null ? new(tagEditor, shell, guidedImport.ShowTagJobAsync) : null;
         playbackBar = player is null ? null : new PlaybackBar(player, track => tracks.GetValueOrDefault(track));
+        // 2026-12-27: Library and Now Playing share the same exact-track modal for FR-PLAYBACKPROFILE-001#ac-track-details.
+        var trackDetails = trackDetailsModel is null ? null : new NativeTrackDetailsDialog(trackDetailsModel, () => tracks.Values);
+        if (trackDetails is not null)
+        {
+            trackDetailsButton = IconButton("Track Details", "Library.TrackDetails",
+                "M 2,1 H 14 V 15 H 2 Z M 5,4 H 11 V 5 H 5 Z M 5,7 H 11 V 8 H 5 Z M 5,10 H 10 V 11 H 5 Z", null);
+            trackDetailsButton.IsEnabled = false;
+            trackDetailsButton.Click += async (_, _) =>
+            {
+                if (SelectedTrackForDetails() is { } track)
+                    await trackDetails.OpenAsync(track);
+            };
+        }
         nowPlaying = player is not null && shell is not null ? new NowPlayingView(player, shell, track => tracks.GetValueOrDefault(track),
-            settings, () => tracks.Keys, extensions, cliPlayback)
+            settings, () => tracks.Keys, extensions, cliPlayback, trackDetails is null ? null : trackDetails.OpenAsync)
             { IsVisible = false } : null;
         batchControls = batch is null ? null : new LibraryBatchControls(batch, track => tracks.GetValueOrDefault(track));
         play = IconButton("Play selected", "Library.PlaySelection", PlaybackBar.PlayIcon, nowPlaying is null ? library.PlaySelectionCommand : null);
@@ -348,6 +363,8 @@ internal sealed partial class LibraryView : UserControl
         }
         if (tags is not null)
             dialogs.Add(tags.Dialog);
+        if (trackDetails is not null)
+            dialogs.Add(trackDetails.Dialog);
         if (maintenance is not null)
             dialogs.Add(maintenance.Dialog);
         if (playlistSaveError is not null)
@@ -780,6 +797,8 @@ internal sealed partial class LibraryView : UserControl
         {
             Orientation = Orientation.Horizontal, Children = { search, searchButton, openArtist, openAlbum, play, enqueue }
         }.WithSpacing(itemGap: 8, lineGap: 8);
+        if (trackDetailsButton is not null)
+            toolbar.Children.Add(trackDetailsButton);
         if (loadSavedIntoQueue is not null)
             toolbar.Children.Add(loadSavedIntoQueue);
         if (requestAudio is not null)
@@ -1099,6 +1118,8 @@ internal sealed partial class LibraryView : UserControl
         library.SelectedIds = [.. ordered.Select(row => row.Catalog.Id)];
         ImmutableArray<Guid> tracks = [.. ordered.SelectMany(row => row.Catalog.TrackIds)];
         play.CommandParameter = enqueue.CommandParameter = add.CommandParameter = tracks;
+        if (trackDetailsButton is not null)
+            trackDetailsButton.IsEnabled = SelectedTrackForDetails().HasValue;
         var group = ordered.Length == 1 ? ordered[0].Catalog.Id : Guid.Empty;
         openArtist.CommandParameter = openAlbum.CommandParameter = group;
         openArtist.IsEnabled = openAlbum.IsEnabled = group != Guid.Empty;
@@ -1126,6 +1147,11 @@ internal sealed partial class LibraryView : UserControl
         if (requestAudio is not null)
             requestAudio.IsEnabled = requestAudio.IsVisible = SelectedMissingAudio() is not null;
     }
+
+    /// <summary>Returns only the selected native Item, preserving the track's exact grid identity.</summary>
+    private Guid? SelectedTrackForDetails() => details.SelectedItems.Count == 1 &&
+        details.SelectedItem is LibraryDetail { Catalog.NativeEntityRevision: > 0 } row &&
+        row.Catalog.TrackIds is { Length: 1 } ? row.Catalog.TrackIds[0] : null;
 
     private async void SelectionChanged(object? sender, SelectionChangedEventArgs args)
     {

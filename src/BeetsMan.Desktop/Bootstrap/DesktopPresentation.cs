@@ -72,12 +72,13 @@ public sealed class DesktopPresentation
         LibraryBatch = new(services, Guid.NewGuid(), library);
         // 2026-11-26: Reject a foreign SCR39 receipt for FR-BEETS-001#ac-edit.
         TagEdit = new(services, Guid.NewGuid(), library);
+        TrackDetails = new(services, Guid.NewGuid(), nativeSourceCatalog, Playback);
         MediaJobs = new(services, Guid.NewGuid());
         NativeLibrary = new(services, Guid.NewGuid(), Library);
         NativeIntake = new(services, Guid.NewGuid());
         ActionError = new(services, Shell);
         viewModels = [Shell, SyncList, DeviceExport, Sync, DirectPeerSync, Player, CliPlayback, Extensions, Shortcuts, HostLibrary, Settings, Diagnostics, Replica,
-            Library, Queue, PlaylistDraft, LibraryBatch, TagEdit, MediaJobs, NativeLibrary, NativeIntake, ActionError];
+            Library, Queue, PlaylistDraft, LibraryBatch, TagEdit, TrackDetails, MediaJobs, NativeLibrary, NativeIntake, ActionError];
         services.BatchStageAccepted += LibraryBatch.ReceiveStage;
         services.BatchModeChanged += PlaylistDraft.ReceiveBatchMode;
         services.BatchModeChanged += Library.ReceiveRatingBatchMode;
@@ -137,6 +138,9 @@ public sealed class DesktopPresentation
     /// <summary>Gets the desktop's effective preferences and reviewed reset commands.</summary>
     /// <remarks>2026-11-25: Compose the STB07 settings routes for FR-SETTINGS-001.</remarks>
     public SettingsViewModel Settings { get; }
+
+    /// <summary>Gets the shared exact-track dialog for Library and Now Playing.</summary>
+    public NativeTrackDetailsViewModel TrackDetails { get; }
 
     /// <summary>Gets the redacted diagnostics and platform log-folder actions for the active desktop.</summary>
     public DiagnosticsViewModel Diagnostics { get; }

@@ -195,6 +195,18 @@ public sealed partial class PlaybackViewModel : PresentationViewModel
         Send(new Transport(playback.SessionId, action, deck), token);
     private Task MixAsync(MixEdit edit, CancellationToken token) => Send(new SetMix(playback.SessionId, edit), token);
     private Task EqAsync(EqualizerEdit edit, CancellationToken token) => Send(new SetEqualizer(playback.SessionId, edit), token);
+    /// <summary>Applies the chosen recording mode through the existing playback session.</summary>
+    /// <remarks>2026-12-27: Expose verified options for FR-TRACKVERSION-001#ac-verified-modes.</remarks>
+    [RelayCommand]
+    private Task SetRecordingModeAsync(RecordingSelectionMode mode, CancellationToken token) =>
+        Send(new SetRecordingMode(playback.SessionId, mode), token);
+
+    /// <summary>Confirms or cancels the current exact recording fallback.</summary>
+    /// <remarks>2026-12-27: Preserve the existing queue when dismissing a fallback for FR-TRACKVERSION-001#ac-album-precedence.</remarks>
+    [RelayCommand]
+    private Task DecideRecordingFallbackAsync(bool accept, CancellationToken token) => State?.Recording?.OfferId is { } offer
+        ? Send(new DecideRecordingFallback(playback.SessionId, offer, accept), token) : Task.CompletedTask;
+
     private Task Send(ICommand<PlaybackState> request, CancellationToken token) =>
         WriteAsync(request, playback.Apply, token, playback.Accepts);
 }

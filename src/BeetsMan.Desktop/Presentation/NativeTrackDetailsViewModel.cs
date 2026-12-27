@@ -1,0 +1,155 @@
+using System.Collections.Immutable;
+using BeetsMan.Desktop.Application.MetadataProviders;
+using BeetsMan.Desktop.Application.Playback;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace BeetsMan.Desktop.Presentation;
+
+/// <summary>Keeps the same exact-track dialog and drafts for both desktop entry points.</summary>
+/// <remarks>2026-12-27: Preserve accepted and rejected parts independently for FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
+public sealed partial class NativeTrackDetailsViewModel(PresentationServices services, Guid id, Func<Guid?>? selectedCatalog, PlaybackPresentation playback)
+    : PresentationViewModel(services, id)
+{
+    [ObservableProperty] private Guid? openedTrack;
+    [ObservableProperty] private NativeTrackDetailsSnapshot? snapshot;
+    [ObservableProperty] private NativeTrackDetailsSaveResult? saveResult;
+    [ObservableProperty] private MetadataLookupResult? lookup;
+    private Guid? scope;
+    private long? nativeDraftRevision;
+    private NativeTrackPlaybackOptions? optionDraft;
+
+    /// <summary>Opens the exact selected track without submitting any playback request.</summary>
+    /// <remarks>2026-12-27: Keep Library and Now Playing on the same passive Track Details route for FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
+    [RelayCommand]
+    private Task OpenAsync(Guid trackId, CancellationToken token)
+    {
+        if (trackId == Guid.Empty)
+            return Task.CompletedTask;
+
+        scope = selectedCatalog?.Invoke();
+        OpenedTrack = trackId;
+        Snapshot = null;
+        SaveResult = null;
+        Lookup = null;
+        nativeDraftRevision = null;
+        optionDraft = null;
+        return ReloadAsync(false, token);
+    }
+
+    /// <summary>Closes the modal and drops only its unsaved local draft.</summary>
+    [RelayCommand]
+    private void Close()
+    {
+        OpenedTrack = null;
+        Snapshot = null;
+        Lookup = null;
+        SaveResult = null;
+        nativeDraftRevision = null;
+        optionDraft = null;
+    }
+
+    /// <summary>Reloads the accepted source before the user explicitly applies any replacement draft.</summary>
+    [RelayCommand]
+    private Task ReloadAsync(CancellationToken token) => ReloadAsync(false, token);
+
+    /// <summary>Requests suggestions without editing the catalog or the playback session.</summary>
+    [RelayCommand]
+    private Task LookupMetadataAsync(CancellationToken token) =>
+        Snapshot is { File.Identity: var identity }
+            ? ReadAsync(new LookupNativeTrackDetailsMetadata(identity), "track-details-lookup", result => Lookup = result, token,
+                _ => Snapshot?.File.Identity == identity)
+            : Task.CompletedTask;
+
+    /// <summary>Applies the staged tag and option parts to their two owners and refreshes accepted values.</summary>
+    [RelayCommand]
+    private Task SaveAsync(TrackDetailsDraft? draft, CancellationToken token)
+    {
+        if (draft is null || Snapshot is not { } read || OpenedTrack != read.File.Identity.StableEntityId)
+            return Task.CompletedTask;
+
+        if (draft.Tags.Count > 0)
+            nativeDraftRevision ??= read.CatalogTags.CatalogRevision;
+        if (draft.OptionsChanged)
+        {
+            optionDraft ??= read.Options;
+            optionDraft = optionDraft with { EqProfileId = draft.EqProfileId, CrossfadeOffsetTicks = draft.CrossfadeOffset?.Ticks };
+        }
+        var request = new SaveNativeTrackDetails(read.File.Identity, nativeDraftRevision ?? read.CatalogTags.CatalogRevision,
+            draft.Tags, draft.OptionsChanged ? optionDraft : null);
+        return WriteAsync(request, result =>
+        {
+            SaveResult = result;
+            if (result.NativeTags.Disposition == TrackDetailsSaveDisposition.Saved)
+                nativeDraftRevision = null;
+            if (result.PlaybackOptions.Disposition == TrackDetailsSaveDisposition.Saved)
+                optionDraft = null;
+        }, token, _ => OpenedTrack == read.File.Identity.StableEntityId,
+            afterResult: () => SaveResult is not null ? ReloadAsync(true, token) : Task.CompletedTask);
+    }
+
+    /// <summary>Confirms the user-selected candidate in the existing native owner.</summary>
+    /// <remarks>2026-12-27: Make recording classifications depend on explicit listener actions for FR-TRACKVERSION-001#ac-verified-modes.</remarks>
+    [RelayCommand]
+    private Task ConfirmVersionAsync(TrackDetailsVersionEdit? edit, CancellationToken token) =>
+        edit is not null && Snapshot is { } read
+            ? WriteAsync(new ConfirmTrackDetailsVersion(read.File.Identity, edit.TrackId, edit.Classification, read.Versions.Revision),
+                result => Snapshot = read with { Versions = result }, token, _ => OpenedTrack == read.File.Identity.StableEntityId,
+                afterResult: () => ReloadAsync(true, token))
+            : Task.CompletedTask;
+
+    /// <summary>Marks one confirmed alternate as preferred or clears the stored preference.</summary>
+    [RelayCommand]
+    private Task PreferVersionAsync(Guid? track, CancellationToken token) => Snapshot is { } read
+        ? WriteAsync(new SaveTrackDetailsVersionPreference(read.File.Identity, track, read.Versions.Revision),
+            result => Snapshot = read with { Versions = result }, token, _ => OpenedTrack == read.File.Identity.StableEntityId,
+            afterResult: () => ReloadAsync(true, token))
+        : Task.CompletedTask;
+
+    /// <summary>Plays the exact chosen file on the current or newly appended occurrence of the opened track.</summary>
+    /// <remarks>2026-12-27: Keep existing queue order and the saved preference when using Play this version under FR-TRACKVERSION-001#ac-album-precedence.</remarks>
+    [RelayCommand]
+    private async Task PlayVersionAsync(Guid alternate, CancellationToken token)
+    {
+        if (Snapshot is not { } read || alternate == Guid.Empty || playback.State is not { } state)
+            return;
+        var subject = read.File.Identity.StableEntityId;
+        var occurrence = state.Queue.Entries.FirstOrDefault(item => item.TrackId == subject && item.EntryId == state.ActiveQueueEntryId)
+            ?? state.Queue.Entries.FirstOrDefault(item => item.TrackId == subject);
+        if (occurrence is null)
+        {
+            var before = state.Queue.Entries.Select(item => item.EntryId).ToHashSet();
+            await WriteAsync(new EnqueueTracks(playback.SessionId, [subject], EnqueueMode.Append), result =>
+            {
+                playback.Apply(result);
+                occurrence = result.Queue.Entries.SingleOrDefault(item => item.TrackId == subject && !before.Contains(item.EntryId));
+            }, token, playback.Accepts);
+        }
+        if (occurrence is not null && OpenedTrack == subject)
+            await WriteAsync(new PlayRecordingVersion(playback.SessionId, occurrence.EntryId, alternate), playback.Apply, token, playback.Accepts);
+    }
+
+    /// <summary>Refreshes only against the originally captured catalog and current track selection.</summary>
+    private Task ReloadAsync(bool retainDrafts, CancellationToken token)
+    {
+        if (OpenedTrack is not { } track)
+            return Task.CompletedTask;
+        var currentScope = scope;
+        if (!retainDrafts)
+        {
+            nativeDraftRevision = null;
+            optionDraft = null;
+        }
+
+        return ReadAsync(new GetNativeTrackDetails(track, currentScope), "track-details", result => Snapshot = result, token,
+            result => OpenedTrack == track && scope == currentScope && result.File.Identity.StableEntityId == track &&
+                (!currentScope.HasValue || result.File.Identity.LocalCatalogId == currentScope), preserveFailure: retainDrafts);
+    }
+}
+
+/// <summary>Contains the visible draft for independent native tag and playback option writes.</summary>
+/// <remarks>2026-12-27: Keep application materials separate from native metadata in FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
+public sealed record TrackDetailsDraft(ImmutableDictionary<string, string?> Tags, bool OptionsChanged, Guid? EqProfileId, TimeSpan? CrossfadeOffset);
+
+/// <summary>Captures the exact native candidate and user-selected recording classification.</summary>
+public sealed record TrackDetailsVersionEdit(Guid TrackId, RecordingClassification Classification);

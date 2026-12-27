@@ -34,6 +34,12 @@ internal sealed class NowPlayingView : UserControl
     private readonly VisualizationSurface waveform = new(compact: true) { Height = 92, IsVisible = false };
     private readonly PlaybackValueSlider volume;
     private readonly Button play;
+    private readonly Button? trackDetailsButton;
+    private readonly ComboBox recordingMode = new() { IsVisible = false, MinWidth = 130 };
+    private readonly TextBlock recordingFeedback = new() { IsVisible = false, TextWrapping = TextWrapping.Wrap };
+    private readonly Button playFallback = new() { Content = "Play fallback", IsVisible = false };
+    private readonly Button cancelFallback = new() { Content = "Cancel", IsVisible = false };
+    private bool projectingRecording;
     private readonly ToggleButton shuffle;
     private readonly ToggleButton repeat;
     private readonly StackPanel upcoming;
@@ -46,7 +52,7 @@ internal sealed class NowPlayingView : UserControl
     /// <remarks>2026-11-27: Subscribe to the SCR19 profile catalog for the active engine label under FR-CLI-001#ac-switch.</remarks>
     internal NowPlayingView(PlaybackViewModel model, ShellViewModel shell, Func<Guid, CatalogRow?> findTrack,
         SettingsViewModel? settings = null, Func<IEnumerable<Guid>>? knownTracks = null, ExtensionsViewModel? extensions = null,
-        CliPlaybackViewModel? cliPlayback = null)
+        CliPlaybackViewModel? cliPlayback = null, Func<Guid, Task>? openTrackDetails = null)
     {
         this.model = model;
         this.findTrack = findTrack;
@@ -83,22 +89,48 @@ internal sealed class NowPlayingView : UserControl
                 Width = 66, Height = 66, Foreground = Brushes.White,
                 Data = Geometry.Parse("M 6,2 L 15,0 V 11 C 15,14 10,15 10,12 C 10,10 12,9 13,9 V 4 L 8,5 V 13 C 8,16 3,17 3,14 C 3,12 5,11 6,11 Z")
             } };
-        var policy = new StackPanel { Orientation = Orientation.Horizontal, Children = { previous, play, next, shuffle, repeat } }.WithSpacing(gap: 8);
+        var policy = new WrapPanel { Children = { previous, play, next, shuffle, repeat, recordingMode } }.WithSpacing(itemGap: 8, lineGap: 6);
+        AutomationProperties.SetAutomationId(recordingMode, "Player.NowPlaying.RecordingMode");
+        AutomationProperties.SetName(recordingMode, "Recording mode");
+        recordingMode.ItemsSource = Enum.GetValues<RecordingSelectionMode>();
+        recordingMode.SelectionChanged += async (_, _) =>
+        {
+            if (!projectingRecording && recordingMode.SelectedItem is RecordingSelectionMode mode && model.SetRecordingModeCommand.CanExecute(mode))
+                await model.SetRecordingModeCommand.ExecuteAsync(mode);
+        };
+        AutomationProperties.SetAutomationId(playFallback, "Player.NowPlaying.RecordingFallback.Play");
+        AutomationProperties.SetAutomationId(cancelFallback, "Player.NowPlaying.RecordingFallback.Cancel");
+        playFallback.Command = model.DecideRecordingFallbackCommand;
+        playFallback.CommandParameter = true;
+        cancelFallback.Command = model.DecideRecordingFallbackCommand;
+        cancelFallback.CommandParameter = false;
+        var recordingActions = new WrapPanel { Children = { playFallback, cancelFallback } }.WithSpacing(itemGap: 8, lineGap: 6);
         var volumeRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), MaxWidth = 440,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             Children = { new TextBlock { Text = "Output volume", VerticalAlignment = VerticalAlignment.Center }, volume, volumeCaption } }.WithSpacing(columnGap: 12);
         Grid.SetColumn(volume, 1);
         Grid.SetColumn(volumeCaption, 2);
         var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center,
-            Children = { status, title, details, waveform, policy, volumeRow, failure } }.WithSpacing(gap: 15);
+            Children = { status, title, details, waveform, policy, volumeRow, failure, recordingFeedback, recordingActions } }.WithSpacing(gap: 15);
         var hero = new Grid { ColumnDefinitions = new ColumnDefinitions("1*,1.7*"), Children = { artwork, info } }.WithSpacing(columnGap: 26);
         Grid.SetColumn(info, 1);
         upcoming = new StackPanel { Children = { new TextBlock { Text = "Up next", FontWeight = FontWeight.SemiBold }, nextName } }.WithSpacing(gap: 3);
         var openMixer = LibraryView.IconButton("Mixer", "Player.NowPlaying.Mixer", "M 2,1 H 3 V 15 H 2 Z M 7,1 H 8 V 15 H 7 Z M 12,1 H 13 V 15 H 12 Z M 0,4 H 5 V 7 H 0 Z M 5,9 H 10 V 12 H 5 Z M 10,3 H 15 V 6 H 10 Z", null);
         var closeMixer = LibraryView.IconButton("Now Playing", "Player.Mixer.NowPlaying", PlaybackBar.PlayIcon, null);
         closeMixer.IsVisible = false;
-        var header = new StackPanel { Orientation = Orientation.Horizontal, Children =
-            { back, openMixer, closeMixer, equalizer.OpenButton, PlayerPresentationsView.CreateChooserButton(shell) } }.WithSpacing(gap: 8);
+        var header = new WrapPanel { Orientation = Orientation.Horizontal, Children =
+            { back, openMixer, closeMixer, equalizer.OpenButton, PlayerPresentationsView.CreateChooserButton(shell) } }.WithSpacing(itemGap: 8, lineGap: 6);
+        if (openTrackDetails is not null)
+        {
+            trackDetailsButton = new() { Content = "Track Details", IsEnabled = false };
+            AutomationProperties.SetAutomationId(trackDetailsButton, "Player.NowPlaying.TrackDetails");
+            trackDetailsButton.Click += async (_, _) =>
+            {
+                if ((model.State?.Recording?.SelectedTrackId ?? model.State?.ActiveTrackId) is { } track)
+                    await openTrackDetails(track);
+            };
+            header.Children.Add(trackDetailsButton);
+        }
         var dashboard = new StackPanel { Children = { hero, upcoming } }.WithSpacing(gap: 18);
         var body = new StackPanel { Children = { header, dashboard, mixer } }.WithSpacing(gap: 18, margin: new Thickness(22));
         if (extensions is not null)
@@ -195,8 +227,10 @@ internal sealed class NowPlayingView : UserControl
 
     private void ProjectMetadata()
     {
+        if (trackDetailsButton is not null)
+            trackDetailsButton.IsEnabled = model.State?.ActiveTrackId is not null;
         var state = model.State;
-        var id = state?.ActiveTrackId;
+        var id = state?.Recording?.SelectedTrackId ?? state?.ActiveTrackId;
         var track = id.HasValue ? findTrack(id.Value) : null;
         title.Text = track?.Title ?? (id.HasValue ? "Track" : "No track selected");
         details.Text = string.Join(" · ", new[] { track?.Artist, track?.Album }.Where(value => !string.IsNullOrWhiteSpace(value)));
@@ -252,6 +286,7 @@ internal sealed class NowPlayingView : UserControl
         var playing = state?.Status == TransportStatus.Playing;
         Caption(play, playing ? "Pause" : "Play", playing ? PlaybackBar.PauseIcon : PlaybackBar.PlayIcon);
         ProjectStatus(state);
+        ProjectRecording(state?.Recording);
         shuffle.IsChecked = state?.Queue.Shuffle == true;
         shuffle.IsEnabled = model.SetShuffleCommand.CanExecute(state?.Queue.Shuffle != true);
         NameControl(shuffle, shuffle.IsChecked == true ? "Shuffle on" : "Shuffle off");
@@ -263,6 +298,28 @@ internal sealed class NowPlayingView : UserControl
         failure.Text = problem is null ? string.Empty : problem.Issues.FirstOrDefault()?.Code ?? problem.Code ?? "The player command failed.";
         ProjectVolume();
         equalizer.Project();
+    }
+
+    /// <summary>Projects the current recording mode and the exact available fallback action.</summary>
+    /// <remarks>2026-12-27: Expose user-selected fallback for FR-TRACKVERSION-001#ac-album-precedence and ac-verified-modes.</remarks>
+    private void ProjectRecording(RecordingPlaybackState? state)
+    {
+        recordingMode.IsVisible = state is not null;
+        projectingRecording = true;
+        recordingMode.SelectedItem = state?.Mode ?? RecordingSelectionMode.Automatic;
+        projectingRecording = false;
+        playFallback.IsVisible = cancelFallback.IsVisible = state?.OfferId.HasValue == true;
+        var offered = state?.ProposedTrackId is { } id ? findTrack(id)?.Title ?? "the available recording" : null;
+        recordingFeedback.Text = state?.Reason switch
+        {
+            "mode-unavailable" => $"No available recording matches this mode. Play {offered}?",
+            "album-file-unavailable" => $"The album recording is unavailable. Play {offered}?",
+            "explicit-version-unavailable" => $"The requested version is unavailable. Play {offered}?",
+            "preferred-file-unavailable" => "The preferred file is unavailable. Playing the available recording.",
+            "recording-unavailable" or "album-context-unavailable" => "This recording is unavailable.",
+            _ => string.Empty
+        };
+        recordingFeedback.IsVisible = recordingFeedback.Text.Length > 0;
     }
 
     /// <summary>Shows the current CLI profile when known and preserves deck status for built-in playback.</summary>

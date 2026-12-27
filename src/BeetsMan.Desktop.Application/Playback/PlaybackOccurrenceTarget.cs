@@ -13,3 +13,12 @@ public interface IPlaybackOccurrenceTarget
     /// <summary>Gets the resolved outgoing offset only while the named track still owns the deck.</summary>
     TimeSpan? ReadPreparedCrossfadeOffset(DeckId deck, Guid track);
 }
+
+/// <summary>Prepares a verified version while retaining the original occurrence identity in the playback engine.</summary>
+/// <remarks>2026-12-27: Apply the selected recording's own playback options for FR-PLAYBACKPROFILE-001#ac-eq-profiles and FR-TRACKVERSION-001#ac-album-precedence.</remarks>
+public interface IPlaybackRecordingTarget
+{
+    /// <summary>Resolves policy and verifies the exact native recording again before opening the media stream.</summary>
+    Task<Outcome<DeckState>> PrepareRecordingAsync(DeckId deck, QueueEntry occurrence, RecordingVersionCandidate recording,
+        TimeSpan position, TransportStatus status, CancellationToken token);
+}

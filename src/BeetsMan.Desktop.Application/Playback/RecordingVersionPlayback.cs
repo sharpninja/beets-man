@@ -115,28 +115,40 @@ public sealed partial class PlaybackSessionHandlers :
     private async Task<Outcome<PlaybackState>> StartSelectedRecordingAsync(QueueEntry entry, RecordingVersionCandidate file,
         TimeSpan position, string reason, bool newOccurrence, CancellationToken token)
     {
-        Outcome<PlaybackState> result;
-        if (file.TrackId == entry.TrackId)
-            result = await StartDefaultRecordingAsync(entry, position, token, newOccurrence).ConfigureAwait(false);
-        else
-        {
-            if (Backend is not IPlaybackFileTarget target || file.LocalPath is null)
-                return Invalid("recording-output-unavailable");
-            var reset = await CancelAutomaticFadeAsync(token).ConfigureAwait(false);
-            if (reset is not Outcome<PlaybackState>.Success)
-                return reset;
-            var applied = await target.PrepareFileAsync(PrimaryDeck, entry.TrackId, file.LocalPath, position, TransportStatus.Playing, token)
-                .ConfigureAwait(false);
-            ObserveEngineStart(entry.TrackId, applied);
-            if (applied is Outcome<DeckState>.Success { Value: var deck } && MatchesDeck(deck, PrimaryDeck, entry.TrackId) && sharedDecks.Remove(PrimaryDeck))
-                playingOccurrences.Remove(PrimaryDeck);
-            result = await ApplyDeckResultAsync(applied, PrimaryDeck, entry.TrackId, entry.EntryId, true, TransportStatus.Playing, newOccurrence)
-                .ConfigureAwait(false);
-        }
+        if (TransportBackend is not { } target)
+            return Invalid("recording-output-unavailable");
+        var reset = await CancelAutomaticFadeAsync(token).ConfigureAwait(false);
+        if (reset is not Outcome<PlaybackState>.Success)
+            return reset;
+        var applied = await PrepareSelectedRecordingAsync(target, PrimaryDeck, entry, file, position, TransportStatus.Playing, token)
+            .ConfigureAwait(false);
+        ObserveEngineStart(entry.TrackId, applied);
+        var result = await ApplyDeckResultAsync(applied, PrimaryDeck, entry.TrackId, entry.EntryId, true, TransportStatus.Playing, newOccurrence)
+            .ConfigureAwait(false);
         if (result is not Outcome<PlaybackState>.Success)
             return result;
         SetRecordingReadback(new(recordingMode, file.TrackId, Reason: reason));
         return Success();
+    }
+
+    /// <summary>Prepares one selected native recording for either the primary deck or an automatic fade.</summary>
+    /// <remarks>2026-12-27: Preserve the source occurrence and its explicit album context throughout sample preparation for FR-TRACKVERSION-001#ac-album-precedence.</remarks>
+    private async Task<Outcome<DeckState>> PrepareSelectedRecordingAsync(IPlaybackTransportTarget target, DeckId deck,
+        QueueEntry entry, RecordingVersionCandidate file, TimeSpan position, TransportStatus status, CancellationToken token)
+    {
+        Outcome<DeckState> applied;
+        if (target is IPlaybackRecordingTarget recordings)
+            applied = await recordings.PrepareRecordingAsync(deck, entry, file, position, status, token).ConfigureAwait(false);
+        else if (file.TrackId == entry.TrackId)
+            return await PrepareDeckAsync(target, deck, entry.TrackId, position, status, null, token, entry.AlbumContextId)
+                .ConfigureAwait(false);
+        else if (target is IPlaybackFileTarget files && file.LocalPath is { } path)
+            applied = await files.PrepareFileAsync(deck, entry.TrackId, path, position, status, token).ConfigureAwait(false);
+        else
+            return new Outcome<DeckState>.Invalid([new("recording-output-unavailable")]);
+        if (applied is Outcome<DeckState>.Success { Value: var prepared } && MatchesDeck(prepared, deck, entry.TrackId) && sharedDecks.Remove(deck))
+            playingOccurrences.Remove(deck);
+        return applied;
     }
 
     /// <summary>Keeps the visible recording choice ordered with the owning playback session.</summary>

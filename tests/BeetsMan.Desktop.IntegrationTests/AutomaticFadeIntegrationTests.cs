@@ -128,7 +128,58 @@ public sealed partial class PLAYERAcceptanceTests : IDisposable
         }
     }
 
-    private async Task<FadeFixture> OpenAsync()
+    /// <summary>Prepares the selected native file on the incoming deck without replacing its queue identity.</summary>
+    /// <remarks>2026-12-27: Bind the incoming recording selection to the real fade coordinator for FR-TRACKVERSION-001#ac-album-precedence.</remarks>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task IncomingFadeUsesTheExactRecordingOrWaitsForFallback(bool shouldPlay)
+    {
+        var alternate = Guid.NewGuid();
+        var path = Path.Combine(folder.FullName, "confirmed-recording.wav");
+        var source = new FadeRecordingSource(new(new(Guid.NewGuid(), Guid.NewGuid()), alternate, null, path,
+            RecordingClassification.LivePerformance, true), shouldPlay);
+        using var fixture = await OpenAsync(source);
+        var first = fixture.Started.Queue.Entries[0];
+        var incoming = fixture.Started.Queue.Entries[1];
+        source.Incoming = incoming;
+        var pending = await fixture.StartFade();
+
+        Assert.Equal(first.EntryId, pending.ActiveQueueEntryId);
+        Assert.Equal(shouldPlay, pending.Output!.FadeActive);
+        if (!shouldPlay)
+        {
+            Assert.Empty(fixture.Audio.Files);
+            Assert.False(fixture.Audio.HasDeck(DeckId.B));
+            return;
+        }
+
+        Assert.Equal((DeckId.B, incoming.TrackId, path), Assert.Single(fixture.Audio.Files));
+        fixture.Audio.SetPosition(DeckId.A, 10);
+        fixture.Audio.SetPosition(DeckId.B, 6);
+        var promoted = await fixture.Tick();
+        Assert.Equal(incoming.EntryId, promoted.ActiveQueueEntryId);
+        Assert.Equal(incoming.TrackId, promoted.ActiveTrackId);
+        Assert.Equal(alternate, promoted.Recording?.SelectedTrackId);
+        Assert.Equal(fixture.Started.Queue.Entries, promoted.Queue.Entries);
+    }
+
+    /// <summary>Scripts the two contract outcomes for the chosen incoming occurrence.</summary>
+    private sealed class FadeRecordingSource(RecordingVersionCandidate recording, bool shouldPlay) : IRecordingPlaybackSource
+    {
+        internal QueueEntry? Incoming { get; set; }
+
+        /// <inheritdoc />
+        public Task<Outcome<RecordingVersionDecision?>> ResolveOccurrenceAsync(QueueEntry occurrence,
+            RecordingSelectionMode mode, Guid? explicitTrack, CancellationToken token) =>
+            Task.FromResult<Outcome<RecordingVersionDecision?>>(new Outcome<RecordingVersionDecision?>.Success(
+                occurrence == Incoming
+                    ? new(occurrence, mode, shouldPlay ? RecordingVersionDisposition.Play : RecordingVersionDisposition.Offer,
+                        shouldPlay ? "preferred-recording" : "mode-unavailable", recording)
+                    : null));
+    }
+
+    private async Task<FadeFixture> OpenAsync(IRecordingPlaybackSource? recording = null)
     {
         var library = Guid.NewGuid();
         var session = Guid.NewGuid();
@@ -139,7 +190,7 @@ public sealed partial class PLAYERAcceptanceTests : IDisposable
             var preferences = new PlaybackPreferenceHandlers(library, store);
             var initial = new PlaybackState(session, 0, new(0, [], false), PlaybackCapabilities.Transport | PlaybackCapabilities.Seek |
                 PlaybackCapabilities.Mixer, TransportStatus.Stopped);
-            var dispatcher = preferences.Register(new PlaybackSessionHandlers(initial, DeckId.A, audio, store, fadePreference: preferences)
+            var dispatcher = preferences.Register(new PlaybackSessionHandlers(initial, DeckId.A, audio, store, fadePreference: preferences, recordingSources: recording)
                 .Register(new())).Build();
             var request = new RequestContext(Guid.NewGuid(), null);
             Value(await dispatcher.SendAsync(new SetLocalOverride(PlaybackPreferences.AutomaticFadeDuration,
@@ -183,12 +234,13 @@ public sealed partial class PLAYERAcceptanceTests : IDisposable
         }
     }
 
-    private sealed class AudioClock : IDesktopPlaybackOutput, IPlaybackMixTarget
+    private sealed class AudioClock : IDesktopPlaybackOutput, IPlaybackMixTarget, IPlaybackFileTarget
     {
         private readonly object gate = new();
         private readonly Dictionary<DeckId, DeckState> native = [];
         private int reads;
         internal List<string> Events { get; } = [];
+        internal List<(DeckId Deck, Guid Track, string Path)> Files { get; } = [];
         internal Guid? Missing { get; set; }
         internal int AttemptsForMissing { get; private set; }
         internal int Reads => Volatile.Read(ref reads);
@@ -198,6 +250,14 @@ public sealed partial class PLAYERAcceptanceTests : IDisposable
         {
             lock (gate)
                 native[deck] = native[deck] with { Position = TimeSpan.FromSeconds(seconds) };
+        }
+
+        /// <inheritdoc />
+        public Task<Outcome<DeckState>> PrepareFileAsync(DeckId deck, Guid track, string path, TimeSpan position, TransportStatus status,
+            CancellationToken token)
+        {
+            Files.Add((deck, track, path));
+            return ChangeAsync(deck, track, position, status, token);
         }
 
         public Task<Outcome<DeckState>> ChangeAsync(DeckId deck, Guid trackId, TimeSpan? startPosition, TransportStatus status, CancellationToken token)

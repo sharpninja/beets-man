@@ -9,7 +9,7 @@ namespace BeetsMan.Desktop.Adapters.Playback;
 /// <remarks>2026-11-24: Bind cached media to the native backend for FR-PLAYER-001#ac-transport and FR-LIBRARY-001#ac-offline.</remarks>
 /// <remarks>2026-11-25: Share the native application adapter with mixer and EQ commands for FR-PLAYER-001#ac-mix.</remarks>
 /// <remarks>2026-11-30: Prepare verified shared media directly for TR-PEERSYNC-ARCH-001#ac-scoped-effects.</remarks>
-public sealed class SoundFlowPlaybackTransport(LiteDbCatalogReader catalog, SoundFlowDecks decks, IPlaybackLoudnessAnalyzer? analysis = null) : IPlaybackTransportTarget, IPlaybackMixTarget, IPlaybackFileTarget, IPlaybackOccurrenceTarget
+public sealed class SoundFlowPlaybackTransport(LiteDbCatalogReader catalog, SoundFlowDecks decks, IPlaybackLoudnessAnalyzer? analysis = null) : IPlaybackTransportTarget, IPlaybackMixTarget, IPlaybackFileTarget, IPlaybackOccurrenceTarget, IPlaybackRecordingTarget
 {
     /// <inheritdoc />
     public async Task<Outcome<DeckState>> ChangeAsync(DeckId deck, Guid trackId, TimeSpan? startPosition, TransportStatus status,
@@ -23,14 +23,25 @@ public sealed class SoundFlowPlaybackTransport(LiteDbCatalogReader catalog, Soun
 
     /// <inheritdoc />
     /// <remarks>2026-12-27: Prepare the exact album-aware native policy for TR-PLAYBACKPROFILE-ARCH-001#ac-contract.</remarks>
-    public async Task<Outcome<DeckState>> PrepareOccurrenceAsync(DeckId deck, Guid trackId, Guid? albumContext, TimeSpan position,
-        TransportStatus status, CancellationToken cancellationToken)
+    public Task<Outcome<DeckState>> PrepareOccurrenceAsync(DeckId deck, Guid trackId, Guid? albumContext, TimeSpan position,
+        TransportStatus status, CancellationToken cancellationToken) =>
+        PrepareNativeAsync(deck, trackId, trackId, albumContext, position, status, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Outcome<DeckState>> PrepareRecordingAsync(DeckId deck, QueueEntry occurrence, RecordingVersionCandidate recording,
+        TimeSpan position, TransportStatus status, CancellationToken token) =>
+        PrepareNativeAsync(deck, occurrence.TrackId, recording.TrackId, occurrence.AlbumContextId, position, status, token, recording);
+
+    /// <summary>Loads the selected file using the logical queue track ID and the actual recording's native options.</summary>
+    /// <remarks>2026-12-27: Share the normal playback graph and native policy for TR-PLAYBACKPROFILE-ARCH-001#ac-contract.</remarks>
+    private async Task<Outcome<DeckState>> PrepareNativeAsync(DeckId deck, Guid queueTrack, Guid fileTrack, Guid? albumContext,
+        TimeSpan position, TransportStatus status, CancellationToken token, RecordingVersionCandidate? selected = null)
     {
-        var source = await catalog.ResolveSoundFlowTrackAsync(trackId, albumContext, analysis, cancellationToken).ConfigureAwait(false);
+        var source = await catalog.ResolveSoundFlowTrackAsync(fileTrack, albumContext, analysis, token, selected).ConfigureAwait(false);
         return source switch
         {
             Outcome<(TrackAvailability, string?, ResolvedNativePlaybackPolicy)>.Success { Value: (TrackAvailability.Downloaded, { } path, var policy) } =>
-                await decks.PrepareAsync(deck, trackId, path, position, status, policy, cancellationToken).ConfigureAwait(false),
+                await decks.PrepareAsync(deck, queueTrack, path, position, status, policy, token).ConfigureAwait(false),
             Outcome<(TrackAvailability, string?, ResolvedNativePlaybackPolicy)>.Success => new Outcome<DeckState>.Invalid([new("track-not-available")]),
             Outcome<(TrackAvailability, string?, ResolvedNativePlaybackPolicy)>.Cancelled => new Outcome<DeckState>.Cancelled(),
             Outcome<(TrackAvailability, string?, ResolvedNativePlaybackPolicy)>.Conflict conflict => new Outcome<DeckState>.Conflict(conflict.Code, conflict.ActualRevision),

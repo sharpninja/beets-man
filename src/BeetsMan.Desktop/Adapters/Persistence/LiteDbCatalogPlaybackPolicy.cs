@@ -10,13 +10,18 @@ public sealed partial class LiteDbCatalogReader
     /// <summary>Captures the native owner together with the exact media path before reading its local playback policy.</summary>
     /// <remarks>2026-12-27: Keep native track policy reads off the audio callback and within the captured library for TR-PLAYBACKPROFILE-ARCH-001#ac-contract.</remarks>
     internal async Task<Outcome<(TrackAvailability Availability, string? Path, ResolvedNativePlaybackPolicy Policy)>> ResolveSoundFlowTrackAsync(
-        Guid trackId, Guid? albumContext, IPlaybackLoudnessAnalyzer? analysis, CancellationToken token)
+        Guid trackId, Guid? albumContext, IPlaybackLoudnessAnalyzer? analysis, CancellationToken token, RecordingVersionCandidate? selected = null)
     {
         var resolved = await store.ReadAsync<(TrackAvailability Availability, string? Path, NativePlaybackPolicyInput? Input)>(database =>
         {
             var native = Volatile.Read(ref nativeCatalog);
             var catalog = ReadCatalogDocuments(database, ReadLocalMaintenance(batchScope?.OriginInstanceId), native);
             var (availability, path) = ResolveMedia(catalog, native, trackId, verifyContent: true);
+            // 2026-12-27: Reject a changed native owner or media path before analyzing a selected version for TR-TRACKVERSION-ARCH-001#ac-contract.
+            if (selected is { } expected && (native is null || native.Rows.Binding.LibraryId != expected.Scope.LibraryId ||
+                native.Rows.Binding.LocalCatalogId != expected.Scope.LocalCatalogId || trackId != expected.TrackId ||
+                availability != TrackAvailability.Downloaded || path is null || !string.Equals(path, expected.LocalPath, StringComparison.Ordinal)))
+                return new Outcome<(TrackAvailability, string?, NativePlaybackPolicyInput?)>.Conflict("recording-source-changed", null);
             NativePlaybackPolicyInput? input = null;
             if (availability == TrackAvailability.Downloaded && native is not null &&
                 native.Rows.Tracks.TryGetValue(trackId, out var item))

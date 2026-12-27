@@ -96,11 +96,25 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<AdvancePla
         QueueEntry entry, CancellationToken token)
     {
         var catalog = playlistBinding?.DirectCatalog;
+        RecordingVersionDecision? decision = null;
+        // 2026-12-27: Resolve a fade's incoming occurrence using the same exact recording policy as ordinary playback for FR-TRACKVERSION-001#ac-album-precedence.
+        if (catalog is null && recordingSources is not null)
+        {
+            var resolved = await recordingSources.ResolveOccurrenceAsync(entry, recordingMode, null, token).ConfigureAwait(false);
+            if (resolved is not Outcome<RecordingVersionDecision?>.Success success)
+                return CopyFailure(resolved);
+            decision = success.Value;
+            if (decision is not null && decision is not { Disposition: RecordingVersionDisposition.Play, File: not null })
+                return Success();
+        }
         var alreadyCued = state.Decks.FirstOrDefault(deck => deck.DeckId == incomingDeck && deck.TrackId == entry.TrackId &&
             deck is { Ready: true, Status: TransportStatus.Stopped } && deck.Position == TimeSpan.Zero &&
             sharedDecks.GetValueOrDefault(incomingDeck)?.Target == catalog);
-        var prepared = alreadyCued is not null && !entry.AlbumContextId.HasValue ? new Outcome<DeckState>.Success(alreadyCued) :
-            await PrepareDeckAsync(target, incomingDeck, entry.TrackId, TimeSpan.Zero, TransportStatus.Stopped, catalog, token, entry.AlbumContextId).ConfigureAwait(false);
+        var prepared = decision?.File is { } recording
+            ? await PrepareSelectedRecordingAsync(target, incomingDeck, entry, recording, TimeSpan.Zero, TransportStatus.Stopped, token).ConfigureAwait(false)
+            : alreadyCued is not null && !entry.AlbumContextId.HasValue
+                ? new Outcome<DeckState>.Success(alreadyCued)
+                : await PrepareDeckAsync(target, incomingDeck, entry.TrackId, TimeSpan.Zero, TransportStatus.Stopped, catalog, token, entry.AlbumContextId).ConfigureAwait(false);
         if (prepared is not Outcome<DeckState>.Success { Value: var cue } || !MatchesDeck(cue, incomingDeck, entry.TrackId) || cue.Status != TransportStatus.Stopped)
             return RejectIncoming(prepared, entry.TrackId);
         state = WithDeck(state, cue);
@@ -122,7 +136,7 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<AdvancePla
             incoming.Status != TransportStatus.Playing)
             return RejectIncoming(started, entry.TrackId);
         ObserveEngineStart(entry.TrackId, started);
-        automaticFade = new(entry, incomingDeck, live.Position, end - live.Position);
+        automaticFade = new(entry, incomingDeck, live.Position, end - live.Position, decision);
         ObservePlaybackOccurrence(incoming, entry.TrackId, entry.EntryId, TransportStatus.Playing, true);
         var next = WithDeck(state, incoming) with { Output = state.Output! with { FadeActive = true, FadeErrorCode = null } };
         var committed = await CommitAsync(next, true, CancellationToken.None).ConfigureAwait(false);
@@ -166,6 +180,9 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<AdvancePla
         failedFadeEntry = null;
         var next = WithDeck(state, ended) with { ActiveTrackId = fade.Entry.TrackId, ActiveQueueEntryId = fade.Entry.EntryId,
             Position = incoming.Position, Duration = incoming.Duration, Status = incoming.Status,
+            Recording = fade.Recording?.File is { } recording
+                ? new(recordingMode, recording.TrackId, Reason: fade.Recording.Reason)
+                : state.Recording is not null ? new(recordingMode, null) : null,
             Output = state.Output! with { FadeActive = false, FadeErrorCode = null } };
         return await CommitAsync(next, true, CancellationToken.None).ConfigureAwait(false);
     }
@@ -262,5 +279,5 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<AdvancePla
     private Outcome<PlaybackState> Success() => new Outcome<PlaybackState>.Success(state);
     private static Outcome<PlaybackState> InvalidDeckReceipt() => new Outcome<PlaybackState>.DependencyFailure("invalid-playback-deck-receipt", false);
 
-    private sealed record AutomaticFade(QueueEntry Entry, DeckId IncomingDeck, TimeSpan Start, TimeSpan Duration);
+    private sealed record AutomaticFade(QueueEntry Entry, DeckId IncomingDeck, TimeSpan Start, TimeSpan Duration, RecordingVersionDecision? Recording);
 }

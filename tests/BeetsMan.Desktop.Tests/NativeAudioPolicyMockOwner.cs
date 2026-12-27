@@ -1,0 +1,367 @@
+using System.Collections.Immutable;
+using static BeetsMan.Testing.NativeAudioPolicyScenario;
+
+namespace BeetsMan.Testing;
+
+internal enum NativeAudioDefect
+{
+    None, StaleTargetRevision, StaleStoredGain, TrackLosesToAlbum, DropsSavedTrackAssignment, ResolvesProfileInCallback,
+    ReadsRepositoryInCallback, ReadsFileInCallback, LooksUpProviderInCallback, LogsInCallback, DispatchesInCallback, IgnoresHeadroom,
+    LimitsSafeSignal, RendersRequestedGain, RewritesMedia, WrongPresetCenter, WrongPresetBand, StacksGenreProfiles, LosesGenreOrder,
+    IgnoresGenreOff, FadeFromStart, FadesWithoutPlayableSuccessor, KeepsClearedFade, ClaimsUnverifiedBypass, AcceptsForeignBypass,
+    GenreWinsOverTrack, GenreWinsOverAlbum, KeepsDuplicateGenrePriorities, DropsVerificationFailure, AcceptsFailedVerification,
+    AcceptsOtherBackendBypass, CarriesOldBackendVerification, RewritesNativeGenreTags, RewritesEmbeddedGenreTags,
+    DisablesLevelingOnBypass, DropsGainDuringBypass, DisablesEqualizerOnStaleProof, DropsEqualizerDuringBypass,
+    ChangesLevelingOnFailedProof
+}
+
+/// <summary>Independent test-owned settings, playback-clock, renderer and endpoint owners for the Task 5 audio claims.</summary>
+internal sealed class NativeAudioPolicyMockOwner : INativeAudioPolicyScenario
+{
+    private readonly NativeAudioDefect defect;
+    private AudioPolicyStore store;
+    private AudioEndpoint? confirmedEndpoint;
+    private AudioEndpoint? failedEndpoint;
+    private AudioCallbackObserver? observer;
+    private int providerLookups;
+    private int logEntries;
+    private int dispatcherRequests;
+
+    internal NativeAudioPolicyMockOwner(NativeAudioDefect defect = NativeAudioDefect.None) : this(defect, AudioPolicyStore.Seed()) { }
+
+    private NativeAudioPolicyMockOwner(NativeAudioDefect defect, AudioPolicyStore store)
+    {
+        this.defect = defect;
+        this.store = store;
+    }
+
+    public Task<AudioGainPolicy> SaveGainPolicyAsync(bool enabled, double target)
+    {
+        var version = store.Policy.TargetRevision;
+        if (defect != NativeAudioDefect.StaleTargetRevision && target != store.Policy.TargetLufs)
+            version++;
+        store = store with { Policy = new(enabled, target, version) };
+        return Task.FromResult(store.Policy);
+    }
+
+    public Task<AudioGainPolicy> ReadGainPolicyAsync()
+    {
+        observer?.Record(AudioActivity.Repository);
+        return Task.FromResult(store.Policy);
+    }
+
+    public Task MeasureAsync(AudioTrack track, double integratedLufs)
+    {
+        var gain = new AudioStoredGain(integratedLufs, store.Policy.TargetLufs - integratedLufs, store.Policy.TargetRevision);
+        store = store with { Gains = store.Gains.SetItem(track, gain) };
+        return Task.CompletedTask;
+    }
+
+    public Task<AudioGainReadback> ResolveGainAsync(AudioTrack track) => Task.FromResult(ResolveGain(track));
+
+    public Task<INativeAudioPolicyScenario> ReopenAsync()
+    {
+        var retained = defect switch
+        {
+            NativeAudioDefect.DropsSavedTrackAssignment => store with { TrackAssignments = store.TrackAssignments.Clear() },
+            NativeAudioDefect.LosesGenreOrder => store with { GenreOrder = [.. store.GenreOrder.Order(StringComparer.Ordinal)] },
+            _ => store
+        };
+        return Task.FromResult<INativeAudioPolicyScenario>(new NativeAudioPolicyMockOwner(defect, retained));
+    }
+
+    public Task<ImmutableDictionary<string, string>> ReadMediaDigestsAsync() => Task.FromResult(ReadMediaDigests());
+
+    public Task SaveProfileAsync(AudioProfile profile)
+    {
+        store = store with { Profiles = store.Profiles.SetItem(profile.Key, profile) };
+        return Task.CompletedTask;
+    }
+
+    public Task AssignTrackAsync(AudioTrack track, string? profile)
+    {
+        store = store with { TrackAssignments = Assign(store.TrackAssignments, track, profile) };
+        return Task.CompletedTask;
+    }
+
+    public Task AssignAlbumAsync(AudioTrack track, string? profile)
+    {
+        store = store with { AlbumAssignments = Assign(store.AlbumAssignments, (track.LibraryId, track.AlbumId), profile) };
+        return Task.CompletedTask;
+    }
+
+    public Task<AudioProfile?> ReadProfileAsync(string profile) => Task.FromResult(store.Profiles.GetValueOrDefault(profile));
+    public Task<AudioProfileReadback> ResolveProfileAsync(AudioTrack track, ImmutableArray<string> genres) => Task.FromResult(ResolveProfile(track, genres));
+
+    public Task<AudioPresetReadback> ReadPresetsAsync()
+    {
+        var presets = store.Presets;
+        if (defect == NativeAudioDefect.WrongPresetCenter)
+            presets = presets with { Frequencies = presets.Frequencies.SetItem(0, 32) };
+        if (defect == NativeAudioDefect.WrongPresetBand)
+        {
+            var rock = presets.Profiles[5];
+            presets = presets with { Profiles = presets.Profiles.SetItem(5, rock with { Bands = rock.Bands.SetItem(9, 5) }) };
+        }
+        return Task.FromResult(presets);
+    }
+
+    public Task SetGenreMapAsync(string genre, string? profile)
+    {
+        store = store with { Genres = Assign(store.Genres, Normalize(genre), profile) };
+        return Task.CompletedTask;
+    }
+
+    public Task SetGenreOrderAsync(ImmutableArray<string> genres, bool automatic)
+    {
+        var priorities = genres.Select(Normalize);
+        if (defect != NativeAudioDefect.KeepsDuplicateGenrePriorities)
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            priorities = priorities.Where(seen.Add);
+        }
+        store = store with { GenreOrder = [.. priorities], GenreAutomatic = automatic || defect == NativeAudioDefect.IgnoresGenreOff };
+        if (defect == NativeAudioDefect.RewritesNativeGenreTags)
+            store = store with { NativeTags = store.NativeTags.SetItem(Quiet, store.GenreOrder) };
+        if (defect == NativeAudioDefect.RewritesEmbeddedGenreTags)
+            store = store with { EmbeddedTags = store.EmbeddedTags.SetItem(Quiet, store.GenreOrder) };
+        return Task.CompletedTask;
+    }
+
+    public Task<ImmutableArray<string>> ReadGenreOrderAsync() => Task.FromResult(store.GenreOrder);
+
+    public Task<AudioGenreTags> ReadStoredGenresAsync(AudioTrack track) =>
+        Task.FromResult(new AudioGenreTags(store.NativeTags[track], store.EmbeddedTags[track]));
+
+    public Task SetAppEqualizerAsync(bool enabled)
+    {
+        store = store with { AppEqualizerEnabled = enabled };
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> ReadAppEqualizerAsync() => Task.FromResult(store.AppEqualizerEnabled);
+
+    public Task<AudioRenderPlan> ResolveRenderAsync(AudioTrack outgoing, AudioTrack incoming, AudioSignal signal, double fade, double ceiling,
+        AudioCallbackObserver observe)
+    {
+        observer = observe;
+        try
+        {
+            var inputGain = ResolveGain(outgoing).EffectiveDb;
+            var successorGain = ResolveGain(incoming).EffectiveDb;
+            var profile = store.Profiles[ResolveProfile(outgoing, []).Key];
+            var eq = store.AppEqualizerEnabled ? Linear(profile.Bands[5] + profile.Preamp) : 1;
+            if (confirmedEndpoint is not null && defect == NativeAudioDefect.DropsGainDuringBypass) inputGain = 0;
+            if (confirmedEndpoint is not null && defect == NativeAudioDefect.DropsEqualizerDuringBypass) eq = 1;
+            var peak = signal.Outgoing.Zip(signal.Incoming, (left, right) =>
+                Math.Abs(Mix(left, right, inputGain, successorGain, eq, 1 - fade, fade))).Max();
+            var limit = peak > ceiling && defect != NativeAudioDefect.IgnoresHeadroom;
+            var correction = limit ? 20 * Math.Log10(ceiling / peak) : defect == NativeAudioDefect.LimitsSafeSignal ? -3 : 0;
+            return Task.FromResult(new AudioRenderPlan(inputGain, successorGain, inputGain + correction, successorGain + correction,
+                eq, 1 - fade, fade, ceiling, limit));
+        }
+        finally { observer = null; }
+    }
+
+    public ImmutableArray<double> Render(AudioRenderPlan plan, AudioSignal signal, AudioCallbackObserver observe)
+    {
+        observer = observe;
+        try
+        {
+            ExerciseCallbackDefect();
+            var misuse = defect == NativeAudioDefect.RendersRequestedGain;
+            var gainA = misuse ? plan.RequestedOutgoingDb : plan.AppliedOutgoingDb;
+            var gainB = misuse ? plan.RequestedIncomingDb : plan.AppliedIncomingDb;
+            return [.. signal.Outgoing.Zip(signal.Incoming, (left, right) =>
+                Mix(left, right, gainA, gainB, plan.EqAmplitude, plan.FadeOutgoing, plan.FadeIncoming))];
+        }
+        finally { observer = null; }
+    }
+
+    public Task<bool> SaveFadeOffsetAsync(AudioTrack track, TimeSpan duration, TimeSpan? offset)
+    {
+        if (offset is { } selected && (selected < TimeSpan.Zero || selected > duration))
+            return Task.FromResult(false);
+        if (offset is not null || defect != NativeAudioDefect.KeepsClearedFade)
+            store = store with { FadeOffsets = offset is { } value ? store.FadeOffsets.SetItem(track, value) : store.FadeOffsets.Remove(track) };
+        return Task.FromResult(true);
+    }
+
+    public Task<AudioFadeReadback> ReadFadeAsync(AudioTrack track, AudioFadeClock clock)
+    {
+        var secondsFromEnd = store.FadeOffsets.GetValueOrDefault(track, TimeSpan.FromSeconds(4));
+        var start = defect == NativeAudioDefect.FadeFromStart ? secondsFromEnd : clock.Duration - secondsFromEnd;
+        var play = clock.Automatic && clock.Playing && clock.Successor.HasValue && clock.Position >= start &&
+            (clock.Playable || defect == NativeAudioDefect.FadesWithoutPlayableSuccessor);
+        return Task.FromResult(play ? new AudioFadeReadback(start, clock.Successor) : new AudioFadeReadback(null, null));
+    }
+
+    public Task SelectOutputAsync(AudioEndpoint endpoint, bool supportsBypass)
+    {
+        var incorrectlyCarried = defect == NativeAudioDefect.CarriesOldBackendVerification &&
+            confirmedEndpoint is { } previous && MatchesDeviceStream(previous, endpoint);
+        store = store with { Endpoint = endpoint, BypassSupported = supportsBypass };
+        confirmedEndpoint = incorrectlyCarried ? endpoint : null;
+        failedEndpoint = null;
+        return Task.CompletedTask;
+    }
+
+    public Task RequestBypassAsync(bool enabled)
+    {
+        store = store with { BypassRequested = enabled };
+        if (!enabled)
+        {
+            confirmedEndpoint = null;
+            failedEndpoint = null;
+        }
+        return Task.CompletedTask;
+    }
+
+    public Task ConfirmBypassAsync(AudioEndpoint endpoint, bool verified = true)
+    {
+        if (!store.BypassRequested || !store.BypassSupported || store.Endpoint is not { } active)
+            return Task.CompletedTask;
+        var ignoresBackend = defect == NativeAudioDefect.AcceptsOtherBackendBypass && MatchesDeviceStream(endpoint, active);
+        if (endpoint != active && defect != NativeAudioDefect.AcceptsForeignBypass && !ignoresBackend)
+        {
+            if (defect == NativeAudioDefect.DisablesEqualizerOnStaleProof)
+                store = store with { AppEqualizerEnabled = false };
+            return Task.CompletedTask;
+        }
+
+        if (!verified && defect == NativeAudioDefect.DropsVerificationFailure)
+            return Task.CompletedTask;
+        var accepted = verified || defect == NativeAudioDefect.AcceptsFailedVerification;
+        confirmedEndpoint = accepted ? active : null;
+        failedEndpoint = accepted ? null : active;
+        if (accepted && defect == NativeAudioDefect.DisablesLevelingOnBypass)
+            store = store with { Policy = store.Policy with { Enabled = false } };
+        if (!accepted && defect == NativeAudioDefect.ChangesLevelingOnFailedProof)
+            store = store with { Policy = store.Policy with { TargetLufs = -22 } };
+        return Task.CompletedTask;
+    }
+
+    public Task<AudioProcessingReadback> ReadProcessingAsync()
+    {
+        var endpoint = store.Endpoint ?? throw new InvalidOperationException("Select the test output first.");
+        var state = (store.BypassSupported, store.BypassRequested) switch
+        {
+            (false, _) => OutputProcessingState.Unavailable,
+            (_, false) => OutputProcessingState.Disabled,
+            _ when confirmedEndpoint == endpoint || defect == NativeAudioDefect.ClaimsUnverifiedBypass => OutputProcessingState.Active,
+            _ => OutputProcessingState.Requested
+        };
+        return Task.FromResult(new AudioProcessingReadback(endpoint, store.BypassRequested, state, store.AppEqualizerEnabled,
+            VerificationFailed: failedEndpoint == endpoint, AppLevelingEnabled: store.Policy.Enabled));
+    }
+
+    private static bool MatchesDeviceStream(AudioEndpoint first, AudioEndpoint second) =>
+        first.Stream == second.Stream && string.Equals(first.Device, second.Device, StringComparison.Ordinal);
+
+    private AudioGainReadback ResolveGain(AudioTrack track)
+    {
+        observer?.Record(AudioActivity.Repository);
+        if (!store.Gains.TryGetValue(track, out var gain))
+            return new(0, null);
+        if (gain.GainTargetRevision != store.Policy.TargetRevision && defect != NativeAudioDefect.StaleStoredGain)
+        {
+            gain = gain with { GainOffsetDb = store.Policy.TargetLufs - gain.IntegratedLufs, GainTargetRevision = store.Policy.TargetRevision };
+            store = store with { Gains = store.Gains.SetItem(track, gain) };
+        }
+        return new(store.Policy.Enabled ? gain.GainOffsetDb : 0, gain);
+    }
+
+    private AudioProfileReadback ResolveProfile(AudioTrack track, ImmutableArray<string> genres)
+    {
+        observer?.Record(AudioActivity.Profile);
+        if (defect == NativeAudioDefect.GenreWinsOverTrack && ResolveGenre(genres) is { } prematureGenre)
+            return prematureGenre;
+        if (defect != NativeAudioDefect.TrackLosesToAlbum && store.TrackAssignments.TryGetValue(track, out var assigned))
+            return new(assigned, AudioProfileSource.Track);
+        if (defect == NativeAudioDefect.GenreWinsOverAlbum && ResolveGenre(genres) is { } genreBeforeAlbum)
+            return genreBeforeAlbum;
+        if (store.AlbumAssignments.TryGetValue((track.LibraryId, track.AlbumId), out var album))
+            return new(album, AudioProfileSource.Album);
+        return ResolveGenre(genres) ?? new("Flat", AudioProfileSource.PlayerDefault);
+    }
+
+    private AudioProfileReadback? ResolveGenre(ImmutableArray<string> genres)
+    {
+        if (!store.GenreAutomatic)
+            return null;
+        var matched = genres.Select(Normalize).ToHashSet(StringComparer.Ordinal);
+        var choices = store.GenreOrder.Where(genre => matched.Contains(genre) && store.Genres.ContainsKey(genre)).Select(genre => store.Genres[genre]).ToArray();
+        return choices.Length == 0 ? null :
+            new(defect == NativeAudioDefect.StacksGenreProfiles ? string.Join('+', choices) : choices[0], AudioProfileSource.Genre);
+    }
+
+    private void ExerciseCallbackDefect()
+    {
+        switch (defect)
+        {
+            case NativeAudioDefect.ResolvesProfileInCallback:
+                _ = ResolveProfile(Quiet, []);
+                break;
+            case NativeAudioDefect.ReadsRepositoryInCallback:
+                _ = ResolveGain(Quiet);
+                break;
+            case NativeAudioDefect.ReadsFileInCallback:
+                _ = ReadMediaDigests();
+                break;
+            case NativeAudioDefect.LooksUpProviderInCallback:
+                observer!.Record(AudioActivity.MetadataProvider);
+                providerLookups++;
+                break;
+            case NativeAudioDefect.LogsInCallback:
+                observer!.Record(AudioActivity.Logger);
+                logEntries++;
+                break;
+            case NativeAudioDefect.DispatchesInCallback:
+                observer!.Record(AudioActivity.Dispatcher);
+                dispatcherRequests++;
+                break;
+            case NativeAudioDefect.RewritesMedia:
+                store = store with { Media = store.Media.SetItem("Original.flac", MediaDigest("modified during playback")) };
+                break;
+        }
+    }
+
+    private ImmutableDictionary<string, string> ReadMediaDigests()
+    {
+        observer?.Record(AudioActivity.MediaFile);
+        return store.Media;
+    }
+
+    private static double Linear(double db) => Math.Pow(10, db / 20);
+
+    private static double Mix(double outgoing, double incoming, double gainA, double gainB, double eq, double fadeA, double fadeB) =>
+        (outgoing * Linear(gainA) * fadeA + incoming * Linear(gainB) * fadeB) * eq;
+
+    private static ImmutableDictionary<TKey, string> Assign<TKey>(ImmutableDictionary<TKey, string> items, TKey key, string? value) where TKey : notnull =>
+        value is null ? items.Remove(key) : items.SetItem(key, value);
+
+    private static string Normalize(string genre) => genre.Trim().ToUpperInvariant();
+
+    private sealed record AudioPolicyStore(AudioGainPolicy Policy, ImmutableDictionary<AudioTrack, AudioStoredGain> Gains, AudioPresetReadback Presets,
+        ImmutableDictionary<string, AudioProfile> Profiles, ImmutableDictionary<AudioTrack, string> TrackAssignments,
+        ImmutableDictionary<(Guid Library, Guid Album), string> AlbumAssignments, ImmutableDictionary<string, string> Genres,
+        ImmutableArray<string> GenreOrder, bool GenreAutomatic, ImmutableDictionary<AudioTrack, TimeSpan> FadeOffsets,
+        AudioEndpoint? Endpoint, bool BypassSupported, bool BypassRequested, ImmutableDictionary<string, string> Media,
+        ImmutableDictionary<AudioTrack, ImmutableArray<string>> NativeTags, ImmutableDictionary<AudioTrack, ImmutableArray<string>> EmbeddedTags,
+        bool AppEqualizerEnabled)
+    {
+        internal static AudioPolicyStore Seed()
+        {
+            var presets = NativeAudioBehaviorScenario.ApprovedPresets;
+            return new(new(false, -20, 40), ImmutableDictionary<AudioTrack, AudioStoredGain>.Empty, presets,
+                presets.Profiles.ToImmutableDictionary(profile => profile.Key, StringComparer.Ordinal),
+                ImmutableDictionary<AudioTrack, string>.Empty, ImmutableDictionary<(Guid, Guid), string>.Empty,
+                ImmutableDictionary.Create<string, string>(StringComparer.Ordinal), [], true, ImmutableDictionary<AudioTrack, TimeSpan>.Empty,
+                null, false, false, ImmutableDictionary.Create<string, string>(StringComparer.Ordinal)
+                    .Add("Original.flac", MediaDigest("native source bytes")).Add("Generated.flac", MediaDigest("generated media bytes")),
+                ImmutableDictionary<AudioTrack, ImmutableArray<string>>.Empty.Add(Quiet, [" Rock", "TeChNo "]),
+                ImmutableDictionary<AudioTrack, ImmutableArray<string>>.Empty.Add(Quiet, ["TECHNO ; Rock", "Unchanged embedded"]),
+                true);
+        }
+    }
+}

@@ -254,7 +254,7 @@ public static partial class Program
 
         private async Task SetPropertyAsync(string id, string property, int value)
         {
-            var node = string.Equals(id, "NativeFixture.Window", StringComparison.Ordinal) ? await NodeAsync(id) : await TargetAsync(id);
+            var node = await TargetAsync(id);
             var reply = await client.SetPropertyAsync(new SetPropertyRequest
             {
                 NodeId = node.Id, PropertyName = property, Value = value.ToString(CultureInfo.InvariantCulture)
@@ -287,12 +287,15 @@ public static partial class Program
                 $"{id} is clipped at {window.ClientSize}.");
         }
 
+        /// <summary>Sets the native viewport and waits for the actual client dimensions.</summary>
+        /// <param name="width">The requested client width in logical pixels.</param>
+        /// <param name="height">The requested client height in logical pixels.</param>
+        /// <returns>A task that waits until the mounted client matches both requested dimensions.</returns>
+        /// <remarks>2026-12-26: TEST-SETTINGS-002#ac-fluent-settings-desktop prepares viewport size on the fixture dispatcher so an RPC timeout cannot interrupt draft and focus verification.</remarks>
         private async Task ResizeAsync(int width, int height)
         {
-            if (Math.Abs(window.ClientSize.Width - width) >= 0.5)
-                await SetPropertyAsync("NativeFixture.Window", nameof(Window.Width), width);
-            if (Math.Abs(window.ClientSize.Height - height) >= 0.5)
-                await SetPropertyAsync("NativeFixture.Window", nameof(Window.Height), height);
+            window.Width = width;
+            window.Height = height;
             await SettleAsync(() => Math.Abs(window.ClientSize.Width - width) < 0.5 && Math.Abs(window.ClientSize.Height - height) < 0.5);
         }
 

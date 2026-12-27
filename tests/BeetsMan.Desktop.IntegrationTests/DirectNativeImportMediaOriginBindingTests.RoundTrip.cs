@@ -152,6 +152,8 @@ public sealed partial class DirectPeerControlChannelTests
         Assert.Equal(previous, await File.ReadAllBytesAsync(Path.Combine(actor.TargetRoot, path), token));
     }
 
+    /// <summary>Verifies the approved direct-import generation is playable from its exact local file.</summary>
+    /// <remarks>2026-12-26: FR-LIBRARYREPLICA-001#ac-native-pending-track normalizes the portable wire path for comparison with the native playback path while still verifying the bytes and history decision.</remarks>
     private static async Task VerifyPlayableDirectImportGenerationAsync(MediaStoreFixture actor, LiteDbDesktopPlaylistStore target,
         Guid item, string path, byte[] verified, bool recordHistory, CancellationToken token)
     {
@@ -162,7 +164,8 @@ public sealed partial class DirectPeerControlChannelTests
             new(current.Availability, receipt is not null, receipt?.RelativePath, receipt?.Content.Length, receipt?.Content.Digest, null),
             HashDirectImportGeneration(verified), path, verified.Length);
         var playback = MediaSuccess(await OpenDirectImportPlayback(actor, target).ResolveAsync(catalog, item, token));
-        Assert.Equal(Path.Combine(actor.TargetRoot, path), playback.LocalPath);
+        // FR-LIBRARYREPLICA-001#ac-native-pending-track: convert the portable wire path to the local filesystem form.
+        Assert.Equal(Path.GetFullPath(Path.Combine(actor.TargetRoot, path)), playback.LocalPath);
         Assert.Equal(recordHistory, playback.RecordHistory);
         Assert.Equal(verified, await File.ReadAllBytesAsync(playback.LocalPath, token));
     }

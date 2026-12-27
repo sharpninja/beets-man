@@ -167,13 +167,21 @@ public sealed partial class DirectPeerControlChannelTests
     }
 
     /// <summary>Stages both selected stock records and the app-owned playlist through ordinary CQRS.</summary>
+    /// <remarks>2026-12-26: FR-LIBRARYREPLICA-001#ac-durable-reconciliation and TEST-LIBRARYREPLICA-001#ac-mock-then-bind report a failed stock tag read and whether the deadline was canceled before staging the edit. The original outcome still governs the assertion.</remarks>
     private static async Task<LibraryBatchReview> StageMixedStockReviewAsync(IRequestDispatcher bus, Guid profile, RequestContext request,
         MixedStockCatalog catalog, Guid first, Guid second, CancellationToken token)
     {
         MediaSuccess(await bus.SendAsync(new SetLibraryBatchMode(true, 0), new(request, Guid.NewGuid()), token));
         foreach (var (item, title, operation) in new[] { (catalog.First, "First approved", first), (catalog.Second, "Second approved", second) })
         {
-            var stock = MediaSuccess(await bus.QueryAsync(new GetTrackTags(item.StableEntityId), request, token));
+            var stockRead = await bus.QueryAsync(new GetTrackTags(item.StableEntityId), request, token);
+            if (stockRead is not Outcome<TrackTagSnapshot>.Success)
+            {
+                TestContext.Current.TestOutputHelper?.WriteLine(
+                    $"Stock tag read before staging {operation}: {stockRead}. Test deadline cancelled: {token.IsCancellationRequested}.");
+            }
+
+            var stock = MediaSuccess(stockRead);
             var receipt = MediaSuccess(await bus.SendAsync(new EditTrackTags(item.StableEntityId,
                 ImmutableDictionary<string, string?>.Empty.Add("title", title), stock.CatalogRevision), new(request, operation), token));
             Assert.NotNull(receipt.LocalBatch);

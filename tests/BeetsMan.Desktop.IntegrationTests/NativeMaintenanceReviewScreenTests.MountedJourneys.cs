@@ -91,7 +91,8 @@ public sealed partial class NativeBulkMaintenanceBindingTests
         var destinations = Oracle.ExpectedPaths();
         var selected = narrow ? seed[..1] : seed;
         var previousStock = selected.Select(track => Assert.Single(baseline.Items, item => item.RelativeAudioPath == track.Path)).ToArray();
-        var (preview, action, heading, result) = await ApplyMountedOperationAsync(mounted, "Reviewed move complete");
+        var (preview, action, heading, result) = await ApplyMountedOperationAsync(mounted, "Reviewed move complete",
+            destinations[..selected.Length]);
         var after = await mounted.Owner.InspectAsync();
         var expected = new List<Oracle.PathEffect>();
         var actual = new List<Oracle.PathEffect>();
@@ -324,15 +325,34 @@ public sealed partial class NativeBulkMaintenanceBindingTests
         return new([.. observed], offsets[0], offsets[1], offsets[2]);
     }
 
+    /// <summary>Waits for the applied result while a reviewed move continues completing its approved file pairs.</summary>
+    /// <remarks>2026-12-24: FR-NATIVELIBRARY-001#ac-organize-remove and TEST-NATIVELIBRARY-001#ac-mock-then-bind
+    /// keep the existing stall limit for each observed advance before verifying the exact result and file effects.</remarks>
     private static async Task<(string Preview, string Action, string Heading, NativeMaintenanceResult Result)> ApplyMountedOperationAsync(
-        MountedJourney mounted, string resultHeading)
+        MountedJourney mounted, string resultHeading, Oracle.PathRow[]? movePaths = null)
     {
         await mounted.Control.FindAsync("NativeMaintenance.Apply");
         var preview = Heading(mounted.Window)!;
         var action = MountedActionLabel(mounted.Window, "NativeMaintenance.Apply");
         await mounted.Control.ClickAsync("NativeMaintenance.Apply");
-        await mounted.Control.WaitAsync(() => mounted.Native.MaintenanceResult?.Status == NativeMaintenanceStatus.Applied &&
-            Heading(mounted.Window) == resultHeading);
+
+        bool IsApplied() => mounted.Native.MaintenanceResult?.Status == NativeMaintenanceStatus.Applied &&
+            Heading(mounted.Window) == resultHeading;
+
+        if (movePaths is not null)
+        {
+            int CountCompletedMoves() => movePaths.Count(path => File.Exists(mounted.Owner.PathOf(path.Destination)) &&
+                !File.Exists(mounted.Owner.PathOf(path.Source)));
+
+            var completed = CountCompletedMoves();
+            while (completed < movePaths.Length && !IsApplied())
+            {
+                var previous = completed;
+                await mounted.Control.WaitAsync(() => IsApplied() || (completed = CountCompletedMoves()) > previous);
+            }
+        }
+
+        await mounted.Control.WaitAsync(IsApplied);
         await mounted.Control.FindAsync("NativeMaintenance.Done");
         return (preview, action, Heading(mounted.Window)!, Assert.IsType<NativeMaintenanceResult>(mounted.Native.MaintenanceResult));
     }

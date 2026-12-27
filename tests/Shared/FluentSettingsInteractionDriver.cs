@@ -71,6 +71,7 @@ internal static class FluentSettingsInteractionDriver
     /// <remarks>2026-11-28: Operate each dedicated table in both mounted compositions for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
     /// <remarks>2026-11-28: Wait for the registered Library summary before observing the operator action.</remarks>
     /// <remarks>2026-11-28: Report the verified logical client size consistently on fractional-scale Windows displays.</remarks>
+    /// <remarks>2026-12-26: TEST-SETTINGS-002#ac-fluent-settings-desktop records the reset plan, dialog visibility, focus and navigation state when Appearance Reset Cancel exceeds its deadline. It observes the original action without clicking again.</remarks>
     private static async Task VerifyProjectedRoutes(Window window, DesktopPresentation models, bool connectedOperator,
         RemoteControl.RemoteControlClient client, Metadata headers, CancellationToken token, Action<string>? report, Action<string>? capture)
     {
@@ -213,7 +214,18 @@ internal static class FluentSettingsInteractionDriver
             await Settle();
             var opened = Reset();
             CaptureMinimum("appearance-reset");
-            await Click(cancelId);
+            try
+            {
+                await Click(cancelId);
+            }
+            catch (RpcException error) when (error.StatusCode == StatusCode.DeadlineExceeded && !token.IsCancellationRequested)
+            {
+                // Observe the state already on the UI thread. Reissuing Cancel could hide a late first action.
+                throw new TimeoutException(
+                    $"Reset Cancel exceeded its RemoteControl deadline at {ViewportText()} in {window.ActualThemeVariant}. " +
+                    $"Plan present: {model.ResetPlan is not null}. Dialog visible: {dialog.IsEffectivelyVisible}. " +
+                    $"Cancel focused: {cancel.IsFocused}. Navigation enabled: {shellNavigation.IsEffectivelyEnabled}.", error);
+            }
             await Settle();
             var dismissed = Reset();
             Contract.VerifyResetCancel(applied, opened, dismissed, Density());

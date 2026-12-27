@@ -70,7 +70,13 @@ public sealed partial class CLIAcceptanceTests
     }
 
     /// <summary>Stops the prior engine, preserves the queue and waits for explicit Play through both switches.</summary>
-    /// <remarks>2026-11-26: Bind the named production strategy case for FR-CLI-001#ac-switch.</remarks>
+    /// <remarks>
+    /// 2026-11-26: Bind the named production strategy case for FR-CLI-001#ac-switch.
+    /// 2026-12-25: Revise profile metadata while retaining and reading back the controlled worker startup budget.
+    /// The stale proposal must be rejected before launching a worker.
+    /// 2026-12-26: Trace the fixture invariant to TEST-CLI-002#ac-stale-proposal-preserves-startup-budget
+    /// and FR-CLI-001#ac-switch.
+    /// </remarks>
     [Fact]
     public async Task Switch_MatchesContract()
     {
@@ -111,8 +117,11 @@ public sealed partial class CLIAcceptanceTests
         // 2026-11-25: Check FR-PLAYER-001#ac-modes against a strategy that produces no visualization feed.
         Assert.True((await Visualization()).Supported);
         var stale = await Proposal(PlaybackStrategyIds.Cli, profile.ProfileId);
-        var updated = profile with { Revision = 1, Timeout = TimeSpan.FromSeconds(4) };
+        var updated = profile with { Revision = 1, DisplayName = "Updated CLI fixture" };
         Success(await Send(new SaveCliProfile(updated, 1)));
+        var savedProfile = Success(await bus.QueryAsync(new GetCliProfile(profile.ProfileId), request, token));
+        Assert.Equal(updated.DisplayName, savedProfile.DisplayName);
+        Assert.Equal(profile.Timeout, savedProfile.Timeout);
         Assert.Equal("stale-cli-profile", Assert.IsType<Outcome<PlaybackState>.Conflict>(
             await Send(new ChangePlaybackStrategy(session, stale.ProposalId, stale.Revision))).Code);
         Assert.False(File.Exists(marker));

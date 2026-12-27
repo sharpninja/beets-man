@@ -46,6 +46,7 @@ internal sealed class NativeSelectiveTagFileOwner(ILogger logger)
     }
 
     /// <summary>Publishes only the verified new file and returns its independent readback, retaining the exact private original for settlement.</summary>
+    /// <remarks>2026-12-26: FR-NATIVELIBRARY-001#ac-native-update-write and TEST-NATIVELIBRARY-001#ac-mock-then-bind set the prior creation time through the private Windows candidate handle before persisting replacement proof. Recovery still requires the exact approved bytes, replacement owner and independently verified quarantined original.</remarks>
     internal static async Task<Outcome<NativeMaintenanceMedia>> ReplaceAsync(NativeLibraryBinding binding, Guid effect,
         NativeMaintenanceMedia expected, NativeMaintenanceMedia? priorExpectedReplacement, ImmutableArray<NativeField> approved,
         Func<NativeMaintenanceMedia, CancellationToken, Task<Outcome<bool>>> persistExpected, CancellationToken token)
@@ -57,7 +58,14 @@ internal sealed class NativeSelectiveTagFileOwner(ILogger logger)
         if (priorExpectedReplacement is not null && current == priorExpectedReplacement)
             return new Outcome<NativeMaintenanceMedia>.Success(current);
         if (current is not null && current != expected)
+        {
+            if (OperatingSystem.IsWindows() && priorExpectedReplacement is not null &&
+                MatchesPublishedWindowsReplacement(expected, priorExpectedReplacement, current) &&
+                await ObserveHeldAsync(backup, expected.RelativePath, token).ConfigureAwait(false) == expected)
+                return new Outcome<NativeMaintenanceMedia>.Success(current);
+
             return Pending("native-tag-source-owner-changed");
+        }
 
         var backupObservation = await ObserveHeldAsync(backup, expected.RelativePath, token).ConfigureAwait(false);
         if (backupObservation is not null && (backupObservation != expected || current is not null) ||
@@ -77,6 +85,11 @@ internal sealed class NativeSelectiveTagFileOwner(ILogger logger)
                 await input.CopyToAsync(candidate.Content, token).ConfigureAwait(false);
                 if (await MeasureAsync(input, expected.RelativePath, token).ConfigureAwait(false) != expected)
                     return Pending("native-tag-original-unverified");
+
+                // Windows can inherit the old creation time when the verified copy takes its name.
+                // Set it while the protected handle is still private, before persisting its full proof.
+                if (OperatingSystem.IsWindows())
+                    File.SetCreationTimeUtc(candidate.Content.SafeFileHandle, File.GetCreationTimeUtc(input.SafeFileHandle));
             }
 
             NativeSelectiveTagFiles.EditAndVerify(candidate.Content, expected.RelativePath, approved, token);
@@ -152,6 +165,20 @@ internal sealed class NativeSelectiveTagFileOwner(ILogger logger)
         return new(relativePath, length, digest, identity.Identity);
     }
 
+    /// <summary>Matches an earlier prepared Windows file whose creation time changed during same-name publication.</summary>
+    /// <remarks>2026-12-24: FR-NATIVELIBRARY-001#ac-native-update-write only recovers the journaled file index,
+    /// original creation timestamp, exact approved path and verified bytes. The caller also verifies the quarantined original.</remarks>
+    private static bool MatchesPublishedWindowsReplacement(NativeMaintenanceMedia original,
+        NativeMaintenanceMedia prepared, NativeMaintenanceMedia reopened)
+    {
+        var previousOwner = original.OwnerIdentity.Split(':');
+        var preparedOwner = prepared.OwnerIdentity.Split(':');
+        return previousOwner is ["win", var volume, var previousFile, var creationTime] &&
+            preparedOwner is ["win", var preparedVolume, var preparedFile, _] &&
+            string.Equals(volume, preparedVolume, StringComparison.Ordinal) &&
+            !string.Equals(previousFile, preparedFile, StringComparison.Ordinal) &&
+            reopened == (prepared with { OwnerIdentity = $"win:{volume}:{preparedFile}:{creationTime}" });
+    }
     private static async Task<NativeMaintenanceMedia?> ObserveHeldAsync(DirectPeerAudioDestination path, string relative, CancellationToken token)
     {
         using var file = path.OpenExisting();

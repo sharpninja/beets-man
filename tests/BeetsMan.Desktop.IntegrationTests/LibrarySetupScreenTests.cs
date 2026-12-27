@@ -30,6 +30,7 @@ public sealed class LibrarySetupScreenTests
         ImmutableDictionary<string, string>.Empty.Add("behavior", "review-suggested-matches"), ["chroma"], "/host/beets.yaml");
 
     /// <summary>Discriminates local paths, allowed operator actions, and exact host writes.</summary>
+    /// <remarks>2026-12-26: FR-BEETS-001#ac-open gives each mounted setup and import-default click a fresh deadline so navigation can be observed after the preceding configuration write has been acknowledged.</remarks>
     [Theory]
     [InlineData("existing", "correct", null)]
     [InlineData("initialize", "correct", null)]
@@ -73,10 +74,12 @@ public sealed class LibrarySetupScreenTests
                 ? new LibraryView(library, draft, shell: shell, player: player, settings: settings, storage: Storage, hasHost: hasHost)
                 : BindMock(binding, settings, host, shell, services, hasHost);
             var window = new Window { Content = view, Width = 1080, Height = 680 };
-            await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, deadline) =>
+            await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, _) =>
             {
+                // 2026-12-24: FR-BEETS-001#ac-open keep library setup and import-default navigation observable after acknowledged persistence.
                 async Task Click(string id)
                 {
+                    var deadline = DateTime.UtcNow.AddSeconds(15);
                     window.UpdateLayout();
                     var tree = await client.GetSnapshotAsync(new GetSnapshotRequest(), headers, deadline, token);
                     var node = Assert.Single(tree.Nodes, item => item.AutomationId == id && item.IsVisible && item.IsEnabled);

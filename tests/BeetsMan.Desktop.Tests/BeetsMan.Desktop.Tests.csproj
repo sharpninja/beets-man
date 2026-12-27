@@ -128,6 +128,7 @@
     <!-- 2026-12-13: TEST-LIBRARYREPLICA-001#ac-mock-then-bind pins authored import media generations. -->
     <Compile Include="../Shared/NativeImportReplicaMediaAssertions.cs" Link="NativeImportReplicaMediaAssertions.cs" />
     <Compile Include="../Shared/NativeUpdateWriteAssertions.cs" Link="NativeUpdateWriteAssertions.cs" />
+    <Compile Include="../Shared/NativeTagPublicationAssertions.cs" Link="NativeTagPublicationAssertions.cs" />
     <None Include="../../docs/architecture/ui-commands.md" Link="ui-commands.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -63,6 +63,7 @@ public sealed partial class NativeLibraryManagementReadBindingTests
 
     /// <summary>Rereads a formerly held native owner once the independent lock is released, without replacing its contents.</summary>
     /// <remarks>2026-12-13: FR-NATIVELIBRARY-001#ac-inspection retains the exact independently observed runtime resource and fresh readback on retry.</remarks>
+    /// <remarks>2026-12-26: FR-NATIVELIBRARY-001#ac-inspection and TEST-NATIVELIBRARY-001#ac-mock-then-bind hold the stock read blocker only during the initial inspection. The blocker is released before the independent byte observations and explicit same-owner retry.</remarks>
     [Fact]
     [Trait("Category", "NativeDesktop")]
     public async Task NativeLibraryInspectionRecoversAfterIndependentReadBlocker()
@@ -71,14 +72,9 @@ public sealed partial class NativeLibraryManagementReadBindingTests
         await fixture.SeedAsync();
         var ready = new Inspection(fixture.ExpectedOwner, await fixture.StockStatisticsAsync(), SelectedFields, null);
         var failure = Failure(fixture, "native-library-api-unavailable", DiagnosticAction.ReviewNativeOperation, StockFixture.StockModule());
-        using var blocker = await fixture.AcquireReadBlockerAsync();
-        try
-        {
-            var port = new StockReadPort(fixture, () => fixture.ReleaseReadBlockerAsync(blocker));
-            await VerifyInspectionAsync(failure, port, fixture.ProofLocations, null, ready,
-                new(StockReadPort.Adapter, port.ReadOwner));
-        }
-        finally { await StockFixture.StopAsync(blocker); }
+        var port = new StockReadPort(fixture, blockInitialInspection: true);
+        await VerifyInspectionAsync(failure, port, fixture.ProofLocations, null, ready,
+            new(StockReadPort.Adapter, port.ReadOwner));
     }
 
     private static Inspection Failure(StockFixture fixture, string code, DiagnosticAction action, string subject) =>
@@ -90,18 +86,31 @@ public sealed partial class NativeLibraryManagementReadBindingTests
     {
         internal const string Adapter = "BeetsMan.Desktop native beets";
 
+        /// <summary>Reads the selected stock owner, using the fixture blocker only around the initial inspection when enabled.</summary>
+        /// <remarks>2026-12-26: FR-NATIVELIBRARY-001#ac-inspection releases and stops the blocker even if the bound query or its assertions fail, keeping readback and retry separate.</remarks>
         public async Task<Inspection> InspectAsync(Owner owner)
         {
             Assert.Equal(fixture.ExpectedOwner, owner);
-            var result = Accepted(await fixture.Routes.QueryAsync(new InspectNativeLibrary(fixture.Scope), fixture.Context, fixture.Token));
-            VerifyMedia(result);
-            return Displayed(result);
+            // FR-NATIVELIBRARY-001#ac-inspection: exercise the actual read under lock while leaving the independent byte observations readable.
+            using var blocker = blockInitialInspection ? await fixture.AcquireReadBlockerAsync() : null;
+            try
+            {
+                var result = Accepted(await fixture.Routes.QueryAsync(new InspectNativeLibrary(fixture.Scope), fixture.Context, fixture.Token));
+                VerifyMedia(result);
+                return Displayed(result);
+            }
+            finally
+            {
+                if (blocker is not null)
+                {
+                    try { await fixture.ReleaseReadBlockerAsync(blocker); }
+                    finally { await StockFixture.StopAsync(blocker); }
+                }
+            }
         }
 
         public async Task<RecoveryObservation> PreviewRecoveryAsync(RecoveryInput input)
         {
-            if (beforeRetry is not null)
-                await beforeRetry();
             var result = Accepted(await fixture.Routes.QueryAsync(
                 new RetryNativeLibraryInspection(fixture.Scope, input.SelectedConfiguration), fixture.Context, fixture.Token));
             VerifyMedia(result);

@@ -350,9 +350,11 @@ internal sealed class FfmpegMediaFileWorker(FfmpegRuntimeDiscovery discovery, IE
         source.TryGetProperty(name, out var item) && item.ValueKind == JsonValueKind.String ? item.GetString() : null;
 
     /// <summary>Hashes an actual file opened for readback.</summary>
+    /// <remarks>2026-12-25: FR-MEDIAWORKFLOW-001#ac-runtime-capabilities and TEST-MEDIAWORKFLOW-001#ac-mock-then-bind use buffered asynchronous reads while preserving full executable digest verification and cancellation.</remarks>
     internal static async Task<string> HashFileAsync(string path, CancellationToken cancellationToken)
     {
-        var stream = File.OpenRead(path);
+        var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
+            bufferSize: 128 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
         await using (stream.ConfigureAwait(false))
             return await HashStreamAsync(stream, cancellationToken).ConfigureAwait(false);
     }

@@ -53,9 +53,11 @@ public sealed partial class PlaybackPreferenceHandlers(Guid library, IDesktopPre
             values => ((PreferenceValue.Duration)FindEffective(values, PlaybackPreferences.AutomaticFadeDuration).Value).Value);
 
     /// <inheritdoc />
-    public async Task<Outcome<bool>> ReadOutputProcessingPreferenceAsync(CancellationToken token) =>
+    /// <remarks>2026-12-27: Retain the persisted revision for FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
+    public async Task<Outcome<PlaybackOutputProcessingPreference>> ReadOutputProcessingPreferenceAsync(CancellationToken token) =>
         Project(await store.ReadPreferencesAsync(library, PlaybackPreferences.Category, token).ConfigureAwait(false),
-            values => ((PreferenceValue.Flag)FindEffective(values, PlaybackPreferences.SystemProcessingBypass).Value).Value);
+            values => new PlaybackOutputProcessingPreference(
+                ((PreferenceValue.Flag)FindEffective(values, PlaybackPreferences.SystemProcessingBypass).Value).Value, values.Revision));
 
     /// <inheritdoc />
     public async Task<Outcome<EffectivePreference>> HandleAsync(GetPreference query, RequestContext context, CancellationToken token) =>

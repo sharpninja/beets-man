@@ -114,16 +114,25 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
     public async Task<Outcome<PlaybackOutputProcessingSnapshot>> HandleAsync(GetPlaybackOutputProcessing query, RequestContext context,
         CancellationToken token)
     {
-        var preference = outputProcessingPreference is null
-            ? new Outcome<bool>.Success(false)
-            : await outputProcessingPreference.ReadOutputProcessingPreferenceAsync(token).ConfigureAwait(false);
-        if (preference is not Outcome<bool>.Success success)
-            return LibraryBatchHandlers.CopyFailure<bool, PlaybackOutputProcessingSnapshot>(preference);
         await gate.WaitAsync(token).ConfigureAwait(false);
         try
         {
-            outputProcessing.Select((Backend as IPlaybackOutputEndpointSource)?.ReadOutputEndpoint());
-            outputProcessing.Request(success.Value);
+            var preference = outputProcessingPreference is null
+                ? new Outcome<PlaybackOutputProcessingPreference>.Success(new(false, 0))
+                : await outputProcessingPreference.ReadOutputProcessingPreferenceAsync(token).ConfigureAwait(false);
+            if (preference is not Outcome<PlaybackOutputProcessingPreference>.Success success)
+                return LibraryBatchHandlers.CopyFailure<PlaybackOutputProcessingPreference, PlaybackOutputProcessingSnapshot>(preference);
+            var endpointSource = Backend as IPlaybackOutputEndpointSource;
+            outputProcessing.Select(endpointSource?.ReadOutputEndpoint());
+            outputProcessing.Request(success.Value.Enabled, success.Value.Revision);
+            // 2026-12-27: Recheck scope after reading the backend in case the device changed during its observation.
+            if (endpointSource is IPlaybackOutputProcessingProofSource proofSource && outputProcessing.CaptureVerification() is { } attempt)
+            {
+                var proof = proofSource.ReadOutputProcessingProof(attempt);
+                outputProcessing.Select(proofSource.ReadOutputEndpoint());
+                if (proof is not null)
+                    outputProcessing.Complete(proof.Attempt, proof.Verified);
+            }
             return new Outcome<PlaybackOutputProcessingSnapshot>.Success(outputProcessing.Read());
         }
         finally

@@ -14,13 +14,26 @@ public interface IPlaybackOutputEndpointSource
     PlaybackOutputEndpoint? ReadOutputEndpoint();
 }
 
+/// <summary>Reads the proof already observed by a backend that can verify its own app-stream bypass.</summary>
+/// <remarks>2026-12-27: Bind the exact active stream and current request under FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
+public interface IPlaybackOutputProcessingProofSource : IPlaybackOutputEndpointSource
+{
+    /// <summary>Returns an observed proof and its original attempt, or null when there is no new evidence.</summary>
+    /// <remarks>The read is nonblocking and does not open, configure or change the stream.</remarks>
+    PlaybackOutputProcessingProof? ReadOutputProcessingProof(PlaybackOutputVerification attempt);
+}
+
 /// <summary>Reads the durable local preference without treating it as backend proof.</summary>
 /// <remarks>2026-12-27: Keep app intent independent of stream capability for FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
 public interface IPlaybackOutputProcessingPreference
 {
-    /// <summary>Returns the app-local saved request.</summary>
-    Task<Outcome<bool>> ReadOutputProcessingPreferenceAsync(CancellationToken token);
+    /// <summary>Returns the app-local saved request with its repository revision.</summary>
+    Task<Outcome<PlaybackOutputProcessingPreference>> ReadOutputProcessingPreferenceAsync(CancellationToken token);
 }
+
+/// <summary>Identifies saved output intent even when intervening edits restore the same switch value.</summary>
+/// <remarks>2026-12-27: Reject proof from an older saved request under FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
+public readonly record struct PlaybackOutputProcessingPreference(bool Enabled, long Revision);
 
 /// <summary>Identifies one concrete application audio stream, independent of display labels.</summary>
 /// <remarks>2026-12-27: Fence backend, physical endpoint and stream changes for FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
@@ -34,6 +47,10 @@ public enum PlaybackOutputProcessingState { Unavailable, Disabled, Requested, Ac
 /// <remarks>2026-12-27: Reject both late success and late failure for TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
 public sealed record PlaybackOutputVerification(PlaybackOutputEndpoint Endpoint, long Generation);
 
+/// <summary>Contains the backend's observed result and the exact attempt it actually verified.</summary>
+/// <remarks>2026-12-27: Reject stale proof from another stream or request under FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
+public sealed record PlaybackOutputProcessingProof(PlaybackOutputVerification Attempt, bool Verified);
+
 /// <summary>Provides the requested preference and the last verified state of the current application stream.</summary>
 /// <remarks>2026-12-27: Project reported capability in Playback Settings for FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
 public sealed record PlaybackOutputProcessingSnapshot(PlaybackOutputEndpoint? Endpoint, bool Requested,
@@ -46,6 +63,7 @@ public sealed class PlaybackOutputProcessing
     private readonly Lock lane = new();
     private PlaybackOutputEndpoint? selected;
     private bool requested;
+    private long preferenceRevision;
     private long generation;
     private bool? verification;
 
@@ -70,14 +88,16 @@ public sealed class PlaybackOutputProcessing
         }
     }
 
-    /// <summary>Accepts the saved preference and returns a proof request only for a supported stream.</summary>
-    public PlaybackOutputVerification? Request(bool enabled)
+    /// <summary>Accepts the saved preference revision and returns a proof request only for a supported stream.</summary>
+    /// <remarks>2026-12-27: Fence an Off and On between observations for TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
+    public PlaybackOutputVerification? Request(bool enabled, long revision = 0)
     {
         lock (lane)
         {
-            if (requested == enabled && verification != false)
+            if (requested == enabled && preferenceRevision == revision && verification != false)
                 return null;
             requested = enabled;
+            preferenceRevision = revision;
             generation = checked(generation + 1);
             verification = null;
             return Pending();
@@ -94,6 +114,14 @@ public sealed class PlaybackOutputProcessing
             verification = verified;
             return true;
         }
+    }
+
+    /// <summary>Captures the current supported request so a backend can return proof that still belongs to it.</summary>
+    /// <remarks>2026-12-27: Leave repeat observation available for TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
+    public PlaybackOutputVerification? CaptureVerification()
+    {
+        lock (lane)
+            return Pending();
     }
 
     /// <summary>Returns the truthful state without changing app leveling or EQ controls.</summary>

@@ -20,6 +20,7 @@
     <!-- 2026-12-05: Bind the approved scoped native rating effect to both owning repositories. -->
     <Compile Include="../Shared/Slice003RetainedMapperAssertions.cs" Link="Slice003RetainedMapperAssertions.cs" />
     <Compile Include="../Shared/NativeReplicaMappingAssertions.cs" Link="Contracts/NativeReplicaMappingAssertions.cs" />
+    <Compile Include="../Shared/Task5PlaybackMapperAssertions.cs" Link="Contracts/Task5PlaybackMapperAssertions.cs" />
     <Compile Include="../Shared/NativeReplicaAssertions.cs" Link="Contracts/NativeReplicaAssertions.cs" />
     <Compile Include="../Shared/CompleteReplicaDeliveryAssertions.cs" Link="Contracts/CompleteReplicaDeliveryAssertions.cs" />
     <Compile Include="../Shared/RegisteredHostNativeRecoveryAssertions.cs" Link="Contracts/RegisteredHostNativeRecoveryAssertions.cs" />

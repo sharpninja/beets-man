@@ -19,6 +19,7 @@ public sealed partial class LiteDbC4EntityParityTests
     /// <summary>Checks the collection inventories, scoped BSON writes, key construction, compatibility rules, and relationship witnesses.</summary>
     /// <remarks>2026-12-05: TEST-RECORDS-002 adds separately verified follow-on collections to the complete observed inventory.</remarks>
     /// <remarks>2026-12-13: TR-MEDIAWORKFLOW-ARCH-001#ac-contract and TEST-RECORDS-002 verify the owning media job mapping and native import reference.</remarks>
+    /// <remarks>2026-12-27: Include the Task 5 scoped playback owners for TEST-RECORDS-002#ac-task5-playback-mapper-parity.</remarks>
     [Fact]
     public void DesktopAndHostMappingsMatchDocumentedKeysFieldsAndRelationships()
     {
@@ -29,6 +30,7 @@ public sealed partial class LiteDbC4EntityParityTests
             .Concat(ReadRegisteredAudioInventory())
             .Append(ReadMediaJobInventory())
             .Append(ReadNativeManagementReviewInventory())
+            .Concat(ReadTask5PlaybackInventory().Select(shape => (shape.Role, shape.Name)))
             .ToArray();
         var failures = Compare(model, Read(Prefix + "Mappings"), Read(Prefix + "Relationships"), ReadProductionSources(), additional);
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));

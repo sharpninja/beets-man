@@ -72,7 +72,8 @@ public sealed class DesktopPresentation
         LibraryBatch = new(services, Guid.NewGuid(), library);
         // 2026-11-26: Reject a foreign SCR39 receipt for FR-BEETS-001#ac-edit.
         TagEdit = new(services, Guid.NewGuid(), library);
-        TrackDetails = new(services, Guid.NewGuid(), nativeSourceCatalog, Playback);
+        // 2026-12-27: Require an admitted Details owner instead of projecting a Direct track onto the private catalog for FR-PLAYBACKPROFILE-001#ac-track-details.
+        TrackDetails = new(services, Guid.NewGuid(), () => DirectPeerSync.SelectedCatalog is null ? nativeSourceCatalog?.Invoke() : null, Playback);
         MediaJobs = new(services, Guid.NewGuid());
         NativeLibrary = new(services, Guid.NewGuid(), Library);
         NativeIntake = new(services, Guid.NewGuid());
@@ -289,6 +290,7 @@ public sealed class DesktopPresentation
         Queue.SelectLibraryCatalog(catalog);
         PlaylistDraft.SelectCatalog(catalog);
         TagEdit.SelectCatalog(catalog);
+        TrackDetails.CloseCommand.Execute(null);
         var agreement = catalog is { } selected
             ? DirectPeerSync.State?.Agreements.FirstOrDefault(item => item.AgreementId == selected.AgreementId) : null;
         LibraryBatch.SelectCatalog(catalog, agreement is { Terms.IsCompleteNativeReplica: true } ? agreement.Terms.LibraryId : null);

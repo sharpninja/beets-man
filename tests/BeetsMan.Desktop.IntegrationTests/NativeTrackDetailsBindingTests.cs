@@ -143,8 +143,47 @@ public sealed class NativeTrackDetailsBindingTests
         }, token);
     }
 
+    /// <summary>Requires a proven native owner before opening or saving a same-ID Track Details draft.</summary>
+    /// <remarks>2026-12-27: Prevent private edits from an unadmitted selection for FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
+    [Fact]
+    public async Task CatalogSelectionMustStillAdmitTheExactNativeOwner()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(RemoteControlTestApp).Assembly);
+        await session.Dispatch(async () =>
+        {
+            var folder = Directory.CreateTempSubdirectory("beets-track-details-owner-");
+            try
+            {
+                var admitted = false;
+                var fixture = await OpenAsync(folder, token, catalog => admitted ? catalog : null);
+                using var database = fixture.Database;
+                using var model = fixture.Model;
+
+                await model.OpenCommand.ExecuteAsync(fixture.Track);
+                Assert.Null(model.OpenedTrack);
+                Assert.Null(model.Snapshot);
+
+                admitted = true;
+                await model.OpenCommand.ExecuteAsync(fixture.Track);
+                Assert.NotNull(model.Snapshot);
+
+                admitted = false;
+                var tags = ImmutableDictionary<string, string?>.Empty.Add("genre", "Alternative Rock");
+                await model.SaveCommand.ExecuteAsync(new TrackDetailsDraft(tags, false, null, null));
+                Assert.Empty(fixture.Native.Requests);
+                Assert.Null(model.SaveResult);
+            }
+            finally
+            {
+                folder.Delete(recursive: true);
+            }
+            return true;
+        }, token);
+    }
+
     /// <summary>Creates scoped native identity, a real file and an independent rejected native tag owner.</summary>
-    private static async Task<Fixture> OpenAsync(DirectoryInfo folder, CancellationToken token)
+    private static async Task<Fixture> OpenAsync(DirectoryInfo folder, CancellationToken token, Func<Guid, Guid?>? observeCatalog = null)
     {
         var database = LiteDbDesktopPlaylistStore.Open(Path.Combine(folder.FullName, "desktop.db"), allowCreate: true);
         var library = Guid.NewGuid();
@@ -177,7 +216,7 @@ public sealed class NativeTrackDetailsBindingTests
             playback.Apply(new(playback.SessionId, 1, new(1, [new(occurrence, track)], false),
                 PlaybackCapabilities.Transport, TransportStatus.Paused, track, TimeSpan.FromSeconds(1), ActiveQueueEntryId: occurrence));
             var services = new PresentationServices(dispatcher, new AvaloniaUiScheduler());
-            var model = new NativeTrackDetailsViewModel(services, Guid.NewGuid(), () => catalog, playback);
+            var model = new NativeTrackDetailsViewModel(services, Guid.NewGuid(), () => observeCatalog is null ? catalog : observeCatalog(catalog), playback);
             return new(database, new(model, () => []), model, native, playback, track, occurrence);
         }
         catch

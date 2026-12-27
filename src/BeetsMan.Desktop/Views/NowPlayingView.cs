@@ -126,8 +126,8 @@ internal sealed class NowPlayingView : UserControl
             AutomationProperties.SetAutomationId(trackDetailsButton, "Player.NowPlaying.TrackDetails");
             trackDetailsButton.Click += async (_, _) =>
             {
-                if ((model.State?.Recording?.SelectedTrackId ?? model.State?.ActiveTrackId) is { } track)
-                    await openTrackDetails(track);
+                if (model.State is { ActiveTrackId: { } track, Queue.DirectCatalog: null } state)
+                    await openTrackDetails(state.Recording?.SelectedTrackId ?? track);
             };
             header.Children.Add(trackDetailsButton);
         }
@@ -228,7 +228,7 @@ internal sealed class NowPlayingView : UserControl
     private void ProjectMetadata()
     {
         if (trackDetailsButton is not null)
-            trackDetailsButton.IsEnabled = model.State?.ActiveTrackId is not null;
+            trackDetailsButton.IsEnabled = model.State is { ActiveTrackId: not null, Queue.DirectCatalog: null };
         var state = model.State;
         var id = state?.Recording?.SelectedTrackId ?? state?.ActiveTrackId;
         var track = id.HasValue ? findTrack(id.Value) : null;

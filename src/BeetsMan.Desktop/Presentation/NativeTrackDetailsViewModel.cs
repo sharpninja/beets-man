@@ -24,12 +24,12 @@ public sealed partial class NativeTrackDetailsViewModel(PresentationServices ser
     [RelayCommand]
     private Task OpenAsync(Guid trackId, CancellationToken token)
     {
-        if (trackId == Guid.Empty)
+        if (trackId == Guid.Empty || selectedCatalog?.Invoke() is not { } nativeCatalog || nativeCatalog == Guid.Empty)
             return Task.CompletedTask;
 
-        // 2026-12-27: Fence delayed results from an earlier modal for the same track under FR-PLAYBACKPROFILE-001#ac-track-details.
+        // 2026-12-27: Fence delayed results and require the exact native modal owner under FR-PLAYBACKPROFILE-001#ac-track-details.
         Activate(Scope.OwnerId);
-        scope = selectedCatalog?.Invoke();
+        scope = nativeCatalog;
         OpenedTrack = trackId;
         Snapshot = null;
         SaveResult = null;
@@ -59,7 +59,7 @@ public sealed partial class NativeTrackDetailsViewModel(PresentationServices ser
     /// <summary>Requests suggestions without editing the catalog or the playback session.</summary>
     [RelayCommand]
     private Task LookupMetadataAsync(CancellationToken token) =>
-        Snapshot is { File.Identity: var identity }
+        HasCurrentOwner && Snapshot is { File.Identity: var identity }
             ? ReadAsync(new LookupNativeTrackDetailsMetadata(identity), "track-details-lookup", result => Lookup = result, token,
                 _ => Snapshot?.File.Identity == identity)
             : Task.CompletedTask;
@@ -68,7 +68,7 @@ public sealed partial class NativeTrackDetailsViewModel(PresentationServices ser
     [RelayCommand]
     private Task SaveAsync(TrackDetailsDraft? draft, CancellationToken token)
     {
-        if (draft is null || Snapshot is not { } read || OpenedTrack != read.File.Identity.StableEntityId)
+        if (!HasCurrentOwner || draft is null || Snapshot is not { } read || OpenedTrack != read.File.Identity.StableEntityId)
             return Task.CompletedTask;
 
         if (draft.Tags.Count > 0)
@@ -95,7 +95,7 @@ public sealed partial class NativeTrackDetailsViewModel(PresentationServices ser
     /// <remarks>2026-12-27: Make recording classifications depend on explicit listener actions for FR-TRACKVERSION-001#ac-verified-modes.</remarks>
     [RelayCommand]
     private Task ConfirmVersionAsync(TrackDetailsVersionEdit? edit, CancellationToken token) =>
-        edit is not null && Snapshot is { } read
+        HasCurrentOwner && edit is not null && Snapshot is { } read
             ? WriteAsync(new ConfirmTrackDetailsVersion(read.File.Identity, edit.TrackId, edit.Classification, read.Versions.Revision),
                 result => Snapshot = read with { Versions = result }, token, _ => OpenedTrack == read.File.Identity.StableEntityId,
                 afterResult: () => ReloadAsync(true, token))
@@ -103,7 +103,7 @@ public sealed partial class NativeTrackDetailsViewModel(PresentationServices ser
 
     /// <summary>Marks one confirmed alternate as preferred or clears the stored preference.</summary>
     [RelayCommand]
-    private Task PreferVersionAsync(Guid? track, CancellationToken token) => Snapshot is { } read
+    private Task PreferVersionAsync(Guid? track, CancellationToken token) => HasCurrentOwner && Snapshot is { } read
         ? WriteAsync(new SaveTrackDetailsVersionPreference(read.File.Identity, track, read.Versions.Revision),
             result => Snapshot = read with { Versions = result }, token, _ => OpenedTrack == read.File.Identity.StableEntityId,
             afterResult: () => ReloadAsync(true, token))
@@ -114,7 +114,7 @@ public sealed partial class NativeTrackDetailsViewModel(PresentationServices ser
     [RelayCommand]
     private async Task PlayVersionAsync(Guid alternate, CancellationToken token)
     {
-        if (Snapshot is not { } read || alternate == Guid.Empty || playback.State is not { } state)
+        if (!HasCurrentOwner || Snapshot is not { } read || alternate == Guid.Empty || playback.State is not { Queue.DirectCatalog: null } state)
             return;
         var subject = read.File.Identity.StableEntityId;
         var occurrence = state.Queue.Entries.FirstOrDefault(item => item.TrackId == subject && item.EntryId == state.ActiveQueueEntryId)
@@ -128,14 +128,17 @@ public sealed partial class NativeTrackDetailsViewModel(PresentationServices ser
                 occurrence = result.Queue.Entries.SingleOrDefault(item => item.TrackId == subject && !before.Contains(item.EntryId));
             }, token, playback.Accepts);
         }
-        if (occurrence is not null && OpenedTrack == subject)
+        if (occurrence is not null && HasCurrentOwner && OpenedTrack == subject)
             await WriteAsync(new PlayRecordingVersion(playback.SessionId, occurrence.EntryId, alternate), playback.Apply, token, playback.Accepts);
     }
+
+    /// <summary>Checks the captured native owner before dispatching any request for an open draft.</summary>
+    private bool HasCurrentOwner => scope.HasValue && selectedCatalog?.Invoke() == scope;
 
     /// <summary>Refreshes only against the originally captured catalog and current track selection.</summary>
     private Task ReloadAsync(bool retainDrafts, CancellationToken token)
     {
-        if (OpenedTrack is not { } track)
+        if (!HasCurrentOwner || OpenedTrack is not { } track)
             return Task.CompletedTask;
         var currentScope = scope;
         if (!retainDrafts)
@@ -145,7 +148,7 @@ public sealed partial class NativeTrackDetailsViewModel(PresentationServices ser
         }
 
         return ReadAsync(new GetNativeTrackDetails(track, currentScope), "track-details", result => Snapshot = result, token,
-            result => OpenedTrack == track && scope == currentScope && result.File.Identity.StableEntityId == track &&
+            result => HasCurrentOwner && OpenedTrack == track && scope == currentScope && result.File.Identity.StableEntityId == track &&
                 (!currentScope.HasValue || result.File.Identity.LocalCatalogId == currentScope), preserveFailure: retainDrafts);
     }
 }

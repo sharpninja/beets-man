@@ -585,14 +585,15 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
                 if (ready is not Outcome<PlaybackState>.Success)
                     return ready;
                 var result = await operation(token).ConfigureAwait(false);
-                // 2026-12-27: Attach the selected backend's EQ and gain receipts under FR-PLAYBACKPROFILE-001.
-                return result is Outcome<PlaybackState>.Success success
-                    ? new Outcome<PlaybackState>.Success(success.Value with
-                    {
-                        AppliedEqualizer = (Backend as IPlaybackEqualizerReadback)?.ReadAppliedEqualizer(),
-                        AppliedLeveling = (Backend as IPlaybackLevelingReadback)?.ReadAppliedLeveling()
-                    })
-                    : result;
+                // 2026-12-27: Attach changed native readbacks for FR-PLAYBACKPROFILE-001#ac-eq-profiles and ac-loudness.
+                // Preserve the acknowledged snapshot when neither receipt changed for FR-PLAYER-001#ac-fade.
+                if (result is not Outcome<PlaybackState>.Success success)
+                    return result;
+                var equalizer = (Backend as IPlaybackEqualizerReadback)?.ReadAppliedEqualizer();
+                var leveling = (Backend as IPlaybackLevelingReadback)?.ReadAppliedLeveling();
+                return (success.Value.AppliedEqualizer, success.Value.AppliedLeveling) == (equalizer, leveling)
+                    ? result
+                    : new Outcome<PlaybackState>.Success(success.Value with { AppliedEqualizer = equalizer, AppliedLeveling = leveling });
             }
             finally { gate.Release(); }
         }

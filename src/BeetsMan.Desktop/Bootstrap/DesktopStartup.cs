@@ -316,8 +316,14 @@ public sealed partial class DesktopStartup : IAsyncDisposable
             shortcuts = new(store, shortcutPlatform);
             shortcuts.Register(routes);
             var media = RegisterMediaSync(routes);
+            var detailsMedia = new NativeTrackDetailsMediaReader(diagnostics.CreateLogger("Desktop.TrackDetails"));
             var nativeDirectCatalogs = new DirectNativeCatalogViews(store, nativeWorker, nativeIntake,
-                (target, musicRoot) => FindPrivateImportStage(settings with { MusicRoot = musicRoot }, target));
+                (target, musicRoot) => FindPrivateImportStage(settings with { MusicRoot = musicRoot }, target),
+                (scopedRoutes, reader, commands) =>
+                {
+                    scopedRoutes.RegisterQuery<GetPreference, EffectivePreference>(preferences);
+                    RegisterTrackDetails(scopedRoutes, reader, commands);
+                });
             var directPlayback = new DirectCatalogPlayback(store, catalog, settings.MusicRoot, nativeDirectCatalogs);
             directPeers = await RegisterDirectPeersAsync(routes, store, directPlayback, nativeDirectCatalogs, settings, diagnostics.CreateLogger("Desktop.DirectPeers"), token)
                 .ConfigureAwait(false);
@@ -334,9 +340,14 @@ public sealed partial class DesktopStartup : IAsyncDisposable
                 sharedQueuePlaylists: target => directCatalogs.QueueFor(target), sharedPlayback: directPlayback,
                 recordingSources: catalog, outputProcessingPreference: preferences);
             IRequestDispatcher dispatcher = null!;
-            new NativeTrackDetailsHandlers(catalog, new NativeTrackDetailsMediaReader(diagnostics.CreateLogger("Desktop.TrackDetails")),
-                store, store, metadata, () => dispatcher).Register(routes);
-            new TrackDetailsVersionHandlers(catalog, store).Register(routes);
+            RegisterTrackDetails(routes, catalog, () => dispatcher);
+
+            // 2026-12-27: Use the same Details behavior for the private and admitted Direct catalog routes under FR-PLAYBACKPROFILE-001#ac-track-details.
+            void RegisterTrackDetails(RequestDispatcher.Builder destination, LiteDbCatalogReader reader, Func<IRequestDispatcher> commands)
+            {
+                new NativeTrackDetailsHandlers(reader, detailsMedia, store, store, metadata, commands).Register(destination);
+                new TrackDetailsVersionHandlers(reader, store).Register(destination);
+            }
             // 2026-11-25: Route approved plugin actions through the same dispatcher for FR-PLUGINS-001#ac-visualize.
             new PluginActionHandlers(plugins.Supervisor, playback.SessionId, () => dispatcher).Register(routes);
             var visualization = new VisualizationSession(playback.SessionId, audio as IPlaybackVisualizationSource,

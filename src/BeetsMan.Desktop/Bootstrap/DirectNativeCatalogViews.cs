@@ -17,7 +17,8 @@ namespace BeetsMan.Desktop.Bootstrap;
 /// <remarks>2026-12-15: TR-NATIVELIBRARY-ARCH-001#ac-contract separates locally admitted batch operations from the refreshable stock projection.</remarks>
 internal sealed class DirectNativeCatalogViews(LiteDbDesktopPlaylistStore store, INativeLibraryWorker worker,
     NativeIntakeComposition? intake = null,
-    Func<DirectPeerCatalogTarget, string, ILibraryBatchImportFiles?>? openPrivateImports = null)
+    Func<DirectPeerCatalogTarget, string, ILibraryBatchImportFiles?>? openPrivateImports = null,
+    Action<RequestDispatcher.Builder, LiteDbCatalogReader, Func<IRequestDispatcher>>? registerTrackDetails = null)
 {
     private readonly ConcurrentDictionary<DirectPeerCatalogTarget, CatalogView> views = new();
     private readonly NativeWorkspaceCatalog native = new(store, worker);
@@ -61,7 +62,7 @@ internal sealed class DirectNativeCatalogViews(LiteDbDesktopPlaylistStore store,
             IsDirectPeer = true,
             NativeDirectCatalog = target
         }, intake, openPrivateImports?.Invoke(target, selected.Binding.MusicRoot),
-            (expected, token) => RefreshSelectedAsync(target, expected, token));
+            (expected, token) => RefreshSelectedAsync(target, expected, token), registerTrackDetails);
 
     /// <summary>Reopens exactly the active Direct local binding and reports its verified native counts.</summary>
     /// <remarks>2026-12-13: FR-NATIVELIBRARY-001#ac-native-update-write refreshes the chosen local copy without transport or native writes.</remarks>
@@ -93,7 +94,8 @@ internal sealed class DirectNativeCatalogViews(LiteDbDesktopPlaylistStore store,
         internal CatalogView(LiteDbDesktopPlaylistStore store, INativeLibraryWorker worker, NativeWorkspaceCatalog native,
             SelectedDirectNativeCatalog selected, LibraryBatchScope scope, NativeIntakeComposition? intake,
             ILibraryBatchImportFiles? privateImports,
-            Func<NativeCatalogScope, CancellationToken, Task<Outcome<NativeLibraryActivation>>> refresh)
+            Func<NativeCatalogScope, CancellationToken, Task<Outcome<NativeLibraryActivation>>> refresh,
+            Action<RequestDispatcher.Builder, LiteDbCatalogReader, Func<IRequestDispatcher>>? registerTrackDetails)
         {
             Binding = selected.Binding;
             Snapshot = selected.SnapshotId;
@@ -131,7 +133,10 @@ internal sealed class DirectNativeCatalogViews(LiteDbDesktopPlaylistStore store,
             new TrackRatingHandlers(scope, store, store, batches, native: new SelectedNativeTrackRatings(store, Reader, scope)).Register(builder);
             new LibraryListenerHandlers(new(scope.LibraryId, scope.OriginInstanceId), new DirectNativeCatalogListening(store, scope), batches)
                 .RegisterListenerCommands(builder);
-            Dispatcher = builder.Build(typeof(GetActiveNativeManagementOwner), typeof(OpenNativeMusicGrid), typeof(InspectNativeLibrary), typeof(RetryNativeLibraryInspection),
+            // 2026-12-27: Nested tag commands stay on this admitted catalog dispatcher for FR-PLAYBACKPROFILE-001#ac-track-details.
+            RequestDispatcher scopedDispatcher = null!;
+            registerTrackDetails?.Invoke(builder, Reader, () => scopedDispatcher);
+            Dispatcher = scopedDispatcher = builder.Build(typeof(GetActiveNativeManagementOwner), typeof(OpenNativeMusicGrid), typeof(InspectNativeLibrary), typeof(RetryNativeLibraryInspection),
                 typeof(RefreshNativeLibraryCatalog),
                 typeof(EditTrackTags), typeof(GetTrackTags), typeof(GetTrackRating), typeof(SetTrackRating),
                 typeof(GetRemovalPlan), typeof(RemoveTracks), typeof(GetLibraryJob),

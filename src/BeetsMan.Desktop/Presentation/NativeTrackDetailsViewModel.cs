@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.MetadataProviders;
 using BeetsMan.Desktop.Application.Playback;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -8,7 +9,8 @@ namespace BeetsMan.Desktop.Presentation;
 
 /// <summary>Keeps the same exact-track dialog and drafts for both desktop entry points.</summary>
 /// <remarks>2026-12-27: Preserve accepted and rejected parts independently for FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
-public sealed partial class NativeTrackDetailsViewModel(PresentationServices services, Guid id, Func<Guid?>? selectedCatalog, PlaybackPresentation playback)
+public sealed partial class NativeTrackDetailsViewModel(PresentationServices services, Guid id, Func<Guid?>? selectedCatalog,
+    PlaybackPresentation playback, Func<DirectPeerCatalogTarget?>? selectedDirectCatalog = null)
     : PresentationViewModel(services, id)
 {
     [ObservableProperty] private Guid? openedTrack;
@@ -16,6 +18,7 @@ public sealed partial class NativeTrackDetailsViewModel(PresentationServices ser
     [ObservableProperty] private NativeTrackDetailsSaveResult? saveResult;
     [ObservableProperty] private MetadataLookupResult? lookup;
     private Guid? scope;
+    private DirectPeerCatalogTarget? directScope;
     private long? nativeDraftRevision;
     private NativeTrackPlaybackOptions? optionDraft;
 
@@ -30,6 +33,7 @@ public sealed partial class NativeTrackDetailsViewModel(PresentationServices ser
         // 2026-12-27: Fence delayed results and require the exact native modal owner under FR-PLAYBACKPROFILE-001#ac-track-details.
         Activate(Scope.OwnerId);
         scope = nativeCatalog;
+        directScope = selectedDirectCatalog?.Invoke();
         OpenedTrack = trackId;
         Snapshot = null;
         SaveResult = null;
@@ -114,7 +118,7 @@ public sealed partial class NativeTrackDetailsViewModel(PresentationServices ser
     [RelayCommand]
     private async Task PlayVersionAsync(Guid alternate, CancellationToken token)
     {
-        if (!HasCurrentOwner || Snapshot is not { } read || alternate == Guid.Empty || playback.State is not { Queue.DirectCatalog: null } state)
+        if (directScope is not null || !HasCurrentOwner || Snapshot is not { } read || alternate == Guid.Empty || playback.State is not { Queue.DirectCatalog: null } state)
             return;
         var subject = read.File.Identity.StableEntityId;
         var occurrence = state.Queue.Entries.FirstOrDefault(item => item.TrackId == subject && item.EntryId == state.ActiveQueueEntryId)
@@ -132,8 +136,17 @@ public sealed partial class NativeTrackDetailsViewModel(PresentationServices ser
             await WriteAsync(new PlayRecordingVersion(playback.SessionId, occurrence.EntryId, alternate), playback.Apply, token, playback.Accepts);
     }
 
+    /// <summary>Checks that Now Playing and the current view name the same catalog before opening Track Details.</summary>
+    /// <remarks>2026-12-27: Prevent a duplicate track ID from reopening against a different owner for FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
+    internal bool CanOpenPlaybackDetails => playback.State is { ActiveTrackId: not null } state &&
+        selectedCatalog?.Invoke() is { } catalog && catalog != Guid.Empty && state.Queue.DirectCatalog == selectedDirectCatalog?.Invoke();
+
     /// <summary>Checks the captured native owner before dispatching any request for an open draft.</summary>
-    private bool HasCurrentOwner => scope.HasValue && selectedCatalog?.Invoke() == scope;
+    private bool HasCurrentOwner => scope.HasValue && selectedCatalog?.Invoke() == scope && selectedDirectCatalog?.Invoke() == directScope;
+
+    /// <inheritdoc />
+    /// <remarks>2026-12-27: Send a selected Direct owner to the existing agreement dispatcher for FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
+    protected override DirectPeerCatalogTarget? CatalogForRequest(object request) => directScope;
 
     /// <summary>Refreshes only against the originally captured catalog and current track selection.</summary>
     private Task ReloadAsync(bool retainDrafts, CancellationToken token)

@@ -12,7 +12,11 @@ public sealed partial class LiteDbCatalogReader : INativeTrackDetailsSource
         store.ReadAsync<NativeTrackDetailsFile>(database =>
         {
             var native = Volatile.Read(ref nativeCatalog);
-            if (native is null || context.DirectCatalog is not null)
+            // 2026-12-27: Reuse the exact admitted Direct view and local origin for FR-PLAYBACKPROFILE-001#ac-track-details.
+            var direct = batchScope?.NativeDirectCatalog;
+            if (native is null || context.DirectCatalog != direct ||
+                (direct is { } target && (native.Agreement != target.AgreementId ||
+                    native.Rows.Binding.LocalCatalogId != target.LocalCatalogId || context.OriginInstanceId != batchScope?.OriginInstanceId)))
                 return new Outcome<NativeTrackDetailsFile>.Invalid([new("track-details-native-owner-unavailable")]);
             var binding = native.Rows.Binding;
             var identity = store.ReadRecordingItem(new(binding.LibraryId, binding.LocalCatalogId), trackId);

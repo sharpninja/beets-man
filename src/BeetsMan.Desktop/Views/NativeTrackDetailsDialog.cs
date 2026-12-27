@@ -169,6 +169,13 @@ internal sealed class NativeTrackDetailsDialog
             (save.IsEnabled ? (Control)save : tabs).Focus();
     }
 
+    /// <summary>Opens the audible track when the active playback owner agrees with the selected native catalog.</summary>
+    /// <remarks>2026-12-27: Share the exact modal while preserving Direct catalog identity for FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
+    internal Task OpenFromPlaybackAsync(Guid track) => model.CanOpenPlaybackDetails ? OpenAsync(track) : Task.CompletedTask;
+
+    /// <summary>Checks whether the active playback queue can safely open this dialog.</summary>
+    internal bool CanOpenFromPlayback() => model.CanOpenPlaybackDetails;
+
     /// <summary>Projects accepted results while retaining the failed portion of a still-open edit.</summary>
     private void Project()
     {

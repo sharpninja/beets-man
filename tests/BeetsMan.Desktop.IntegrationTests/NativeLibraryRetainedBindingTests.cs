@@ -3,10 +3,12 @@ using System.Collections.Immutable;
 using System.Security.Cryptography;
 using System.Text.Json;
 using BeetsMan.Desktop.Adapters.Persistence;
+using BeetsMan.Desktop.Adapters.Playback;
 using BeetsMan.Desktop.Adapters.PeerSync;
 using BeetsMan.Desktop.Application.Configuration;
 using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.Library;
+using BeetsMan.Desktop.Application.MetadataProviders;
 using BeetsMan.Desktop.Application.PeerSync;
 using BeetsMan.Desktop.Application.Persistence;
 using BeetsMan.Desktop.Application.Playback;
@@ -14,6 +16,7 @@ using BeetsMan.Desktop.Application.Replication;
 using BeetsMan.Desktop.Bootstrap;
 using BeetsMan.Host.Contracts.V1;
 using LiteDB;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 using JsonSerializer = System.Text.Json.JsonSerializer;
 using static BeetsMan.Testing.NativeLibraryEntryAssertions;
@@ -96,6 +99,47 @@ public sealed partial class NativeLibraryRetainedBindingTests
         using var reopened = LiteDbDesktopPlaylistStore.Open(fixture.AppStore, false);
         var offline = await fixture.AttachDirectAsync(reopened, token);
         await VerifyOfflineAsync(offline, fixture, token);
+    }
+
+    /// <summary>Reads the admitted Direct catalog and persists only its selected recording's local playback option.</summary>
+    /// <remarks>2026-12-27: Bind the exact Direct owner and wrong-catalog rejection for FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
+    [Fact]
+    public async Task DirectTrackDetailsUsesTheAdmittedNativeOwner()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var fixture = new RetainedCatalogFixture();
+        await fixture.SeedDirectAsync(token);
+        using var store = LiteDbDesktopPlaylistStore.Open(fixture.AppStore, false);
+        var direct = await fixture.AttachDirectAsync(store, token);
+        var request = new GetNativeTrackDetails(Key(31), direct.Catalog.LocalCatalog);
+        var before = Accepted(await direct.Routes.QueryAsync(request, direct.Context, token));
+        Assert.Equal(direct.Catalog.Library, before.File.Identity.LibraryId);
+        Assert.Equal(direct.Catalog.LocalCatalog, before.File.Identity.LocalCatalogId);
+        Assert.Equal(Key(31), before.File.Identity.StableEntityId);
+        Assert.NotEmpty(before.CatalogTags.Tags);
+
+        var wrong = await direct.Routes.QueryAsync(request with { LocalCatalogId = Guid.NewGuid() }, direct.Context, token);
+        Assert.Equal("track-details-owner-changed", Assert.IsType<Outcome<NativeTrackDetailsSnapshot>.Conflict>(wrong).Code);
+        var profile = before.Profiles.First().ProfileId;
+        var edit = new SaveNativeTrackDetails(before.File.Identity, before.CatalogTags.CatalogRevision, null, before.Options with { EqProfileId = profile });
+        var saved = Accepted(await direct.Routes.SendAsync(edit, new(direct.Context, Guid.NewGuid()), token));
+        Assert.Equal(TrackDetailsSaveDisposition.Unchanged, saved.NativeTags.Disposition);
+        Assert.Equal(TrackDetailsSaveDisposition.Saved, saved.PlaybackOptions.Disposition);
+        var after = Accepted(await direct.Routes.QueryAsync(request, direct.Context, token));
+        Assert.Equal(profile, after.Options.EqProfileId);
+        Assert.Equal(before.CatalogTags.CatalogRevision, after.CatalogTags.CatalogRevision);
+        Assert.Equal(before.CatalogTags.Tags.OrderBy(pair => pair.Key), after.CatalogTags.Tags.OrderBy(pair => pair.Key));
+        Assert.Null(Accepted(await direct.Routes.QueryAsync(new GetNativeTrackDetails(Key(32), direct.Catalog.LocalCatalog),
+            direct.Context, token)).Options.EqProfileId);
+        fixture.VerifyReadOnly();
+    }
+
+    /// <summary>Proves that opening Track Details makes no provider lookup.</summary>
+    private sealed class PassiveTrackDetailsMetadata : IMetadataLookup
+    {
+        /// <inheritdoc />
+        public Task<Outcome<MetadataLookupResult>> LookupAsync(LookupMetadata query, CancellationToken token) =>
+            throw new InvalidOperationException("Track Details opened a provider before the listener requested one.");
     }
 
     private static async Task VerifyOfflineAsync(AttachedCatalog local, RetainedCatalogFixture fixture, CancellationToken token)
@@ -429,7 +473,12 @@ public sealed partial class NativeLibraryRetainedBindingTests
             var target = new DirectPeerCatalogTarget(job.AgreementId, job.LocalCatalogId);
             var catalog = Assert.IsType<SelectedDirectNativeCatalog>(Accepted(await store.ReadDirectNativeCatalogAsync(target, false, token)));
             Assert.False(catalog.IsSource);
-            var views = new DirectNativeCatalogViews(store, this);
+            var views = new DirectNativeCatalogViews(store, this, registerTrackDetails: (builder, reader, commands) =>
+            {
+                builder.RegisterQuery<GetPreference, EffectivePreference>(new PlaybackPreferenceHandlers(catalog.Binding.LibraryId, store));
+                new NativeTrackDetailsHandlers(reader, new NativeTrackDetailsMediaReader(NullLogger.Instance),
+                    store, store, new PassiveTrackDetailsMetadata(), commands).Register(builder);
+            });
             var view = Accepted(await views.OpenAsync(target, catalog, false, token));
             var shared = new DirectCatalogPlayback(store, view.Reader, job.MusicRoot, views);
             var player = new PlayerWitness(Primary, (_, _) => throw new InvalidOperationException("Replica playback used a private lookup."));

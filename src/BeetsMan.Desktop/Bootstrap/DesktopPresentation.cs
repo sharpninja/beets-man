@@ -72,8 +72,9 @@ public sealed class DesktopPresentation
         LibraryBatch = new(services, Guid.NewGuid(), library);
         // 2026-11-26: Reject a foreign SCR39 receipt for FR-BEETS-001#ac-edit.
         TagEdit = new(services, Guid.NewGuid(), library);
-        // 2026-12-27: Require an admitted Details owner instead of projecting a Direct track onto the private catalog for FR-PLAYBACKPROFILE-001#ac-track-details.
-        TrackDetails = new(services, Guid.NewGuid(), () => DirectPeerSync.SelectedCatalog is null ? nativeSourceCatalog?.Invoke() : null, Playback);
+        // 2026-12-27: Capture the exact selected local catalog and Direct agreement for FR-PLAYBACKPROFILE-001#ac-track-details.
+        TrackDetails = new(services, Guid.NewGuid(), () => DirectPeerSync.SelectedCatalog?.LocalCatalogId ?? nativeSourceCatalog?.Invoke(),
+            Playback, () => DirectPeerSync.SelectedCatalog);
         MediaJobs = new(services, Guid.NewGuid());
         NativeLibrary = new(services, Guid.NewGuid(), Library);
         NativeIntake = new(services, Guid.NewGuid());

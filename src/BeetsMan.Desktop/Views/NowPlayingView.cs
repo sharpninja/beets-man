@@ -35,6 +35,7 @@ internal sealed class NowPlayingView : UserControl
     private readonly PlaybackValueSlider volume;
     private readonly Button play;
     private readonly Button? trackDetailsButton;
+    private readonly Func<bool>? canOpenTrackDetails;
     private readonly ComboBox recordingMode = new() { IsVisible = false, MinWidth = 130 };
     private readonly TextBlock recordingFeedback = new() { IsVisible = false, TextWrapping = TextWrapping.Wrap };
     private readonly Button playFallback = new() { Content = "Play fallback", IsVisible = false };
@@ -52,11 +53,12 @@ internal sealed class NowPlayingView : UserControl
     /// <remarks>2026-11-27: Subscribe to the SCR19 profile catalog for the active engine label under FR-CLI-001#ac-switch.</remarks>
     internal NowPlayingView(PlaybackViewModel model, ShellViewModel shell, Func<Guid, CatalogRow?> findTrack,
         SettingsViewModel? settings = null, Func<IEnumerable<Guid>>? knownTracks = null, ExtensionsViewModel? extensions = null,
-        CliPlaybackViewModel? cliPlayback = null, Func<Guid, Task>? openTrackDetails = null)
+        CliPlaybackViewModel? cliPlayback = null, Func<Guid, Task>? openTrackDetails = null, Func<bool>? canOpenTrackDetails = null)
     {
         this.model = model;
         this.findTrack = findTrack;
         this.cliPlayback = cliPlayback;
+        this.canOpenTrackDetails = canOpenTrackDetails;
         equalizer = new EqualizerControls(model);
         mixer = new MixerView(model, settings, findTrack, knownTracks ?? (() => []), equalizer.CreateOpenButton("Player.Mixer.Equalizer"))
             { IsVisible = false };
@@ -126,8 +128,8 @@ internal sealed class NowPlayingView : UserControl
             AutomationProperties.SetAutomationId(trackDetailsButton, "Player.NowPlaying.TrackDetails");
             trackDetailsButton.Click += async (_, _) =>
             {
-                if (model.State is { ActiveTrackId: { } track, Queue.DirectCatalog: null } state)
-                    await openTrackDetails(state.Recording?.SelectedTrackId ?? track);
+                if (canOpenTrackDetails?.Invoke() != false && model.State is { ActiveTrackId: { } track } state)
+                    await openTrackDetails(state.Queue.DirectCatalog is null ? state.Recording?.SelectedTrackId ?? track : track);
             };
             header.Children.Add(trackDetailsButton);
         }
@@ -228,7 +230,7 @@ internal sealed class NowPlayingView : UserControl
     private void ProjectMetadata()
     {
         if (trackDetailsButton is not null)
-            trackDetailsButton.IsEnabled = model.State is { ActiveTrackId: not null, Queue.DirectCatalog: null };
+            trackDetailsButton.IsEnabled = model.State?.ActiveTrackId is not null && canOpenTrackDetails?.Invoke() != false;
         var state = model.State;
         var id = state?.Recording?.SelectedTrackId ?? state?.ActiveTrackId;
         var track = id.HasValue ? findTrack(id.Value) : null;

@@ -169,7 +169,8 @@ internal sealed partial class LibraryView : UserControl
             };
         }
         nowPlaying = player is not null && shell is not null ? new NowPlayingView(player, shell, track => tracks.GetValueOrDefault(track),
-            settings, () => tracks.Keys, extensions, cliPlayback, trackDetails is null ? null : trackDetails.OpenAsync)
+            settings, () => tracks.Keys, extensions, cliPlayback, trackDetails is null ? null : trackDetails.OpenFromPlaybackAsync,
+            trackDetails is null ? null : trackDetails.CanOpenFromPlayback)
             { IsVisible = false } : null;
         batchControls = batch is null ? null : new LibraryBatchControls(batch, track => tracks.GetValueOrDefault(track));
         play = IconButton("Play selected", "Library.PlaySelection", PlaybackBar.PlayIcon, nowPlaying is null ? library.PlaySelectionCommand : null);

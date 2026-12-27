@@ -82,6 +82,10 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<AdvancePla
         var preference = await automaticFadePreference.ReadFadeDurationAsync(token).ConfigureAwait(false);
         if (preference is not Outcome<TimeSpan>.Success { Value: var length })
             return CopyFailure(preference);
+        // 2026-12-27: A valid outgoing-track offset takes precedence for FR-PLAYBACKPROFILE-001#ac-crossfade-offset.
+        if (target is IPlaybackOccurrenceTarget options && outgoing.TrackId is { } outgoingTrack &&
+            options.ReadPreparedCrossfadeOffset(outgoing.DeckId, outgoingTrack) is { } offset && offset >= TimeSpan.Zero && offset <= duration)
+            length = offset;
         if (length <= TimeSpan.Zero || duration - outgoing.Position > length)
             return Success();
 
@@ -95,8 +99,8 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<AdvancePla
         var alreadyCued = state.Decks.FirstOrDefault(deck => deck.DeckId == incomingDeck && deck.TrackId == entry.TrackId &&
             deck is { Ready: true, Status: TransportStatus.Stopped } && deck.Position == TimeSpan.Zero &&
             sharedDecks.GetValueOrDefault(incomingDeck)?.Target == catalog);
-        var prepared = alreadyCued is not null ? new Outcome<DeckState>.Success(alreadyCued) :
-            await PrepareDeckAsync(target, incomingDeck, entry.TrackId, TimeSpan.Zero, TransportStatus.Stopped, catalog, token).ConfigureAwait(false);
+        var prepared = alreadyCued is not null && !entry.AlbumContextId.HasValue ? new Outcome<DeckState>.Success(alreadyCued) :
+            await PrepareDeckAsync(target, incomingDeck, entry.TrackId, TimeSpan.Zero, TransportStatus.Stopped, catalog, token, entry.AlbumContextId).ConfigureAwait(false);
         if (prepared is not Outcome<DeckState>.Success { Value: var cue } || !MatchesDeck(cue, incomingDeck, entry.TrackId) || cue.Status != TransportStatus.Stopped)
             return RejectIncoming(prepared, entry.TrackId);
         state = WithDeck(state, cue);

@@ -27,7 +27,8 @@ public sealed partial class DesktopStartup
     }
 
     /// <summary>Provides only absolute FFmpeg candidates, preferring the user's installed runtime on Windows.</summary>
-    private static IEnumerable<string> EnumerateFfmpegCandidates()
+    /// <remarks>2026-12-27: Reuse the verified candidate search for FR-PLAYBACKPROFILE-001#ac-loudness.</remarks>
+    internal static IEnumerable<string> EnumerateFfmpegCandidates()
     {
         var path = Environment.GetEnvironmentVariable("PATH");
         if (OperatingSystem.IsWindows())

@@ -1,0 +1,95 @@
+using System.Collections.Immutable;
+using BeetsMan.Desktop.Application.Dispatch;
+
+namespace BeetsMan.Desktop.Application.Playback;
+
+/// <summary>Identifies an exact native track, its explicit album context, and its catalog genre tags.</summary>
+/// <remarks>2026-12-27: Preserve native identity and the caller's album context for FR-PLAYBACKPROFILE-001#ac-eq-profiles and FR-TRACKVERSION-001#ac-album-precedence.</remarks>
+public sealed record NativePlaybackPolicyInput(Guid LibraryId, Guid StableTrackId, Guid? StableAlbumId, ImmutableArray<string> Genres);
+
+/// <summary>Contains only immutable data for the backend to prepare before rendering.</summary>
+/// <remarks>2026-12-27: Keep policy selection and database reads off the callback for TR-PLAYBACKPROFILE-ARCH-001#ac-contract.</remarks>
+public sealed record ResolvedNativePlaybackPolicy(double RequestedGainDb, TimeSpan? OutgoingCrossfadeOffset,
+    NativePlaybackProfile? Equalizer, PlaybackProfileSource EqualizerSource, double? SourceTruePeakDb = null)
+{
+    /// <summary>Leaves the existing playback mixer controls effective.</summary>
+    public static ResolvedNativePlaybackPolicy Default { get; } = new(0, null, null, PlaybackProfileSource.PlayerDefault);
+}
+
+/// <summary>Resolves track playback settings on the control path, before preparing a deck.</summary>
+/// <remarks>2026-12-27: Select one profile and the current target revision for FR-PLAYBACKPROFILE-001#ac-eq-profiles, ac-genre-eq and ac-loudness.</remarks>
+public sealed class NativePlaybackPolicyResolver(INativePlaybackPolicyStore store, IPlaybackLoudnessAnalyzer? analysis = null)
+{
+    /// <summary>Computes bounded inputs for an exact native track or returns the repository failure to the control path.</summary>
+    public async Task<Outcome<ResolvedNativePlaybackPolicy>> ResolveAsync(NativePlaybackPolicyInput track, CancellationToken token, string? mediaPath = null)
+    {
+        var policy = await store.ReadPolicyAsync(token).ConfigureAwait(false);
+        if (policy is not Outcome<NativePlaybackPolicy>.Success { Value: var settings })
+            return ForwardFailure(policy);
+
+        var trackRead = await store.ReadTrackAsync(track.LibraryId, track.StableTrackId, token).ConfigureAwait(false);
+        if (trackRead is not Outcome<NativeTrackPlaybackOptions>.Success { Value: var options })
+            return ForwardFailure(trackRead);
+
+        var measured = settings.LoudnessEnabled && analysis is not null && mediaPath is not null
+            ? await analysis.MeasureAsync(mediaPath, token).ConfigureAwait(false) : null;
+        var gain = 0d;
+        // 2026-12-27: Resolve a stale target on the control path for FR-PLAYBACKPROFILE-001#ac-loudness.
+        if (settings.LoudnessEnabled && (measured?.IntegratedLufs ?? options.IntegratedLufs) is { } integrated)
+        {
+            gain = options.IntegratedLufs == integrated && options.GainTargetRevision == settings.TargetRevision && options.GainOffsetDb is { } stored
+                ? stored : settings.TargetLufs - integrated;
+            if (!double.IsFinite(gain))
+                return new Outcome<ResolvedNativePlaybackPolicy>.DependencyFailure("playback-gain-invalid", false);
+
+            if (options.IntegratedLufs != integrated || options.GainTargetRevision != settings.TargetRevision || options.GainOffsetDb is null)
+            {
+                var refreshed = await store.SaveTrackAsync(options with { IntegratedLufs = integrated, GainOffsetDb = gain, GainTargetRevision = settings.TargetRevision }, token)
+                    .ConfigureAwait(false);
+                if (refreshed is not Outcome<NativeTrackPlaybackOptions>.Success)
+                    return ForwardFailure(refreshed);
+            }
+        }
+
+        var offset = options.CrossfadeOffsetTicks is { } ticks ? TimeSpan.FromTicks(ticks) : (TimeSpan?)null;
+        var assigned = options.EqProfileId;
+        var source = PlaybackProfileSource.Track;
+        if (assigned is null && track.StableAlbumId is { } album)
+        {
+            var albumRead = await store.ReadAlbumAsync(track.LibraryId, album, token).ConfigureAwait(false);
+            if (albumRead is not Outcome<NativeAlbumPlaybackOptions>.Success { Value: var albumOptions })
+                return ForwardFailure(albumRead);
+            assigned = albumOptions.EqProfileId;
+            source = PlaybackProfileSource.Album;
+        }
+
+        if (assigned is null && settings.GenreEqEnabled && !track.Genres.IsDefaultOrEmpty)
+        {
+            var tags = track.Genres.Select(NativePlaybackPolicy.NormalizeGenre).ToHashSet(StringComparer.Ordinal);
+            assigned = settings.OrderedGenreMappings.FirstOrDefault(mapping => tags.Contains(mapping.Genre))?.ProfileId;
+            source = PlaybackProfileSource.Genre;
+        }
+
+        if (assigned is null)
+            return new Outcome<ResolvedNativePlaybackPolicy>.Success(new(gain, offset, null, PlaybackProfileSource.PlayerDefault, measured?.TruePeakDb));
+
+        var profile = await store.ReadProfileAsync(assigned.Value, token).ConfigureAwait(false);
+        return profile switch
+        {
+            Outcome<NativePlaybackProfile?>.Success { Value: { } equalizer } =>
+                new Outcome<ResolvedNativePlaybackPolicy>.Success(new(gain, offset, equalizer, source, measured?.TruePeakDb)),
+            Outcome<NativePlaybackProfile?>.Success => new Outcome<ResolvedNativePlaybackPolicy>.DependencyFailure("playback-profile-not-found", false),
+            _ => ForwardFailure(profile)
+        };
+    }
+
+    /// <summary>Preserves the original dependency, cancellation, or conflict result at the playback boundary.</summary>
+    private static Outcome<ResolvedNativePlaybackPolicy> ForwardFailure<T>(Outcome<T> result) => result switch
+    {
+        Outcome<T>.Cancelled => new Outcome<ResolvedNativePlaybackPolicy>.Cancelled(),
+        Outcome<T>.Conflict conflict => new Outcome<ResolvedNativePlaybackPolicy>.Conflict(conflict.Code, conflict.ActualRevision),
+        Outcome<T>.Invalid invalid => new Outcome<ResolvedNativePlaybackPolicy>.Invalid(invalid.Issues),
+        Outcome<T>.DependencyFailure failure => new Outcome<ResolvedNativePlaybackPolicy>.DependencyFailure(failure.Code, failure.Retryable),
+        _ => throw new InvalidOperationException("Unexpected playback policy result.")
+    };
+}

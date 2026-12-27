@@ -316,15 +316,15 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
         var reset = await CancelAutomaticFadeAsync(token).ConfigureAwait(false);
         return reset is Outcome<PlaybackState>.Success
             ? await ChangeAsync(PrimaryDeck, entry.TrackId, position, TransportStatus.Playing, entry.EntryId, true, token, newOccurrence,
-                playlistBinding?.DirectCatalog).ConfigureAwait(false)
+                playlistBinding?.DirectCatalog, entry.AlbumContextId).ConfigureAwait(false)
             : reset;
     }
 
     private async Task<Outcome<PlaybackState>> ChangeAsync(DeckId deck, Guid track, TimeSpan? position, TransportStatus status,
-        Guid? queueEntry, bool resetFade, CancellationToken token, bool newOccurrence = false, DirectPeerCatalogTarget? catalog = null)
+        Guid? queueEntry, bool resetFade, CancellationToken token, bool newOccurrence = false, DirectPeerCatalogTarget? catalog = null, Guid? albumContext = null)
     {
         var target = (IPlaybackTransportTarget)Backend;
-        var result = position is { } start ? await PrepareDeckAsync(target, deck, track, start, status, catalog, token).ConfigureAwait(false) :
+        var result = position is { } start ? await PrepareDeckAsync(target, deck, track, start, status, catalog, token, albumContext).ConfigureAwait(false) :
             await target.ChangeAsync(deck, track, null, status, token).ConfigureAwait(false);
         if (status == TransportStatus.Playing)
             ObserveEngineStart(track, result);

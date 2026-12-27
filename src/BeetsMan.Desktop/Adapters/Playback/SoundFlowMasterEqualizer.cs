@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using BeetsMan.Desktop.Application.Playback;
 using SoundFlow.Abstracts;
 using SoundFlow.Enums;
 using SoundFlow.Modifiers;
@@ -10,7 +11,7 @@ namespace BeetsMan.Desktop.Adapters.Playback;
 /// <remarks>2026-11-25: Keep filter setup out of the render callback and support bypass for FR-PLAYER-001#ac-mix and the STB04 master EQ.</remarks>
 internal sealed class SoundFlowMasterEqualizer(AudioFormat format) : SoundModifier
 {
-    private static readonly float[] Centers = [31.25f, 62.5f, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+    private static readonly float[] Centers = BuiltInPlaybackProfiles.BandCenters.Select(center => (float)center).ToArray();
     private const float OctaveBandQuality = 1.41421356f;
     private ParametricEqualizer? current;
 

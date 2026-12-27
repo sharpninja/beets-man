@@ -45,7 +45,8 @@ public enum PlaybackOutputProcessingState { Unavailable, Disabled, Requested, Ac
 
 /// <summary>Captures a capability check for the exact current stream and request generation.</summary>
 /// <remarks>2026-12-27: Reject both late success and late failure for TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
-public sealed record PlaybackOutputVerification(PlaybackOutputEndpoint Endpoint, long Generation);
+/// <remarks>2026-12-27: Carry the persisted revision for stream-owned proof under FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
+public sealed record PlaybackOutputVerification(PlaybackOutputEndpoint Endpoint, long Generation, long PreferenceRevision = 0);
 
 /// <summary>Contains the backend's observed result and the exact attempt it actually verified.</summary>
 /// <remarks>2026-12-27: Reject stale proof from another stream or request under FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
@@ -105,11 +106,13 @@ public sealed class PlaybackOutputProcessing
     }
 
     /// <summary>Accepts only the active backend's result for this exact request and stream.</summary>
+    /// <remarks>2026-12-27: Reject mismatched durable preference revisions for FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
     public bool Complete(PlaybackOutputVerification attempt, bool verified)
     {
         lock (lane)
         {
-            if (Pending() is not { } current || current.Generation != attempt.Generation || !SameScope(current.Endpoint, attempt.Endpoint))
+            if (Pending() is not { } current || current.Generation != attempt.Generation ||
+                current.PreferenceRevision != attempt.PreferenceRevision || !SameScope(current.Endpoint, attempt.Endpoint))
                 return false;
             verification = verified;
             return true;
@@ -147,6 +150,7 @@ public sealed class PlaybackOutputProcessing
             string.Equals(first.EndpointId, second.EndpointId, StringComparison.Ordinal);
 
     /// <summary>Builds a proof request only while the control lane has the exact current endpoint.</summary>
+    /// <remarks>2026-12-27: Bind the verification attempt to its saved preference revision for FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
     private PlaybackOutputVerification? Pending() =>
-        requested && selected is { SupportsBypass: true } endpoint ? new(endpoint, generation) : null;
+        requested && selected is { SupportsBypass: true } endpoint ? new(endpoint, generation, preferenceRevision) : null;
 }

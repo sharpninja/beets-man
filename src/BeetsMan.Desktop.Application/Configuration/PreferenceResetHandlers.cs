@@ -61,7 +61,8 @@ public sealed partial class PlaybackPreferenceHandlers : IQueryHandler<GetPrefer
                 var clears = plan.Inherited.ToImmutableDictionary(item => item.Key, _ => (PreferenceValue?)null, StringComparer.Ordinal);
                 var saved = await store.WritePreferencesAsync(library, plan.CategoryId, plan.Revision, clears, token, plan.HostRevision)
                     .ConfigureAwait(false);
-                var result = Project(saved, Category);
+                // 2026-12-27: Deliver a confirmed playback reset to the live renderer for FR-PLAYBACKPROFILE-001#ac-system-processing.
+                var result = Project(PublishOutputProcessing(plan.CategoryId, saved), Category);
                 if (result is Outcome<PreferenceCategorySnapshot>.Success confirmed)
                 {
                     reviews.Remove(plan.CategoryId);

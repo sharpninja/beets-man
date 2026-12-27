@@ -15,9 +15,10 @@ namespace BeetsMan.Desktop.Adapters.Playback;
 /// <remarks>2026-11-25: Retain mixer controls before creating the system output for FR-PLAYER-001#ac-mix.</remarks>
 /// <remarks>2026-11-26: Exercise native-engine initialization failures for FR-PLAYER-001#ac-transport and FR-CLI-001#ac-switch.</remarks>
 /// <remarks>2026-11-30: Prepare selected shared media for TR-PEERSYNC-ARCH-001#ac-scoped-effects.</remarks>
-internal sealed class SoundFlowPlaybackOutput(LiteDbCatalogReader catalog, Func<MiniAudioEngine>? createEngine = null,
+/// <remarks>2026-12-27: Share the native playback mixer between Windows output routes for FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
+internal sealed partial class SoundFlowPlaybackOutput(LiteDbCatalogReader catalog, Func<MiniAudioEngine>? createEngine = null,
     IPlaybackLoudnessAnalyzer? analysis = null) : IDesktopPlaybackOutput, IPlaybackMixTarget, IPlaybackVisualizationSource,
-    IPlaybackPolicyFileTarget, IPlaybackOccurrenceTarget, IPlaybackRecordingTarget, IPlaybackOutputEndpointSource, IPlaybackEqualizerReadback,
+    IPlaybackPolicyFileTarget, IPlaybackOccurrenceTarget, IPlaybackRecordingTarget, IPlaybackOutputProcessingProofSource, IPlaybackEqualizerReadback,
     IPlaybackLevelingReadback
 {
     private OutputGraph? graph;
@@ -63,10 +64,16 @@ internal sealed class SoundFlowPlaybackOutput(LiteDbCatalogReader catalog, Func<
     /// <remarks>2026-12-27: Report the live MiniAudio stream without inferring app-stream bypass from the device name or route for FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
     public PlaybackOutputEndpoint? ReadOutputEndpoint()
     {
-        var active = Volatile.Read(ref graph);
-        if (active is not { Device.IsRunning: true, Device.Info: { } info } || info.Id == IntPtr.Zero)
-            return null;
-        return new(active.Engine.ActiveBackend.ToString(), info.Id.ToInt64().ToString("X", System.Globalization.CultureInfo.InvariantCulture), active.StreamId, info.Name, false);
+        lock (renderLane)
+        {
+            var active = graph;
+            if (active?.Windows?.Read() is { } windows)
+                return windows.Endpoint;
+            if (active is not { Device.IsRunning: true, Device.Info: { } info } || info.Id == IntPtr.Zero)
+                return null;
+            return new(active.Engine.ActiveBackend.ToString(), info.Id.ToInt64().ToString("X", System.Globalization.CultureInfo.InvariantCulture),
+                active.StreamId, info.Name, false);
+        }
     }
 
     /// <inheritdoc />
@@ -99,11 +106,15 @@ internal sealed class SoundFlowPlaybackOutput(LiteDbCatalogReader catalog, Func<
     /// <inheritdoc />
     public void Dispose()
     {
-        if (disposed)
-            return;
-        disposed = true;
-        graph?.Dispose();
-        graph = null;
+        lock (renderLane)
+        {
+            if (disposed)
+                return;
+            disposed = true;
+            routeMonitor?.Dispose();
+            graph?.Dispose();
+            graph = null;
+        }
     }
 
     private Task<Outcome<DeckState>> UseAsync(Func<SoundFlowPlaybackTransport, Task<Outcome<DeckState>>> operation, CancellationToken token)
@@ -111,13 +122,18 @@ internal sealed class SoundFlowPlaybackOutput(LiteDbCatalogReader catalog, Func<
         ObjectDisposedException.ThrowIf(disposed, this);
         if (token.IsCancellationRequested)
             return Task.FromResult<Outcome<DeckState>>(new Outcome<DeckState>.Cancelled());
-        try { graph ??= CreateGraph(); }
+        OutputGraph active;
+        try
+        {
+            lock (renderLane)
+                active = graph ??= CreateGraph();
+        }
         catch (Exception exception) when (exception is BackendException or MiniaudioException or DllNotFoundException or
             EntryPointNotFoundException or BadImageFormatException or InvalidOperationException)
         {
             return Task.FromResult<Outcome<DeckState>>(new Outcome<DeckState>.DependencyFailure("audio-output-unavailable", true));
         }
-        return operation(graph.Transport);
+        return operation(active.Transport);
     }
 
     /// <summary>Starts the desktop mixer and native device with the same floating-point PCM format.</summary>
@@ -127,18 +143,30 @@ internal sealed class SoundFlowPlaybackOutput(LiteDbCatalogReader catalog, Func<
         var engine = (createEngine ?? SoundFlowDecks.CreateEngine)();
         AudioPlaybackDevice? device = null;
         SoundFlowDecks? decks = null;
+        WindowsPlaybackRenderRoute? windows = null;
         try
         {
             device = engine.InitializePlaybackDevice(null, AudioFormat.DvdHq);
             decks = new SoundFlowDecks(engine, device.MasterMixer, device.Format, static () => { }, initialMix);
             var visualization = new SoundFlowVisualizationCapture(device.Format);
             device.MasterMixer.AddAnalyzer(visualization);
-            device.Start();
-            return new(engine, device, decks, new(catalog, decks, analysis), visualization, Guid.NewGuid());
+            if (OperatingSystem.IsWindows())
+                windows = CreateWindowsRoute(device);
+            var output = new OutputGraph(engine, device, decks, new(catalog, decks, analysis), visualization, windows);
+            if (windows is null)
+                device.Start();
+            else
+            {
+                RefreshWindowsRoute(output);
+                if (!device.IsRunning && windows.Read() is null)
+                    throw new InvalidOperationException("The default audio output could not be started.");
+            }
+            return output;
         }
         catch
         {
-            Release(engine, device, decks);
+            try { windows?.Dispose(); }
+            finally { Release(engine, device, decks); }
             throw;
         }
     }
@@ -157,9 +185,17 @@ internal sealed class SoundFlowPlaybackOutput(LiteDbCatalogReader catalog, Func<
         }
     }
 
+    /// <summary>Owns the deck graph and renderers through the lifetime of one native player.</summary>
+    /// <remarks>2026-12-27: Release consumers before their shared SoundFlow mixer for FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
     private sealed record OutputGraph(MiniAudioEngine Engine, AudioPlaybackDevice Device, SoundFlowDecks Decks,
-        SoundFlowPlaybackTransport Transport, SoundFlowVisualizationCapture Visualization, Guid StreamId) : IDisposable
+        SoundFlowPlaybackTransport Transport, SoundFlowVisualizationCapture Visualization, WindowsPlaybackRenderRoute? Windows) : IDisposable
     {
-        public void Dispose() => Release(Engine, Device, Decks);
+        internal Guid StreamId { get; set; } = Guid.NewGuid();
+
+        public void Dispose()
+        {
+            try { Windows?.Dispose(); }
+            finally { Release(Engine, Device, Decks); }
+        }
     }
 }

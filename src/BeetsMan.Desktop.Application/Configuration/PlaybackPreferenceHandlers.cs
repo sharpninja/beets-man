@@ -35,6 +35,10 @@ public sealed partial class PlaybackPreferenceHandlers(Guid library, IDesktopPre
     ICommandHandler<SetLocalOverride, EffectivePreference>, ICommandHandler<ClearLocalOverride, EffectivePreference>,
     ICommandHandler<SetLocalPreferences, PreferenceCategorySnapshot>, ICommandHandler<SetSharedPreferences, PreferenceCategorySnapshot>
 {
+    /// <summary>Publishes the durable local audio processing preference after a successful playback preference write.</summary>
+    /// <remarks>2026-12-27: Apply accepted intent through the control path for FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
+    public event Action<PlaybackOutputProcessingPreference>? OutputProcessingSaved;
+
     /// <summary>Registers playback preference reads and writes for the normal desktop.</summary>
     public RequestDispatcher.Builder Register(RequestDispatcher.Builder builder) => builder
         .RegisterQuery<GetPreference, EffectivePreference>(this).RegisterQuery<GetPreferenceCategory, PreferenceCategorySnapshot>(this)
@@ -55,9 +59,22 @@ public sealed partial class PlaybackPreferenceHandlers(Guid library, IDesktopPre
     /// <inheritdoc />
     /// <remarks>2026-12-27: Retain the persisted revision for FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
     public async Task<Outcome<PlaybackOutputProcessingPreference>> ReadOutputProcessingPreferenceAsync(CancellationToken token) =>
-        Project(await store.ReadPreferencesAsync(library, PlaybackPreferences.Category, token).ConfigureAwait(false),
-            values => new PlaybackOutputProcessingPreference(
-                ((PreferenceValue.Flag)FindEffective(values, PlaybackPreferences.SystemProcessingBypass).Value).Value, values.Revision));
+        Project(await store.ReadPreferencesAsync(library, PlaybackPreferences.Category, token).ConfigureAwait(false), OutputProcessing);
+
+    /// <summary>Projects the switch and revision from the same durable settings snapshot.</summary>
+    /// <remarks>2026-12-27: Fence proof from earlier writes for FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
+    private PlaybackOutputProcessingPreference OutputProcessing(StoredPreferences values) =>
+        new(((PreferenceValue.Flag)FindEffective(values, PlaybackPreferences.SystemProcessingBypass).Value).Value, values.Revision);
+
+    /// <summary>Delivers successful local writes, including resets and multi-setting writes, to the playback owner.</summary>
+    /// <remarks>2026-12-27: Keep the audio request in sync with all accepted local edits for FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
+    private Outcome<StoredPreferences> PublishOutputProcessing(string category, Outcome<StoredPreferences> result)
+    {
+        if (string.Equals(category, PlaybackPreferences.Category, StringComparison.Ordinal) &&
+            result is Outcome<StoredPreferences>.Success { Value: var stored })
+            OutputProcessingSaved?.Invoke(OutputProcessing(stored));
+        return result;
+    }
 
     /// <inheritdoc />
     public async Task<Outcome<EffectivePreference>> HandleAsync(GetPreference query, RequestContext context, CancellationToken token) =>
@@ -89,7 +106,8 @@ public sealed partial class PlaybackPreferenceHandlers(Guid library, IDesktopPre
                 !string.Equals(definition.Category, command.CategoryId, StringComparison.Ordinal) || !AcceptsLocal(definition, pair.Value)))
             return Invalid<PreferenceCategorySnapshot>("invalid-playback-preferences");
         var changed = command.Changes.ToImmutableDictionary(pair => pair.Key, pair => (PreferenceValue?)pair.Value, StringComparer.Ordinal);
-        return Project(await store.WritePreferencesAsync(library, command.CategoryId, command.ExpectedRevision, changed, token).ConfigureAwait(false), Category);
+        var saved = await store.WritePreferencesAsync(library, command.CategoryId, command.ExpectedRevision, changed, token).ConfigureAwait(false);
+        return Project(PublishOutputProcessing(command.CategoryId, saved), Category);
     }
 
     /// <inheritdoc />
@@ -123,7 +141,8 @@ public sealed partial class PlaybackPreferenceHandlers(Guid library, IDesktopPre
         if (PreferenceRegistry.Find(key) is not { } definition || !AcceptsLocal(definition, value) || expected < 0)
             return Invalid<EffectivePreference>("invalid-playback-preference");
         var patch = ImmutableDictionary<string, PreferenceValue?>.Empty.Add(key, value);
-        return Project(await store.WritePreferencesAsync(library, definition.Category, expected, patch, token).ConfigureAwait(false),
+        var saved = await store.WritePreferencesAsync(library, definition.Category, expected, patch, token).ConfigureAwait(false);
+        return Project(PublishOutputProcessing(definition.Category, saved),
             values => FindEffective(values, key));
     }
 

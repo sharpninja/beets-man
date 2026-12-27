@@ -310,6 +310,14 @@ public sealed partial class DesktopStartup : IAsyncDisposable
             var (queue, preferences, playlists, batches, metadata) = RegisterLibrary(routes, store, catalog, batchScope, settings, nativeWorker,
                 progress => presentation?.HostLibrary.ReceiveImportProgressAsync(progress) ?? Task.CompletedTask, native.OpenAsync,
                 diagnostics.CreateLogger("Desktop.MetadataProviders"));
+            // 2026-12-27: Bind saved control and startup intent to the Windows renderer for FR-PLAYBACKPROFILE-001#ac-system-processing.
+            if (OperatingSystem.IsWindows() && audio is SoundFlowPlaybackOutput nativeOutput)
+            {
+                preferences.OutputProcessingSaved += nativeOutput.ApplyOutputPreference;
+                if (await preferences.ReadOutputProcessingPreferenceAsync(token).ConfigureAwait(false) is
+                    Outcome<PlaybackOutputProcessingPreference>.Success { Value: var initialOutput })
+                    nativeOutput.ApplyOutputPreference(initialOutput);
+            }
             var mediaJobs = RegisterMediaJobs(routes, store, metadata, settings.DatabasePath);
             // 2026-12-13: FR-NATIVELIBRARY-001#ac-import-retag uses the verified local owner with the accepted media provider.
             var nativeIntake = new NativeIntakeComposition(metadata, mediaJobs, nativeImportPicker,

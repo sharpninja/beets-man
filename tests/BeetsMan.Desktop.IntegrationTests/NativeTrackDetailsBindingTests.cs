@@ -239,8 +239,10 @@ public sealed partial class NativeTrackDetailsBindingTests
 
     /// <summary>Creates scoped native identity, a real file and an independent rejected native tag owner.</summary>
     /// <remarks>2026-12-27: Retain deliberately different catalog and embedded fixtures for FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
+    /// <remarks>2026-12-27: Supply a same-title alternate and optional Direct catalog to verify the audible recording.</remarks>
     private static async Task<Fixture> OpenAsync(DirectoryInfo folder, CancellationToken token,
-        Func<Guid, Guid?>? observeCatalog = null, MetadataFixture? metadata = null, bool extendedTags = false)
+        Func<Guid, Guid?>? observeCatalog = null, MetadataFixture? metadata = null, bool extendedTags = false,
+        bool withAlternate = false, bool direct = false)
     {
         var database = LiteDbDesktopPlaylistStore.Open(Path.Combine(folder.FullName, "desktop.db"), allowCreate: true);
         var library = Guid.NewGuid();
@@ -250,14 +252,19 @@ public sealed partial class NativeTrackDetailsBindingTests
         var digest = new string('A', 64);
         var mapping = new NativeEntityKey(library, NativeEntityKind.Item, track, catalog, 1, 1, digest);
         var album = new NativeEntityKey(library, NativeEntityKind.Album, Guid.NewGuid(), catalog, 2, 1, digest);
+        var alternate = withAlternate ? new NativeEntityKey(library, NativeEntityKind.Item, Guid.NewGuid(), catalog, 3, 1, digest) : null;
+        DirectPeerCatalogTarget? target = direct ? new(Guid.NewGuid(), catalog) : null;
         try
         {
             var nativeBindings = (INativeLibraryBindingStore)database;
             var proposed = new NativeLibraryBinding(database.StoreId, library, catalog, Path.Combine(folder.FullName, "beets.yaml"),
                 Path.Combine(folder.FullName, "beets.db"), folder.FullName, digest, null, 0);
             var binding = Assert.IsType<Outcome<NativeLibraryBinding>.Success>(await nativeBindings.SaveNativeLibraryBindingAsync(proposed, 0, token)).Value;
+            ImmutableArray<NativeEntityKeyUpdate> keys = alternate is null
+                ? [new(mapping, null), new(album, null)]
+                : [new(mapping, null), new(album, null), new(alternate, null)];
             Assert.IsType<Outcome<ImmutableArray<NativeEntityKey>>.Success>(await nativeBindings.SaveNativeEntityKeysAsync(
-                binding.ProfileId, binding.Revision, [new(mapping, null), new(album, null)], token));
+                binding.ProfileId, binding.Revision, keys, token));
 
             var media = Path.Combine(folder.FullName, "night-drive.wav");
             SoundFlowSeekIntegrationTests.WriteWave(media, frequency: 1000);
@@ -269,7 +276,7 @@ public sealed partial class NativeTrackDetailsBindingTests
                 tagged.Tag.TrackCount = 12;
                 tagged.Save();
             }
-            var native = new RejectedNativeTags(track, extendedTags);
+            var native = new RejectedNativeTags(track, extendedTags, alternate?.StableEntityId);
             var shell = new ShellState(Guid.NewGuid(), 0, new(Workspace.Library), PresentationMode.Normal,
                 PresentationMode.Normal, Guid.NewGuid(), []);
             var routes = ContinuousTestCatalog.Register(new RequestDispatcher.Builder(), new DetailsCatalog(track))
@@ -283,17 +290,25 @@ public sealed partial class NativeTrackDetailsBindingTests
                 ? ImmutableDictionary<string, string>.Empty.Add("composer", "Catalog composer").Add("comments", "Catalog comment")
                 : null;
             var input = new NativeTrackDetailsFile(mapping, "Night Drive", media, new(album, "Open Water"), extendedCatalog);
+            NativeTrackDetailsFile? alternateFile = null;
+            if (alternate is not null)
+            {
+                var alternateMedia = Path.Combine(folder.FullName, "night-drive-live.wav");
+                SoundFlowSeekIntegrationTests.WriteWave(alternateMedia, frequency: 500);
+                alternateFile = new(alternate, input.Title, alternateMedia, input.Album);
+            }
             IMetadataLookup lookup = metadata is null ? new NoMetadataLookup() :
                 new MetadataProviderHandlers(metadata.Listener, preferences, metadata.Catalog, metadata.Embedded);
-            new NativeTrackDetailsHandlers(new Source(input), new NativeTrackDetailsMediaReader(NullLogger.Instance),
+            new NativeTrackDetailsHandlers(new Source(input, alternateFile), new NativeTrackDetailsMediaReader(NullLogger.Instance),
                 database, database, lookup, () => dispatcher, metadataListener: metadata?.Listener).Register(routes);
             dispatcher = routes.Build();
             var playback = new PlaybackPresentation(shell.PlaybackSessionId);
-            playback.Apply(new(playback.SessionId, 1, new(1, [new(occurrence, track)], false),
+            playback.Apply(new(playback.SessionId, 1, new QueueSnapshot(1, [new(occurrence, track)], false) { DirectCatalog = target },
                 PlaybackCapabilities.Transport, TransportStatus.Paused, track, TimeSpan.FromSeconds(1), ActiveQueueEntryId: occurrence));
             var services = new PresentationServices(dispatcher, new AvaloniaUiScheduler(), metadata?.CatalogActor);
-            var model = new NativeTrackDetailsViewModel(services, Guid.NewGuid(), () => observeCatalog is null ? catalog : observeCatalog(catalog), playback);
-            return new(database, services, shell, model, native, playback, track, occurrence);
+            var model = new NativeTrackDetailsViewModel(services, Guid.NewGuid(), () => observeCatalog is null ? catalog : observeCatalog(catalog), playback,
+                () => target);
+            return new(database, services, shell, model, native, playback, track, occurrence, alternate?.StableEntityId);
         }
         catch
         {
@@ -317,18 +332,21 @@ public sealed partial class NativeTrackDetailsBindingTests
         }
     }
 
-    /// <summary>Retains the single exact recording used by the test.</summary>
-    private sealed class Source(NativeTrackDetailsFile file) : INativeTrackDetailsSource
+    /// <summary>Retains the exact native recording and optional same-title alternate used by the test.</summary>
+    private sealed class Source(NativeTrackDetailsFile file, NativeTrackDetailsFile? alternate) : INativeTrackDetailsSource
     {
         /// <inheritdoc />
-        public Task<Outcome<NativeTrackDetailsFile>> ReadDetailsFileAsync(Guid trackId, RequestContext context, CancellationToken token) =>
-            Task.FromResult<Outcome<NativeTrackDetailsFile>>(trackId == file.Identity.StableEntityId
-                ? new Outcome<NativeTrackDetailsFile>.Success(file)
+        public Task<Outcome<NativeTrackDetailsFile>> ReadDetailsFileAsync(Guid trackId, RequestContext context, CancellationToken token)
+        {
+            var selected = trackId == file.Identity.StableEntityId ? file : alternate;
+            return Task.FromResult<Outcome<NativeTrackDetailsFile>>(selected is { Identity.StableEntityId: var id } && id == trackId
+                ? new Outcome<NativeTrackDetailsFile>.Success(selected)
                 : new Outcome<NativeTrackDetailsFile>.Invalid([new("wrong-track")]));
+        }
     }
 
     /// <summary>Provides the owner's original tag view and rejects its independent write.</summary>
-    private sealed class RejectedNativeTags(Guid track, bool extendedTags) : IQueryHandler<GetTrackTags, TrackTagSnapshot>, ICommandHandler<EditTrackTags, LibraryJobReceipt>
+    private sealed class RejectedNativeTags(Guid track, bool extendedTags, Guid? alternate) : IQueryHandler<GetTrackTags, TrackTagSnapshot>, ICommandHandler<EditTrackTags, LibraryJobReceipt>
     {
         private readonly ImmutableDictionary<string, string> tags = extendedTags
             ? ImmutableDictionary<string, string>.Empty.Add("genre", "Rock").Add("title", "Catalog title")
@@ -339,8 +357,9 @@ public sealed partial class NativeTrackDetailsBindingTests
 
         /// <inheritdoc />
         public Task<Outcome<TrackTagSnapshot>> HandleAsync(GetTrackTags query, RequestContext context, CancellationToken token) =>
-            Task.FromResult<Outcome<TrackTagSnapshot>>(new Outcome<TrackTagSnapshot>.Success(
-                new(track, 12, tags)));
+            Task.FromResult<Outcome<TrackTagSnapshot>>(query.TrackId == track || query.TrackId == alternate
+                ? new Outcome<TrackTagSnapshot>.Success(new(query.TrackId, 12, tags))
+                : new Outcome<TrackTagSnapshot>.Invalid([new("wrong-track")]));
 
         /// <inheritdoc />
         public async Task<Outcome<LibraryJobReceipt>> HandleAsync(EditTrackTags command, CommandContext context, CancellationToken token)
@@ -363,5 +382,5 @@ public sealed partial class NativeTrackDetailsBindingTests
 
     /// <summary>Holds the real app database and modal owners.</summary>
     private sealed record Fixture(LiteDbDesktopPlaylistStore Database, PresentationServices Services, ShellState Shell, NativeTrackDetailsViewModel Model,
-        RejectedNativeTags Native, PlaybackPresentation Playback, Guid Track, Guid Occurrence);
+        RejectedNativeTags Native, PlaybackPresentation Playback, Guid Track, Guid Occurrence, Guid? Alternate);
 }

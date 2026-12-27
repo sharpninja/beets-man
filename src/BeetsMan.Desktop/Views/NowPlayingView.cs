@@ -132,8 +132,9 @@ internal sealed class NowPlayingView : UserControl
             AutomationProperties.SetAutomationId(trackDetailsButton, "Player.NowPlaying.TrackDetails");
             trackDetailsButton.Click += async (_, _) =>
             {
+                // 2026-12-27: Open the audible recording in any admitted catalog for FR-PLAYBACKPROFILE-001#ac-track-details.
                 if (canOpenTrackDetails?.Invoke() != false && model.State is { ActiveTrackId: { } track } state)
-                    await openTrackDetails(state.Queue.DirectCatalog is null ? state.Recording?.SelectedTrackId ?? track : track);
+                    await openTrackDetails(state.Recording?.SelectedTrackId ?? track);
             };
             header.Children.Add(trackDetailsButton);
         }

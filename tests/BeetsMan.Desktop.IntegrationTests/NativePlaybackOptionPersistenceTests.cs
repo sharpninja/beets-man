@@ -216,6 +216,50 @@ public sealed class NativePlaybackOptionPersistenceTests
         }
     }
 
+    /// <summary>Reads the real mixer selection as the dominant deck changes and the listener bypasses EQ.</summary>
+    /// <remarks>2026-12-27: Keep the reported profile and source tied to the applied filter for FR-PLAYBACKPROFILE-001#ac-eq-profiles.</remarks>
+    [Fact]
+    public async Task MixerReportsTheAppliedEqualizerFromTheDominantDeck()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var folder = Directory.CreateTempSubdirectory("beets-eq-readback-");
+        try
+        {
+            var path = Path.Combine(folder.FullName, "tone.wav");
+            SoundFlowSeekIntegrationTests.WriteWave(path, frequency: 1000);
+            var first = new NativePlaybackProfile(Guid.NewGuid(), 1, "Track profile", [new(31.25, 0), new(62.5, 0),
+                new(125, 0), new(250, 0), new(500, 0), new(1000, 2), new(2000, 0), new(4000, 0), new(8000, 0), new(16000, 0)],
+                0, PlaybackProfileKind.Custom);
+            var second = first with { ProfileId = Guid.NewGuid(), Name = "Album profile" };
+            var fallback = ResolvedNativePlaybackPolicy.Default;
+            using var engine = SoundFlowDecks.CreateEngine();
+            var format = AudioFormat.Dvd;
+            using var mixer = new Mixer(engine, format);
+            using var decks = new SoundFlowDecks(engine, mixer, format, static () => { });
+            Assert.Null(decks.ReadAppliedEqualizer());
+
+            Success(await decks.PrepareAsync(DeckId.A, Guid.NewGuid(), path, TimeSpan.Zero, TransportStatus.Playing,
+                fallback with { Equalizer = first, EqualizerSource = PlaybackProfileSource.Track }, token));
+            Success(await decks.PrepareAsync(DeckId.B, Guid.NewGuid(), path, TimeSpan.Zero, TransportStatus.Playing,
+                fallback with { Equalizer = second, EqualizerSource = PlaybackProfileSource.Album }, token));
+            Assert.Equal(new AppliedPlaybackEqualizer(DeckId.A, first.ProfileId, first.Name, PlaybackProfileSource.Track, false),
+                decks.ReadAppliedEqualizer());
+
+            var blend = PlaybackMixSettings.Default with { CrossfaderPosition = 0.5 };
+            Assert.True(Success(await decks.ApplyMixAsync(blend, false, token)));
+            Assert.Equal(new AppliedPlaybackEqualizer(DeckId.B, second.ProfileId, second.Name, PlaybackProfileSource.Album, false),
+                decks.ReadAppliedEqualizer());
+
+            Assert.True(Success(await decks.ApplyMixAsync(blend with { EqualizerBypassed = true }, false, token)));
+            Assert.Equal(new AppliedPlaybackEqualizer(DeckId.B, second.ProfileId, second.Name, PlaybackProfileSource.Album, true),
+                decks.ReadAppliedEqualizer());
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
     /// <summary>Reads the steady-state peak produced by the real SoundFlow mixer without opening an output device.</summary>
     private static async Task<float> RenderAsync(string path, ResolvedNativePlaybackPolicy first, ResolvedNativePlaybackPolicy second,
         bool overlap, CancellationToken token)

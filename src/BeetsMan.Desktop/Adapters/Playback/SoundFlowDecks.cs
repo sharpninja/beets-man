@@ -28,6 +28,7 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, ID
     private SoundFlowMasterEqualizer? equalizer;
     private ImmutableArray<double> preparedBands = PlaybackMixSettings.Default.EqualizerBands;
     private bool preparedBypass;
+    private AppliedPlaybackEqualizer? appliedEqualizer;
     private bool disposed;
 
     /// <summary>Creates a mixer graph and applies optional controls before a deck starts.</summary>
@@ -187,11 +188,16 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, ID
             foreach (var deck in decks.Values)
                 ClosePlayer(deck.Player);
             decks.Clear();
+            Volatile.Write(ref appliedEqualizer, null);
             if (equalizer is not null)
                 mixer.RemoveModifier(equalizer);
             disposed = true;
         }
     }
+
+    /// <summary>Reads the last published mixer EQ selection from the control thread.</summary>
+    /// <remarks>2026-12-27: Keep EQ readback aligned with the actual filter bank for FR-PLAYBACKPROFILE-001#ac-eq-profiles.</remarks>
+    internal AppliedPlaybackEqualizer? ReadAppliedEqualizer() => Volatile.Read(ref appliedEqualizer);
 
     /// <summary>Reads the prepared offset without consulting the catalog or changing the owning deck.</summary>
     /// <remarks>2026-12-27: Fence the outgoing track read for FR-PLAYBACKPROFILE-001#ac-crossfade-offset.</remarks>
@@ -266,8 +272,13 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, ID
     /// <remarks>2026-12-27: Keep repository and EQ selection outside the callback and carry blend headroom for FR-PLAYBACKPROFILE-001#ac-loudness and ac-eq-profiles.</remarks>
     private void ConfigureMix(PlaybackMixSettings settings)
     {
-        var audibleDeck = settings.CrossfaderPosition < 0.5 ? DeckId.A : DeckId.B;
-        var profile = (decks.GetValueOrDefault(audibleDeck) ?? decks.GetValueOrDefault(audibleDeck == DeckId.A ? DeckId.B : DeckId.A))?.Policy.Equalizer;
+        var selectedDeck = settings.CrossfaderPosition < 0.5 ? DeckId.A : DeckId.B;
+        if (!decks.TryGetValue(selectedDeck, out var selected))
+        {
+            selectedDeck = selectedDeck == DeckId.A ? DeckId.B : DeckId.A;
+            decks.TryGetValue(selectedDeck, out selected);
+        }
+        var profile = selected?.Policy.Equalizer;
         var bands = profile is not null && !settings.EqualizerBypassed
             ? profile.Gains.Select(band => band.GainDb).ToImmutableArray() : settings.EqualizerBands;
         if (preparedBypass != settings.EqualizerBypassed || !preparedBands.SequenceEqual(bands))
@@ -305,6 +316,9 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, ID
         if (decks.TryGetValue(DeckId.B, out var second))
             second.Player.Volume = (float)b;
         mix = settings;
+        Volatile.Write(ref appliedEqualizer, selected is null
+            ? null
+            : new(selectedDeck, profile?.ProfileId, profile?.Name, selected.Policy.EqualizerSource, settings.EqualizerBypassed));
     }
 
     /// <summary>Combines the existing manual gain and blend with an already resolved track gain.</summary>

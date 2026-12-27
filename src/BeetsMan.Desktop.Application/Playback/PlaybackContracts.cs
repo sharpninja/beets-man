@@ -68,7 +68,25 @@ public sealed record PlaybackState(Guid SessionId, long Revision, QueueSnapshot 
     TransportStatus Status, Guid? ActiveTrackId = null, TimeSpan Position = default, TimeSpan? Duration = null,
     ImmutableArray<DeckState> Decks = default, MasterOutput? Output = null, Guid? ActiveQueueEntryId = null,
     string StrategyId = PlaybackStrategyIds.SoundFlow, Guid? StrategyProfileId = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RecordingPlaybackState? Recording = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RecordingPlaybackState? Recording = null)
+{
+    /// <summary>Gets the single equalizer the active native mixer reported.</summary>
+    /// <remarks>2026-12-27: Surface the applied profile and its source for FR-PLAYBACKPROFILE-001#ac-eq-profiles.</remarks>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public AppliedPlaybackEqualizer? AppliedEqualizer { get; init; }
+}
+
+/// <summary>Describes the profile selected for the current native mixer output.</summary>
+/// <remarks>2026-12-27: Report the actual mixer profile through TR-PLAYBACKPROFILE-ARCH-001#ac-contract.</remarks>
+public sealed record AppliedPlaybackEqualizer(DeckId Deck, Guid? ProfileId, string? ProfileName, PlaybackProfileSource Source, bool Bypassed);
+
+/// <summary>Reads the applied equalizer from the current output without changing it.</summary>
+/// <remarks>2026-12-27: Use the mixer readback for FR-PLAYBACKPROFILE-001#ac-eq-profiles during manual and automatic blends.</remarks>
+public interface IPlaybackEqualizerReadback
+{
+    /// <summary>Gets the currently applied configuration, or null when the output has no such readback.</summary>
+    AppliedPlaybackEqualizer? ReadAppliedEqualizer();
+}
 
 /// <summary>Describes one scoped edit of preserve-order queue entries.</summary>
 public abstract record QueueEdit

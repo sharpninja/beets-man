@@ -65,8 +65,9 @@ public sealed partial class PlaybackSessionHandlers
 
     /// <summary>Prepares a queue track using the selected catalog and retains the actual owner of each loaded deck.</summary>
     /// <remarks>2026-11-30: Prevent same-ID fallback during direct playback and automatic fade for TR-PEERSYNC-ARCH-001#ac-scoped-effects.</remarks>
+    /// <remarks>2026-12-27: Preserve a private occurrence's explicit album context for FR-TRACKVERSION-001#ac-album-precedence.</remarks>
     private async Task<Outcome<DeckState>> PrepareDeckAsync(IPlaybackTransportTarget transport, DeckId deck, Guid track,
-        TimeSpan position, TransportStatus status, DirectPeerCatalogTarget? catalog, CancellationToken token)
+        TimeSpan position, TransportStatus status, DirectPeerCatalogTarget? catalog, CancellationToken token, Guid? albumContext = null)
     {
         Outcome<DeckState> prepared;
         if (catalog is { } target)
@@ -93,7 +94,9 @@ public sealed partial class PlaybackSessionHandlers
             return prepared;
         }
 
-        prepared = await transport.ChangeAsync(deck, track, position, status, token).ConfigureAwait(false);
+        prepared = transport is IPlaybackOccurrenceTarget occurrenceTarget
+            ? await occurrenceTarget.PrepareOccurrenceAsync(deck, track, albumContext, position, status, token).ConfigureAwait(false)
+            : await transport.ChangeAsync(deck, track, position, status, token).ConfigureAwait(false);
         if (prepared is Outcome<DeckState>.Success { Value: var local } && MatchesDeck(local, deck, track) && sharedDecks.Remove(deck))
             playingOccurrences.Remove(deck);
         return prepared;

@@ -78,7 +78,8 @@ public sealed partial class NativeAudioPolicyMockTests
         finally
         {
             resume.Set();
-            await render.WaitAsync(token).ConfigureAwait(false);
+            // 2026-12-26: TEST-PLAYBACKPROFILE-001 joins the signaled fixture worker before disposing its synchronization event.
+            await render.ConfigureAwait(false);
         }
 
         var calls = read().ToArray();

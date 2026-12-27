@@ -87,6 +87,8 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaylistDraftReader, I
             // 2026-12-05: Index scoped native owner lookups for TR-RECORDS-ARCH-001#ac-litedb-repositories.
             EnsureNativeLibraryIndexes(database);
             EnsureNativeEditOutboxIndex(database);
+            // 2026-12-27: Preserve stable genre profiles across desktop restarts for FR-PLAYBACKPROFILE-001#ac-genre-eq.
+            EnsureBuiltInPlaybackProfiles(database);
             return new LiteDbDesktopPlaylistStore(database, schema["StoreId"].AsGuid, standalone);
         }
         catch

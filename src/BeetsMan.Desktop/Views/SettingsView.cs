@@ -70,6 +70,8 @@ internal sealed class SettingsView : UserControl
     private Cursor? wait;
     private bool projecting;
 
+    private readonly NativePlaybackSettingsPanel nativePlayback;
+
     internal Control? CategoryNavigation { get; }
 
     /// <summary>Connects the window route and approved categories to their existing Toolkit command owner.</summary>
@@ -149,7 +151,9 @@ internal sealed class SettingsView : UserControl
         }
         var resumeCard = WorkspaceChrome.SettingCard("Resume playback after restart", "Settings.Playback.ResumeCard",
             resume, playbackDescription, resumeSource);
+        nativePlayback = new(model);
         playbackPane = new StackPanel { Children = { resumeCard } }.WithSpacing(gap: 10);
+        playbackPane.Children.Add(nativePlayback.Pane);
         if (cli is not null && player is not null)
         {
             engines = new CliPlaybackPanel(cli, player, findTrack ?? (_ => null));
@@ -386,6 +390,7 @@ internal sealed class SettingsView : UserControl
         var showingLibrary = library is not null && shell.State?.Route.Workspace == Workspace.LibrarySettings;
         var showingPreferences = !showingDiagnostics && !showingPlugins && !showingShortcuts && !showingLibrary;
         playbackPane.IsVisible = showingPreferences && category?.CategoryId == PlaybackPreferences.Category;
+        nativePlayback.SetVisible(IsEffectivelyVisible && playbackPane.IsVisible);
         engines?.SetCategory(category, IsEffectivelyVisible && playbackPane.IsVisible && TopLevel.GetTopLevel(this) is not null);
         appearancePane.IsVisible = showingPreferences && category?.CategoryId == AppearancePreferences.Category;
         diagnostics?.Show(showingDiagnostics && IsEffectivelyVisible && TopLevel.GetTopLevel(this) is not null);

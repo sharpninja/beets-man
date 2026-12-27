@@ -1,3 +1,4 @@
+using BeetsMan.MediaSetup;
 using BeetsMan.Desktop.Adapters.Configuration;
 using BeetsMan.Desktop.Adapters.Host;
 using BeetsMan.Desktop.Adapters.PeerSync;
@@ -99,12 +100,14 @@ public sealed partial class DesktopStartup : IAsyncDisposable
         this.nativeWorker = nativeWorker ?? new NativeLibraryProcessClient();
         configuredMetadataProviders = metadataProviders?.ToArray() ?? [];
         this.nativeImportPicker = nativeImportPicker ?? host?.ImportPicker as INativeImportSourcePicker;
-        this.openOutput = openOutput ?? (catalog => new SoundFlowPlaybackOutput(catalog));
         this.isOffline = isOffline;
         storageEnvironment = new DesktopBootstrapEnvironment(sharedRoots);
         bootstrap = new(new JsonBootstrapFile(defaults), storageEnvironment);
         recoveryDiagnostics = new(defaults with { RollingLog = null });
         recoveryLog = recoveryDiagnostics.CreateLogger("Desktop.Bootstrap");
+        // 2026-12-27: Bind the validated local decoder to native leveling for FR-PLAYBACKPROFILE-001#ac-loudness.
+        this.openOutput = openOutput ?? (catalog => new SoundFlowPlaybackOutput(catalog, analysis:
+            new FfmpegPlaybackLoudnessAnalyzer(new FfmpegRuntimeDiscovery(new FfmpegProcessProbe()), EnumerateFfmpegCandidates().ToArray(), recoveryLog)));
         Bootstrap = bootstrap.Register(new RequestDispatcher.Builder())
             .RegisterQuery<GetDiagnostics, DiagnosticsPage>(recoveryDiagnostics)
             .Build(typeof(RetryDesktopBootstrap), typeof(InitializeDesktop), typeof(GetBootstrapState), typeof(SaveBootstrapSettings),
@@ -287,6 +290,7 @@ public sealed partial class DesktopStartup : IAsyncDisposable
                 .RegisterQuery<ResolveMusicGridSelection, MusicGridSelection>(catalog)
                 .RegisterQuery<GetTrackAvailability, TrackAvailabilitySnapshot>(catalog);
             native.Register(routes);
+            new NativePlaybackSettingsHandlers(store).Register(routes);
             // 2026-12-13: FR-NATIVELIBRARY-001#ac-native-query and ac-inspection bind the active standalone or Registered owner.
             new NativeLibraryReadHandlers(nativeWorker, catalog, catalog, media: catalog).Register(routes);
             routes.RegisterQuery<GetActiveNativeManagementOwner, NativeCatalogScope?>(new NativeManagementOwnerQuery(catalog));
@@ -367,7 +371,7 @@ public sealed partial class DesktopStartup : IAsyncDisposable
                 typeof(SetPluginEnabled), typeof(RemovePlugin), typeof(RestartPluginWorker), typeof(InvokePluginAction),
                 typeof(GetPluginPanel), typeof(SubmitPluginPanel), typeof(GetVisualization), typeof(GetVisualizationPreview), typeof(SelectVisualization),
                 typeof(GetShortcutBindings), typeof(ResolveContextualShortcut), typeof(AssignShortcut),
-                typeof(ResetShortcuts), typeof(SetGlobalPlaybackShortcuts));
+                typeof(ResetShortcuts), typeof(SetGlobalPlaybackShortcuts), typeof(GetNativePlaybackSettings), typeof(SaveNativePlaybackSettings));
             // 2026-11-30: Route explicit library selections for FR-PEERSYNC-001#ac-committed-records.
             directCatalogs = new DirectPeerCatalogDispatcher(primary, store, origin, settings.MusicRoot, nativeDirectCatalogs);
             dispatcher = directCatalogs;

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.Playback;
 using SoundFlow.Abstracts;
@@ -25,6 +26,8 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, ID
     private readonly Action abandonAutomaticFade;
     private PlaybackMixSettings mix = PlaybackMixSettings.Default;
     private SoundFlowMasterEqualizer? equalizer;
+    private ImmutableArray<double> preparedBands = PlaybackMixSettings.Default.EqualizerBands;
+    private bool preparedBypass;
     private bool disposed;
 
     /// <summary>Creates a mixer graph and applies optional controls before a deck starts.</summary>
@@ -68,6 +71,12 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, ID
     /// <remarks>2026-11-24: Prepare an incoming track before touching the outgoing track for FR-PLAYER-001#ac-transport and ac-fade.</remarks>
     public Task<Outcome<DeckState>> PrepareAsync(DeckId deck, Guid trackId, string localPath, TimeSpan position,
         TransportStatus status, CancellationToken token) =>
+        PrepareAsync(deck, trackId, localPath, position, status, ResolvedNativePlaybackPolicy.Default, token);
+
+    /// <summary>Loads a track with a policy already resolved on the control path.</summary>
+    /// <remarks>2026-12-27: Publish bounded native gain and one active EQ bank for TR-PLAYBACKPROFILE-ARCH-001#ac-contract and FR-PLAYBACKPROFILE-001#ac-loudness and ac-eq-profiles.</remarks>
+    internal Task<Outcome<DeckState>> PrepareAsync(DeckId deck, Guid trackId, string localPath, TimeSpan position,
+        TransportStatus status, ResolvedNativePlaybackPolicy policy, CancellationToken token) =>
         InvokeAsync<DeckState>(() =>
         {
             if (!Enum.IsDefined(deck) || !Enum.IsDefined(status) || trackId == Guid.Empty || !Path.IsPathFullyQualified(localPath) || position < TimeSpan.Zero)
@@ -76,7 +85,7 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, ID
             var installed = false;
             try
             {
-                player.Volume = BlendedGain(deck, mix);
+                player.Volume = 0;
                 if (position > TimeSpan.Zero)
                 {
                     var resumePosition = player.Duration > 0 && position.TotalSeconds > player.Duration
@@ -102,8 +111,9 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, ID
             }
             if (decks.TryGetValue(deck, out var previous))
                 ClosePlayer(previous.Player);
-            var loaded = new LoadedDeck(trackId, player);
+            var loaded = new LoadedDeck(trackId, player, policy);
             decks[deck] = loaded;
+            ConfigureMix(mix);
             if (status == TransportStatus.Playing)
                 abandonAutomaticFade();
             return new Outcome<DeckState>.Success(Snapshot(deck, loaded));
@@ -183,6 +193,14 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, ID
         }
     }
 
+    /// <summary>Reads the prepared offset without consulting the catalog or changing the owning deck.</summary>
+    /// <remarks>2026-12-27: Fence the outgoing track read for FR-PLAYBACKPROFILE-001#ac-crossfade-offset.</remarks>
+    internal TimeSpan? ReadPreparedCrossfadeOffset(DeckId deck, Guid track)
+    {
+        lock (gate)
+            return decks.TryGetValue(deck, out var loaded) && loaded.TrackId == track ? loaded.Policy.OutgoingCrossfadeOffset : null;
+    }
+
     private async Task<Outcome<TResult>> InvokeAsync<TResult>(Func<Outcome<TResult>> operation, CancellationToken token)
     {
         try
@@ -244,29 +262,62 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, ID
         player.Dispose();
     }
 
+    /// <summary>Prepares the selected filter bank and publishes gain on the serialized control path.</summary>
+    /// <remarks>2026-12-27: Keep repository and EQ selection outside the callback and carry blend headroom for FR-PLAYBACKPROFILE-001#ac-loudness and ac-eq-profiles.</remarks>
     private void ConfigureMix(PlaybackMixSettings settings)
     {
-        if (mix.EqualizerBypassed != settings.EqualizerBypassed || !mix.EqualizerBands.SequenceEqual(settings.EqualizerBands))
+        var audibleDeck = settings.CrossfaderPosition < 0.5 ? DeckId.A : DeckId.B;
+        var profile = (decks.GetValueOrDefault(audibleDeck) ?? decks.GetValueOrDefault(audibleDeck == DeckId.A ? DeckId.B : DeckId.A))?.Policy.Equalizer;
+        var bands = profile is not null && !settings.EqualizerBypassed
+            ? profile.Gains.Select(band => band.GainDb).ToImmutableArray() : settings.EqualizerBands;
+        if (preparedBypass != settings.EqualizerBypassed || !preparedBands.SequenceEqual(bands))
         {
             if (equalizer is null)
             {
                 equalizer = new(format);
                 mixer.AddModifier(equalizer);
             }
-            equalizer.Configure(settings.EqualizerBands, settings.EqualizerBypassed);
+            equalizer.Configure(bands, settings.EqualizerBypassed);
+            preparedBands = bands;
+            preparedBypass = settings.EqualizerBypassed;
         }
-        mixer.Volume = (float)settings.MasterGain;
-        foreach (var (deck, loaded) in decks)
-            loaded.Player.Volume = BlendedGain(deck, settings);
+
+        var a = RequestedDeckGain(DeckId.A, settings);
+        var b = RequestedDeckGain(DeckId.B, settings);
+        var master = settings.MasterGain;
+        var applyNativeHeadroom = profile is not null || decks.Values.Any(deck => deck.Policy.RequestedGainDb != 0);
+        if (applyNativeHeadroom && master > 0)
+        {
+            var preamp = settings.EqualizerBypassed ? 0 : profile?.PreampDb ?? 0;
+            var peakEqGain = settings.EqualizerBypassed ? 1 : ToAmplitude(bands.Sum(db => Math.Max(0, db)));
+            var scale = ToAmplitude(preamp);
+            var sourceA = decks.GetValueOrDefault(DeckId.A)?.Policy.SourceTruePeakDb;
+            var sourceB = decks.GetValueOrDefault(DeckId.B)?.Policy.SourceTruePeakDb;
+            var peak = (a * ToAmplitude(sourceA ?? 0) + b * ToAmplitude(sourceB ?? 0)) * scale * Math.Max(1, master * peakEqGain);
+            if (peak > 1)
+                scale /= peak;
+            a *= scale;
+            b *= scale;
+        }
+        mixer.Volume = (float)master;
+        if (decks.TryGetValue(DeckId.A, out var first))
+            first.Player.Volume = (float)a;
+        if (decks.TryGetValue(DeckId.B, out var second))
+            second.Player.Volume = (float)b;
         mix = settings;
     }
 
-    private static float BlendedGain(DeckId deck, PlaybackMixSettings settings)
+    /// <summary>Combines the existing manual gain and blend with an already resolved track gain.</summary>
+    private double RequestedDeckGain(DeckId deck, PlaybackMixSettings settings)
     {
+        if (!decks.TryGetValue(deck, out var loaded))
+            return 0;
         var blend = deck == DeckId.A ? 1 - settings.CrossfaderPosition : settings.CrossfaderPosition;
-        return (float)(settings.DeckGain(deck) * blend);
+        return settings.DeckGain(deck) * blend * ToAmplitude(loaded.Policy.RequestedGainDb);
     }
 
+    /// <summary>Converts a finite control gain to bounded linear amplitude.</summary>
+    private static double ToAmplitude(double db) => Math.Pow(10, Math.Clamp(db, -240, 240) / 20);
     private DeckState Snapshot(DeckId deck, LoadedDeck loaded)
     {
         var player = loaded.Player;
@@ -283,5 +334,5 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, ID
         return new(deck, loaded.TrackId, position, duration, status, true, mix.DeckGain(deck));
     }
 
-    private sealed record LoadedDeck(Guid TrackId, SoundPlayer Player);
+    private sealed record LoadedDeck(Guid TrackId, SoundPlayer Player, ResolvedNativePlaybackPolicy Policy);
 }

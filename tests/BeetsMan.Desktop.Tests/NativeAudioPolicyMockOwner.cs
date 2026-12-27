@@ -27,7 +27,7 @@ internal sealed class NativeAudioPolicyMockOwner : INativeAudioPolicyScenario
     private int logEntries;
     private int dispatcherRequests;
 
-    internal NativeAudioPolicyMockOwner(NativeAudioDefect defect = NativeAudioDefect.None) : this(defect, AudioPolicyStore.Seed()) { }
+    internal NativeAudioPolicyMockOwner(NativeAudioDefect defect = NativeAudioDefect.None) : this(defect, AudioPolicyStore.Seed(defect)) { }
 
     private NativeAudioPolicyMockOwner(NativeAudioDefect defect, AudioPolicyStore store)
     {
@@ -93,18 +93,7 @@ internal sealed class NativeAudioPolicyMockOwner : INativeAudioPolicyScenario
     public Task<AudioProfile?> ReadProfileAsync(string profile) => Task.FromResult(store.Profiles.GetValueOrDefault(profile));
     public Task<AudioProfileReadback> ResolveProfileAsync(AudioTrack track, ImmutableArray<string> genres) => Task.FromResult(ResolveProfile(track, genres));
 
-    public Task<AudioPresetReadback> ReadPresetsAsync()
-    {
-        var presets = store.Presets;
-        if (defect == NativeAudioDefect.WrongPresetCenter)
-            presets = presets with { Frequencies = presets.Frequencies.SetItem(0, 32) };
-        if (defect == NativeAudioDefect.WrongPresetBand)
-        {
-            var rock = presets.Profiles[5];
-            presets = presets with { Profiles = presets.Profiles.SetItem(5, rock with { Bands = rock.Bands.SetItem(9, 5) }) };
-        }
-        return Task.FromResult(presets);
-    }
+    public Task<AudioPresetReadback> ReadPresetsAsync() => Task.FromResult(store.Presets);
 
     public Task SetGenreMapAsync(string genre, string? profile)
     {
@@ -350,9 +339,30 @@ internal sealed class NativeAudioPolicyMockOwner : INativeAudioPolicyScenario
         ImmutableDictionary<AudioTrack, ImmutableArray<string>> NativeTags, ImmutableDictionary<AudioTrack, ImmutableArray<string>> EmbeddedTags,
         bool AppEqualizerEnabled)
     {
-        internal static AudioPolicyStore Seed()
+        /// <summary>Seeds the test owner with its own independently pinned production preset response.</summary>
+        /// <remarks>2026-12-26: FR-PLAYBACKPROFILE-001#ac-eq-profiles and TEST-PLAYBACKPROFILE-001 keep the preset seed independent of the assertions.</remarks>
+        internal static AudioPolicyStore Seed(NativeAudioDefect defect)
         {
-            var presets = NativeAudioBehaviorScenario.ApprovedPresets;
+            // Observation 12, pinned at 12b6a8c9bf030e364d28acd155b5b2f04453d705.
+            var presets = new AudioPresetReadback([31.25, 62.5, 125, 250, 500, 1000, 2000, 4000, 8000, 16000],
+            [
+                new("Flat", [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 0),
+                new("Classical", [0, 0, 0, 0, 0, 0, 0, -1.5, -3.5, -5], 0),
+                new("Dance", [5, 5, 4, 2, 0.5, 0, -2, -3, -3.5, 0], 0),
+                new("Pop", [-1, -0.5, 1.5, 3, 4, 3, 1, -0.5, -1, -1], 0),
+                new("Reggae", [0, 0, 0, 0, -2, 0, 2, 3, 2, 0], 0),
+                new("Rock", [4, 4, 3, -1, -3.5, -1.5, 0.5, 3, 5, 5.5], 0),
+                new("Ska", [-1, -1, -2, -2, -0.5, 2, 2.5, 3.5, 4.5, 5], 0),
+                new("Soft Rock", [2, 2, 2, 1.5, 0.5, -2, -2.5, -2.5, -1, 4.5], 0),
+                new("Techno", [4, 4, 3, 1, -2, -2.5, -1, 1.5, 4.5, 4.5], 0)
+            ]);
+            if (defect == NativeAudioDefect.WrongPresetCenter)
+                presets = presets with { Frequencies = presets.Frequencies.SetItem(0, 32) };
+            if (defect == NativeAudioDefect.WrongPresetBand)
+            {
+                var rock = presets.Profiles[5];
+                presets = presets with { Profiles = presets.Profiles.SetItem(5, rock with { Bands = rock.Bands.SetItem(9, 5) }) };
+            }
             return new(new(false, -20, 40), ImmutableDictionary<AudioTrack, AudioStoredGain>.Empty, presets,
                 presets.Profiles.ToImmutableDictionary(profile => profile.Key, StringComparer.Ordinal),
                 ImmutableDictionary<AudioTrack, string>.Empty, ImmutableDictionary<(Guid, Guid), string>.Empty,

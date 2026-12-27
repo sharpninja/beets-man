@@ -15,8 +15,8 @@ namespace BeetsMan.Desktop.Adapters.Playback;
 /// <remarks>2026-11-25: Retain mixer controls before creating the system output for FR-PLAYER-001#ac-mix.</remarks>
 /// <remarks>2026-11-26: Exercise native-engine initialization failures for FR-PLAYER-001#ac-transport and FR-CLI-001#ac-switch.</remarks>
 /// <remarks>2026-11-30: Prepare selected shared media for TR-PEERSYNC-ARCH-001#ac-scoped-effects.</remarks>
-internal sealed class SoundFlowPlaybackOutput(LiteDbCatalogReader catalog, Func<MiniAudioEngine>? createEngine = null)
-    : IDesktopPlaybackOutput, IPlaybackMixTarget, IPlaybackVisualizationSource, IPlaybackFileTarget
+internal sealed class SoundFlowPlaybackOutput(LiteDbCatalogReader catalog, Func<MiniAudioEngine>? createEngine = null, IPlaybackLoudnessAnalyzer? analysis = null)
+    : IDesktopPlaybackOutput, IPlaybackMixTarget, IPlaybackVisualizationSource, IPlaybackFileTarget, IPlaybackOccurrenceTarget
 {
     private OutputGraph? graph;
     private PlaybackMixSettings initialMix = PlaybackMixSettings.Default;
@@ -25,6 +25,15 @@ internal sealed class SoundFlowPlaybackOutput(LiteDbCatalogReader catalog, Func<
     /// <inheritdoc />
     public Task<Outcome<DeckState>> ChangeAsync(DeckId deck, Guid trackId, TimeSpan? position, TransportStatus status, CancellationToken token) =>
         UseAsync(output => output.ChangeAsync(deck, trackId, position, status, token), token);
+
+    /// <inheritdoc />
+    public Task<Outcome<DeckState>> PrepareOccurrenceAsync(DeckId deck, Guid track, Guid? albumContext, TimeSpan position,
+        TransportStatus status, CancellationToken token) =>
+        UseAsync(output => output.PrepareOccurrenceAsync(deck, track, albumContext, position, status, token), token);
+
+    /// <inheritdoc />
+    public TimeSpan? ReadPreparedCrossfadeOffset(DeckId deck, Guid track) =>
+        Volatile.Read(ref graph)?.Transport.ReadPreparedCrossfadeOffset(deck, track);
 
     /// <inheritdoc />
     public Task<Outcome<DeckState>> PrepareFileAsync(DeckId deck, Guid track, string path, TimeSpan position, TransportStatus status,
@@ -95,7 +104,7 @@ internal sealed class SoundFlowPlaybackOutput(LiteDbCatalogReader catalog, Func<
             var visualization = new SoundFlowVisualizationCapture(device.Format);
             device.MasterMixer.AddAnalyzer(visualization);
             device.Start();
-            return new(engine, device, decks, new(catalog, decks), visualization);
+            return new(engine, device, decks, new(catalog, decks, analysis), visualization);
         }
         catch
         {

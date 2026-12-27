@@ -9,7 +9,7 @@ namespace BeetsMan.Desktop.Adapters.Playback;
 /// <remarks>2026-11-24: Bind cached media to the native backend for FR-PLAYER-001#ac-transport and FR-LIBRARY-001#ac-offline.</remarks>
 /// <remarks>2026-11-25: Share the native application adapter with mixer and EQ commands for FR-PLAYER-001#ac-mix.</remarks>
 /// <remarks>2026-11-30: Prepare verified shared media directly for TR-PEERSYNC-ARCH-001#ac-scoped-effects.</remarks>
-public sealed class SoundFlowPlaybackTransport(LiteDbCatalogReader catalog, SoundFlowDecks decks) : IPlaybackTransportTarget, IPlaybackMixTarget, IPlaybackFileTarget
+public sealed class SoundFlowPlaybackTransport(LiteDbCatalogReader catalog, SoundFlowDecks decks, IPlaybackLoudnessAnalyzer? analysis = null) : IPlaybackTransportTarget, IPlaybackMixTarget, IPlaybackFileTarget, IPlaybackOccurrenceTarget
 {
     /// <inheritdoc />
     public async Task<Outcome<DeckState>> ChangeAsync(DeckId deck, Guid trackId, TimeSpan? startPosition, TransportStatus status,
@@ -18,19 +18,30 @@ public sealed class SoundFlowPlaybackTransport(LiteDbCatalogReader catalog, Soun
         if (startPosition is not { } position)
             return await decks.ChangeStatusAsync(deck, trackId, status, cancellationToken).ConfigureAwait(false);
 
-        var source = await catalog.ResolveTrackAsync(trackId, cancellationToken).ConfigureAwait(false);
+        return await PrepareOccurrenceAsync(deck, trackId, null, position, status, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>2026-12-27: Prepare the exact album-aware native policy for TR-PLAYBACKPROFILE-ARCH-001#ac-contract.</remarks>
+    public async Task<Outcome<DeckState>> PrepareOccurrenceAsync(DeckId deck, Guid trackId, Guid? albumContext, TimeSpan position,
+        TransportStatus status, CancellationToken cancellationToken)
+    {
+        var source = await catalog.ResolveSoundFlowTrackAsync(trackId, albumContext, analysis, cancellationToken).ConfigureAwait(false);
         return source switch
         {
-            Outcome<(TrackAvailability, string?)>.Success { Value: (TrackAvailability.Downloaded, { } path) } =>
-                await decks.PrepareAsync(deck, trackId, path, position, status, cancellationToken).ConfigureAwait(false),
-            Outcome<(TrackAvailability, string?)>.Success => new Outcome<DeckState>.Invalid([new("track-not-available")]),
-            Outcome<(TrackAvailability, string?)>.Cancelled => new Outcome<DeckState>.Cancelled(),
-            Outcome<(TrackAvailability, string?)>.Conflict conflict => new Outcome<DeckState>.Conflict(conflict.Code, conflict.ActualRevision),
-            Outcome<(TrackAvailability, string?)>.Invalid invalid => new Outcome<DeckState>.Invalid(invalid.Issues),
-            Outcome<(TrackAvailability, string?)>.DependencyFailure failure => new Outcome<DeckState>.DependencyFailure(failure.Code, failure.Retryable),
+            Outcome<(TrackAvailability, string?, ResolvedNativePlaybackPolicy)>.Success { Value: (TrackAvailability.Downloaded, { } path, var policy) } =>
+                await decks.PrepareAsync(deck, trackId, path, position, status, policy, cancellationToken).ConfigureAwait(false),
+            Outcome<(TrackAvailability, string?, ResolvedNativePlaybackPolicy)>.Success => new Outcome<DeckState>.Invalid([new("track-not-available")]),
+            Outcome<(TrackAvailability, string?, ResolvedNativePlaybackPolicy)>.Cancelled => new Outcome<DeckState>.Cancelled(),
+            Outcome<(TrackAvailability, string?, ResolvedNativePlaybackPolicy)>.Conflict conflict => new Outcome<DeckState>.Conflict(conflict.Code, conflict.ActualRevision),
+            Outcome<(TrackAvailability, string?, ResolvedNativePlaybackPolicy)>.Invalid invalid => new Outcome<DeckState>.Invalid(invalid.Issues),
+            Outcome<(TrackAvailability, string?, ResolvedNativePlaybackPolicy)>.DependencyFailure failure => new Outcome<DeckState>.DependencyFailure(failure.Code, failure.Retryable),
             _ => throw new InvalidOperationException("Unexpected media resolution result.")
         };
     }
+
+    /// <inheritdoc />
+    public TimeSpan? ReadPreparedCrossfadeOffset(DeckId deck, Guid track) => decks.ReadPreparedCrossfadeOffset(deck, track);
 
     /// <inheritdoc />
     public Task<Outcome<DeckState>> PrepareFileAsync(DeckId deck, Guid track, string path, TimeSpan position, TransportStatus status,

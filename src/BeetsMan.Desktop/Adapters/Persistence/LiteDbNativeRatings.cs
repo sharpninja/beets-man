@@ -22,7 +22,7 @@ public sealed partial class LiteDbDesktopPlaylistStore : INativeTrackRatingStore
     {
         if (target is null || !target.IsValid())
             return new Outcome<NativeTrackRatingSnapshot>.Invalid([new("invalid-native-track-rating-target")]);
-        if (!OwnsNativeRatingCatalog(target.LibraryId, target.LocalCatalogId) || FindExactNativeRatedItem(target) is not { } mapping)
+        if (!OwnsNativeCatalog(target.LibraryId, target.LocalCatalogId) || FindExactNativeRatedItem(target) is not { } mapping)
             return MissingRating<NativeTrackRatingSnapshot>();
         return new Outcome<NativeTrackRatingSnapshot>.Success(ReadNativeRatingSnapshot(target, mapping));
     }, cancellationToken);
@@ -36,7 +36,7 @@ public sealed partial class LiteDbDesktopPlaylistStore : INativeTrackRatingStore
         if (libraryId == Guid.Empty || localCatalogId == Guid.Empty || targets.IsDefault || targets.Any(target =>
                 target is null || !target.IsValid() || target.LibraryId != libraryId || target.LocalCatalogId != localCatalogId))
             return new Outcome<ImmutableArray<NativeTrackRatingSnapshot>>.Invalid([new("invalid-native-track-rating-scope")]);
-        if (!OwnsNativeRatingCatalog(libraryId, localCatalogId))
+        if (!OwnsNativeCatalog(libraryId, localCatalogId))
             return MissingRating<ImmutableArray<NativeTrackRatingSnapshot>>();
 
         var snapshots = ImmutableArray.CreateBuilder<NativeTrackRatingSnapshot>();
@@ -61,7 +61,7 @@ public sealed partial class LiteDbDesktopPlaylistStore : INativeTrackRatingStore
         if (mutation is null || !mutation.IsValid())
             return new Outcome<NativeTrackRatingReceipt>.Invalid([new("invalid-native-track-rating")]);
         var target = mutation.Target with { NativeIdentityDigest = mutation.Target.NativeIdentityDigest.ToUpperInvariant() };
-        if (!OwnsNativeRatingCatalog(target.LibraryId, target.LocalCatalogId))
+        if (!OwnsNativeCatalog(target.LibraryId, target.LocalCatalogId))
             return MissingRating<NativeTrackRatingReceipt>();
 
         var scope = new LibraryBatchScope(target.LibraryId, mutation.OriginInstanceId);
@@ -99,7 +99,8 @@ public sealed partial class LiteDbDesktopPlaylistStore : INativeTrackRatingStore
 
     /// <summary>Checks that the selected local catalog still belongs to the supplied stable library.</summary>
     /// <remarks>2026-12-05: TR-RECORDS-ARCH-001#ac-litedb-repositories rejects cross-library native rating reads and effects.</remarks>
-    private bool OwnsNativeRatingCatalog(Guid libraryId, Guid localCatalogId)
+    /// <remarks>2026-12-27: Reuse the verified native binding for TR-TRACKVERSION-ARCH-001#ac-contract.</remarks>
+    private bool OwnsNativeCatalog(Guid libraryId, Guid localCatalogId)
     {
         var row = database.GetCollection<BsonDocument>(NativeLibraryBindings).FindOne(Query.EQ("LocalCatalogId", localCatalogId));
         return row is not null && ReadNativeBinding(row)?.LibraryId == libraryId;

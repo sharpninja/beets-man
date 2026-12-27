@@ -287,6 +287,7 @@ public sealed partial class DesktopStartup : IAsyncDisposable
                 .RegisterQuery<ResolveMusicGridSelection, MusicGridSelection>(catalog)
                 .RegisterQuery<GetTrackAvailability, TrackAvailabilitySnapshot>(catalog);
             native.Register(routes);
+            routes.RegisterQuery<GetRecordingVersionDecision, RecordingVersionDecision>(catalog);
             // 2026-12-13: FR-NATIVELIBRARY-001#ac-native-query and ac-inspection bind the active standalone or Registered owner.
             new NativeLibraryReadHandlers(nativeWorker, catalog, catalog, media: catalog).Register(routes);
             routes.RegisterQuery<GetActiveNativeManagementOwner, NativeCatalogScope?>(new NativeManagementOwnerQuery(catalog));
@@ -367,7 +368,7 @@ public sealed partial class DesktopStartup : IAsyncDisposable
                 typeof(SetPluginEnabled), typeof(RemovePlugin), typeof(RestartPluginWorker), typeof(InvokePluginAction),
                 typeof(GetPluginPanel), typeof(SubmitPluginPanel), typeof(GetVisualization), typeof(GetVisualizationPreview), typeof(SelectVisualization),
                 typeof(GetShortcutBindings), typeof(ResolveContextualShortcut), typeof(AssignShortcut),
-                typeof(ResetShortcuts), typeof(SetGlobalPlaybackShortcuts));
+                typeof(ResetShortcuts), typeof(SetGlobalPlaybackShortcuts), typeof(GetRecordingVersionDecision));
             // 2026-11-30: Route explicit library selections for FR-PEERSYNC-001#ac-committed-records.
             directCatalogs = new DirectPeerCatalogDispatcher(primary, store, origin, settings.MusicRoot, nativeDirectCatalogs);
             dispatcher = directCatalogs;

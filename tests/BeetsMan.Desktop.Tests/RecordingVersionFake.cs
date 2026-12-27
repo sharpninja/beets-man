@@ -1,13 +1,15 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using BeetsMan.Desktop.Application.Playback;
+using Xunit;
 using static BeetsMan.Desktop.Tests.RecordingVersionAssertions;
 
 namespace BeetsMan.Desktop.Tests;
 
 /// <summary>Test-owned catalog, durable preferences, and playback effects for the Task 5 resolver contract.</summary>
 /// <remarks>2026-12-12: FR-TRACKVERSION-001. Fixture content bytes and ports are independent of expected files and decisions.</remarks>
-internal sealed class RecordingVersionFake
+internal sealed class RecordingVersionFake(bool useProduction = false)
 {
     internal sealed record Recording(Scope Scope, string TrackId, string RecordingId, string AlbumId, string Path,
         string Content, Classification Classification, bool Verified, bool Available = true)
@@ -75,7 +77,7 @@ internal sealed class RecordingVersionFake
 
     internal RecordingVersionFake Reopen(bool dropPreferenceState = false)
     {
-        var reopened = new RecordingVersionFake();
+        var reopened = new RecordingVersionFake(useProduction);
         reopened.Load(queue);
         foreach (var item in catalog.Values)
             reopened.Seed(item);
@@ -125,6 +127,11 @@ internal sealed class RecordingVersionFake
     {
         offered = null;
         var entry = queue.Single(item => item.EntryId == entryId);
+        if (useProduction)
+        {
+            ResolveBound(entry, mode, explicitTrack);
+            return;
+        }
         effects.Add(new(Stage.FindItem, entry.Scope, entry.TrackId));
         if (!catalog.TryGetValue((entry.Scope, entry.TrackId), out var original))
         {
@@ -151,6 +158,63 @@ internal sealed class RecordingVersionFake
         }
         ResolveAutomatically(entry, mode, original, confirmed, explicitTrack is not null);
     }
+
+    /// <summary>Runs the production selection logic against the original fixture's independently prepared inputs.</summary>
+    /// <remarks>2026-12-27: Bind the exact existing observations to TEST-TRACKVERSION-001#ac-mock-then-bind.</remarks>
+    private void ResolveBound(Occurrence entry, Mode mode, string? explicitTrack)
+    {
+        // Ordered fixture IDs become ordered Guid values. Keep the fixture's file production and effect observations intact.
+        var labels = catalog.Values.SelectMany(item => new[] { item.TrackId, item.AlbumId, item.Scope.LibraryId, item.Scope.LocalCatalogId })
+            .Concat(new[] { entry.EntryId, entry.TrackId, entry.Scope.LibraryId, entry.Scope.LocalCatalogId })
+            .Concat(entry.AlbumContextId is { } albumId ? [albumId] : Array.Empty<string>())
+            .Concat(explicitTrack is not null ? [explicitTrack] : Array.Empty<string>())
+            .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        var ids = labels.Select((label, index) => (label, id: new Guid(index + 1, 0, 0, new byte[8])))
+            .ToDictionary(pair => pair.label, pair => pair.id, StringComparer.Ordinal);
+
+        effects.Add(new(Stage.FindItem, entry.Scope, entry.TrackId));
+        var original = catalog.GetValueOrDefault((entry.Scope, entry.TrackId));
+        var albumExists = true;
+        if (original is not null && entry.AlbumContextId is { } album)
+        {
+            effects.Add(new(Stage.FindAlbum, entry.Scope, album));
+            albumExists = albums.Contains((entry.Scope, album));
+        }
+        if (original is not null && albumExists)
+            effects.Add(new(Stage.FindVersions, entry.Scope, entry.TrackId));
+
+        var confirmed = catalog.Values.Where(item => item.Scope == entry.Scope &&
+            confirmedLinks.Contains((entry.Scope, entry.TrackId, item.TrackId))).ToArray();
+        var scope = new RecordingCatalogScope(ids[entry.Scope.LibraryId], ids[entry.Scope.LocalCatalogId]);
+        var request = new RecordingVersionRequest(scope, new QueueEntry(ids[entry.EntryId], ids[entry.TrackId],
+            entry.AlbumContextId is { } albumKey ? ids[albumKey] : null), (RecordingSelectionMode)mode, albumExists,
+            original is null ? null : Candidate(original), [.. confirmed.Select(Candidate)],
+            preferences.GetValueOrDefault((entry.Scope, entry.TrackId)) is { } saved && ids.TryGetValue(saved, out var preferred) ? preferred : null,
+            explicitTrack is not null ? ids[explicitTrack] : null);
+        var decision = RecordingVersionResolver.Resolve(request);
+        Assert.Equal(request.Occurrence, decision.Occurrence);
+        Assert.Equal(request.Mode, decision.Mode);
+        var chosen = decision.File is { } selected
+            ? confirmed.Append(original!).Single(item => ids[item.TrackId] == selected.TrackId).ReadFile() : null;
+        switch (decision.Disposition)
+        {
+            case RecordingVersionDisposition.Play:
+                if (string.Equals(decision.Reason, "preferred-file-unavailable", StringComparison.Ordinal))
+                    Disclose(entry, decision.Reason);
+                Play(entry, mode, decision.Reason, Assert.IsType<NativeFile>(chosen));
+                break;
+            case RecordingVersionDisposition.Offer:
+                Offer(entry, mode, decision.Reason, Assert.IsType<NativeFile>(chosen));
+                break;
+            default:
+                Unavailable(entry, mode, decision.Reason);
+                break;
+        }
+
+        RecordingVersionCandidate Candidate(Recording item) => new(scope, ids[item.TrackId], ids[item.AlbumId],
+            item.Available ? item.Path : null, Enum.Parse<RecordingClassification>(item.Classification.ToString()), item.Verified);
+    }
+
 
     private void ResolveAutomatically(Occurrence entry, Mode mode, Recording original, Recording[] confirmed, bool explicitUnavailable)
     {

@@ -9,6 +9,8 @@ namespace BeetsMan.Desktop.Tests;
 /// TR-TRACKVERSION-ARCH-001#ac-contract and TEST-TRACKVERSION-001#ac-mock-then-bind.</remarks>
 public sealed class RecordingVersionMockTests
 {
+    private bool bindProduction;
+
     private static readonly Scope Home = new("home-library", "home-catalog");
     private static readonly Scope Shadow = new("home-library", "offline-copy");
     private static readonly Scope Remote = new("studio-library", "home-catalog");
@@ -62,11 +64,19 @@ public sealed class RecordingVersionMockTests
     {
         var (expected, observed) = Run(scenario);
         Verify(expected, observed);
+        bindProduction = true;
+        var (boundExpected, boundObserved) = Run(scenario);
+        Verify(boundExpected, boundObserved);
     }
 
     /// <summary>Proves listener action changes eligibility for the exact recording at UC 20033, flow 20077, step 10113.</summary>
     [Fact]
-    public void VersionResolutionPreservesAlbumAndOccurrenceAfterListenerMarksLivePerformance() => CheckListenerMark("");
+    public void VersionResolutionPreservesAlbumAndOccurrenceAfterListenerMarksLivePerformance()
+    {
+        CheckListenerMark("");
+        bindProduction = true;
+        CheckListenerMark("");
+    }
 
     [Theory]
     [InlineData("trust-live-title", "A title alone cannot make the recording eligible")]
@@ -77,7 +87,7 @@ public sealed class RecordingVersionMockTests
     public void VersionResolutionPreservesAlbumAndOccurrenceRejectsBadListenerMark(string fault, string rejection) =>
         Assert.Contains(rejection, Assert.ThrowsAny<XunitException>(() => CheckListenerMark(fault)).Message, StringComparison.Ordinal);
 
-    private static void CheckListenerMark(string fault)
+    private void CheckListenerMark(string fault)
     {
         var expected = new Mark(OnAlbum.EntryId, Home, AlbumLive.TrackId, AlbumLive.RecordingId, Classification.LivePerformance);
         var before = Evidence(Sessions.TrackId,
@@ -88,7 +98,7 @@ public sealed class RecordingVersionMockTests
         VerifyListenerMark(ExerciseListenerMark(fault), expected, before, after);
     }
 
-    private static ListenerMarkJourney ExerciseListenerMark(string fault)
+    private ListenerMarkJourney ExerciseListenerMark(string fault)
     {
         var fixture = Fixture(listenerMarksLive: true);
         fixture.SetAvailability(Home, "20-cobalt", false);
@@ -142,7 +152,7 @@ public sealed class RecordingVersionMockTests
         Assert.Contains(reason, failure.Message, StringComparison.Ordinal);
     }
 
-    private static (Report Expected, Report Observed) Run(string scenario) => scenario switch
+    private (Report Expected, Report Observed) Run(string scenario) => scenario switch
     {
         "confirmed-distinct-versions" => ConfirmedRecords(),
         "album-and-legacy" => AlbumAndLegacy(Mode.Studio, "30-sessions", AlbumEncoding, Sessions),
@@ -160,10 +170,10 @@ public sealed class RecordingVersionMockTests
         _ => throw new ArgumentOutOfRangeException(nameof(scenario))
     };
 
-    private static RecordingVersionFake Fixture(string? saved = "30-sessions", bool link = true, bool reverse = false,
+    private RecordingVersionFake Fixture(string? saved = "30-sessions", bool link = true, bool reverse = false,
         bool listenerMarksLive = false)
     {
-        var fixture = new RecordingVersionFake();
+        var fixture = new RecordingVersionFake(bindProduction);
         fixture.Load(
             new("night-02", "40-original", Home, "open-water"), new("grey-03", "grey-streets", Home, "winter-signals"),
             new("night-04", "40-original", Home, null), new("night-shadow", "40-original", Shadow, null),
@@ -196,7 +206,7 @@ public sealed class RecordingVersionMockTests
         return fixture;
     }
 
-    private static (Report, Report) ConfirmedRecords()
+    private (Report, Report) ConfirmedRecords()
     {
         var fixture = Fixture(saved: null, link: false);
         var inventoryIds = new[] { "40-original", "01-open-flac", "30-sessions", "00-unconfirmed" };
@@ -219,7 +229,7 @@ public sealed class RecordingVersionMockTests
             finish with { Records = [.. start.Records, .. finish.Records] });
     }
 
-    private static (Report, Report) AlbumAndLegacy(Mode mode, string saved, NativeFile albumRecording, NativeFile preferred)
+    private (Report, Report) AlbumAndLegacy(Mode mode, string saved, NativeFile albumRecording, NativeFile preferred)
     {
         var fixture = Fixture(saved);
         fixture.Resolve("night-02", mode);
@@ -229,7 +239,7 @@ public sealed class RecordingVersionMockTests
             [.. Probe(OnAlbum), Prepared(OnAlbum, albumRecording), .. Probe(Legacy), Prepared(Legacy, preferred)]), fixture.Observe(Legacy));
     }
 
-    private static (Report, Report) Explicit()
+    private (Report, Report) Explicit()
     {
         var fixture = Fixture("20-cobalt");
         fixture.Resolve("night-02", Mode.Concert, "30-sessions");
@@ -274,7 +284,7 @@ public sealed class RecordingVersionMockTests
             StringComparison.Ordinal);
     }
 
-    private static (Report, Report) MissingAlbum()
+    private (Report, Report) MissingAlbum()
     {
         var fixture = Fixture();
         fixture.SetAvailability(Home, "01-open-flac", false);
@@ -290,7 +300,7 @@ public sealed class RecordingVersionMockTests
                 .. Probe(OnAlbum), Prepared(OnAlbum, AlbumEncoding)]), fixture.Observe(Legacy));
     }
 
-    private static (Report, Report) MissingSaved(bool dropPreferenceState = false)
+    private (Report, Report) MissingSaved(bool dropPreferenceState = false)
     {
         var fixture = Fixture("20-cobalt");
         fixture.SetAvailability(Home, "20-cobalt", false);
@@ -305,7 +315,7 @@ public sealed class RecordingVersionMockTests
                 Prepared(Legacy, Original), new(Stage.OpenPreference, Home, "20-cobalt"), .. Probe(Legacy), Prepared(Legacy, Cobalt)]), fixture.Observe(Legacy));
     }
 
-    private static (Report, Report) VerifiedModes()
+    private (Report, Report) VerifiedModes()
     {
         var fixture = Fixture();
         fixture.Resolve("night-04", Mode.Concert);
@@ -347,7 +357,7 @@ public sealed class RecordingVersionMockTests
         Assert.Contains("Mode, visible fallback reason and confirmation status", rejection.Message, StringComparison.Ordinal);
     }
 
-    private static (Report, Report) KaraokeFallback()
+    private (Report, Report) KaraokeFallback()
     {
         var fixture = Fixture();
         fixture.SetAvailability(Home, "05-karaoke", false);
@@ -367,7 +377,7 @@ public sealed class RecordingVersionMockTests
                 .. Probe(Legacy), Prepared(Legacy, Sessions)]), fixture.Observe(Legacy));
     }
 
-    private static (Report, Report) Deterministic(bool reverse)
+    private (Report, Report) Deterministic(bool reverse)
     {
         var fixture = Fixture(saved: null, reverse: reverse);
         fixture.Resolve("night-04", Mode.Studio);
@@ -375,7 +385,7 @@ public sealed class RecordingVersionMockTests
             [.. Probe(Legacy), Prepared(Legacy, AlbumEncoding)]), fixture.Observe(Legacy));
     }
 
-    private static (Report, Report) ScopeIsolation()
+    private (Report, Report) ScopeIsolation()
     {
         var fixture = Fixture();
         fixture.Resolve("night-shadow", Mode.Studio);
@@ -388,7 +398,7 @@ public sealed class RecordingVersionMockTests
                 .. Probe(Legacy), Prepared(Legacy, Sessions)]), fixture.Observe(Legacy));
     }
 
-    private static (Report, Report) WrongContextKind()
+    private (Report, Report) WrongContextKind()
     {
         var fixture = Fixture();
         fixture.Resolve("night-bad-album", Mode.Studio);
@@ -397,7 +407,7 @@ public sealed class RecordingVersionMockTests
                 new(Stage.Disclose, Home, "album-context-unavailable")]), fixture.Observe(Legacy));
     }
 
-    private static (Report, Report) NoPlayable()
+    private (Report, Report) NoPlayable()
     {
         var fixture = Fixture();
         foreach (var track in new[] { "40-original", "30-sessions", "01-open-flac", "05-karaoke", "10-open-live", "20-cobalt",

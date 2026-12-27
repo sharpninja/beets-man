@@ -63,10 +63,12 @@ public sealed record MasterOutput(double Gain, double CrossfaderPosition, bool A
 /// <summary>Contains the shared immutable state for all presentations of a playback session.</summary>
 /// <remarks>2026-11-24: Carry the selected queue occurrence for FR-PLAYER-001#ac-transport, including repeated tracks.</remarks>
 /// <remarks>2026-11-25: Expose the active engine and exact local profile identity for FR-CLI-001#ac-switch.</remarks>
+/// <remarks>2026-12-27: Carry the selected recording separately from its original queue occurrence for FR-TRACKVERSION-001#ac-album-precedence.</remarks>
 public sealed record PlaybackState(Guid SessionId, long Revision, QueueSnapshot Queue, PlaybackCapabilities Capabilities,
     TransportStatus Status, Guid? ActiveTrackId = null, TimeSpan Position = default, TimeSpan? Duration = null,
     ImmutableArray<DeckState> Decks = default, MasterOutput? Output = null, Guid? ActiveQueueEntryId = null,
-    string StrategyId = PlaybackStrategyIds.SoundFlow, Guid? StrategyProfileId = null);
+    string StrategyId = PlaybackStrategyIds.SoundFlow, Guid? StrategyProfileId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RecordingPlaybackState? Recording = null);
 
 /// <summary>Describes one scoped edit of preserve-order queue entries.</summary>
 public abstract record QueueEdit

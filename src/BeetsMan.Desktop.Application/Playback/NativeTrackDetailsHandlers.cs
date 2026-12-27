@@ -14,6 +14,7 @@ public sealed class NativeTrackDetailsHandlers(INativeTrackDetailsSource source,
     IQueryHandler<GetNativeTrackDetails, NativeTrackDetailsSnapshot>,
     ICommandHandler<SaveNativeTrackDetails, NativeTrackDetailsSaveResult>,
     ICommandHandler<SaveTrackDetailsAlbumProfile, NativeAlbumPlaybackOptions>,
+    ICommandHandler<SaveTrackDetailsProfile, NativePlaybackProfile>,
     IQueryHandler<LookupNativeTrackDetailsMetadata, MetadataLookupResult>
 {
     /// <summary>Registers the dialog routes while retaining the existing native tag commands as the only writer.</summary>
@@ -21,6 +22,7 @@ public sealed class NativeTrackDetailsHandlers(INativeTrackDetailsSource source,
         .RegisterQuery<GetNativeTrackDetails, NativeTrackDetailsSnapshot>(this)
         .RegisterCommand<SaveNativeTrackDetails, NativeTrackDetailsSaveResult>(this)
         .RegisterCommand<SaveTrackDetailsAlbumProfile, NativeAlbumPlaybackOptions>(this)
+        .RegisterCommand<SaveTrackDetailsProfile, NativePlaybackProfile>(this)
         .RegisterQuery<LookupNativeTrackDetailsMetadata, MetadataLookupResult>(this);
 
     /// <inheritdoc />
@@ -109,6 +111,17 @@ public sealed class NativeTrackDetailsHandlers(INativeTrackDetailsSource source,
             return new Outcome<NativeAlbumPlaybackOptions>.Conflict("native-album-owner-changed", null);
 
         return await options.SaveAlbumAsync(command.Options, token, command.Album).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>2026-12-27: Saving a named profile must never assign it to a track or album under FR-PLAYBACKPROFILE-001#ac-eq-profiles.</remarks>
+    public async Task<Outcome<NativePlaybackProfile>> HandleAsync(SaveTrackDetailsProfile command, CommandContext context,
+        CancellationToken token)
+    {
+        var current = await source.ReadDetailsFileAsync(command.Track.StableEntityId, context.Request, token).ConfigureAwait(false);
+        if (current is not Outcome<NativeTrackDetailsFile>.Success { Value.Identity: var identity } || identity != command.Track)
+            return new Outcome<NativePlaybackProfile>.Conflict("track-details-owner-changed", null);
+        return await options.SaveProfileAsync(command.Profile, token).ConfigureAwait(false);
     }
 
     /// <inheritdoc />

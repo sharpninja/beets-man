@@ -73,6 +73,15 @@ public sealed class NativeTrackDetailsBindingTests
                     await SetAsync("TrackDetails.Tags.genre", "Text", "Alternative Rock");
                     await SetAsync("TrackDetails.Playback", "IsSelected", "true");
                     await SetAsync("TrackDetails.Playback.FadeSeconds", "Text", "1");
+                    await ClickAsync("TrackDetails.EqProfile.New");
+                    await SetAsync("TrackDetails.EqProfile.Name", "Text", "Late listening");
+                    await SetAsync("TrackDetails.EqProfile.Band.5", "Value", "2.5");
+                    await ClickAsync("TrackDetails.EqProfile.Save");
+                    await Assert.IsAssignableFrom<Task>(model.SaveReusableProfileCommand.ExecutionTask).WaitAsync(token);
+                    var savedProfile = Assert.Single(model.Snapshot!.Profiles, profile => profile.Name == "Late listening");
+                    Assert.Equal(2.5, savedProfile.Gains[5].GainDb);
+                    Assert.Null(model.Snapshot.Options.EqProfileId);
+                    Assert.Null(model.Snapshot.AlbumOptions?.EqProfileId);
                     await SetAsync("TrackDetails.Playback.AlbumProfile", "SelectedIndex", "1");
                     await ClickAsync("TrackDetails.Playback.SaveAlbumProfile");
                     await Assert.IsAssignableFrom<Task>(model.SaveAlbumProfileCommand.ExecutionTask).WaitAsync(token);
@@ -110,7 +119,7 @@ public sealed class NativeTrackDetailsBindingTests
                         var snapshot = await client.GetSnapshotAsync(new GetSnapshotRequest(), headers, deadline, token);
                         return Assert.Single(snapshot.Nodes, node => node.AutomationId == id && node.IsVisible && node.IsEnabled);
                     }
-                }, token, ["Text", "IsSelected", "SelectedIndex"]);
+                }, token, ["Text", "IsSelected", "SelectedIndex", "Value"]);
             }
             finally
             {

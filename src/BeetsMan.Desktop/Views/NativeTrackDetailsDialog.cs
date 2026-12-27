@@ -39,6 +39,7 @@ internal sealed class NativeTrackDetailsDialog
     private readonly ComboBox albumProfiles = Named(new ComboBox { MinWidth = 160 }, "TrackDetails.Playback.AlbumProfile", "Album EQ profile");
     private readonly TextBlock albumName = new() { TextWrapping = TextWrapping.Wrap };
     private readonly Control albumProfileCard;
+    private readonly NativePlaybackProfileEditor profileEditor;
     private readonly Dictionary<string, TextBox> editors = new(StringComparer.Ordinal);
     private readonly Dictionary<string, TextBlock> embedded = new(StringComparer.Ordinal);
     private readonly Button save;
@@ -86,6 +87,20 @@ internal sealed class NativeTrackDetailsDialog
         };
         albumProfileCard = WorkspaceChrome.SettingCard("Album EQ profile", "TrackDetails.Playback.AlbumEqualizerCard",
             new WrapPanel { Children = { albumProfiles, saveAlbum } }.WithSpacing(itemGap: 8, lineGap: 6), albumName);
+        profileEditor = new(model);
+        var newProfile = Named(new Button { Content = "New profile" }, "TrackDetails.EqProfile.New", "New EQ profile");
+        newProfile.Click += (_, _) => profileEditor.Open(null);
+        var editProfile = Named(new Button { Content = "Edit selected profile", IsEnabled = false },
+            "TrackDetails.EqProfile.Edit", "Edit selected custom EQ profile");
+        editProfile.Click += (_, _) =>
+        {
+            if (SelectedTrackProfile() is { Kind: PlaybackProfileKind.Custom } selected)
+                profileEditor.Open(selected);
+        };
+        profiles.SelectionChanged += (_, _) => editProfile.IsEnabled = SelectedTrackProfile()?.Kind == PlaybackProfileKind.Custom;
+        NativePlaybackProfile? SelectedTrackProfile() => profiles.SelectedItem is ProfileChoice { Id: { } id }
+            ? model.Snapshot?.Profiles.FirstOrDefault(profile => profile.ProfileId == id) : null;
+
         var soundPanel = new StackPanel
         {
             Children =
@@ -94,7 +109,9 @@ internal sealed class NativeTrackDetailsDialog
                 WorkspaceChrome.SettingCard("Start crossfade before track end", "TrackDetails.Playback.FadeCard", fade,
                     new TextBlock { Text = "Seconds", TextWrapping = TextWrapping.Wrap }),
                 WorkspaceChrome.SettingCard("Track EQ profile", "TrackDetails.Playback.EqualizerCard", profiles),
-                albumProfileCard
+                albumProfileCard,
+                new WrapPanel { Children = { newProfile, editProfile } }.WithSpacing(itemGap: 8, lineGap: 6),
+                profileEditor.Pane
             }
         }.WithSpacing(gap: 9);
         classification.ItemsSource = new[]
@@ -199,6 +216,7 @@ internal sealed class NativeTrackDetailsDialog
             save.IsEnabled = false;
             lookup.IsEnabled = false;
             tabs.IsVisible = false;
+            profileEditor.Close();
             displayed = null;
         }
         else if (!ReferenceEquals(displayed, state))
@@ -209,17 +227,24 @@ internal sealed class NativeTrackDetailsDialog
             var retainedTags = sameScope && model.SaveResult?.NativeTags.Disposition is TrackDetailsSaveDisposition.Failed or TrackDetailsSaveDisposition.Stale or TrackDetailsSaveDisposition.Pending;
             var retainedOptions = sameScope && model.SaveResult?.PlaybackOptions.Disposition is TrackDetailsSaveDisposition.Failed or TrackDetailsSaveDisposition.Stale;
             // 2026-12-27: An album-only receipt must not replace unapplied track controls under FR-PLAYBACKPROFILE-001#ac-eq-profiles.
-            var albumOnly = sameScope && displayed is { } previous &&
-                ReferenceEquals(previous.CatalogTags, state.CatalogTags) && ReferenceEquals(previous.Options, state.Options) &&
-                previous.AlbumOptions != state.AlbumOptions;
+            var sameTrackDraft = sameScope && displayed is { } previous &&
+                ReferenceEquals(previous.CatalogTags, state.CatalogTags) && ReferenceEquals(previous.Options, state.Options);
+            var albumOnly = sameTrackDraft && displayed?.AlbumOptions != state.AlbumOptions;
+            var profilesOnly = sameTrackDraft && displayed?.Profiles != state.Profiles;
             displayed = state;
-            if (albumOnly)
+            if (albumOnly || profilesOnly)
             {
-                ProjectAlbum(state);
+                var pendingAlbum = (albumProfiles.SelectedItem as ProfileChoice)?.Id;
+                if (profilesOnly)
+                    ProjectTrackProfiles(state, (profiles.SelectedItem as ProfileChoice)?.Id);
+                ProjectAlbum(state, pendingAlbum, preserveDraft: profilesOnly && !albumOnly);
                 return;
             }
             if (!sameScope)
+            {
+                profileEditor.Close();
                 tabs.SelectedIndex = 0;
+            }
             tabs.IsVisible = true;
             title.Text = state.File.Title;
             source.Text = state.MetadataSource switch
@@ -242,9 +267,7 @@ internal sealed class NativeTrackDetailsDialog
             {
                 fade.Text = state.Options.CrossfadeOffsetTicks is { } ticks
                     ? TimeSpan.FromTicks(ticks).TotalSeconds.ToString("G", CultureInfo.CurrentCulture) : null;
-                var choices = state.Profiles.Select(profile => new ProfileChoice(profile.ProfileId, profile.Name)).Prepend(new(null, "Inherited")).ToArray();
-                profiles.ItemsSource = choices;
-                profiles.SelectedItem = choices.FirstOrDefault(profile => profile.Id == state.Options.EqProfileId) ?? choices[0];
+                ProjectTrackProfiles(state, state.Options.EqProfileId);
             }
             ProjectAlbum(state);
             versions.ItemsSource = state.VersionRows.Select(row => new VersionChoice(row)).ToArray();
@@ -262,9 +285,18 @@ internal sealed class NativeTrackDetailsDialog
         message.Text = model.Failure is { } failure ? failure.Code : FormatSave(model.SaveResult);
     }
 
+    /// <summary>Refreshes reusable profile choices while retaining the requested track selection.</summary>
+    /// <remarks>2026-12-27: Keep saved curves and assignments independent for FR-PLAYBACKPROFILE-001#ac-eq-profiles.</remarks>
+    private void ProjectTrackProfiles(NativeTrackDetailsSnapshot state, Guid? selected)
+    {
+        var choices = state.Profiles.Select(profile => new ProfileChoice(profile.ProfileId, profile.Name)).Prepend(new(null, "Inherited")).ToArray();
+        profiles.ItemsSource = choices;
+        profiles.SelectedItem = choices.FirstOrDefault(choice => choice.Id == selected) ?? choices[0];
+    }
+
     /// <summary>Projects the profile of the exact native album, independently of the track editor.</summary>
     /// <remarks>2026-12-27: Show the accepted album readback for FR-PLAYBACKPROFILE-001#ac-eq-profiles.</remarks>
-    private void ProjectAlbum(NativeTrackDetailsSnapshot state)
+    private void ProjectAlbum(NativeTrackDetailsSnapshot state, Guid? draft = null, bool preserveDraft = false)
     {
         albumProfileCard.IsVisible = state.File.Album is not null && state.AlbumOptions is not null;
         if (!albumProfileCard.IsVisible)
@@ -272,7 +304,8 @@ internal sealed class NativeTrackDetailsDialog
         albumName.Text = state.File.Album!.Name;
         var choices = state.Profiles.Select(profile => new ProfileChoice(profile.ProfileId, profile.Name)).Prepend(new(null, "None")).ToArray();
         albumProfiles.ItemsSource = choices;
-        albumProfiles.SelectedItem = choices.FirstOrDefault(choice => choice.Id == state.AlbumOptions!.EqProfileId) ?? choices[0];
+        var selected = preserveDraft ? draft : state.AlbumOptions!.EqProfileId;
+        albumProfiles.SelectedItem = choices.FirstOrDefault(choice => choice.Id == selected) ?? choices[0];
     }
 
     /// <summary>Copies the selected provider suggestion into the draft without publishing it.</summary>

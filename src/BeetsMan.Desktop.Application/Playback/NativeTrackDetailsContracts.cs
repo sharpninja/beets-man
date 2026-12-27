@@ -49,6 +49,10 @@ public sealed record SaveNativeTrackDetails(NativeEntityKey Identity, long Expec
     ImmutableDictionary<string, string?>? TagChanges, NativeTrackPlaybackOptions? Options)
     : ICommand<NativeTrackDetailsSaveResult>;
 
+/// <summary>Saves a reusable custom equalizer independently of all track and album assignments.</summary>
+/// <remarks>2026-12-27: Author named curves from the verified Track Details owner for FR-PLAYBACKPROFILE-001#ac-eq-profiles.</remarks>
+public sealed record SaveTrackDetailsProfile(NativeEntityKey Track, NativePlaybackProfile Profile) : ICommand<NativePlaybackProfile>;
+
 /// <summary>Requests lookup suggestions for the same verified native Item without modifying its tags.</summary>
 /// <remarks>2026-12-27: Use the configured provider for Track Details under FR-MEDIAWORKFLOW-001#ac-explicit-provider.</remarks>
 public sealed record LookupNativeTrackDetailsMetadata(NativeEntityKey Identity) : IQuery<MetadataLookupResult>;

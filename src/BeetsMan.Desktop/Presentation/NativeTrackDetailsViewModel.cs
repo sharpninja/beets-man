@@ -105,6 +105,18 @@ public sealed partial class NativeTrackDetailsViewModel(PresentationServices ser
                 _ => HasCurrentOwner && Snapshot?.File.Album?.Identity == album)
             : Task.CompletedTask;
 
+    /// <summary>Accepts the reusable curve without replacing either assignment or any pending track edits.</summary>
+    /// <remarks>2026-12-27: Keep the profile revision independent of its uses for FR-PLAYBACKPROFILE-001#ac-eq-profiles.</remarks>
+    [RelayCommand]
+    private Task SaveReusableProfileAsync(NativePlaybackProfile? draft, CancellationToken token) =>
+        HasCurrentOwner && draft is not null && Snapshot is { } read
+            ? WriteAsync(new SaveTrackDetailsProfile(read.File.Identity, draft), saved =>
+            {
+                var retained = read.Profiles.FirstOrDefault(profile => profile.ProfileId == saved.ProfileId);
+                Snapshot = read with { Profiles = retained is null ? read.Profiles.Add(saved) : read.Profiles.Replace(retained, saved) };
+            }, token, saved => HasCurrentOwner && Snapshot?.File.Identity == read.File.Identity && saved.ProfileId == draft.ProfileId)
+            : Task.CompletedTask;
+
     /// <summary>Confirms the user-selected candidate in the existing native owner.</summary>
     /// <remarks>2026-12-27: Make recording classifications depend on explicit listener actions for FR-TRACKVERSION-001#ac-verified-modes.</remarks>
     [RelayCommand]

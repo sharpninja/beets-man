@@ -389,7 +389,7 @@ public sealed partial class DesktopStartup : IAsyncDisposable
                 typeof(GetShortcutBindings), typeof(ResolveContextualShortcut), typeof(AssignShortcut),
                 typeof(ResetShortcuts), typeof(SetGlobalPlaybackShortcuts), typeof(GetNativePlaybackSettings), typeof(SaveNativePlaybackSettings),
                 typeof(GetRecordingVersionDecision), typeof(SetRecordingMode), typeof(PlayRecordingVersion), typeof(DecideRecordingFallback),
-                typeof(GetNativeTrackDetails), typeof(SaveNativeTrackDetails), typeof(SaveTrackDetailsAlbumProfile), typeof(LookupNativeTrackDetailsMetadata),
+                typeof(GetNativeTrackDetails), typeof(SaveNativeTrackDetails), typeof(SaveTrackDetailsAlbumProfile), typeof(SaveTrackDetailsProfile), typeof(LookupNativeTrackDetailsMetadata),
                 typeof(ConfirmTrackDetailsVersion), typeof(SaveTrackDetailsVersionPreference));
             // 2026-11-30: Route explicit library selections for FR-PEERSYNC-001#ac-committed-records.
             directCatalogs = new DirectPeerCatalogDispatcher(primary, store, origin, settings.MusicRoot, nativeDirectCatalogs);

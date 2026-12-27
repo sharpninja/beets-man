@@ -34,7 +34,7 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
     IPlaybackCheckpointStore? checkpoints = null, QueuePlaylistPublication? queuePlaylists = null,
     LibraryRecordScope? historyScope = null, TimeProvider? clock = null, IPlaybackRestartPreference? restartPreference = null,
     IPlaybackFadePreference? fadePreference = null, CliPlaybackRegistration? cli = null,
-    Func<DirectPeerCatalogTarget, QueuePlaylistPublication>? sharedQueuePlaylists = null, ISharedPlaybackCatalog? sharedPlayback = null) :
+    Func<DirectPeerCatalogTarget, QueuePlaylistPublication>? sharedQueuePlaylists = null, ISharedPlaybackCatalog? sharedPlayback = null, IRecordingPlaybackSource? recordingSources = null) :
     IQueryHandler<GetPlaybackState, PlaybackState>, ICommandHandler<Seek, PlaybackState>, ICommandHandler<Transport, PlaybackState>,
     ICommandHandler<EnqueueTracks, PlaybackState>, ICommandHandler<CueDeck, PlaybackState>,
     ICommandHandler<PlayQueueEntry, PlaybackState>,
@@ -100,7 +100,10 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
             .RegisterCommand<SetMix, PlaybackState>(this).RegisterCommand<SetEqualizer, PlaybackState>(this)
         .RegisterCommand<AdvancePlayback, PlaybackState>(this)
         .RegisterQuery<GetPlaybackStrategyProposal, PlaybackStrategyProposal>(this)
-        .RegisterCommand<ChangePlaybackStrategy, PlaybackState>(this);
+        .RegisterCommand<ChangePlaybackStrategy, PlaybackState>(this)
+        .RegisterCommand<SetRecordingMode, PlaybackState>(this)
+        .RegisterCommand<PlayRecordingVersion, PlaybackState>(this)
+        .RegisterCommand<DecideRecordingFallback, PlaybackState>(this);
 
     /// <inheritdoc />
     public Task<Outcome<PlaybackState>> HandleAsync(GetPlaybackState query, RequestContext context, CancellationToken token) =>
@@ -311,7 +314,13 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
         return state.Queue.Repeat == RepeatMode.All ? entries[target < 0 ? entries.Length - 1 : 0] : null;
     }
 
-    private async Task<Outcome<PlaybackState>> StartEntryAsync(QueueEntry entry, TimeSpan position, CancellationToken token, bool newOccurrence = false)
+    /// <summary>Starts the queue occurrence through the scoped recording policy.</summary>
+    /// <remarks>2026-12-27: Keep the selected version separate from the queue identity for FR-TRACKVERSION-001#ac-album-precedence.</remarks>
+    private Task<Outcome<PlaybackState>> StartEntryAsync(QueueEntry entry, TimeSpan position, CancellationToken token, bool newOccurrence = false) =>
+        StartRecordingEntryAsync(entry, position, newOccurrence, null, token);
+
+    /// <summary>Starts the original queue Track through the existing transport path.</summary>
+    private async Task<Outcome<PlaybackState>> StartDefaultRecordingAsync(QueueEntry entry, TimeSpan position, CancellationToken token, bool newOccurrence = false)
     {
         var reset = await CancelAutomaticFadeAsync(token).ConfigureAwait(false);
         return reset is Outcome<PlaybackState>.Success

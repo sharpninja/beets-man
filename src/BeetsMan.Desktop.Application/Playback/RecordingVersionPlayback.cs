@@ -1,0 +1,149 @@
+using BeetsMan.Desktop.Application.Dispatch;
+
+namespace BeetsMan.Desktop.Application.Playback;
+
+/// <summary>Resolves a known queue occurrence in the currently active native catalog.</summary>
+/// <remarks>2026-12-27: Keep ordinary and explicitly selected recording playback on the same native resolution boundary for FR-TRACKVERSION-001#ac-album-precedence.</remarks>
+public interface IRecordingPlaybackSource
+{
+    /// <summary>Returns a scoped decision from the active native owner. Legacy sources return an absent decision.</summary>
+    Task<Outcome<RecordingVersionDecision?>> ResolveOccurrenceAsync(QueueEntry occurrence, RecordingSelectionMode mode,
+        Guid? explicitTrack, CancellationToken token);
+}
+
+/// <summary>Changes the listener's current recording mode without reordering or restarting the queue.</summary>
+/// <remarks>2026-12-27: Allow disabling verified mode filtering for FR-TRACKVERSION-001#ac-verified-modes.</remarks>
+public sealed record SetRecordingMode(Guid SessionId, RecordingSelectionMode Mode) : ICommand<PlaybackState>;
+
+/// <summary>Requests one exact recording for a particular queue occurrence.</summary>
+/// <remarks>2026-12-27: Preserve the source occurrence while honoring a one-time override for FR-TRACKVERSION-001#ac-album-precedence.</remarks>
+public sealed record PlayRecordingVersion(Guid SessionId, Guid EntryId, Guid StableTrackId) : ICommand<PlaybackState>;
+
+/// <summary>Confirms one exact fallback previously offered for an occurrence.</summary>
+/// <remarks>2026-12-27: Fence delayed fallback confirmations for FR-TRACKVERSION-001#ac-album-precedence.</remarks>
+public sealed record DecideRecordingFallback(Guid SessionId, Guid OfferId, bool Accept) : ICommand<PlaybackState>;
+
+/// <summary>Exposes the mode, audible file and latest scoped disclosure without replacing queue identity.</summary>
+/// <remarks>2026-12-27: Show the chosen file or waiting fallback for FR-TRACKVERSION-001#ac-album-precedence.</remarks>
+public sealed record RecordingPlaybackState(RecordingSelectionMode Mode, Guid? SelectedTrackId, Guid? OfferId = null,
+    Guid? ProposedTrackId = null, string? Reason = null);
+
+public sealed partial class PlaybackSessionHandlers :
+    ICommandHandler<SetRecordingMode, PlaybackState>,
+    ICommandHandler<PlayRecordingVersion, PlaybackState>,
+    ICommandHandler<DecideRecordingFallback, PlaybackState>
+{
+    private RecordingSelectionMode recordingMode;
+    private RecordingPlaybackOffer? recordingOffer;
+
+    /// <inheritdoc />
+    public Task<Outcome<PlaybackState>> HandleAsync(SetRecordingMode command, CommandContext context, CancellationToken token) =>
+        RunCommandAsync(command.SessionId, command, context, ct =>
+        {
+            if (!Enum.IsDefined(command.Mode) || recordingSources is null)
+                return Task.FromResult(Invalid("invalid-recording-mode"));
+            recordingMode = command.Mode;
+            recordingOffer = null;
+            SetRecordingReadback(new(recordingMode, state.Recording?.SelectedTrackId));
+            return Task.FromResult(Success());
+        }, token);
+
+    /// <inheritdoc />
+    public Task<Outcome<PlaybackState>> HandleAsync(PlayRecordingVersion command, CommandContext context, CancellationToken token) =>
+        RunCommandAsync(command.SessionId, command, context, async ct =>
+        {
+            if (!MatchesQueueCatalog(context.Request) || command.StableTrackId == Guid.Empty ||
+                state.Queue.Entries.FirstOrDefault(entry => entry.EntryId == command.EntryId) is not { } occurrence)
+                return Invalid("recording-occurrence-unavailable");
+            return await StartRecordingEntryAsync(occurrence, TimeSpan.Zero, true, command.StableTrackId, ct).ConfigureAwait(false);
+        }, token);
+
+    /// <inheritdoc />
+    public Task<Outcome<PlaybackState>> HandleAsync(DecideRecordingFallback command, CommandContext context, CancellationToken token) =>
+        RunCommandAsync(command.SessionId, command, context, async ct =>
+        {
+            if (!MatchesQueueCatalog(context.Request) || recordingSources is null ||
+                recordingOffer is not { } offer || offer.Id != command.OfferId || offer.QueueRevision != state.Queue.QueueRevision ||
+                offer.Mode != recordingMode || !state.Queue.Entries.Contains(offer.Occurrence))
+                return Invalid("recording-offer-stale");
+            recordingOffer = null;
+            if (!command.Accept)
+            {
+                SetRecordingReadback(new(recordingMode, state.Recording?.SelectedTrackId));
+                return Success();
+            }
+            var rechecked = await recordingSources.ResolveOccurrenceAsync(offer.Occurrence, offer.Mode, offer.ExplicitTrackId, ct).ConfigureAwait(false);
+            if (rechecked is not Outcome<RecordingVersionDecision?>.Success { Value: { } latest } ||
+                latest.Disposition != RecordingVersionDisposition.Offer || latest.File != offer.File)
+            {
+                SetRecordingReadback(new(recordingMode, state.Recording?.SelectedTrackId, Reason: "recording-unavailable"));
+                return Success();
+            }
+            return await StartSelectedRecordingAsync(offer.Occurrence, offer.File, TimeSpan.Zero, offer.Reason, true, ct).ConfigureAwait(false);
+        }, token);
+
+    /// <summary>Reuses normal playback for legacy inputs and runs scoped selection for native queue occurrences.</summary>
+    private async Task<Outcome<PlaybackState>> StartRecordingEntryAsync(QueueEntry entry, TimeSpan position, bool newOccurrence,
+        Guid? explicitTrack, CancellationToken token)
+    {
+        recordingOffer = null;
+        if (recordingSources is null || playlistBinding?.DirectCatalog is not null)
+            return explicitTrack is null
+                ? await StartDefaultRecordingAsync(entry, position, token, newOccurrence).ConfigureAwait(false)
+                : Invalid("recording-catalog-unavailable");
+        var lookup = await recordingSources.ResolveOccurrenceAsync(entry, recordingMode, explicitTrack, token).ConfigureAwait(false);
+        if (lookup is not Outcome<RecordingVersionDecision?>.Success { Value: var decision })
+            return CopyFailure(lookup);
+        if (decision is null)
+            return explicitTrack is null
+                ? await StartDefaultRecordingAsync(entry, position, token, newOccurrence).ConfigureAwait(false)
+                : Invalid("recording-catalog-unavailable");
+        if (decision.Disposition == RecordingVersionDisposition.Play && decision.File is { } selected)
+            return await StartSelectedRecordingAsync(entry, selected, position, decision.Reason, newOccurrence, token).ConfigureAwait(false);
+
+        if (decision.Disposition == RecordingVersionDisposition.Offer && decision.File is { } proposed)
+        {
+            recordingOffer = new(Guid.NewGuid(), state.Queue.QueueRevision, recordingMode, entry, explicitTrack, proposed, decision.Reason);
+            SetRecordingReadback(new(recordingMode, state.Recording?.SelectedTrackId, recordingOffer.Id, proposed.TrackId, decision.Reason));
+        }
+        else
+            SetRecordingReadback(new(recordingMode, state.Recording?.SelectedTrackId, Reason: decision.Reason));
+        return Success();
+    }
+
+    /// <summary>Prepares the selected file while retaining the logical queue track and occurrence IDs.</summary>
+    private async Task<Outcome<PlaybackState>> StartSelectedRecordingAsync(QueueEntry entry, RecordingVersionCandidate file,
+        TimeSpan position, string reason, bool newOccurrence, CancellationToken token)
+    {
+        Outcome<PlaybackState> result;
+        if (file.TrackId == entry.TrackId)
+            result = await StartDefaultRecordingAsync(entry, position, token, newOccurrence).ConfigureAwait(false);
+        else
+        {
+            if (Backend is not IPlaybackFileTarget target || file.LocalPath is null)
+                return Invalid("recording-output-unavailable");
+            var reset = await CancelAutomaticFadeAsync(token).ConfigureAwait(false);
+            if (reset is not Outcome<PlaybackState>.Success)
+                return reset;
+            var applied = await target.PrepareFileAsync(PrimaryDeck, entry.TrackId, file.LocalPath, position, TransportStatus.Playing, token)
+                .ConfigureAwait(false);
+            ObserveEngineStart(entry.TrackId, applied);
+            if (applied is Outcome<DeckState>.Success { Value: var deck } && MatchesDeck(deck, PrimaryDeck, entry.TrackId) && sharedDecks.Remove(PrimaryDeck))
+                playingOccurrences.Remove(PrimaryDeck);
+            result = await ApplyDeckResultAsync(applied, PrimaryDeck, entry.TrackId, entry.EntryId, true, TransportStatus.Playing, newOccurrence)
+                .ConfigureAwait(false);
+        }
+        if (result is not Outcome<PlaybackState>.Success)
+            return result;
+        SetRecordingReadback(new(recordingMode, file.TrackId, Reason: reason));
+        return Success();
+    }
+
+    /// <summary>Keeps the visible recording choice ordered with the owning playback session.</summary>
+    private void SetRecordingReadback(RecordingPlaybackState value) =>
+        state = state with { Recording = value, Revision = checked(state.Revision + 1) };
+
+    /// <summary>Retains the exact file and queue revision until the listener responds.</summary>
+    private sealed record RecordingPlaybackOffer(Guid Id, long QueueRevision, RecordingSelectionMode Mode, QueueEntry Occurrence,
+        Guid? ExplicitTrackId, RecordingVersionCandidate File, string Reason);
+}

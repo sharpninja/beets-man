@@ -4,8 +4,23 @@ using BeetsMan.Desktop.Application.Playback;
 
 namespace BeetsMan.Desktop.Adapters.Persistence;
 
-public sealed partial class LiteDbCatalogReader : IQueryHandler<GetRecordingVersionDecision, RecordingVersionDecision>
+public sealed partial class LiteDbCatalogReader : IQueryHandler<GetRecordingVersionDecision, RecordingVersionDecision>, IRecordingPlaybackSource
 {
+    /// <inheritdoc />
+    public async Task<Outcome<RecordingVersionDecision?>> ResolveOccurrenceAsync(QueueEntry occurrence, RecordingSelectionMode mode,
+        Guid? explicitTrack, CancellationToken token)
+    {
+        var active = Volatile.Read(ref nativeCatalog);
+        if (active is null)
+            return new Outcome<RecordingVersionDecision?>.Success(null);
+        var binding = active.Rows.Binding;
+        var request = new GetRecordingVersionDecision(new(binding.LibraryId, binding.LocalCatalogId), occurrence, mode, explicitTrack);
+        var decision = await HandleAsync(request, new RequestContext(Guid.NewGuid(), batchScope?.OriginInstanceId), token).ConfigureAwait(false);
+        return decision is Outcome<RecordingVersionDecision>.Success { Value: var value }
+            ? new Outcome<RecordingVersionDecision?>.Success(value)
+            : LiteDbDesktopPlaylistStore.DirectCatalogFailure<RecordingVersionDecision, RecordingVersionDecision?>(decision);
+    }
+
     /// <summary>Resolves the Item, explicit Album, confirmed alternatives and selected file in one captured native read view.</summary>
     /// <remarks>2026-12-27: Do not consult a foreign catalog or inferred album for FR-TRACKVERSION-001#ac-album-precedence and TR-TRACKVERSION-ARCH-001#ac-contract.</remarks>
     public Task<Outcome<RecordingVersionDecision>> HandleAsync(GetRecordingVersionDecision query, RequestContext context,

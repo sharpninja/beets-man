@@ -94,6 +94,41 @@ public sealed class OfflineLibraryScreenTests
         Assert.True(observation.CachedQuery);
     }
 
+    /// <summary>Rejects missing, unrelated, and hidden controls before the Now Playing title is displayed.</summary>
+    /// <remarks>2026-12-28: TEST-LIBRARY-002#ac-offline-now-playing-render distinguishes the rendered title from a playback-state transition.</remarks>
+    [Fact]
+    public async Task RenderedTitleReadinessRejectsIncompleteVisualStates()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(RemoteControlTestApp).Assembly);
+        await session.Dispatch(() =>
+        {
+            var content = new StackPanel();
+            var window = new Window { Content = content };
+            window.Show();
+            try
+            {
+                Assert.False(HasVisibleNowPlayingTitle(window));
+                var unrelated = new TextBlock { Text = "Harbor Lights" };
+                AutomationProperties.SetAutomationId(unrelated, "Library.Status");
+                content.Children.Add(unrelated);
+                Assert.False(HasVisibleNowPlayingTitle(window));
+
+                var title = new TextBlock { Text = "Harbor Lights", IsVisible = false };
+                AutomationProperties.SetAutomationId(title, "Player.NowPlaying.Title");
+                content.Children.Add(title);
+                Assert.False(HasVisibleNowPlayingTitle(window));
+                title.IsVisible = true;
+                Assert.True(HasVisibleNowPlayingTitle(window));
+                return true;
+            }
+            finally
+            {
+                window.Close();
+            }
+        }, token);
+    }
+
     /// <summary>Opens the normal registered workspace and exercises an actual catalog transport failure and recovery.</summary>
     /// <remarks>2026-11-27: Verify the real SCR08 and SCR12 controls, cached LiteDB catalog, and SoundFlow output for TEST-LIBRARY-002.</remarks>
     /// <remarks>2026-11-27: Check the single downloaded row and mixed-selection paths independently for FR-LIBRARY-001#ac-offline.</remarks>
@@ -206,6 +241,7 @@ public sealed class OfflineLibraryScreenTests
             await Click("Library.PlaySelection");
             await WaitUntil(() => models.Shell.State?.Route.Workspace == Workspace.NowPlaying &&
                 models.Player.State?.Status == TransportStatus.Playing, "The accepted local playback action must reach Now Playing.");
+            await WaitUntil(() => HasVisibleNowPlayingTitle(window), "Now Playing must render the downloaded track title.");
             Assert.Equal(downloadedTitle, Find<TextBlock>("Player.NowPlaying.Title").Text);
             Assert.True((await ReadControl("Player.NowPlaying.Volume")).IsEnabled);
             RemoteControlIntegrationTests.CaptureEvidence(window, mixedSelection ? "stb13-mixed-now-playing.png" : "stb13-downloaded-now-playing.png");
@@ -241,6 +277,15 @@ public sealed class OfflineLibraryScreenTests
         static CatalogFeedChange Track(Guid id, string title, string path, int number) => new(CatalogEntityKind.Track,
             CatalogEntityOperation.Upsert, id, new ReplicaTrack(title, path, null, null, title, null, number, null, null, null,
                 TimeSpan.FromSeconds(2).Ticks, false, null, false, null));
+    }
+
+    /// <summary>Checks whether layout has exposed the actual Now Playing title.</summary>
+    /// <remarks>2026-12-28: TEST-LIBRARY-002#ac-offline-now-playing-render observes the visible control after layout.</remarks>
+    private static bool HasVisibleNowPlayingTitle(Window window)
+    {
+        window.UpdateLayout();
+        return window.GetVisualDescendants().OfType<TextBlock>().Any(control =>
+            control.IsEffectivelyVisible && AutomationProperties.GetAutomationId(control) == "Player.NowPlaying.Title");
     }
 
     /// <summary>Waits for the production polling loop without invoking it from the test.</summary>

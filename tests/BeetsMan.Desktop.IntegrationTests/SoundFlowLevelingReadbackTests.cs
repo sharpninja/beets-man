@@ -32,6 +32,52 @@ public sealed partial class SoundFlowLevelingReadbackTests
         Assert.Contains(failure, error.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>Checks the listener gain and paused player after enabling leveling with cached loudness and no peak.</summary>
+    /// <remarks>2026-12-28: Cover the missing-peak path in TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("missing peak")]
+    [InlineData("suppressed gain")]
+    [InlineData("player replaced")]
+    [InlineData("playback resumed")]
+    [InlineData("position changed")]
+    public void CachedLoudnessLiveEnableDetectsScriptedFaults(string? fault)
+    {
+        var player = new object();
+        var position = TimeSpan.FromMilliseconds(80);
+        var expected = new LiveEnableObservation(player, TransportStatus.Paused, position, -20, 6, 6);
+        var observed = fault switch
+        {
+            "missing peak" => expected with { SourcePeakDb = null },
+            "suppressed gain" => expected with { AppliedGainDb = 0 },
+            "player replaced" => expected with { Player = new object() },
+            "playback resumed" => expected with { Status = TransportStatus.Playing },
+            "position changed" => expected with { Position = TimeSpan.Zero },
+            _ => expected
+        };
+
+        if (fault is null)
+            VerifyLiveEnable(expected, observed);
+        else
+            Assert.ThrowsAny<XunitException>(() => VerifyLiveEnable(expected, observed));
+    }
+
+    /// <summary>Compares independent headroom expectations and the original paused player with actual readback.</summary>
+    private static void VerifyLiveEnable(LiveEnableObservation expected, LiveEnableObservation observed)
+    {
+        Assert.NotNull(observed.SourcePeakDb);
+        Assert.Equal(expected.SourcePeakDb!.Value, observed.SourcePeakDb.Value, precision: 6);
+        Assert.Equal(expected.RequestedGainDb, observed.RequestedGainDb, precision: 6);
+        Assert.Equal(expected.AppliedGainDb, observed.AppliedGainDb, precision: 6);
+        Assert.Same(expected.Player, observed.Player);
+        Assert.Equal(expected.Status, observed.Status);
+        Assert.Equal(expected.Position, observed.Position);
+    }
+
+    /// <summary>Captures the named player, transport, source peak and gain after enabling leveling.</summary>
+    private sealed record LiveEnableObservation(object Player, TransportStatus Status, TimeSpan Position,
+        double? SourcePeakDb, double RequestedGainDb, double AppliedGainDb);
+
     /// <summary>Uses the precomputed two-tone envelope and the original callback activity assertion.</summary>
     private static void Verify(Frame frame, AudioCallbackObserver observed)
     {

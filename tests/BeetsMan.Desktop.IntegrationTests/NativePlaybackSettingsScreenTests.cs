@@ -78,7 +78,7 @@ public sealed class NativePlaybackSettingsScreenTests
                         TransportStatus.Paused, policy, token));
                     var player = Assert.Single(mixer.Components.OfType<SoundPlayer>());
                     var preferences = new PlaybackPreferenceHandlers(library, database, host);
-                    var backend = new PlaybackOutputProofContractTests.ProofBackend(new("native", "studio", Guid.NewGuid(), "Studio DAC", true), decks);
+                    var backend = new PlaybackOutputProofContractTests.ProofBackend(new("native", "studio", Guid.NewGuid(), "Studio DAC", true), decks, decks.ReadAsync);
                     var playbackId = Guid.NewGuid();
                     var playback = new PlaybackSessionHandlers(new(playbackId, 0, new(0, [entry], false),
                         PlaybackCapabilities.Transport, TransportStatus.Paused, entry.TrackId, prepared.Position, prepared.Duration,
@@ -94,7 +94,7 @@ public sealed class NativePlaybackSettingsScreenTests
                     var theme = dark ? ThemeVariant.Dark : ThemeVariant.Light;
                     var window = new Window { Width = width, Height = height, RequestedThemeVariant = theme,
                         Content = new SettingsView(model, shell, hasHost: connected) };
-                    await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, deadline) =>
+                    await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, _deadline) =>
                     {
                         await ClickAsync("Settings.Playback");
                         await Assert.IsAssignableFrom<Task>(model.OpenCategoryCommand.ExecutionTask).WaitAsync(token);
@@ -141,6 +141,29 @@ public sealed class NativePlaybackSettingsScreenTests
                         var draft = Assert.IsType<ListBox>(await RevealAsync("Settings.Playback.GenrePriorities"));
                         Assert.Equal(["ROCK · Rock", "DANCE · Dance"], draft.Items.Cast<string>());
                         Assert.Equal(original, model.NativePlaybackSettings!.Policy);
+                        await ClickAsync("Settings.Playback.CancelPolicy");
+                        Assert.Equal("-20", target.Text);
+                        Assert.Empty(draft.Items);
+                        Assert.False(Assert.IsType<ToggleSwitch>(await RevealAsync("Settings.Playback.GenreEqEnabled")).IsChecked);
+                        Assert.Equal(original, model.NativePlaybackSettings!.Policy);
+                        var persisted = Accepted(await store.ReadPolicyAsync(token));
+                        Assert.Equal((original.LoudnessEnabled, original.TargetLufs, original.TargetRevision, original.GenreEqEnabled, original.GenreRevision),
+                            (persisted.LoudnessEnabled, persisted.TargetLufs, persisted.TargetRevision, persisted.GenreEqEnabled, persisted.GenreRevision));
+                        Assert.True(original.OrderedGenreMappings.SequenceEqual(persisted.OrderedGenreMappings));
+                        await VerifyPlaybackAsync(-20);
+
+                        window.Width = width;
+                        window.Height = height;
+                        await VerifyClientAsync(width, height);
+                        await VerifyPlaybackAsync(-20);
+                        await SetAsync("Settings.Playback.LoudnessTarget", "Text", "-18");
+                        await ClickAsync("Settings.Playback.GenreEqEnabled");
+                        await AssignGenreAsync(" rock ", "Rock");
+                        await AssignGenreAsync(" dance ", "Dance");
+                        window.Width = destinationWidth;
+                        window.Height = destinationHeight;
+                        await VerifyClientAsync(destinationWidth, destinationHeight);
+                        await VerifyPlaybackAsync(-20);
                         var apply = await RevealAsync("Settings.Playback.ApplyPolicy");
                         Assert.True(apply.Focus());
                         Assert.True(apply.IsFocused);
@@ -194,6 +217,7 @@ public sealed class NativePlaybackSettingsScreenTests
                         Assert.False(reset.Enabled);
                         Verify(model.NativePlaybackSettings!.Policy, false, true, "ROCK");
                         Assert.Null(host?.LastChange);
+                        Assert.Empty(backend.TransportCalls);
 
                         async Task ApplyAsync()
                         {
@@ -215,6 +239,7 @@ public sealed class NativePlaybackSettingsScreenTests
 
                         async Task VerifyPlaybackAsync(double? targetLufs)
                         {
+                            Assert.Empty(backend.TransportCalls);
                             var current = Accepted(await dispatcher.QueryAsync(new GetPlaybackState(playbackId), new(Guid.NewGuid(), null), token));
                             Assert.Equal(entry.EntryId, current.ActiveQueueEntryId);
                             Assert.Equal(entry.TrackId, current.ActiveTrackId);
@@ -313,14 +338,14 @@ public sealed class NativePlaybackSettingsScreenTests
                         async Task<TreeNode> FindAsync(string id)
                         {
                             _ = await RevealAsync(id);
-                            var state = await client.GetSnapshotAsync(new GetSnapshotRequest(), headers, deadline, token);
+                            var state = await client.GetSnapshotAsync(new GetSnapshotRequest(), headers, DateTime.UtcNow.AddSeconds(15), token);
                             return Assert.Single(state.Nodes, node => node.AutomationId == id && node.IsVisible && node.IsEnabled);
                         }
 
                         async Task ClickAsync(string id)
                         {
                             var node = await FindAsync(id);
-                            var click = await client.InvokeClickAsync(new InvokeClickRequest { NodeId = node.Id }, headers, deadline, token);
+                            var click = await client.InvokeClickAsync(new InvokeClickRequest { NodeId = node.Id }, headers, DateTime.UtcNow.AddSeconds(15), token);
                             Assert.True(click.Succeeded, click.Message);
                         }
 
@@ -328,7 +353,7 @@ public sealed class NativePlaybackSettingsScreenTests
                         {
                             var node = await FindAsync(id);
                             var edit = await client.SetPropertyAsync(new SetPropertyRequest { NodeId = node.Id, PropertyName = member, Value = value },
-                                headers, deadline, token);
+                                headers, DateTime.UtcNow.AddSeconds(15), token);
                             Assert.True(edit.Succeeded, edit.Message);
                         }
                     }, token, ["Text", "SelectedIndex"]);

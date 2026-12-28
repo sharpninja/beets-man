@@ -1,12 +1,19 @@
 using System.Collections.Immutable;
 using System.Security.Cryptography;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.LogicalTree;
+using Avalonia.RemoteControl.Protocol.V1;
 using BeetsMan.Desktop.Adapters.MediaJobs;
 using BeetsMan.Desktop.Adapters.Persistence;
 using BeetsMan.Desktop.Adapters.Playback;
 using BeetsMan.Desktop.Application.Configuration;
 using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.Playback;
+using BeetsMan.Desktop.Application.PresentationState;
 using BeetsMan.Desktop.Bootstrap;
+using BeetsMan.Desktop.Presentation;
+using BeetsMan.Desktop.Views;
 using BeetsMan.Host.Contracts.V1;
 using BeetsMan.MediaSetup;
 using LiteDB;
@@ -16,6 +23,7 @@ using Xunit;
 
 namespace BeetsMan.Desktop.IntegrationTests;
 
+[Collection(RemoteControlTestApp.CollectionName)]
 public sealed partial class RecordingVersionPlaybackTests
 {
     /// <summary>Exercises verified modes and stopped fallback on the native catalog, persisted links and real mixer.</summary>
@@ -113,13 +121,7 @@ public sealed partial class RecordingVersionPlaybackTests
             Assert.Equal(preferred.Key.StableEntityId, offer.Recording?.ProposedTrackId);
             VerifyStopped(offer);
             Assert.Equal(0, transport.Calls);
-            var declined = await SendAsync(new DecideRecordingFallback(session, Assert.IsType<Guid>(offer.Recording?.OfferId), false));
-            Assert.Null(declined.Recording?.OfferId);
-            Assert.Null(declined.Recording?.ProposedTrackId);
-            Assert.Equal(RecordingSelectionMode.Studio, declined.Recording?.Mode);
-            Assert.Equal("album-file-unavailable", declined.Recording?.Reason);
-            VerifyStopped(declined);
-            Assert.Equal(0, transport.Calls);
+            await VerifyMountedFallbackAsync(offer);
 
             await VerifyFileAsync(tagged, albumEncoding, "album-context", "flac");
             await VerifyFileAsync(legacy, preferred, "saved-preference", "wav");
@@ -151,6 +153,67 @@ public sealed partial class RecordingVersionPlaybackTests
 
             async Task<PlaybackState> SendAsync(ICommand<PlaybackState> command) =>
                 Accepted(await dispatcher.SendAsync(command, new(request, Guid.NewGuid()), token));
+
+            async Task VerifyMountedFallbackAsync(PlaybackState offered)
+            {
+                await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(RemoteControlTestApp).Assembly).Dispatch(async () =>
+                {
+                    var services = new PresentationServices(dispatcher, new AvaloniaUiScheduler());
+                    var windowId = Guid.NewGuid();
+                    using var model = new PlaybackViewModel(services, new PlaybackPresentation(session));
+                    using var shell = new ShellViewModel(services, windowId, new(windowId, 0, new(Workspace.NowPlaying),
+                        PresentationMode.Normal, PresentationMode.Normal, session, []));
+                    var view = new NowPlayingView(model, shell, _ => null);
+                    await RemoteControlIntegrationTests.WithRemoteWindowAsync(new Window { Content = view, Width = 1060, Height = 900 },
+                        async (client, headers, _) =>
+                        {
+                            const string cancel = "Player.NowPlaying.RecordingFallback.Cancel";
+                            const string play = "Player.NowPlaying.RecordingFallback.Play";
+                            const string unavailableMessage = "The album recording is unavailable.";
+                            var originalOffer = Assert.IsType<Guid>(offered.Recording?.OfferId);
+                            await model.ReceiveAsync(offered);
+                            Assert.Contains(view.GetLogicalDescendants().OfType<TextBlock>(), block =>
+                                block.IsVisible && (block.Text?.StartsWith(unavailableMessage, StringComparison.Ordinal) ?? false));
+
+                            await ClickAsync(cancel);
+                            var declined = Accepted(await dispatcher.QueryAsync(new GetPlaybackState(session), request, token));
+                            Assert.Null(declined.Recording?.OfferId);
+                            Assert.Null(declined.Recording?.ProposedTrackId);
+                            Assert.Equal(RecordingSelectionMode.Studio, declined.Recording?.Mode);
+                            Assert.Equal("album-file-unavailable", declined.Recording?.Reason);
+                            VerifyStopped(declined);
+                            Assert.Equal(0, transport.Calls);
+                            Assert.Contains(view.GetLogicalDescendants().OfType<TextBlock>(), block =>
+                                block.IsVisible && block.Text == unavailableMessage);
+                            var snapshot = await client.GetSnapshotAsync(new GetSnapshotRequest(), headers, DateTime.UtcNow.AddSeconds(15), token);
+                            Assert.DoesNotContain(snapshot.Nodes, node => node.IsVisible && (node.AutomationId == cancel || node.AutomationId == play));
+
+                            var refreshed = await SendAsync(new PlayQueueEntry(session, unavailable.EntryId));
+                            Assert.NotEqual(originalOffer, Assert.IsType<Guid>(refreshed.Recording?.OfferId));
+                            Assert.Equal(preferred.Key.StableEntityId, refreshed.Recording?.ProposedTrackId);
+                            Assert.Equal(0, transport.Calls);
+                            await model.ReceiveAsync(refreshed);
+                            await ClickAsync(play);
+                            var accepted = Accepted(await dispatcher.QueryAsync(new GetPlaybackState(session), request, token));
+                            Assert.Equal(TransportStatus.Playing, accepted.Status);
+                            Assert.Equal(unavailable.EntryId, accepted.ActiveQueueEntryId);
+                            Assert.Equal(preferred.Key.StableEntityId, accepted.Recording?.SelectedTrackId);
+                            Assert.Null(accepted.Recording?.OfferId);
+                            Assert.True(queued.SequenceEqual(accepted.Queue.Entries));
+                            Assert.Equal((preferred.Key.StableEntityId, Path.Combine(root, preferred.RelativePath)), Assert.Single(transport.Preparations));
+
+                            async Task ClickAsync(string id)
+                            {
+                                var before = await client.GetSnapshotAsync(new GetSnapshotRequest(), headers, DateTime.UtcNow.AddSeconds(15), token);
+                                var node = Assert.Single(before.Nodes, node => node.AutomationId == id && node.IsVisible && node.IsEnabled);
+                                var clicked = await client.InvokeClickAsync(new InvokeClickRequest { NodeId = node.Id }, headers, DateTime.UtcNow.AddSeconds(15), token);
+                                Assert.True(clicked.Succeeded, clicked.Message);
+                                await Assert.IsAssignableFrom<Task>(model.DecideRecordingFallbackCommand.ExecutionTask).WaitAsync(token);
+                            }
+                        }, token);
+                    return true;
+                }, token);
+            }
 
             async Task ModeAsync(RecordingSelectionMode mode)
             {
@@ -213,6 +276,9 @@ public sealed partial class RecordingVersionPlaybackTests
         /// <summary>Gets the number of backend calls made during this test.</summary>
         internal int Calls { get; private set; }
 
+        /// <summary>Gets the exact recordings prepared by the mixer.</summary>
+        internal List<(Guid TrackId, string? LocalPath)> Preparations { get; } = [];
+
         /// <inheritdoc />
         public Task<Outcome<DeckState>> ChangeAsync(DeckId deck, Guid trackId, TimeSpan? startPosition,
             TransportStatus status, CancellationToken cancellationToken)
@@ -240,6 +306,7 @@ public sealed partial class RecordingVersionPlaybackTests
             TimeSpan position, TransportStatus status, CancellationToken token)
         {
             Calls++;
+            Preparations.Add((recording.TrackId, recording.LocalPath));
             return transport.PrepareRecordingAsync(deck, occurrence, recording, position, status, token);
         }
     }

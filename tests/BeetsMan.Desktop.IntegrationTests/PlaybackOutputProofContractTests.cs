@@ -138,12 +138,16 @@ public sealed class PlaybackOutputProofContractTests
     /// <summary>Supplies matching, late and negative proofs through the real backend interface.</summary>
     /// <remarks>2026-12-27: Let the dispatcher observe results without opening a real device for TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
     /// <remarks>2026-12-28: Surface the mounted Settings test's real mixer readback for TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
-    internal sealed class ProofBackend(PlaybackOutputEndpoint endpoint, IPlaybackLevelingReadback? leveling = null) :
-        IPlaybackSeekTarget, IPlaybackOutputProcessingProofSource, IPlaybackLevelingReadback
+    internal sealed class ProofBackend(PlaybackOutputEndpoint endpoint, IPlaybackLevelingReadback? leveling = null,
+        Func<DeckId, Guid, CancellationToken, Task<Outcome<DeckState>>>? readDeck = null) :
+        IPlaybackTransportTarget, IPlaybackOutputProcessingProofSource, IPlaybackLevelingReadback
     {
         internal PlaybackOutputEndpoint Endpoint { get; set; } = endpoint;
         internal Func<PlaybackOutputVerification, PlaybackOutputProcessingProof?>? Proof { get; set; }
         internal PlaybackOutputVerification? LastAttempt { get; private set; }
+
+        /// <summary>Gets the transport mutations dispatched by the mounted settings test.</summary>
+        internal List<string> TransportCalls { get; } = [];
 
         /// <inheritdoc />
         public PlaybackOutputEndpoint ReadOutputEndpoint() => Endpoint;
@@ -160,6 +164,20 @@ public sealed class PlaybackOutputProofContractTests
 
         /// <inheritdoc />
         public Task<Outcome<DeckState>> SeekAsync(DeckId deck, Guid trackId, TimeSpan position, CancellationToken cancellationToken) =>
+            RejectTransport(nameof(SeekAsync));
+
+        /// <inheritdoc />
+        public Task<Outcome<DeckState>> ChangeAsync(DeckId deck, Guid trackId, TimeSpan? startPosition, TransportStatus status,
+            CancellationToken cancellationToken) => RejectTransport($"{nameof(ChangeAsync)}({status})");
+
+        /// <inheritdoc />
+        public Task<Outcome<DeckState>> ReadAsync(DeckId deck, Guid trackId, CancellationToken cancellationToken) =>
+            (readDeck ?? throw new InvalidOperationException("The proof fixture does not own a prepared deck."))(deck, trackId, cancellationToken);
+
+        private Task<Outcome<DeckState>> RejectTransport(string call)
+        {
+            TransportCalls.Add(call);
             throw new InvalidOperationException("Reading Settings must not operate the audio deck.");
+        }
     }
 }

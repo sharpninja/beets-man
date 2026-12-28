@@ -18,8 +18,10 @@ public sealed partial class SoundFlowLevelingReadbackTests
 {
     /// <summary>Applies and disables leveling on the same prepared player without replacing or resuming it.</summary>
     /// <remarks>2026-12-28: Bind the accepted live Settings behavior for FR-PLAYBACKPROFILE-001#ac-loudness and TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
-    [Fact]
-    public async Task LevelingApplyAndDisableUpdateThePreparedPausedPlayer()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LevelingApplyAndDisableUpdateThePreparedPausedPlayer(bool hasCachedLoudness)
     {
         var token = TestContext.Current.CancellationToken;
         var folder = Directory.CreateTempSubdirectory("beets-live-leveling-");
@@ -36,13 +38,19 @@ public sealed partial class SoundFlowLevelingReadbackTests
             using var engine = SoundFlowDecks.CreateEngine();
             var format = AudioFormat.Dvd;
             using var mixer = new Mixer(engine, format);
-            using var decks = new SoundFlowDecks(engine, mixer, format, static () => { }, loudnessAnalysis: analyzer);
+            var liveAnalysis = new ObservedLoudness(analyzer);
+            using var decks = new SoundFlowDecks(engine, mixer, format, static () => { }, loudnessAnalysis: liveAnalysis);
             var handler = new NativePlaybackSettingsHandlers(store, decks);
             var request = new RequestContext(Guid.NewGuid(), null);
             var track = NativeAudioPolicyScenario.Quiet;
             var resolver = new NativePlaybackPolicyResolver(store, analyzer);
             var before = Success(await handler.HandleAsync(new GetNativePlaybackSettings(), request, token)).Policy;
+            if (hasCachedLoudness)
+                _ = Success(await ((INativePlaybackPolicyStore)store).SaveTrackAsync(new(track.LibraryId, track.TrackId, 0,
+                    IntegratedLufs: measurement.IntegratedLufs), token));
             var initial = Success(await resolver.ResolveAsync(new(track.LibraryId, track.TrackId, track.AlbumId, []), token, source));
+            Assert.Equal(hasCachedLoudness ? measurement.IntegratedLufs : (double?)null, initial.LevelingSource?.IntegratedLufs);
+            Assert.Null(initial.SourceTruePeakDb);
             var prepared = Success(await decks.PrepareAsync(DeckId.A, track.TrackId, source, TimeSpan.FromMilliseconds(80),
                 TransportStatus.Paused, initial, token));
             var player = Assert.Single(mixer.Components.OfType<SoundPlayer>());
@@ -52,8 +60,18 @@ public sealed partial class SoundFlowLevelingReadbackTests
 
             var enabled = await ApplyAsync(before, draft);
             await VerifyAsync(-18);
+            var firstMeasurement = Assert.Single(liveAnalysis.Measurements);
+            Assert.Equal(source, firstMeasurement.Path);
+            var enabledReadback = Assert.IsType<AppliedPlaybackLeveling>(decks.ReadAppliedLeveling());
+            var enabledTransport = Success(await decks.ReadAsync(DeckId.A, track.TrackId, token));
+            var expectedGain = -18 - measurement.IntegratedLufs;
+            Assert.True(expectedGain > 0 && measurement.TruePeakDb + expectedGain < 0);
+            VerifyLiveEnable(new(player, TransportStatus.Paused, prepared.Position, measurement.TruePeakDb, expectedGain, expectedGain),
+                new(Assert.Single(mixer.Components.OfType<SoundPlayer>()), enabledTransport.Status, enabledTransport.Position,
+                    firstMeasurement.Measurement?.TruePeakDb, enabledReadback.RequestedGainDb, enabledReadback.AppliedGainDb));
             var target = await ApplyAsync(enabled, enabled with { TargetLufs = -16 });
             await VerifyAsync(-16);
+            Assert.Single(liveAnalysis.Measurements);
 
             var conflict = await handler.HandleAsync(new SaveNativePlaybackSettings(enabled, enabled with { TargetLufs = -14 }),
                 new(request, Guid.NewGuid()), token);
@@ -92,6 +110,144 @@ public sealed partial class SoundFlowLevelingReadbackTests
         {
             folder.Delete(recursive: true);
         }
+    }
+
+    /// <summary>Records measurements made by the prepared deck while using the native analyzer.</summary>
+    private sealed class ObservedLoudness(IPlaybackLoudnessAnalyzer analyzer) : IPlaybackLoudnessAnalyzer
+    {
+        /// <summary>Gets the recordings and native measurements requested by the deck.</summary>
+        public List<(string Path, PlaybackLoudnessMeasurement? Measurement)> Measurements { get; } = [];
+
+        /// <inheritdoc />
+        public async Task<PlaybackLoudnessMeasurement?> MeasureAsync(string localPath, CancellationToken token)
+        {
+            var measured = await analyzer.MeasureAsync(localPath, token).ConfigureAwait(false);
+            Measurements.Add((localPath, measured));
+            return measured;
+        }
+    }
+
+    /// <summary>Fences late measurements by player and saved policy and measures a new recording at the accepted target.</summary>
+    /// <remarks>2026-12-28: Bind the empty, unsupported, replaced-player and late-measurement branches for TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
+    [Fact]
+    public async Task LateMeasurementsRespectTheCurrentPlayerAndPolicy()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var folder = Directory.CreateTempSubdirectory("beets-leveling-lifetime-");
+        try
+        {
+            var first = Path.Combine(folder.FullName, "first.wav");
+            var replacement = Path.Combine(folder.FullName, "replacement.wav");
+            SoundFlowSeekIntegrationTests.WriteWave(first, frequency: 440, amplitude: 1500);
+            SoundFlowSeekIntegrationTests.WriteWave(replacement, frequency: 660, amplitude: 3000);
+            var analyzer = new PendingLoudness();
+            var disabled = NativePlaybackPolicy.Default;
+            var enabled = disabled with { LoudnessEnabled = true, TargetLufs = -18 };
+            var missingPeak = ResolvedNativePlaybackPolicy.Default with { LevelingSource = new(-24) };
+            var knownPeak = missingPeak with { LevelingSource = new(-28), SourceTruePeakDb = -20 };
+            var position = TimeSpan.FromMilliseconds(80);
+            using var engine = SoundFlowDecks.CreateEngine();
+            var format = AudioFormat.Dvd;
+            using var mixer = new Mixer(engine, format);
+            using var decks = new SoundFlowDecks(engine, mixer, format, static () => { }, loudnessAnalysis: analyzer);
+
+            await decks.ApplyLevelingAsync(enabled);
+            VerifyNeutral();
+            Assert.Empty(mixer.Components.OfType<SoundPlayer>());
+            await PrepareAsync(Guid.NewGuid(), first, ResolvedNativePlaybackPolicy.Default);
+            VerifyNeutral();
+            Assert.Equal(1f, Assert.Single(mixer.Components.OfType<SoundPlayer>()).Volume);
+            Assert.Equal(0, analyzer.Requests);
+
+            await decks.ApplyLevelingAsync(disabled);
+            await PrepareAsync(Guid.NewGuid(), first, missingPeak);
+            var oldPlayer = Assert.Single(mixer.Components.OfType<SoundPlayer>());
+            var oldApply = decks.ApplyLevelingAsync(enabled);
+            var oldMeasurement = await analyzer.NextAsync(token);
+            Assert.Equal(first, oldMeasurement.Path);
+            var replacementTrack = Guid.NewGuid();
+            await PrepareAsync(replacementTrack, replacement, knownPeak);
+            var newPlayer = Assert.Single(mixer.Components.OfType<SoundPlayer>());
+            Assert.NotSame(oldPlayer, newPlayer);
+            oldMeasurement.Complete(new(-40, -30));
+            await oldApply.WaitAsync(TimeSpan.FromSeconds(15), token);
+            await VerifyGainAsync(replacementTrack, newPlayer, 10);
+
+            await decks.ApplyLevelingAsync(disabled);
+            await PrepareAsync(Guid.NewGuid(), first, missingPeak);
+            var staleApply = decks.ApplyLevelingAsync(enabled);
+            var staleMeasurement = await analyzer.NextAsync(token);
+            Assert.Equal(first, staleMeasurement.Path);
+            await decks.ApplyLevelingAsync(disabled);
+            staleMeasurement.Complete(new(-40, -30));
+            await staleApply.WaitAsync(TimeSpan.FromSeconds(15), token);
+            VerifyNeutral();
+            Assert.Equal(1f, Assert.Single(mixer.Components.OfType<SoundPlayer>()).Volume);
+
+            await PrepareAsync(Guid.NewGuid(), first, ResolvedNativePlaybackPolicy.Default);
+            await decks.ApplyLevelingAsync(enabled);
+            VerifyNeutral();
+            Assert.Equal(2, analyzer.Requests);
+            var nextTrack = Guid.NewGuid();
+            var prepare = PrepareAsync(nextTrack, replacement, missingPeak);
+            var currentMeasurement = await analyzer.NextAsync(token);
+            Assert.Equal(replacement, currentMeasurement.Path);
+            currentMeasurement.Complete(new(-24, -20));
+            await prepare.WaitAsync(TimeSpan.FromSeconds(15), token);
+            await VerifyGainAsync(nextTrack, Assert.Single(mixer.Components.OfType<SoundPlayer>()), 6);
+            Assert.Equal(3, analyzer.Requests);
+
+            async Task PrepareAsync(Guid track, string path, ResolvedNativePlaybackPolicy policy) =>
+                _ = Success(await decks.PrepareAsync(DeckId.A, track, path, position, TransportStatus.Paused, policy, token));
+
+            void VerifyNeutral() => Assert.Null(decks.ReadAppliedLeveling());
+
+            async Task VerifyGainAsync(Guid track, SoundPlayer owner, double gain)
+            {
+                var frame = Assert.IsType<AppliedPlaybackLeveling>(decks.ReadAppliedLeveling());
+                Assert.Equal((DeckId.A, track, -18d, gain, gain),
+                    (frame.Deck, frame.TrackId, frame.TargetLufs, frame.RequestedGainDb, frame.AppliedGainDb));
+                Assert.Same(owner, Assert.Single(mixer.Components.OfType<SoundPlayer>()));
+                var observed = Success(await decks.ReadAsync(DeckId.A, track, token));
+                Assert.Equal(TransportStatus.Paused, observed.Status);
+                Assert.InRange(observed.Position, position - TimeSpan.FromMilliseconds(1), position + TimeSpan.FromMilliseconds(1));
+            }
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    /// <summary>Supplies individually controlled measurements at the playback analyzer boundary.</summary>
+    private sealed class PendingLoudness : IPlaybackLoudnessAnalyzer
+    {
+        private readonly System.Threading.Channels.Channel<MeasurementRequest> pending =
+            System.Threading.Channels.Channel.CreateUnbounded<MeasurementRequest>();
+        private int requests;
+
+        /// <summary>Gets the number of requests issued by the mixer owner.</summary>
+        internal int Requests => Volatile.Read(ref requests);
+
+        /// <inheritdoc />
+        public Task<PlaybackLoudnessMeasurement?> MeasureAsync(string localPath, CancellationToken token)
+        {
+            var result = new TaskCompletionSource<PlaybackLoudnessMeasurement?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Interlocked.Increment(ref requests);
+            Assert.True(pending.Writer.TryWrite(new(localPath, result)));
+            return result.Task.WaitAsync(TimeSpan.FromSeconds(15), token);
+        }
+
+        /// <summary>Reads the next request so its completion can be ordered relative to the player and policy changes.</summary>
+        internal Task<MeasurementRequest> NextAsync(CancellationToken token) =>
+            pending.Reader.ReadAsync(token).AsTask().WaitAsync(TimeSpan.FromSeconds(15), token);
+    }
+
+    /// <summary>Identifies the recording and result of one pending fixture measurement.</summary>
+    private sealed record MeasurementRequest(string Path, TaskCompletionSource<PlaybackLoudnessMeasurement?> Result)
+    {
+        /// <summary>Completes the captured analyzer request.</summary>
+        internal void Complete(PlaybackLoudnessMeasurement result) => Result.SetResult(result);
     }
 
     /// <summary>Changes the enabled target across a restart and verifies both decks render from the new policy.</summary>

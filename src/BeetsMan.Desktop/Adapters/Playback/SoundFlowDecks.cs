@@ -263,7 +263,7 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, IP
         {
             if (disposed || !ReferenceEquals(liveLeveling, accepted))
                 return;
-            pending = decks.Where(item => item.Value.Policy.LevelingSource is { IntegratedLufs: null }).ToArray();
+            pending = decks.Where(item => NeedsLevelingMeasurement(item.Value.Policy)).ToArray();
         }
         foreach (var (id, captured) in pending)
         {
@@ -273,7 +273,7 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, IP
             lock (gate)
             {
                 if (disposed || !ReferenceEquals(liveLeveling, accepted) || !decks.TryGetValue(id, out var current) ||
-                    !ReferenceEquals(captured.Player, current.Player) || current.Policy.LevelingSource is not { IntegratedLufs: null })
+                    !ReferenceEquals(captured.Player, current.Player) || !NeedsLevelingMeasurement(current.Policy))
                     continue;
                 var source = current.Policy with { LevelingSource = new(measured.IntegratedLufs), SourceTruePeakDb = measured.TruePeakDb };
                 decks[id] = current with { Policy = RetargetLeveling(source, accepted) };
@@ -281,6 +281,10 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, IP
             }
         }
     }
+
+    /// <summary>Requires both integrated loudness and true peak before applying measured headroom.</summary>
+    private static bool NeedsLevelingMeasurement(ResolvedNativePlaybackPolicy policy) =>
+        policy.LevelingSource is { } source && (source.IntegratedLufs is null || policy.SourceTruePeakDb is null);
 
     /// <summary>Derives the current target gain while preserving the prepared track's EQ, crossfade and measured headroom.</summary>
     /// <remarks>2026-12-28: Reuse the exact native source for FR-PLAYBACKPROFILE-001#ac-loudness.</remarks>

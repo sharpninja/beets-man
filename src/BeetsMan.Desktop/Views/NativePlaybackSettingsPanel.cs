@@ -37,6 +37,7 @@ internal sealed class NativePlaybackSettingsPanel
         var clear = Action("Remove", "Settings.Playback.ClearGenre", Remove);
         apply = Named(new Button { Content = "Apply", IsEnabled = false }, "Settings.Playback.ApplyPolicy", "Apply playback changes");
         apply.Click += async (_, _) => await ApplyAsync();
+        var cancel = Action("Cancel", "Settings.Playback.CancelPolicy", CancelDraft);
         reload = Named(new Button { Content = "Reload" }, "Settings.Playback.ReloadPolicy", "Reload playback settings");
         reload.Click += async (_, _) => await model.OpenNativePlaybackSettingsCommand.ExecuteAsync(null);
 
@@ -52,7 +53,7 @@ internal sealed class NativePlaybackSettingsPanel
                 WorkspaceChrome.SettingCard("Loudness leveling", "Settings.Playback.LevelingCard", leveling),
                 WorkspaceChrome.SettingCard("Loudness target (LUFS)", "Settings.Playback.TargetCard", target),
                 WorkspaceChrome.SettingCard("Automatic genre EQ", "Settings.Playback.GenreEqCard", genreEq, ordering),
-                new WrapPanel { Children = { apply, reload } }.WithSpacing(itemGap: 8, lineGap: 6),
+                new WrapPanel { Children = { apply, cancel, reload } }.WithSpacing(itemGap: 8, lineGap: 6),
                 status
             }
         }.WithSpacing(gap: 8);
@@ -61,6 +62,15 @@ internal sealed class NativePlaybackSettingsPanel
             if (args.PropertyName == nameof(SettingsViewModel.NativePlaybackSettings) && model.NativePlaybackSettings is { } snapshot)
                 Project(snapshot);
         };
+    }
+
+    /// <summary>Discards unaccepted playback changes and restores the last accepted snapshot locally.</summary>
+    private void CancelDraft()
+    {
+        if (original is not { } accepted)
+            return;
+        genre.Clear();
+        Project(accepted);
     }
 
     /// <summary>Provides the controls within the existing Playback settings page.</summary>

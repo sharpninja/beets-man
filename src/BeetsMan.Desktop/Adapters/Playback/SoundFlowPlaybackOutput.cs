@@ -20,7 +20,7 @@ namespace BeetsMan.Desktop.Adapters.Playback;
 internal sealed partial class SoundFlowPlaybackOutput(LiteDbCatalogReader catalog, Func<MiniAudioEngine>? createEngine = null,
     IPlaybackLoudnessAnalyzer? analysis = null, Func<string?>? readWindowsEndpoint = null) : IDesktopPlaybackOutput, IPlaybackMixTarget, IPlaybackVisualizationSource,
     IPlaybackPolicyFileTarget, IPlaybackOccurrenceTarget, IPlaybackRecordingTarget, IPlaybackOutputProcessingProofSource, IPlaybackEqualizerReadback,
-    IPlaybackLevelingReadback
+    IPlaybackLevelingReadback, INativePlaybackLevelingTarget
 {
     private OutputGraph? graph;
     private PlaybackMixSettings initialMix = PlaybackMixSettings.Default;
@@ -46,6 +46,16 @@ internal sealed partial class SoundFlowPlaybackOutput(LiteDbCatalogReader catalo
     /// <inheritdoc />
     /// <remarks>2026-12-27: Project the current mixer's requested and applied gain for FR-PLAYBACKPROFILE-001#ac-loudness.</remarks>
     public AppliedPlaybackLeveling? ReadAppliedLeveling() => Volatile.Read(ref graph)?.Decks.ReadAppliedLeveling();
+
+    /// <inheritdoc />
+    /// <remarks>2026-12-28: Deliver accepted leveling to this output without initializing a new device for FR-PLAYBACKPROFILE-001#ac-loudness.</remarks>
+    public Task ApplyLevelingAsync(NativePlaybackPolicy accepted)
+    {
+        SoundFlowDecks? decks;
+        lock (renderLane)
+            decks = graph?.Decks;
+        return decks?.ApplyLevelingAsync(accepted) ?? Task.CompletedTask;
+    }
 
     /// <inheritdoc />
     public TimeSpan? ReadPreparedCrossfadeOffset(DeckId deck, Guid track) =>
@@ -148,7 +158,7 @@ internal sealed partial class SoundFlowPlaybackOutput(LiteDbCatalogReader catalo
         try
         {
             device = engine.InitializePlaybackDevice(null, AudioFormat.DvdHq);
-            decks = new SoundFlowDecks(engine, device.MasterMixer, device.Format, static () => { }, initialMix);
+            decks = new SoundFlowDecks(engine, device.MasterMixer, device.Format, static () => { }, initialMix, analysis);
             var visualization = new SoundFlowVisualizationCapture(device.Format);
             device.MasterMixer.AddAnalyzer(visualization);
             if (OperatingSystem.IsWindows())

@@ -311,7 +311,7 @@ internal sealed class RecordingVersionFake(bool useProduction = false)
     {
         var proposal = offered ?? throw new InvalidOperationException("No fallback has been offered.");
         offered = null;
-        decisions.Add(new(proposal.Occurrence, current?.RequestedMode ?? Mode.Automatic, DecisionStatus.Cancelled,
+        decisions.Add(new(proposal.Occurrence, current?.RequestedMode ?? proposal.RequestedMode, DecisionStatus.Cancelled,
             proposal.Reason, current?.Selected));
     }
 

@@ -16,6 +16,84 @@ namespace BeetsMan.Desktop.IntegrationTests;
 
 public sealed partial class SoundFlowLevelingReadbackTests
 {
+    /// <summary>Applies and disables leveling on the same prepared player without replacing or resuming it.</summary>
+    /// <remarks>2026-12-28: Bind the accepted live Settings behavior for FR-PLAYBACKPROFILE-001#ac-loudness and TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
+    [Fact]
+    public async Task LevelingApplyAndDisableUpdateThePreparedPausedPlayer()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var folder = Directory.CreateTempSubdirectory("beets-live-leveling-");
+        try
+        {
+            var source = Path.Combine(folder.FullName, "quiet.wav");
+            SoundFlowSeekIntegrationTests.WriteWave(source, frequency: 1000, amplitude: 3000);
+            var sourceDigest = Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(source, token)));
+            var discovery = new FfmpegRuntimeDiscovery(new FfmpegProcessProbe());
+            var analyzer = new FfmpegPlaybackLoudnessAnalyzer(discovery, DesktopStartup.EnumerateFfmpegCandidates().ToArray(),
+                NullLogger.Instance);
+            var measurement = Assert.IsType<PlaybackLoudnessMeasurement>(await analyzer.MeasureAsync(source, token));
+            using var store = LiteDbDesktopPlaylistStore.Open(Path.Combine(folder.FullName, "app.db"), allowCreate: true);
+            using var engine = SoundFlowDecks.CreateEngine();
+            var format = AudioFormat.Dvd;
+            using var mixer = new Mixer(engine, format);
+            using var decks = new SoundFlowDecks(engine, mixer, format, static () => { }, loudnessAnalysis: analyzer);
+            var handler = new NativePlaybackSettingsHandlers(store, decks);
+            var request = new RequestContext(Guid.NewGuid(), null);
+            var track = NativeAudioPolicyScenario.Quiet;
+            var resolver = new NativePlaybackPolicyResolver(store, analyzer);
+            var before = Success(await handler.HandleAsync(new GetNativePlaybackSettings(), request, token)).Policy;
+            var initial = Success(await resolver.ResolveAsync(new(track.LibraryId, track.TrackId, track.AlbumId, []), token, source));
+            var prepared = Success(await decks.PrepareAsync(DeckId.A, track.TrackId, source, TimeSpan.FromMilliseconds(80),
+                TransportStatus.Paused, initial, token));
+            var player = Assert.Single(mixer.Components.OfType<SoundPlayer>());
+            var draft = before with { LoudnessEnabled = true, TargetLufs = -18 };
+            Assert.Null(decks.ReadAppliedLeveling());
+            Assert.Equal(1f, player.Volume);
+
+            var enabled = await ApplyAsync(before, draft);
+            await VerifyAsync(-18);
+            var target = await ApplyAsync(enabled, enabled with { TargetLufs = -16 });
+            await VerifyAsync(-16);
+
+            var conflict = await handler.HandleAsync(new SaveNativePlaybackSettings(enabled, enabled with { TargetLufs = -14 }),
+                new(request, Guid.NewGuid()), token);
+            Assert.IsType<Outcome<NativePlaybackSettingsSnapshot>.Conflict>(conflict);
+            await VerifyAsync(-16);
+
+            var disabled = await ApplyAsync(target, target with { LoudnessEnabled = false });
+            Assert.Equal(-16, disabled.TargetLufs);
+            Assert.Null(decks.ReadAppliedLeveling());
+            Assert.Equal(1f, player.Volume);
+            await VerifyPlayerAsync();
+            Assert.Equal(sourceDigest, Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(source, token))));
+
+            async Task<NativePlaybackPolicy> ApplyAsync(NativePlaybackPolicy original, NativePlaybackPolicy proposed) =>
+                Success(await handler.HandleAsync(new SaveNativePlaybackSettings(original, proposed), new(request, Guid.NewGuid()), token)).Policy;
+
+            async Task VerifyAsync(double targetLufs)
+            {
+                var read = Assert.IsType<AppliedPlaybackLeveling>(decks.ReadAppliedLeveling());
+                Assert.Equal((DeckId.A, track.TrackId, targetLufs), (read.Deck, read.TrackId, read.TargetLufs));
+                Assert.Equal(targetLufs - measurement.IntegratedLufs, read.RequestedGainDb, precision: 6);
+                Assert.Equal(targetLufs - measurement.IntegratedLufs, read.AppliedGainDb, precision: 6);
+                Assert.InRange(player.Volume, Math.Pow(10, read.AppliedGainDb / 20) - 0.00001, Math.Pow(10, read.AppliedGainDb / 20) + 0.00001);
+                await VerifyPlayerAsync();
+            }
+
+            async Task VerifyPlayerAsync()
+            {
+                Assert.Same(player, Assert.Single(mixer.Components.OfType<SoundPlayer>()));
+                var current = Success(await decks.ReadAsync(DeckId.A, track.TrackId, token));
+                Assert.Equal(TransportStatus.Paused, current.Status);
+                Assert.Equal(prepared.Position, current.Position);
+            }
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
     /// <summary>Changes the enabled target across a restart and verifies both decks render from the new policy.</summary>
     /// <remarks>2026-12-28: Bind the enabled retarget, mixer readback and source/generated byte preservation for FR-PLAYBACKPROFILE-001#ac-loudness and TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
     [Fact]

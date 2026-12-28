@@ -300,6 +300,35 @@ public sealed class RecordingVersionMockTests
                 .. Probe(OnAlbum), Prepared(OnAlbum, AlbumEncoding)]), fixture.Observe(Legacy));
     }
 
+    /// <summary>Back retires a stopped album fallback and preserves the unavailable reason without preparing a file.</summary>
+    /// <remarks>2026-12-28: Exercise the stopped evidence for FR-TRACKVERSION-001#ac-album-precedence and TEST-TRACKVERSION-001#ac-mock-then-bind.</remarks>
+    [Fact]
+    public void StoppedAlbumFallbackBackRetainsTheReasonAndDoesNotPrepare()
+    {
+        var fixture = Fixture();
+        fixture.SetAvailability(Home, "01-open-flac", false);
+        fixture.SetAvailability(Home, "40-original", false);
+        fixture.Resolve("night-02", Mode.Studio);
+        fixture.CancelFallback();
+
+        var expected = Evidence("30-sessions",
+            [new(OnAlbum, Mode.Studio, DecisionStatus.Offered, "album-file-unavailable", Sessions),
+                new(OnAlbum, Mode.Studio, DecisionStatus.Cancelled, "album-file-unavailable", null)],
+            [.. Probe(OnAlbum), new(Stage.Disclose, Home, "album-file-unavailable")]);
+        var observed = fixture.Observe(Legacy);
+        Verify(expected, observed);
+
+        var lostReason = observed with
+        {
+            Decisions = [observed.Decisions[0], observed.Decisions[1] with { Reason = string.Empty }]
+        };
+        Assert.Contains("visible fallback reason",
+            Assert.ThrowsAny<XunitException>(() => Verify(expected, lostReason)).Message, StringComparison.Ordinal);
+        var prepared = observed with { Effects = [.. observed.Effects, Prepared(OnAlbum, Sessions)] };
+        Assert.Contains("file effects",
+            Assert.ThrowsAny<XunitException>(() => Verify(expected, prepared)).Message, StringComparison.Ordinal);
+    }
+
     private (Report, Report) MissingSaved(bool dropPreferenceState = false)
     {
         var fixture = Fixture("20-cobalt");

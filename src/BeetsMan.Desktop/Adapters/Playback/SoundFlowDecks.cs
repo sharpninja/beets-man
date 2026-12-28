@@ -17,7 +17,7 @@ namespace BeetsMan.Desktop.Adapters.Playback;
 /// <summary>Owns the two local SoundFlow players attached to the supplied audio mixer.</summary>
 /// <remarks>2026-11-24: Bind FR-PLAYER-001#ac-transport and ac-mix to SoundFlow, MiniAudio, and FFmpeg under TR-PLAYER-ARCH-001.</remarks>
 /// <remarks>2026-11-25: Apply independent deck gain, linear manual crossfade, and master EQ for FR-PLAYER-001#ac-mix.</remarks>
-public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, IPlaybackLevelingReadback, IDisposable
+public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, IPlaybackLevelingReadback, INativePlaybackLevelingTarget, IDisposable
 {
     private readonly object gate = new();
     private readonly Dictionary<DeckId, LoadedDeck> decks = [];
@@ -25,21 +25,25 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, IP
     private readonly Mixer mixer;
     private readonly AudioFormat format;
     private readonly Action abandonAutomaticFade;
+    private readonly IPlaybackLoudnessAnalyzer? loudnessAnalysis;
     private PlaybackMixSettings mix = PlaybackMixSettings.Default;
     private SoundFlowMasterEqualizer? equalizer;
     private ImmutableArray<double> preparedBands = PlaybackMixSettings.Default.EqualizerBands;
     private bool preparedBypass;
     private AppliedPlaybackEqualizer? appliedEqualizer;
     private AppliedPlaybackLeveling? appliedLeveling;
+    private NativePlaybackPolicy? liveLeveling;
     private bool disposed;
 
     /// <summary>Creates a mixer graph and applies optional controls before a deck starts.</summary>
-    public SoundFlowDecks(AudioEngine engine, Mixer mixer, AudioFormat format, Action abandonAutomaticFade, PlaybackMixSettings? initialMix = null)
+    public SoundFlowDecks(AudioEngine engine, Mixer mixer, AudioFormat format, Action abandonAutomaticFade, PlaybackMixSettings? initialMix = null,
+        IPlaybackLoudnessAnalyzer? loudnessAnalysis = null)
     {
         this.engine = engine;
         this.mixer = mixer;
         this.format = format;
         this.abandonAutomaticFade = abandonAutomaticFade;
+        this.loudnessAnalysis = loudnessAnalysis;
         if (initialMix is not null)
         {
             if (!initialMix.IsValid())
@@ -78,9 +82,10 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, IP
 
     /// <summary>Loads a track with a policy already resolved on the control path.</summary>
     /// <remarks>2026-12-27: Publish bounded native gain and one active EQ bank for TR-PLAYBACKPROFILE-ARCH-001#ac-contract and FR-PLAYBACKPROFILE-001#ac-loudness and ac-eq-profiles.</remarks>
-    internal Task<Outcome<DeckState>> PrepareAsync(DeckId deck, Guid trackId, string localPath, TimeSpan position,
-        TransportStatus status, ResolvedNativePlaybackPolicy policy, CancellationToken token) =>
-        InvokeAsync<DeckState>(() =>
+    internal async Task<Outcome<DeckState>> PrepareAsync(DeckId deck, Guid trackId, string localPath, TimeSpan position,
+        TransportStatus status, ResolvedNativePlaybackPolicy policy, CancellationToken token)
+    {
+        var result = await InvokeAsync<DeckState>(() =>
         {
             if (!Enum.IsDefined(deck) || !Enum.IsDefined(status) || trackId == Guid.Empty || !Path.IsPathFullyQualified(localPath) || position < TimeSpan.Zero)
                 return new Outcome<DeckState>.Invalid([new("invalid-deck-source")]);
@@ -114,13 +119,18 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, IP
             }
             if (decks.TryGetValue(deck, out var previous))
                 ClosePlayer(previous.Player);
-            var loaded = new LoadedDeck(trackId, player, policy);
+            var prepared = liveLeveling is { } accepted ? RetargetLeveling(policy, accepted) : policy;
+            var loaded = new LoadedDeck(trackId, localPath, player, prepared);
             decks[deck] = loaded;
             ConfigureMix(mix);
             if (status == TransportStatus.Playing)
                 abandonAutomaticFade();
             return new Outcome<DeckState>.Success(Snapshot(deck, loaded));
-        }, token);
+        }, token).ConfigureAwait(false);
+        if (result is Outcome<DeckState>.Success && Volatile.Read(ref liveLeveling) is { } current)
+            await MeasurePreparedLevelingAsync(current).ConfigureAwait(false);
+        return result;
+    }
 
     /// <summary>Applies an explicit transport state to an already prepared deck.</summary>
     public Task<Outcome<DeckState>> ChangeStatusAsync(DeckId deck, TransportStatus status, CancellationToken token) =>
@@ -225,6 +235,63 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, IP
     /// <inheritdoc />
     /// <remarks>2026-12-27: Return exactly the gain computed alongside the prepared mixer controls for FR-PLAYBACKPROFILE-001#ac-loudness.</remarks>
     public AppliedPlaybackLeveling? ReadAppliedLeveling() => Volatile.Read(ref appliedLeveling);
+
+    /// <inheritdoc />
+    /// <remarks>2026-12-28: Update gain on the same prepared player outside the audio callback for FR-PLAYBACKPROFILE-001#ac-loudness.</remarks>
+    public async Task ApplyLevelingAsync(NativePlaybackPolicy accepted)
+    {
+        lock (gate)
+        {
+            if (disposed)
+                return;
+            Volatile.Write(ref liveLeveling, accepted);
+            foreach (var (id, loaded) in decks.ToArray())
+                decks[id] = loaded with { Policy = RetargetLeveling(loaded.Policy, accepted) };
+            ConfigureMix(mix);
+        }
+        await MeasurePreparedLevelingAsync(accepted).ConfigureAwait(false);
+    }
+
+    /// <summary>Measures a source first enabled after preparation and discards a result for a replaced player or policy.</summary>
+    /// <remarks>2026-12-28: Keep analysis off the mixer lock and callback for FR-PLAYBACKPROFILE-001#ac-loudness.</remarks>
+    private async Task MeasurePreparedLevelingAsync(NativePlaybackPolicy accepted)
+    {
+        if (!accepted.LoudnessEnabled || loudnessAnalysis is null)
+            return;
+        KeyValuePair<DeckId, LoadedDeck>[] pending;
+        lock (gate)
+        {
+            if (disposed || !ReferenceEquals(liveLeveling, accepted))
+                return;
+            pending = decks.Where(item => item.Value.Policy.LevelingSource is { IntegratedLufs: null }).ToArray();
+        }
+        foreach (var (id, captured) in pending)
+        {
+            var measured = await loudnessAnalysis.MeasureAsync(captured.LocalPath, CancellationToken.None).ConfigureAwait(false);
+            if (measured is null)
+                continue;
+            lock (gate)
+            {
+                if (disposed || !ReferenceEquals(liveLeveling, accepted) || !decks.TryGetValue(id, out var current) ||
+                    !ReferenceEquals(captured.Player, current.Player) || current.Policy.LevelingSource is not { IntegratedLufs: null })
+                    continue;
+                var source = current.Policy with { LevelingSource = new(measured.IntegratedLufs), SourceTruePeakDb = measured.TruePeakDb };
+                decks[id] = current with { Policy = RetargetLeveling(source, accepted) };
+                ConfigureMix(mix);
+            }
+        }
+    }
+
+    /// <summary>Derives the current target gain while preserving the prepared track's EQ, crossfade and measured headroom.</summary>
+    /// <remarks>2026-12-28: Reuse the exact native source for FR-PLAYBACKPROFILE-001#ac-loudness.</remarks>
+    private static ResolvedNativePlaybackPolicy RetargetLeveling(ResolvedNativePlaybackPolicy prepared, NativePlaybackPolicy accepted)
+    {
+        if (prepared.LevelingSource is null)
+            return prepared;
+        return accepted.LoudnessEnabled && prepared.LevelingSource.IntegratedLufs is { } integrated
+            ? prepared with { LoudnessTargetLufs = accepted.TargetLufs, RequestedGainDb = accepted.TargetLufs - integrated }
+            : prepared with { LoudnessTargetLufs = null, RequestedGainDb = 0 };
+    }
 
     /// <summary>Reads the prepared offset without consulting the catalog or changing the owning deck.</summary>
     /// <remarks>2026-12-27: Fence the outgoing track read for FR-PLAYBACKPROFILE-001#ac-crossfade-offset.</remarks>
@@ -392,5 +459,7 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, IP
         return new(deck, loaded.TrackId, position, duration, status, true, mix.DeckGain(deck), error);
     }
 
-    private sealed record LoadedDeck(Guid TrackId, SoundPlayer Player, ResolvedNativePlaybackPolicy Policy);
+    /// <summary>Retains the exact prepared player and source for later control changes.</summary>
+    /// <remarks>2026-12-28: Identify and fence live analysis for FR-PLAYBACKPROFILE-001#ac-loudness.</remarks>
+    private sealed record LoadedDeck(Guid TrackId, string LocalPath, SoundPlayer Player, ResolvedNativePlaybackPolicy Policy);
 }

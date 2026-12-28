@@ -7,6 +7,10 @@ namespace BeetsMan.Desktop.Application.Playback;
 /// <remarks>2026-12-27: Preserve native identity and the caller's album context for FR-PLAYBACKPROFILE-001#ac-eq-profiles and FR-TRACKVERSION-001#ac-album-precedence.</remarks>
 public sealed record NativePlaybackPolicyInput(Guid LibraryId, Guid StableTrackId, Guid? StableAlbumId, ImmutableArray<string> Genres);
 
+/// <summary>Identifies a loaded native recording eligible for leveling and carries its measurement when known.</summary>
+/// <remarks>2026-12-28: Let the prepared mixer update in place for FR-PLAYBACKPROFILE-001#ac-loudness.</remarks>
+public sealed record NativePlaybackLevelingSource(double? IntegratedLufs);
+
 /// <summary>Contains only immutable data for the backend to prepare before rendering.</summary>
 /// <remarks>2026-12-27: Keep policy selection and database reads off the callback for TR-PLAYBACKPROFILE-ARCH-001#ac-contract.</remarks>
 public sealed record ResolvedNativePlaybackPolicy(double RequestedGainDb, TimeSpan? OutgoingCrossfadeOffset,
@@ -15,6 +19,10 @@ public sealed record ResolvedNativePlaybackPolicy(double RequestedGainDb, TimeSp
     /// <summary>Gets the target when leveling has a measured or retained input for this recording.</summary>
     /// <remarks>2026-12-27: Disclose an evaluated target under FR-PLAYBACKPROFILE-001#ac-loudness.</remarks>
     public double? LoudnessTargetLufs { get; init; }
+
+    /// <summary>Gets the native recording measurement input, even when leveling was disabled at preparation.</summary>
+    /// <remarks>2026-12-28: Preserve the exact prepared recording for live changes under FR-PLAYBACKPROFILE-001#ac-loudness.</remarks>
+    public NativePlaybackLevelingSource? LevelingSource { get; init; }
 
     /// <summary>Leaves the existing playback mixer controls effective.</summary>
     public static ResolvedNativePlaybackPolicy Default { get; } = new(0, null, null, PlaybackProfileSource.PlayerDefault);
@@ -71,7 +79,8 @@ public sealed class NativePlaybackPolicyResolver(INativePlaybackPolicyStore stor
 
         var resolved = new ResolvedNativePlaybackPolicy(gain, offset, null, PlaybackProfileSource.PlayerDefault, measured?.TruePeakDb)
         {
-            LoudnessTargetLufs = targetLufs
+            LoudnessTargetLufs = targetLufs,
+            LevelingSource = new(measured?.IntegratedLufs ?? options.IntegratedLufs)
         };
         if (assigned is null)
             return new Outcome<ResolvedNativePlaybackPolicy>.Success(resolved);

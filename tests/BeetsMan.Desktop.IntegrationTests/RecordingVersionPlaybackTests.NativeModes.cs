@@ -91,7 +91,7 @@ public sealed partial class RecordingVersionPlaybackTests
             var format = AudioFormat.Dvd;
             using var mixer = new Mixer(engine, format);
             using var decks = new SoundFlowDecks(engine, mixer, format, () => { });
-            var transport = new SoundFlowPlaybackTransport(reader, decks);
+            var transport = new RecordingTransportProbe(new SoundFlowPlaybackTransport(reader, decks));
             var session = Guid.NewGuid();
             var request = new RequestContext(Guid.NewGuid(), null);
             var tagged = Entry(album.StableEntityId);
@@ -112,9 +112,14 @@ public sealed partial class RecordingVersionPlaybackTests
             Assert.Equal("album-file-unavailable", offer.Recording?.Reason);
             Assert.Equal(preferred.Key.StableEntityId, offer.Recording?.ProposedTrackId);
             VerifyStopped(offer);
+            Assert.Equal(0, transport.Calls);
             var declined = await SendAsync(new DecideRecordingFallback(session, Assert.IsType<Guid>(offer.Recording?.OfferId), false));
             Assert.Null(declined.Recording?.OfferId);
+            Assert.Null(declined.Recording?.ProposedTrackId);
+            Assert.Equal(RecordingSelectionMode.Studio, declined.Recording?.Mode);
+            Assert.Equal("album-file-unavailable", declined.Recording?.Reason);
             VerifyStopped(declined);
+            Assert.Equal(0, transport.Calls);
 
             await VerifyFileAsync(tagged, albumEncoding, "album-context", "flac");
             await VerifyFileAsync(legacy, preferred, "saved-preference", "wav");
@@ -170,6 +175,7 @@ public sealed partial class RecordingVersionPlaybackTests
                 var player = Assert.Single(mixer.Components.OfType<SoundPlayer>());
                 Assert.Equal(formatId, player.DataProvider.FormatInfo?.FormatIdentifier);
                 Assert.True(ReadAmplitude(selected.Frequency) > 0.03);
+                Assert.True(transport.Calls > 0);
                 var advanced = await SendAsync(new AdvancePlayback(session));
                 Assert.Equal(entry.EntryId, advanced.ActiveQueueEntryId);
                 Assert.Equal(TimeSpan.FromMilliseconds(100), advanced.Position);
@@ -199,6 +205,44 @@ public sealed partial class RecordingVersionPlaybackTests
 
     /// <summary>Requires fixture and playback commands to return an accepted outcome.</summary>
     private static T Accepted<T>(Outcome<T> result) => Assert.IsType<Outcome<T>.Success>(result).Value;
+
+    /// <summary>Counts transport calls while forwarding the native recording workflow to the real mixer.</summary>
+    /// <remarks>2026-12-28: Verify that stopped Back has no transport effects for TEST-TRACKVERSION-001#ac-mock-then-bind.</remarks>
+    private sealed class RecordingTransportProbe(SoundFlowPlaybackTransport transport) : IPlaybackTransportTarget, IPlaybackRecordingTarget
+    {
+        /// <summary>Gets the number of backend calls made during this test.</summary>
+        internal int Calls { get; private set; }
+
+        /// <inheritdoc />
+        public Task<Outcome<DeckState>> ChangeAsync(DeckId deck, Guid trackId, TimeSpan? startPosition,
+            TransportStatus status, CancellationToken cancellationToken)
+        {
+            Calls++;
+            return transport.ChangeAsync(deck, trackId, startPosition, status, cancellationToken);
+        }
+
+        /// <inheritdoc />
+        public Task<Outcome<DeckState>> ReadAsync(DeckId deck, Guid trackId, CancellationToken cancellationToken)
+        {
+            Calls++;
+            return transport.ReadAsync(deck, trackId, cancellationToken);
+        }
+
+        /// <inheritdoc />
+        public Task<Outcome<DeckState>> SeekAsync(DeckId deck, Guid trackId, TimeSpan position, CancellationToken cancellationToken)
+        {
+            Calls++;
+            return transport.SeekAsync(deck, trackId, position, cancellationToken);
+        }
+
+        /// <inheritdoc />
+        public Task<Outcome<DeckState>> PrepareRecordingAsync(DeckId deck, QueueEntry occurrence, RecordingVersionCandidate recording,
+            TimeSpan position, TransportStatus status, CancellationToken token)
+        {
+            Calls++;
+            return transport.PrepareRecordingAsync(deck, occurrence, recording, position, status, token);
+        }
+    }
 
     /// <summary>Identifies an exact file, album, waveform and listener classification for the native catalog fixture.</summary>
     private sealed record NativeTake(NativeEntityKey Key, NativeEntityKey Album, string RelativePath, int Frequency, RecordingClassification Classification);

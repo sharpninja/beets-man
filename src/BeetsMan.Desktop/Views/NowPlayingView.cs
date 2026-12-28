@@ -348,6 +348,7 @@ internal sealed class NowPlayingView : UserControl
 
     /// <summary>Projects the current recording mode and the exact available fallback action.</summary>
     /// <remarks>2026-12-27: Expose user-selected fallback for FR-TRACKVERSION-001#ac-album-precedence and ac-verified-modes.</remarks>
+    /// <remarks>2026-12-28: Keep the unavailable result visible when Back retires the offer for FR-TRACKVERSION-001#ac-album-precedence.</remarks>
     private void ProjectRecording(RecordingPlaybackState? state)
     {
         recordingMode.IsVisible = state is not null;
@@ -355,16 +356,18 @@ internal sealed class NowPlayingView : UserControl
         recordingMode.SelectedItem = state?.Mode ?? RecordingSelectionMode.Automatic;
         projectingRecording = false;
         playFallback.IsVisible = cancelFallback.IsVisible = state?.OfferId.HasValue == true;
-        var offered = state?.ProposedTrackId is { } id ? findTrack(id)?.Title ?? "the available recording" : null;
-        recordingFeedback.Text = state?.Reason switch
+        var feedback = state?.Reason switch
         {
-            "mode-unavailable" => $"No available recording matches this mode. Play {offered}?",
-            "album-file-unavailable" => $"The album recording is unavailable. Play {offered}?",
-            "explicit-version-unavailable" => $"The requested version is unavailable. Play {offered}?",
+            "mode-unavailable" => "No available recording matches this mode.",
+            "album-file-unavailable" => "The album recording is unavailable.",
+            "explicit-version-unavailable" => "The requested version is unavailable.",
             "preferred-file-unavailable" => "The preferred file is unavailable. Playing the available recording.",
             "recording-unavailable" or "album-context-unavailable" => "This recording is unavailable.",
             _ => string.Empty
         };
+        if (state is { OfferId: not null, ProposedTrackId: { } id })
+            feedback += $" Play {findTrack(id)?.Title ?? "the available recording"}?";
+        recordingFeedback.Text = feedback;
         recordingFeedback.IsVisible = recordingFeedback.Text.Length > 0;
     }
 

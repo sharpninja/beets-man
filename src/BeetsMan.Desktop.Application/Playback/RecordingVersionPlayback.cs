@@ -59,6 +59,7 @@ public sealed partial class PlaybackSessionHandlers :
         }, token);
 
     /// <inheritdoc />
+    /// <remarks>2026-12-28: Keep the unavailable reason when Back retires the offer for FR-TRACKVERSION-001#ac-album-precedence.</remarks>
     public Task<Outcome<PlaybackState>> HandleAsync(DecideRecordingFallback command, CommandContext context, CancellationToken token) =>
         RunCommandAsync(command.SessionId, command, context, async ct =>
         {
@@ -69,7 +70,7 @@ public sealed partial class PlaybackSessionHandlers :
             recordingOffer = null;
             if (!command.Accept)
             {
-                SetRecordingReadback(new(recordingMode, state.Recording?.SelectedTrackId));
+                SetRecordingReadback(new(recordingMode, state.Recording?.SelectedTrackId, Reason: offer.Reason));
                 return Success();
             }
             var rechecked = await ResolveRecordingAsync(offer.Occurrence, offer.Mode, offer.ExplicitTrackId, ct).ConfigureAwait(false);

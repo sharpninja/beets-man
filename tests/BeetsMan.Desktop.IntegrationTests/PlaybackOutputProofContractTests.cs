@@ -137,7 +137,9 @@ public sealed class PlaybackOutputProofContractTests
 
     /// <summary>Supplies matching, late and negative proofs through the real backend interface.</summary>
     /// <remarks>2026-12-27: Let the dispatcher observe results without opening a real device for TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
-    internal sealed class ProofBackend(PlaybackOutputEndpoint endpoint) : IPlaybackSeekTarget, IPlaybackOutputProcessingProofSource
+    /// <remarks>2026-12-28: Surface the mounted Settings test's real mixer readback for TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
+    internal sealed class ProofBackend(PlaybackOutputEndpoint endpoint, IPlaybackLevelingReadback? leveling = null) :
+        IPlaybackSeekTarget, IPlaybackOutputProcessingProofSource, IPlaybackLevelingReadback
     {
         internal PlaybackOutputEndpoint Endpoint { get; set; } = endpoint;
         internal Func<PlaybackOutputVerification, PlaybackOutputProcessingProof?>? Proof { get; set; }
@@ -145,6 +147,9 @@ public sealed class PlaybackOutputProofContractTests
 
         /// <inheritdoc />
         public PlaybackOutputEndpoint ReadOutputEndpoint() => Endpoint;
+
+        /// <inheritdoc />
+        public AppliedPlaybackLeveling? ReadAppliedLeveling() => leveling?.ReadAppliedLeveling();
 
         /// <inheritdoc />
         public PlaybackOutputProcessingProof? ReadOutputProcessingProof(PlaybackOutputVerification attempt)

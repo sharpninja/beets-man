@@ -15,12 +15,23 @@ public sealed record SaveNativePlaybackSettings(NativePlaybackPolicy Original, N
 /// <remarks>2026-12-27: Use a single typed readback for FR-PLAYBACKPROFILE-001#ac-loudness and ac-genre-eq.</remarks>
 public sealed record NativePlaybackSettingsSnapshot(NativePlaybackPolicy Policy, ImmutableArray<NativePlaybackProfile> Profiles);
 
+/// <summary>Updates leveling on the owning desktop output after the local preference is accepted.</summary>
+/// <remarks>2026-12-28: Update prepared gain without a transport command for FR-PLAYBACKPROFILE-001#ac-loudness.</remarks>
+public interface INativePlaybackLevelingTarget
+{
+    /// <summary>Applies the accepted leveling settings to the output's current prepared sources.</summary>
+    Task ApplyLevelingAsync(NativePlaybackPolicy accepted);
+}
+
 /// <summary>Routes Playback Settings reads and writes to the desktop-local playback owner.</summary>
 /// <remarks>2026-12-27: Bind scoped app-owned preferences before playback preparation for TR-PLAYBACKPROFILE-ARCH-001#ac-contract.</remarks>
-public sealed class NativePlaybackSettingsHandlers(INativePlaybackPolicyStore store) :
+/// <remarks>2026-12-28: Serialize accepted saves and their live gain updates for FR-PLAYBACKPROFILE-001#ac-loudness.</remarks>
+public sealed class NativePlaybackSettingsHandlers(INativePlaybackPolicyStore store, INativePlaybackLevelingTarget? leveling = null) :
     IQueryHandler<GetNativePlaybackSettings, NativePlaybackSettingsSnapshot>,
     ICommandHandler<SaveNativePlaybackSettings, NativePlaybackSettingsSnapshot>
 {
+    private readonly SemaphoreSlim saves = new(1, 1);
+
     /// <summary>Registers the approved private playback settings routes.</summary>
     public RequestDispatcher.Builder Register(RequestDispatcher.Builder builder) => builder
         .RegisterQuery<GetNativePlaybackSettings, NativePlaybackSettingsSnapshot>(this)
@@ -34,13 +45,29 @@ public sealed class NativePlaybackSettingsHandlers(INativePlaybackPolicyStore st
     public async Task<Outcome<NativePlaybackSettingsSnapshot>> HandleAsync(SaveNativePlaybackSettings command, CommandContext context,
         CancellationToken token)
     {
-        // Read profile choices before the transaction so their read cannot turn an accepted write into a reported failure.
-        var profiles = await store.ListProfilesAsync(token).ConfigureAwait(false);
-        if (profiles is not Outcome<ImmutableArray<NativePlaybackProfile>>.Success { Value: var available })
-            return TransferFailure(profiles);
-        var saved = await store.SavePolicyAsync(command.Original, command.Draft, token).ConfigureAwait(false);
-        return saved is Outcome<NativePlaybackPolicy>.Success { Value: var policy }
-            ? new Outcome<NativePlaybackSettingsSnapshot>.Success(new(policy, available)) : TransferFailure(saved);
+        try
+        {
+            await saves.WaitAsync(token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            return new Outcome<NativePlaybackSettingsSnapshot>.Cancelled();
+        }
+        try
+        {
+            // Read profile choices first so their failure cannot turn an accepted save into a reported failure.
+            var profiles = await store.ListProfilesAsync(token).ConfigureAwait(false);
+            if (profiles is not Outcome<ImmutableArray<NativePlaybackProfile>>.Success { Value: var available })
+                return TransferFailure(profiles);
+            var saved = await store.SavePolicyAsync(command.Original, command.Draft, token).ConfigureAwait(false);
+            if (saved is not Outcome<NativePlaybackPolicy>.Success { Value: var policy })
+                return TransferFailure(saved);
+            if (leveling is not null && (policy.LoudnessEnabled != command.Original.LoudnessEnabled ||
+                policy.TargetRevision != command.Original.TargetRevision))
+                await leveling.ApplyLevelingAsync(policy).ConfigureAwait(false);
+            return new Outcome<NativePlaybackSettingsSnapshot>.Success(new(policy, available));
+        }
+        finally { saves.Release(); }
     }
 
     /// <summary>Reads reusable profiles alongside the currently accepted global policy.</summary>

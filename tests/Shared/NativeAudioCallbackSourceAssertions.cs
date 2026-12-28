@@ -10,6 +10,20 @@ internal static class NativeAudioCallbackSourceAssertions
     internal sealed record Observation(float[] Samples, int SuppliedSamples, int SamplePosition, Guid Occurrence,
         bool Ended, int DecoderReadsInCallback, int SourceReadsInCallback, int SourceSeeksInCallback);
 
+    /// <summary>Captures the active occurrence and current position from the playback session clock.</summary>
+    /// <remarks>2026-12-28: Read the production queue during starvation, seek, and drain for TEST-PLAYBACKPROFILE-001#ac-callback-source-isolation.</remarks>
+    internal sealed record QueueObservation(Guid? ActiveOccurrence, Guid[] Queue, TimeSpan Position, bool IsPlaying);
+
+    /// <summary>Requires the original queue order and a single handoff after the source drains.</summary>
+    /// <remarks>2026-12-28: Verify the independent playback clock for TEST-PLAYBACKPROFILE-001#ac-callback-source-isolation.</remarks>
+    internal static void VerifyQueue(QueueObservation observed, Guid[] queue, int expectedIndex, TimeSpan expectedPosition)
+    {
+        Assert.Equal(queue, observed.Queue);
+        Assert.Equal(queue[expectedIndex], observed.ActiveOccurrence);
+        Assert.Equal(expectedPosition, observed.Position);
+        Assert.True(observed.IsPlaying);
+    }
+
     /// <summary>Verifies a full or silent block, the exact new seek position, or the real drained end.</summary>
     internal static void Verify(string scenario, Guid occurrence, Observation observed)
     {

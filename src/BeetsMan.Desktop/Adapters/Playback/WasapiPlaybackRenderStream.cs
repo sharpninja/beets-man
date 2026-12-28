@@ -75,17 +75,13 @@ internal sealed class WasapiPlaybackRenderStream : IWindowsPlaybackRenderStream
         return WaitHandle.WaitAny([settled, finished]) == 0 && IsRunning;
     }
 
-    /// <summary>Resolves and verifies the captured endpoint on the worker before activating it.</summary>
+    /// <summary>Resolves the captured endpoint on the worker before activating it.</summary>
+    /// <remarks>2026-12-28: Open the exact route identity instead of resolving the system default a second time for FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
     private void Run(Mixer mixer, AudioFormat format)
     {
         try
         {
-            WithDefault((device, id) =>
-            {
-                if (string.Equals(id, EndpointId, StringComparison.Ordinal))
-                    Run(device, mixer, format);
-                return true;
-            });
+            WithEndpoint(EndpointId, device => Run(device, mixer, format));
         }
         catch (Exception exception) when (exception is COMException or InvalidOperationException)
         {

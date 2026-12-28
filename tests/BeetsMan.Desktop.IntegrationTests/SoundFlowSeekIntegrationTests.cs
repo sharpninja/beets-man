@@ -503,13 +503,14 @@ public sealed class SoundFlowSeekIntegrationTests : IDisposable
         internal void Advance(TimeSpan elapsed) => ticks += elapsed.Ticks;
     }
 
-    /// <summary>Writes a deterministic two-second PCM tone for native playback tests.</summary>
+    /// <summary>Writes a deterministic PCM fixture for native playback tests.</summary>
     /// <remarks>2026-11-27: Reuse the PCM fixture in TEST-LIBRARY-002 to verify downloaded media renders through the mixer.</remarks>
-    internal static void WriteWave(string path, int frequency = 0, int amplitude = 6000)
+    /// <remarks>2026-12-28: Allow the original 120-second offset boundary fixture for FR-PLAYBACKPROFILE-001#ac-crossfade-offset.</remarks>
+    internal static void WriteWave(string path, int frequency = 0, int amplitude = 6000, int seconds = 2)
     {
         const int sampleRate = 48000;
         const int bytesPerSample = 2;
-        const int dataBytes = 2 * sampleRate * bytesPerSample;
+        var dataBytes = checked(seconds * sampleRate * bytesPerSample);
         using var output = new BinaryWriter(File.Create(path));
         output.Write("RIFF"u8); output.Write(36 + dataBytes); output.Write("WAVE"u8);
         output.Write("fmt "u8); output.Write(16); output.Write((short)1); output.Write((short)1);

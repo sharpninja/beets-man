@@ -16,8 +16,9 @@ namespace BeetsMan.Desktop.Adapters.Playback;
 /// <remarks>2026-11-26: Exercise native-engine initialization failures for FR-PLAYER-001#ac-transport and FR-CLI-001#ac-switch.</remarks>
 /// <remarks>2026-11-30: Prepare selected shared media for TR-PEERSYNC-ARCH-001#ac-scoped-effects.</remarks>
 /// <remarks>2026-12-27: Share the native playback mixer between Windows output routes for FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
+/// <remarks>2026-12-28: Allow the native endpoint observer to exercise route changes under TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
 internal sealed partial class SoundFlowPlaybackOutput(LiteDbCatalogReader catalog, Func<MiniAudioEngine>? createEngine = null,
-    IPlaybackLoudnessAnalyzer? analysis = null) : IDesktopPlaybackOutput, IPlaybackMixTarget, IPlaybackVisualizationSource,
+    IPlaybackLoudnessAnalyzer? analysis = null, Func<string?>? readWindowsEndpoint = null) : IDesktopPlaybackOutput, IPlaybackMixTarget, IPlaybackVisualizationSource,
     IPlaybackPolicyFileTarget, IPlaybackOccurrenceTarget, IPlaybackRecordingTarget, IPlaybackOutputProcessingProofSource, IPlaybackEqualizerReadback,
     IPlaybackLevelingReadback
 {

@@ -4,11 +4,12 @@ namespace BeetsMan.Testing;
 
 /// <summary>Checks exact recording identity, separate metadata owners, partial saves and passive playback behavior.</summary>
 /// <remarks>2026-12-12: FR-PLAYBACKPROFILE-001#ac-track-details and TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
+/// <remarks>2026-12-28: Check zero owner submissions and preservation of both edits after an early owner conflict.</remarks>
 internal static class ScopedTrackDetailsAssertions
 {
     internal enum Entry { Library, NowPlaying }
     internal enum Transport { Playing, Paused, Stopped }
-    internal enum SaveCase { Both, NativeFailure, AppFailure, Stale, NativeOnly, AppOnly, AppStale, NativeDenied }
+    internal enum SaveCase { Both, NativeFailure, AppFailure, Stale, NativeOnly, AppOnly, AppStale, NativeDenied, OwnerStale }
     internal enum Outcome { Saved, Failed, Stale, Unchanged, Denied }
     internal enum Tab { Tags, PlaybackOptions, Versions }
     internal sealed record Scope(Guid Library, Guid Catalog, Guid Recording, long NativeKey);
@@ -80,14 +81,19 @@ internal static class ScopedTrackDetailsAssertions
         Assert.Equal(tagDraft, observed.Draft.TagDraft);
         Assert.Equal(optionsDraft, observed.Draft.OptionsDraft);
         var planned = new List<Submission>();
-        if (tagDraft is not null) planned.Add(new(observed.Expected.Scope, "native", InitialTags.Revision, tagDraft, null));
-        if (optionsDraft is not null) planned.Add(new(observed.Expected.Scope, "app", InitialOptions.Revision, null, optionsDraft));
-        Assert.Equal(planned, observed.Submitted);
+        if (save == SaveCase.OwnerStale)
+            Assert.True(observed.Submitted.Length == 0, "Reject a stale owner before either stage writes.");
+        else
+        {
+            if (tagDraft is not null) planned.Add(new(observed.Expected.Scope, "native", InitialTags.Revision, tagDraft, null));
+            if (optionsDraft is not null) planned.Add(new(observed.Expected.Scope, "app", InitialOptions.Revision, null, optionsDraft));
+            Assert.Equal(planned, observed.Submitted);
+        }
 
-        var native = save switch { SaveCase.NativeFailure => Outcome.Failed, SaveCase.Stale => Outcome.Stale,
+        var native = save switch { SaveCase.NativeFailure => Outcome.Failed, SaveCase.Stale or SaveCase.OwnerStale => Outcome.Stale,
             SaveCase.AppOnly => Outcome.Unchanged, SaveCase.NativeDenied => Outcome.Denied, _ => Outcome.Saved };
         var app = save switch { SaveCase.AppFailure => Outcome.Failed, SaveCase.NativeOnly => Outcome.Unchanged,
-            SaveCase.AppStale => Outcome.Stale, _ => Outcome.Saved };
+            SaveCase.AppStale or SaveCase.OwnerStale => Outcome.Stale, _ => Outcome.Saved };
         Assert.True(app == observed.Saved.App, "Reject the stale app revision independently of the native commit.");
         if (save == SaveCase.NativeDenied)
         {
@@ -101,13 +107,13 @@ internal static class ScopedTrackDetailsAssertions
         NativeTags acceptedTags = native switch
         {
             Outcome.Saved => new(Genre, Genre, 13),
-            Outcome.Stale => new("Rock", "Rock", 13),
+            Outcome.Stale when save == SaveCase.Stale => new("Rock", "Rock", 13),
             _ => InitialTags
         };
         var acceptedOptions = app switch
         {
             Outcome.Saved => DraftOptions with { Revision = 5 },
-            Outcome.Stale => ConcurrentOptions,
+            Outcome.Stale when save == SaveCase.AppStale => ConcurrentOptions,
             _ => InitialOptions
         };
         Assert.Equal(acceptedTags, observed.ReadBackTags);
@@ -118,6 +124,9 @@ internal static class ScopedTrackDetailsAssertions
         Assert.Equal(acceptedOptions, observed.Reopened.Options);
         foreach (var panel in new[] { observed.SavedPanel, observed.Refreshed, observed.Reopened })
         {
+            if (save == SaveCase.OwnerStale)
+                Assert.True(panel.TagDraft == tagDraft && panel.OptionsDraft == optionsDraft,
+                    "Retain both submitted drafts when the owner rejects before either stage.");
             Assert.Equal(native == Outcome.Saved ? null : tagDraft, panel.TagDraft);
             Assert.True((app == Outcome.Saved ? null : optionsDraft) == panel.OptionsDraft,
                 "Retain only the refused owner's draft through refresh and reopen.");

@@ -18,23 +18,62 @@ internal static class WindowsCoreAudio
     internal const int Silent = 2;
     private const int Render = 0;
     private const int Multimedia = 1;
+    private const int ActiveDevice = 1;
     private static readonly Guid EnumeratorClass = new("BCDE0395-E52F-467C-8E3D-C4579291692E");
 
     /// <summary>Resolves the current default endpoint for the lifetime of the supplied operation.</summary>
-    internal static T WithDefault<T>(Func<IMMDevice, string, T> operation)
+    internal static T WithDefault<T>(Func<IMMDevice, string, T> operation) => WithEnumerator(enumerator =>
+    {
+        Check(enumerator.GetDefaultAudioEndpoint(Render, Multimedia, out var device));
+        try
+        {
+            Check(device.GetId(out var id));
+            return operation(device, id);
+        }
+        finally { Release(device); }
+    });
+
+    /// <summary>Activates the captured endpoint by its Core Audio identity on the worker thread.</summary>
+    /// <remarks>2026-12-28: Keep the audio client bound to the selected endpoint for FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
+    internal static void WithEndpoint(string endpoint, Action<IMMDevice> operation) => WithEnumerator(enumerator =>
+    {
+        Check(enumerator.GetDevice(endpoint, out var device));
+        try { operation(device); }
+        finally { Release(device); }
+        return true;
+    });
+
+    /// <summary>Returns active render identities without changing the system audio selection.</summary>
+    /// <remarks>2026-12-28: Supply a distinct live endpoint to the native TEST-PLAYBACKPROFILE-001#ac-mock-then-bind witness.</remarks>
+    internal static IReadOnlyList<string> ReadActiveRenderEndpoints() => WithEnumerator(enumerator =>
+    {
+        Check(enumerator.EnumAudioEndpoints(Render, ActiveDevice, out var collection));
+        try
+        {
+            Check(collection.GetCount(out var count));
+            var endpoints = new List<string>(checked((int)count));
+            for (var index = 0u; index < count; index++)
+            {
+                Check(collection.Item(index, out var device));
+                try
+                {
+                    Check(device.GetId(out var endpoint));
+                    endpoints.Add(endpoint);
+                }
+                finally { Release(device); }
+            }
+            return endpoints;
+        }
+        finally { Release(collection); }
+    });
+
+    /// <summary>Owns COM enumerator access for one synchronous endpoint query.</summary>
+    /// <remarks>2026-12-28: Reuse the native enumerator lifecycle for TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
+    private static T WithEnumerator<T>(Func<IMMDeviceEnumerator, T> operation)
     {
         var type = Type.GetTypeFromCLSID(EnumeratorClass, throwOnError: true)!;
         var enumerator = (IMMDeviceEnumerator)Activator.CreateInstance(type)!;
-        try
-        {
-            Check(enumerator.GetDefaultAudioEndpoint(Render, Multimedia, out var device));
-            try
-            {
-                Check(device.GetId(out var id));
-                return operation(device, id);
-            }
-            finally { Release(device); }
-        }
+        try { return operation(enumerator); }
         finally { Release(enumerator); }
     }
 
@@ -126,8 +165,19 @@ internal static class WindowsCoreAudio
     [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     internal interface IMMDeviceEnumerator
     {
-        [PreserveSig] int EnumAudioEndpoints(int flow, int state, out IntPtr endpoints);
+        [PreserveSig] int EnumAudioEndpoints(int flow, int state, out IMMDeviceCollection endpoints);
         [PreserveSig] int GetDefaultAudioEndpoint(int flow, int role, out IMMDevice endpoint);
+        [PreserveSig] int GetDevice([MarshalAs(UnmanagedType.LPWStr)] string id, out IMMDevice endpoint);
+    }
+
+    /// <summary>Declares the active endpoint collection returned by Core Audio.</summary>
+    /// <remarks>2026-12-28: Read render endpoint identities under TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
+    /// <remarks>2026-12-28: Match the IMMDeviceCollection IID declared in the Windows SDK mmdeviceapi.h for TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
+    [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface IMMDeviceCollection
+    {
+        [PreserveSig] int GetCount(out uint count);
+        [PreserveSig] int Item(uint index, out IMMDevice endpoint);
     }
 
     /// <summary>Declares IMMDevice activation, property store opening, and endpoint identification.</summary>

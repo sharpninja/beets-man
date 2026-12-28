@@ -39,12 +39,20 @@ public sealed partial class PLAYERAcceptanceTests
         var actual = Value(await resolver.ResolveAsync(new(outgoing.LibraryId, outgoing.TrackId, outgoing.AlbumId, []), Token));
         var siblingPolicy = Value(await resolver.ResolveAsync(new(sibling.LibraryId, sibling.TrackId, sibling.AlbumId, []), Token));
         Assert.Equal(TimeSpan.FromSeconds(12), siblingPolicy.OutgoingCrossfadeOffset);
-        var clock = new AudioClock(TimeSpan.FromSeconds(120), new Dictionary<Guid, TimeSpan?>
+        await VerifyOffsetScheduleAsync(outgoing.TrackId, new Dictionary<Guid, TimeSpan?>
         {
             [outgoing.TrackId] = actual.OutgoingCrossfadeOffset,
             [sibling.TrackId] = siblingPolicy.OutgoingCrossfadeOffset
-        });
-        using var fixture = await OpenAsync(deckClock: clock, outgoing: outgoing.TrackId, defaultFade: TimeSpan.FromSeconds(4));
+        }, expectedStartSeconds);
+    }
+
+    /// <summary>Verifies the persisted outgoing policy against the real playback transition and queued successor.</summary>
+    /// <remarks>2026-12-28: Use the same scheduler assertions after a rejected Track Details edit for TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
+    internal async Task VerifyOffsetScheduleAsync(Guid outgoing, Dictionary<Guid, TimeSpan?> offsets, int expectedStartSeconds)
+    {
+        var duration = TimeSpan.FromSeconds(120);
+        var clock = new AudioClock(duration, offsets);
+        using var fixture = await OpenAsync(deckClock: clock, outgoing: outgoing, defaultFade: TimeSpan.FromSeconds(4));
         var expected = TimeSpan.FromSeconds(expectedStartSeconds);
         if (expected > TimeSpan.Zero)
         {
@@ -56,7 +64,7 @@ public sealed partial class PLAYERAcceptanceTests
 
         clock.SetPosition(DeckId.A, expected);
         var started = await fixture.Tick();
-        if (savedSeconds == 0)
+        if (offsets[outgoing] == TimeSpan.Zero)
         {
             Assert.False(started.Output!.FadeActive);
             Assert.Equal(fixture.Started.Queue.Entries[1].EntryId, started.ActiveQueueEntryId);
@@ -70,6 +78,10 @@ public sealed partial class PLAYERAcceptanceTests
         Assert.Equal(fixture.Started.Queue.Entries[0].EntryId, started.ActiveQueueEntryId);
         Assert.Equal(fixture.Started.Queue.Entries[1].TrackId,
             Assert.Single(started.Decks, deck => deck.DeckId == DeckId.B && deck.Status == TransportStatus.Playing).TrackId);
+        clock.SetPosition(DeckId.A, duration);
+        clock.SetPosition(DeckId.B, duration - expected);
+        var finished = await fixture.Tick();
+        Assert.Equal(fixture.Started.Queue.Entries[1].EntryId, finished.ActiveQueueEntryId);
     }
 
     /// <summary>Checks that the existing default duration can still disable automatic blending.</summary>

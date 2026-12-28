@@ -250,12 +250,95 @@ public sealed partial class NativeTrackDetailsBindingTests
         }, token);
     }
 
+    /// <summary>Retains both edits after an early stale-owner rejection only for the original native recording.</summary>
+    /// <remarks>2026-12-28: Bind the mock pre-stage conflict to the real command and store for FR-PLAYBACKPROFILE-001#ac-track-details and TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EarlyOwnerConflictDoesNotWriteAndReopensOnlyTheExactRecording(bool replaceRecording)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(RemoteControlTestApp).Assembly);
+        await session.Dispatch(async () =>
+        {
+            var folder = Directory.CreateTempSubdirectory("beets-track-details-stale-owner-");
+            try
+            {
+                var changed = false;
+                var fixture = await OpenAsync(folder, token, observeRecording: file =>
+                    !changed ? file : file with
+                    {
+                        Identity = file.Identity with
+                        {
+                            LastObservedRevision = file.Identity.LastObservedRevision + 1,
+                            NativeKey = replaceRecording ? file.Identity.NativeKey + 10 : file.Identity.NativeKey
+                        }
+                    });
+                using var database = fixture.Database;
+                using var model = fixture.Model;
+                await model.OpenCommand.ExecuteAsync(fixture.Track);
+                var opened = Assert.IsType<NativeTrackDetailsSnapshot>(model.Snapshot);
+                var playback = fixture.Playback.State;
+                var tags = ImmutableDictionary<string, string?>.Empty.Add("genre", "Alternative Rock");
+                var offset = TimeSpan.FromSeconds(1);
+
+                changed = true;
+                await model.SaveCommand.ExecuteAsync(new TrackDetailsDraft(tags, true, null, offset));
+                Assert.Empty(fixture.Native.Requests);
+                Assert.Equal(playback, fixture.Playback.State);
+                await model.ReloadCommand.ExecuteAsync(null);
+                AssertAcceptedValues();
+                VerifyDraft();
+
+                model.CloseCommand.Execute(null);
+                await model.OpenCommand.ExecuteAsync(fixture.Track);
+                AssertAcceptedValues();
+                VerifyDraft();
+                Assert.Empty(fixture.Native.Requests);
+                Assert.Equal(playback, fixture.Playback.State);
+
+                void AssertAcceptedValues()
+                {
+                    var current = Assert.IsType<NativeTrackDetailsSnapshot>(model.Snapshot);
+                    Assert.Equal(opened.CatalogTags.Tags["genre"], current.CatalogTags.Tags["genre"]);
+                    Assert.Equal(opened.CatalogTags.CatalogRevision, current.CatalogTags.CatalogRevision);
+                    Assert.Equal(opened.Options, current.Options);
+                }
+
+                void VerifyDraft()
+                {
+                    var current = Assert.IsType<NativeTrackDetailsSnapshot>(model.Snapshot);
+                    var retained = model.FindRejectedDraft(current.File.Identity);
+                    if (replaceRecording)
+                    {
+                        Assert.Null(retained);
+                        return;
+                    }
+                    Assert.NotNull(retained);
+                    Assert.Equal("Alternative Rock", retained.Tags?["genre"]);
+                    Assert.Equal(opened.CatalogTags.CatalogRevision, retained.TagRevision);
+                    Assert.Equal(offset.Ticks, retained.Options?.CrossfadeOffsetTicks);
+                    Assert.Equal(opened.Options.Revision, retained.Options?.Revision);
+                    Assert.Equal(TrackDetailsSaveDisposition.Stale, retained.Result.NativeTags.Disposition);
+                    Assert.Equal(TrackDetailsSaveDisposition.Stale, retained.Result.PlaybackOptions.Disposition);
+                }
+            }
+            finally
+            {
+                folder.Delete(recursive: true);
+            }
+            return true;
+        }, token);
+    }
+
     /// <summary>Creates scoped native identity, a real file and an independent rejected native tag owner.</summary>
     /// <remarks>2026-12-27: Retain deliberately different catalog and embedded fixtures for FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
     /// <remarks>2026-12-27: Supply a same-title alternate and optional Direct catalog to verify the audible recording.</remarks>
     private static async Task<Fixture> OpenAsync(DirectoryInfo folder, CancellationToken token,
         Func<Guid, Guid?>? observeCatalog = null, MetadataFixture? metadata = null, bool extendedTags = false,
-        bool withAlternate = false, bool direct = false)
+        bool withAlternate = false, bool direct = false, Func<NativeTrackDetailsFile, NativeTrackDetailsFile>? observeRecording = null,
+        int mediaSeconds = 2, GenreTags? genreTags = null, Func<DirectPeerCatalogTarget?, DirectPeerCatalogTarget?>? observeAgreement = null,
+        VersionsTransportProbe? versionsTransport = null)
     {
         var database = LiteDbDesktopPlaylistStore.Open(Path.Combine(folder.FullName, "desktop.db"), allowCreate: true);
         var library = Guid.NewGuid();
@@ -280,7 +363,7 @@ public sealed partial class NativeTrackDetailsBindingTests
                 binding.ProfileId, binding.Revision, keys, token));
 
             var media = Path.Combine(folder.FullName, "night-drive.wav");
-            SoundFlowSeekIntegrationTests.WriteWave(media, frequency: 1000);
+            SoundFlowSeekIntegrationTests.WriteWave(media, frequency: 1000, seconds: mediaSeconds);
             if (extendedTags)
             {
                 using var tagged = TagLib.File.Create(media);
@@ -289,11 +372,21 @@ public sealed partial class NativeTrackDetailsBindingTests
                 tagged.Tag.TrackCount = 12;
                 tagged.Save();
             }
-            var native = new RejectedNativeTags(track, extendedTags, alternate?.StableEntityId);
+            if (genreTags is { } genres)
+            {
+                using var tagged = TagLib.File.Create(media);
+                tagged.Tag.Genres = [.. genres.Embedded];
+                tagged.Save();
+            }
+            var native = new NativeTagOwner(library, track, extendedTags, alternate?.StableEntityId, genreTags?.Catalog ?? "Rock");
             var shell = new ShellState(Guid.NewGuid(), 0, new(Workspace.Library), PresentationMode.Normal,
                 PresentationMode.Normal, Guid.NewGuid(), []);
             var routes = ContinuousTestCatalog.Register(new RequestDispatcher.Builder(), new DetailsCatalog(track))
-                .RegisterQuery<GetTrackTags, TrackTagSnapshot>(native).RegisterCommand<EditTrackTags, LibraryJobReceipt>(native);
+                .RegisterQuery<GetTrackTags, TrackTagSnapshot>(native).RegisterCommand<EditTrackTags, LibraryJobReceipt>(native)
+                .RegisterQuery<GetLibraryJob, LibraryJobStatus>(native);
+            if (versionsTransport is not null)
+                routes.RegisterCommand<EnqueueTracks, PlaybackState>(versionsTransport)
+                    .RegisterCommand<PlayRecordingVersion, PlaybackState>(versionsTransport);
             new ShellHandlers(shell, null).Register(routes);
             var preferences = new PlaybackPreferenceHandlers(library, database,
                 canSelectMetadataProvider: metadata is null ? null : metadata.Catalog.CanSelect);
@@ -312,15 +405,17 @@ public sealed partial class NativeTrackDetailsBindingTests
             }
             IMetadataLookup lookup = metadata is null ? new NoMetadataLookup() :
                 new MetadataProviderHandlers(metadata.Listener, preferences, metadata.Catalog, metadata.Embedded);
-            new NativeTrackDetailsHandlers(new Source(input, alternateFile), new NativeTrackDetailsMediaReader(NullLogger.Instance),
+            var detailsSource = new Source(input, alternateFile, observeRecording);
+            new NativeTrackDetailsHandlers(detailsSource, new NativeTrackDetailsMediaReader(NullLogger.Instance),
                 database, database, lookup, () => dispatcher, metadataListener: metadata?.Listener).Register(routes);
+            new TrackDetailsVersionHandlers(detailsSource, database).Register(routes);
             dispatcher = routes.Build();
             var playback = new PlaybackPresentation(shell.PlaybackSessionId);
             playback.Apply(new(playback.SessionId, 1, new QueueSnapshot(1, [new(occurrence, track)], false) { DirectCatalog = target },
                 PlaybackCapabilities.Transport, TransportStatus.Paused, track, TimeSpan.FromSeconds(1), ActiveQueueEntryId: occurrence));
             var services = new PresentationServices(dispatcher, new AvaloniaUiScheduler(), metadata?.CatalogActor);
             var model = new NativeTrackDetailsViewModel(services, Guid.NewGuid(), () => observeCatalog is null ? catalog : observeCatalog(catalog), playback,
-                () => target);
+                () => observeAgreement is null ? target : observeAgreement(target));
             return new(database, services, shell, model, native, playback, track, occurrence, alternate?.StableEntityId);
         }
         catch
@@ -346,32 +441,47 @@ public sealed partial class NativeTrackDetailsBindingTests
     }
 
     /// <summary>Retains the exact native recording and optional same-title alternate used by the test.</summary>
-    private sealed class Source(NativeTrackDetailsFile file, NativeTrackDetailsFile? alternate) : INativeTrackDetailsSource
+    /// <remarks>2026-12-28: Allow the verified observation to advance or replace the native key under TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
+    private sealed class Source(NativeTrackDetailsFile file, NativeTrackDetailsFile? alternate,
+        Func<NativeTrackDetailsFile, NativeTrackDetailsFile>? observeRecording) : INativeTrackDetailsSource
     {
         /// <inheritdoc />
         public Task<Outcome<NativeTrackDetailsFile>> ReadDetailsFileAsync(Guid trackId, RequestContext context, CancellationToken token)
         {
-            var selected = trackId == file.Identity.StableEntityId ? file : alternate;
+            var selected = trackId == file.Identity.StableEntityId ? (observeRecording?.Invoke(file) ?? file) : alternate;
             return Task.FromResult<Outcome<NativeTrackDetailsFile>>(selected is { Identity.StableEntityId: var id } && id == trackId
                 ? new Outcome<NativeTrackDetailsFile>.Success(selected)
                 : new Outcome<NativeTrackDetailsFile>.Invalid([new("wrong-track")]));
         }
     }
 
-    /// <summary>Provides the owner's original tag view and rejects its independent write.</summary>
-    private sealed class RejectedNativeTags(Guid track, bool extendedTags, Guid? alternate) : IQueryHandler<GetTrackTags, TrackTagSnapshot>, ICommandHandler<EditTrackTags, LibraryJobReceipt>
+    /// <summary>Provides independent catalog tag revisions and scripted native publication.</summary>
+    /// <remarks>2026-12-28: Supply separately observed genre tags for TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
+    /// <remarks>2026-12-28: Exercise both partial-save directions for TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
+    private sealed class NativeTagOwner(Guid library, Guid track, bool extendedTags, Guid? alternate, string genre)
+        : IQueryHandler<GetTrackTags, TrackTagSnapshot>, ICommandHandler<EditTrackTags, LibraryJobReceipt>, IQueryHandler<GetLibraryJob, LibraryJobStatus>
     {
-        private readonly ImmutableDictionary<string, string> tags = extendedTags
-            ? ImmutableDictionary<string, string>.Empty.Add("genre", "Rock").Add("title", "Catalog title")
-            : ImmutableDictionary<string, string>.Empty.Add("genre", "Rock");
+        private ImmutableDictionary<string, string> tags = extendedTags
+            ? ImmutableDictionary<string, string>.Empty.Add("genre", genre).Add("title", "Catalog title")
+            : ImmutableDictionary<string, string>.Empty.Add("genre", genre);
         internal List<EditTrackTags> Requests { get; } = [];
         internal Task? DelayResponse { get; set; }
         internal TaskCompletionSource WriteStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal bool PublishEdits { get; set; }
+        private readonly Guid jobId = Guid.NewGuid();
+        private long revision = 12;
+
+        /// <summary>Simulates an accepted write from another catalog client.</summary>
+        internal void ChangeGenre(string value)
+        {
+            tags = tags.SetItem("genre", value);
+            revision++;
+        }
 
         /// <inheritdoc />
         public Task<Outcome<TrackTagSnapshot>> HandleAsync(GetTrackTags query, RequestContext context, CancellationToken token) =>
             Task.FromResult<Outcome<TrackTagSnapshot>>(query.TrackId == track || query.TrackId == alternate
-                ? new Outcome<TrackTagSnapshot>.Success(new(query.TrackId, 12, tags))
+                ? new Outcome<TrackTagSnapshot>.Success(new(query.TrackId, revision, tags))
                 : new Outcome<TrackTagSnapshot>.Invalid([new("wrong-track")]));
 
         /// <inheritdoc />
@@ -381,8 +491,19 @@ public sealed partial class NativeTrackDetailsBindingTests
             WriteStarted.TrySetResult();
             if (DelayResponse is { } delay)
                 await delay;
-            return new Outcome<LibraryJobReceipt>.Invalid([new("native-write-denied")]);
+            if (!PublishEdits)
+                return new Outcome<LibraryJobReceipt>.Invalid([new("native-write-denied")]);
+            if (command.TrackId != track || command.ExpectedCatalogRevision != revision)
+                return new Outcome<LibraryJobReceipt>.Conflict("stale-native-tags", null);
+            ChangeGenre(Assert.IsType<string>(command.TagChanges["genre"]));
+            return new Outcome<LibraryJobReceipt>.Success(new(jobId, library, 1));
         }
+
+        /// <inheritdoc />
+        public Task<Outcome<LibraryJobStatus>> HandleAsync(GetLibraryJob query, RequestContext context, CancellationToken token) =>
+            Task.FromResult<Outcome<LibraryJobStatus>>(query.JobId == jobId && PublishEdits
+                ? new Outcome<LibraryJobStatus>.Success(new(jobId, library, 2, LibraryJobPhase.Published, CatalogRevision: revision))
+                : new Outcome<LibraryJobStatus>.Invalid([new("wrong-tag-job")]));
     }
 
     /// <summary>Fails if opening the modal initiates a provider lookup.</summary>
@@ -395,5 +516,5 @@ public sealed partial class NativeTrackDetailsBindingTests
 
     /// <summary>Holds the real app database and modal owners.</summary>
     private sealed record Fixture(LiteDbDesktopPlaylistStore Database, PresentationServices Services, ShellState Shell, NativeTrackDetailsViewModel Model,
-        RejectedNativeTags Native, PlaybackPresentation Playback, Guid Track, Guid Occurrence, Guid? Alternate);
+        NativeTagOwner Native, PlaybackPresentation Playback, Guid Track, Guid Occurrence, Guid? Alternate);
 }

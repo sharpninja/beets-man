@@ -5,6 +5,7 @@ using static BeetsMan.Testing.ScopedTrackDetailsAssertions;
 namespace BeetsMan.Desktop.Tests;
 
 /// <summary>Runs the same exact-recording review from each entry and preserves separate owner evidence.</summary>
+/// <remarks>2026-12-28: Exercise early owner rejection and draft retention under FR-PLAYBACKPROFILE-001#ac-track-details and TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
 public sealed partial class ScopedTrackDetailsMockTests
 {
     public static IEnumerable<object[]> Cases()
@@ -62,6 +63,8 @@ public sealed partial class ScopedTrackDetailsMockTests
     [InlineData("NowPlaying", "Paused", "NativeDenied", "uncommitted-app-on-denial", "native permission denial preserves the independently committed app options")]
     [InlineData("Library", "Paused", "Both", "wrong-in-scope-version", "Show the exact linked recording")]
     [InlineData("NowPlaying", "Playing", "AppStale", "refresh-stale-app-options", "Refresh shows current app options")]
+    [InlineData("NowPlaying", "Paused", "OwnerStale", "drops-owner-stale-drafts", "Retain both submitted drafts")]
+    [InlineData("Library", "Paused", "OwnerStale", "writes-after-owner-stale", "Reject a stale owner before either stage writes")]
     public void TrackDetailsPreservesScopeAndDraftRejectsWrongOwnerEffects(
         string entry, string transport, string disposition, string fault, string rejection)
     {
@@ -235,10 +238,18 @@ public sealed partial class ScopedTrackDetailsMockTests
             return panel = current with { Tab = Tab.Tags, TagDraft = genre, OptionsDraft = options };
         }
 
+        /// <summary>Applies the scripted outcome at the owner check or the respective save stage.</summary>
+        /// <remarks>2026-12-28: Model a pre-stage conflict and reject dropped drafts or writes under FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
         internal Result Save(SaveCase test)
         {
             var current = Read();
             var scope = current.Recording.Scope;
+            if (test == SaveCase.OwnerStale && fault != "writes-after-owner-stale")
+            {
+                if (fault == "drops-owner-stale-drafts")
+                    panel = current with { TagDraft = null, OptionsDraft = null };
+                return new(Outcome.Stale, Outcome.Stale);
+            }
             var native = current.TagDraft is not { } tagDraft ? Outcome.Unchanged :
                 owners.SaveNative(scope, tagDraft, current.Tags.Revision, test == SaveCase.NativeFailure, fault == "ignore-native-permission");
             var app = current.OptionsDraft is not { } optionsDraft ? Outcome.Unchanged :

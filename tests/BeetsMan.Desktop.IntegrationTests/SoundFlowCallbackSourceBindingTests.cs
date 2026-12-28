@@ -12,7 +12,7 @@ namespace BeetsMan.Desktop.IntegrationTests;
 
 /// <summary>Binds the callback source contract to the actual SoundFlow mixer and production sample provider.</summary>
 /// <remarks>2026-12-27: Exercise TEST-PLAYBACKPROFILE-001#ac-callback-source-isolation with a controlled decoder and source stream.</remarks>
-public sealed class SoundFlowCallbackSourceBindingTests
+public sealed partial class SoundFlowCallbackSourceBindingTests
 {
     /// <summary>Continues rendering during source starvation and consumes only the new buffer after a seek.</summary>
     [Fact]
@@ -39,8 +39,8 @@ public sealed class SoundFlowCallbackSourceBindingTests
             var render = Task.Run(() =>
             {
                 var samples = new float[4];
-                source.Render(() => mixer.Process(samples, format.Channels));
-                source.Render(() => mixer.Process(samples, format.Channels));
+                CallbackSourceStream.RunRender(() => mixer.Process(samples, format.Channels));
+                CallbackSourceStream.RunRender(() => mixer.Process(samples, format.Channels));
             }, token);
             await render.WaitAsync(TimeSpan.FromSeconds(5), token);
             Assert.Collection(observer.Calls,
@@ -59,8 +59,8 @@ public sealed class SoundFlowCallbackSourceBindingTests
         observer.Calls.Clear();
         player.Play();
         var output = new float[4];
-        source.Render(() => mixer.Process(output, format.Channels));
-        source.Render(() => mixer.Process(output, format.Channels));
+        CallbackSourceStream.RunRender(() => mixer.Process(output, format.Channels));
+        CallbackSourceStream.RunRender(() => mixer.Process(output, format.Channels));
         Assert.Collection(observer.Calls.Take(3),
             result => Verify("seek", occurrence, result),
             result => Verify("last-block", occurrence, result),
@@ -79,7 +79,8 @@ public sealed class SoundFlowCallbackSourceBindingTests
         internal int CallbackReads { get; private set; }
         internal int CallbackSeeks { get; private set; }
 
-        internal void Render(Action action)
+        /// <summary>Marks calls made on the mixer callback thread.</summary>
+        internal static void RunRender(Action action)
         {
             rendering = true;
             try { action(); }
@@ -102,7 +103,7 @@ public sealed class SoundFlowCallbackSourceBindingTests
     }
 
     /// <summary>Offers distinct pre-seek and post-seek samples and lets the test stall the decoder deterministically.</summary>
-    private sealed class ControlledDecoder(CallbackSourceStream stream, AudioFormat format, ManualResetEventSlim ready, ManualResetEventSlim resume) : ISoundDecoder
+    private sealed class ControlledDecoder(Stream stream, AudioFormat format, ManualResetEventSlim ready, ManualResetEventSlim resume) : ISoundDecoder
     {
         private int offset;
         public bool IsDisposed { get; private set; }

@@ -91,6 +91,7 @@ public sealed partial class NativeTrackDetailsViewModel(PresentationServices ser
             : Task.CompletedTask;
 
     /// <summary>Applies the staged tag and option parts to their two owners and refreshes accepted values.</summary>
+    /// <remarks>2026-12-28: Preserve submitted edits when the owner rejects the command before either stage, under FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
     [RelayCommand]
     private Task SaveAsync(TrackDetailsDraft? draft, CancellationToken token)
     {
@@ -106,13 +107,18 @@ public sealed partial class NativeTrackDetailsViewModel(PresentationServices ser
         }
         var request = new SaveNativeTrackDetails(read.File.Identity, nativeDraftRevision ?? read.CatalogTags.CatalogRevision,
             draft.Tags, draft.OptionsChanged ? optionDraft : null);
-        return WriteAsync(request, result =>
+        var owner = (DraftRecording(read.File.Identity), directScope);
+        return WriteAsync(request, RememberResult, token, _ => IsCurrentRecording(),
+            afterResult: RefreshAfterSave);
+
+        bool IsCurrentRecording() => HasCurrentOwner && Snapshot?.File.Identity == read.File.Identity;
+
+        void RememberResult(NativeTrackDetailsSaveResult result)
         {
             var rejectedTags = result.NativeTags.Disposition is TrackDetailsSaveDisposition.Failed or TrackDetailsSaveDisposition.Stale
                 ? request.TagChanges : null;
             var rejectedOptions = result.PlaybackOptions.Disposition is TrackDetailsSaveDisposition.Failed or TrackDetailsSaveDisposition.Stale
                 ? request.Options : null;
-            var owner = (DraftRecording(read.File.Identity), directScope);
             if (rejectedTags is { Count: > 0 } || rejectedOptions is not null)
                 rejectedDrafts[owner] = new(rejectedTags, request.ExpectedTagRevision, rejectedOptions, result);
             else
@@ -122,8 +128,23 @@ public sealed partial class NativeTrackDetailsViewModel(PresentationServices ser
                 nativeDraftRevision = null;
             if (result.PlaybackOptions.Disposition == TrackDetailsSaveDisposition.Saved)
                 optionDraft = null;
-        }, token, _ => HasCurrentOwner && Snapshot?.File.Identity == read.File.Identity,
-            afterResult: () => SaveResult is not null ? ReloadAsync(true, token) : Task.CompletedTask);
+        }
+
+        Task RefreshAfterSave()
+        {
+            if (!IsCurrentRecording())
+                return Task.CompletedTask;
+
+            if (Failure is { Kind: PresentationFailureKind.Conflict, Code: "track-details-owner-changed" } failure &&
+                failure.RequestType == typeof(SaveNativeTrackDetails))
+            {
+                var stale = new TrackDetailsSaveStage(TrackDetailsSaveDisposition.Stale, failure.Code);
+                var unchanged = new TrackDetailsSaveStage(TrackDetailsSaveDisposition.Unchanged);
+                RememberResult(new(request.TagChanges is { Count: > 0 } ? stale : unchanged,
+                    request.Options is not null ? stale : unchanged));
+            }
+            return SaveResult is not null ? ReloadAsync(true, token) : Task.CompletedTask;
+        }
     }
 
     /// <summary>Saves or clears the selected album profile independently from pending track edits.</summary>

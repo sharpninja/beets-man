@@ -137,7 +137,7 @@ public sealed class PlaybackOutputProofContractTests
 
     /// <summary>Supplies matching, late and negative proofs through the real backend interface.</summary>
     /// <remarks>2026-12-27: Let the dispatcher observe results without opening a real device for TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
-    private sealed class ProofBackend(PlaybackOutputEndpoint endpoint) : IPlaybackSeekTarget, IPlaybackOutputProcessingProofSource
+    internal sealed class ProofBackend(PlaybackOutputEndpoint endpoint) : IPlaybackSeekTarget, IPlaybackOutputProcessingProofSource
     {
         internal PlaybackOutputEndpoint Endpoint { get; set; } = endpoint;
         internal Func<PlaybackOutputVerification, PlaybackOutputProcessingProof?>? Proof { get; set; }

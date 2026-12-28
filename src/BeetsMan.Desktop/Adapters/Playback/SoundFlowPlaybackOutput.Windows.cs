@@ -60,11 +60,12 @@ internal sealed partial class SoundFlowPlaybackOutput
 
     /// <summary>Transfers exclusive ownership of the mixer, with conventional output as a fallback.</summary>
     /// <remarks>2026-12-27: Resume the same decks and positions across output changes for FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
+    /// <remarks>2026-12-28: Keep the system default as the normal selector during native endpoint handoff verification.</remarks>
     private void RefreshWindowsRoute(OutputGraph output)
     {
         if (!OperatingSystem.IsWindows() || output.Windows is not { } windows)
             return;
-        var endpoint = WasapiPlaybackRenderStream.DefaultEndpoint();
+        var endpoint = readWindowsEndpoint?.Invoke() ?? WasapiPlaybackRenderStream.DefaultEndpoint();
         if (output.Device.IsRunning && fallbackRoute is { } fallback &&
             string.Equals(fallback.Endpoint, endpoint, StringComparison.Ordinal) && fallback.Preference == outputPreference)
             return;

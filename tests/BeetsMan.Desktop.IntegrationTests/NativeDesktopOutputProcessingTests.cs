@@ -33,16 +33,19 @@ public sealed class NativeDesktopOutputProcessingTests
             await SeedAsync(defaults, library, instance, track, token);
 
             SoundFlowPlaybackOutput? native = null;
-            PlaybackOutputProcessingSnapshot beforeRestart;
+            string? selectedEndpoint = null;
+            (PlaybackOutputProcessingSnapshot Snapshot, long AcceptedRevision) beforeRestart;
             await using (var startup = new DesktopStartup(defaults, [], library, instance, reader => native = new SoundFlowPlaybackOutput(reader)))
             {
                 var ready = Success(await startup.StartAsync(token));
                 var app = Assert.IsType<SoundFlowPlaybackOutput>(native);
                 beforeRestart = await ExerciseAsync(ready, app, track, token);
             }
-            await using var reopened = new DesktopStartup(defaults, [], library, instance, reader => native = new SoundFlowPlaybackOutput(reader));
+            await using var reopened = new DesktopStartup(defaults, [], library, instance, reader => native =
+                new SoundFlowPlaybackOutput(reader, readWindowsEndpoint: () => Volatile.Read(ref selectedEndpoint)));
             var restarted = Success(await reopened.StartAsync(token));
-            await VerifyRestartedOutputAsync(restarted, Assert.IsType<SoundFlowPlaybackOutput>(native), track, beforeRestart, token);
+            await VerifyRestartedOutputAsync(restarted, Assert.IsType<SoundFlowPlaybackOutput>(native), track, beforeRestart,
+                endpoint => Volatile.Write(ref selectedEndpoint, endpoint), token);
         }
         finally { folder.Delete(recursive: true); }
     }
@@ -65,7 +68,7 @@ public sealed class NativeDesktopOutputProcessingTests
 
     /// <summary>Exercises the saved switch around a live tone and verifies continuity during paused handoffs.</summary>
     /// <remarks>2026-12-27: Correlate app-stream proof with the same playback occurrence for FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
-    private static async Task<PlaybackOutputProcessingSnapshot> ExerciseAsync(DesktopStartupState ready,
+    private static async Task<(PlaybackOutputProcessingSnapshot Snapshot, long AcceptedRevision)> ExerciseAsync(DesktopStartupState ready,
         SoundFlowPlaybackOutput app, Guid track, CancellationToken token)
     {
         var dispatcher = Assert.IsAssignableFrom<IRequestDispatcher>(ready.Workspace);
@@ -90,6 +93,7 @@ public sealed class NativeDesktopOutputProcessingTests
         var revision = await SetAsync(true, saved.Revision).ConfigureAwait(false);
         var enabled = await ReadAsync().ConfigureAwait(false);
         VerifyEnabledRoute(normal, enabled);
+        VerifyStreamRevision(app, enabled, revision);
         var bands = PlaybackMixSettings.Default.EqualizerBands.SetItem(5, 9);
         var equalized = await SendAsync(new SetEqualizer(session, new EqualizerEdit.ApplyBands(bands))).ConfigureAwait(false);
         Assert.Equal(bands, equalized.Output?.EqualizerBands);
@@ -102,9 +106,10 @@ public sealed class NativeDesktopOutputProcessingTests
         Assert.NotEqual(PlaybackOutputProcessingState.Active, off.State);
         if (OperatingSystem.IsWindows())
             Assert.NotEqual(enabled.Endpoint?.StreamId, off.Endpoint?.StreamId);
-        _ = await SetAsync(true, revision).ConfigureAwait(false);
+        var acceptedRevision = await SetAsync(true, revision).ConfigureAwait(false);
         var restored = await ReadAsync().ConfigureAwait(false);
         VerifyEnabledRoute(off, restored);
+        VerifyStreamRevision(app, restored, acceptedRevision);
         var retained = Success(await dispatcher.QueryAsync(new GetPlaybackState(session), request, token).ConfigureAwait(false));
         Assert.Equal(TransportStatus.Paused, retained.Status);
         Assert.Equal(paused.Position, retained.Position);
@@ -115,7 +120,7 @@ public sealed class NativeDesktopOutputProcessingTests
             $"Rendered app stream {enabled.Endpoint?.StreamId}, backend {enabled.Endpoint?.BackendId}, endpoint {enabled.Endpoint?.EndpointId}, " +
             $"request {enabled.Requested}, state {enabled.State}, EQ amplitude {reference.Spectrum.Max():F4} to {changed.Spectrum.Max():F4}, " +
             $"paused occurrence {retained.ActiveQueueEntryId} at {retained.Position}.");
-        return restored;
+        return (restored, acceptedRevision);
 
         async Task<PlaybackState> SendAsync(ICommand<PlaybackState> command) =>
             Success(await dispatcher.SendAsync(command, new(request, Guid.NewGuid()), token).ConfigureAwait(false));
@@ -129,11 +134,16 @@ public sealed class NativeDesktopOutputProcessingTests
     /// <summary>Reopens the same desktop profile and requires fresh proof when the new app stream starts.</summary>
     /// <remarks>2026-12-27: Bind the retained output preference and new stream identity for FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
     private static async Task VerifyRestartedOutputAsync(DesktopStartupState ready, SoundFlowPlaybackOutput app, Guid track,
-        PlaybackOutputProcessingSnapshot beforeRestart, CancellationToken token)
+        (PlaybackOutputProcessingSnapshot Snapshot, long AcceptedRevision) beforeRestart, Action<string> selectEndpoint,
+        CancellationToken token)
     {
         var dispatcher = Assert.IsAssignableFrom<IRequestDispatcher>(ready.Workspace);
         var session = Assert.IsType<Guid>(ready.PlaybackSessionId);
         var request = new RequestContext(Guid.NewGuid(), null);
+        var persisted = Success(await dispatcher.QueryAsync(new GetPreference(PlaybackPreferences.SystemProcessingBypass),
+            request, token).ConfigureAwait(false));
+        Assert.Equal(beforeRestart.AcceptedRevision, persisted.Revision);
+        Assert.True(Assert.IsType<PreferenceValue.Flag>(persisted.Value).Value);
         var noStream = Success(await dispatcher.QueryAsync(new GetPlaybackOutputProcessing(), request, token).ConfigureAwait(false));
         Assert.True(noStream.Requested);
         Assert.Null(noStream.Endpoint);
@@ -142,19 +152,90 @@ public sealed class NativeDesktopOutputProcessingTests
         Assert.Equal(TransportStatus.Playing, playing.Status);
         var current = Success(await dispatcher.QueryAsync(new GetPlaybackOutputProcessing(), request, token).ConfigureAwait(false));
         if (OperatingSystem.IsWindows())
-            VerifyEnabledRoute(beforeRestart, current);
+            VerifyEnabledRoute(beforeRestart.Snapshot, current);
         else
         {
             Assert.True(current.Requested);
             Assert.Equal(PlaybackOutputProcessingState.Unavailable, current.State);
-            if (beforeRestart.Endpoint is { } previous && current.Endpoint is { } active)
+            if (beforeRestart.Snapshot.Endpoint is { } previous && current.Endpoint is { } active)
                 Assert.NotEqual(previous.StreamId, active.StreamId);
         }
-        Assert.Equal(beforeRestart.Endpoint?.EndpointId, current.Endpoint?.EndpointId);
+        Assert.Equal(beforeRestart.Snapshot.Endpoint?.EndpointId, current.Endpoint?.EndpointId);
+        VerifyStreamRevision(app, current, persisted.Revision);
         var frame = await LoudFrameAsync(app, 0, 0.012, token).ConfigureAwait(false);
         TestContext.Current.TestOutputHelper?.WriteLine(
-            $"Reopened saved request {current.Requested}, state {current.State}, stream {current.Endpoint?.StreamId}, " +
+            $"Reopened saved request {current.Requested}, revision {persisted.Revision}, state {current.State}, stream {current.Endpoint?.StreamId}, " +
             $"endpoint {current.Endpoint?.EndpointId}, amplitude {frame.Spectrum.Max():F4}.");
+        if (OperatingSystem.IsWindows())
+        {
+            var oldEndpoint = Assert.IsType<PlaybackOutputEndpoint>(current.Endpoint);
+            var alternatives = WindowsCoreAudio.ReadActiveRenderEndpoints()
+                .Where(endpoint => !string.Equals(endpoint, oldEndpoint.EndpointId, StringComparison.Ordinal)).ToArray();
+            if (alternatives.Length > 0)
+            {
+                var paused = Success(await dispatcher.SendAsync(new Transport(session, TransportAction.Pause),
+                    new(request, Guid.NewGuid()), token).ConfigureAwait(false));
+                await VerifyChangedEndpointAsync(dispatcher, app, alternatives, oldEndpoint, persisted.Revision, paused, selectEndpoint,
+                    request, token).ConfigureAwait(false);
+            }
+            else
+                TestContext.Current.TestOutputHelper?.WriteLine("The native endpoint change requires another active render endpoint.");
+        }
+    }
+
+    /// <summary>Observes a fresh app stream and excludes any proof from the retired hardware endpoint.</summary>
+    /// <remarks>2026-12-28: Verify native route change, fresh saved-revision evidence and paused continuity for FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
+    private static async Task VerifyChangedEndpointAsync(IRequestDispatcher dispatcher, SoundFlowPlaybackOutput app, string[] alternatives,
+        PlaybackOutputEndpoint previous, long revision, PlaybackState paused, Action<string> select, RequestContext request, CancellationToken token)
+    {
+        var stale = new PlaybackOutputVerification(previous, Generation: 1, PreferenceRevision: revision);
+        Assert.True(app.ReadOutputProcessingProof(stale)?.Verified);
+        foreach (var alternative in alternatives)
+        {
+            select(alternative);
+            for (var pass = 0; pass < 30; pass++)
+            {
+                var result = Success(await dispatcher.QueryAsync(new GetPlaybackOutputProcessing(), request, token).ConfigureAwait(false));
+                if (result.Endpoint is { BackendId: "WASAPI" } endpoint &&
+                    string.Equals(alternative, endpoint.EndpointId, StringComparison.Ordinal))
+                {
+                    Assert.NotEqual(previous.StreamId, endpoint.StreamId);
+                    Assert.Null(app.ReadOutputProcessingProof(stale));
+                    if (result.State != PlaybackOutputProcessingState.Active)
+                        break;
+                    VerifyStreamRevision(app, result, revision);
+                    var saved = Success(await dispatcher.QueryAsync(new GetPreference(PlaybackPreferences.SystemProcessingBypass),
+                        request, token).ConfigureAwait(false));
+                    Assert.Equal(revision, saved.Revision);
+                    Assert.True(Assert.IsType<PreferenceValue.Flag>(saved.Value).Value);
+                    var stillPaused = Success(await dispatcher.QueryAsync(new GetPlaybackState(paused.SessionId), request, token).ConfigureAwait(false));
+                    Assert.Equal(TransportStatus.Paused, stillPaused.Status);
+                    Assert.Equal(paused.Position, stillPaused.Position);
+                    Assert.Equal(paused.ActiveQueueEntryId, stillPaused.ActiveQueueEntryId);
+                    TestContext.Current.TestOutputHelper?.WriteLine(
+                        $"Changed native endpoint from {previous.EndpointId} to {endpoint.EndpointId}, " +
+                        $"retired stream {previous.StreamId}, verified stream {endpoint.StreamId}, saved revision {revision}.");
+                    return;
+                }
+                await Task.Delay(100, token).ConfigureAwait(false);
+            }
+        }
+        Assert.Fail("No alternate active Windows render endpoint returned a fresh verified RAW stream.");
+    }
+
+    /// <summary>Compares the live stream's accepted RAW proof with the exact durable preference revision.</summary>
+    /// <remarks>2026-12-28: Reject a version or endpoint borrowed from another stream for FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
+    private static void VerifyStreamRevision(SoundFlowPlaybackOutput app, PlaybackOutputProcessingSnapshot snapshot, long revision)
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        var endpoint = Assert.IsType<PlaybackOutputEndpoint>(snapshot.Endpoint);
+        var attempt = new PlaybackOutputVerification(endpoint, Generation: 1, PreferenceRevision: revision);
+        var proof = Assert.IsType<PlaybackOutputProcessingProof>(app.ReadOutputProcessingProof(attempt));
+        Assert.True(proof.Verified);
+        Assert.Equal(attempt, proof.Attempt);
+        Assert.Null(app.ReadOutputProcessingProof(attempt with { PreferenceRevision = revision - 1 }));
+        Assert.Null(app.ReadOutputProcessingProof(attempt with { Endpoint = endpoint with { EndpointId = "retired-test-endpoint" } }));
     }
 
     /// <summary>Compares the selected platform's actual app-stream proof and endpoint to the prior observation.</summary>

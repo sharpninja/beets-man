@@ -6,7 +6,7 @@ namespace BeetsMan.Desktop.IntegrationTests;
 
 /// <summary>Exercises production queue playback and its explicit recording fallback through the public dispatcher.</summary>
 /// <remarks>2026-12-27: Bind queue identity and reversible fallback to TEST-TRACKVERSION-001#ac-mock-then-bind.</remarks>
-public sealed class RecordingVersionPlaybackTests
+public sealed partial class RecordingVersionPlaybackTests
 {
     /// <summary>Plays one exact alternative and requires a still-valid fallback before changing the active occurrence.</summary>
     [Fact]

@@ -472,10 +472,25 @@ public sealed class RemoteControlIntegrationTests
     {
         if (Environment.GetEnvironmentVariable(RemoteControlTestApp.FramesDirectoryVariable) is not { Length: > 0 } directory)
             return;
-        Directory.CreateDirectory(directory);
+        using var frame = CaptureEvidenceFrame(window);
+        SaveEvidenceFrame(frame, directory, fileName);
+    }
+
+    /// <summary>Snapshots the current headless window on its dispatcher and transfers ownership of the bitmap.</summary>
+    /// <remarks>2026-12-27: Preserve the actual TEST-SETTINGS-002#ac-fluent-settings-desktop frame without coupling encoding to UI observation.</remarks>
+    internal static Avalonia.Media.Imaging.WriteableBitmap CaptureEvidenceFrame(Window window)
+    {
         window.UpdateLayout();
-        using var frame = window.CaptureRenderedFrame();
+        var frame = window.CaptureRenderedFrame();
         Assert.NotNull(frame);
+        return frame;
+    }
+
+    /// <summary>Encodes an owned headless frame and verifies the written PNG.</summary>
+    /// <remarks>2026-12-27: Keep TEST-SETTINGS-002#ac-fluent-settings-desktop evidence failures visible independently of dispatcher observations.</remarks>
+    internal static void SaveEvidenceFrame(Avalonia.Media.Imaging.WriteableBitmap frame, string directory, string fileName)
+    {
+        Directory.CreateDirectory(directory);
         var path = Path.Combine(directory, fileName);
         frame.Save(path, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
         Assert.True(new FileInfo(path).Length > 0, $"Expected a rendered frame at {path}.");

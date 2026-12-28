@@ -6,6 +6,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
+using Avalonia.Media.Imaging;
 using Avalonia.RemoteControl.Protocol.V1;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -202,18 +203,43 @@ public sealed class ShortcutCaptureBindingTests
 
         public string Binding(string action) => Ui(() => Gesture(action));
 
-        public CaptureState? Capture() => Ui(() =>
+        /// <summary>Reads the shortcut controls on the UI dispatcher and writes their rendered frame on the test worker.</summary>
+        /// <remarks>2026-12-27: Keep PNG encoding and file writes outside the TEST-SETTINGS-002#ac-fluent-settings-desktop dispatcher deadline.</remarks>
+        public CaptureState? Capture()
         {
-            if (shortcuts.CaptureTarget is not { } target)
-                return null;
-            var action = target.ActionId == ShortcutCatalog.OpenLibrary ? LibraryAction : FocusAction;
-            var input = Control<TextBox>("Shortcuts.Capture");
-            var feedback = shortcuts.WinningBinding is not null && Control<Border>("Shortcuts.Conflict").IsEffectivelyVisible
-                ? "assigned" : shortcuts.Failure?.Code;
-            var state = feedback ?? (shortcuts.CaptureDraft is null ? "focused" : "candidate");
-            RemoteControlIntegrationTests.CaptureEvidence(window, $"slice-002-shortcut-{target.ActionId}-{state}.png");
-            return new CaptureState(action, input.IsFocused, Gesture(action), shortcuts.CaptureDraft?.Binding.Gesture, feedback);
-        });
+            var directory = Environment.GetEnvironmentVariable(RemoteControlTestApp.FramesDirectoryVariable);
+            var observation = Ui<(CaptureState? State, WriteableBitmap? Frame, string? FileName)>(() =>
+            {
+                if (shortcuts.CaptureTarget is not { } target)
+                    return default;
+                var action = target.ActionId == ShortcutCatalog.OpenLibrary ? LibraryAction : FocusAction;
+                var input = Control<TextBox>("Shortcuts.Capture");
+                var feedback = shortcuts.WinningBinding is not null && Control<Border>("Shortcuts.Conflict").IsEffectivelyVisible
+                    ? "assigned" : shortcuts.Failure?.Code;
+                var state = feedback ?? (shortcuts.CaptureDraft is null ? "focused" : "candidate");
+                var name = $"slice-002-shortcut-{target.ActionId}-{state}.png";
+                var frame = directory is { Length: > 0 } ? RemoteControlIntegrationTests.CaptureEvidenceFrame(window) : null;
+                try
+                {
+                    return (new CaptureState(action, input.IsFocused, Gesture(action), shortcuts.CaptureDraft?.Binding.Gesture, feedback), frame, name);
+                }
+                catch
+                {
+                    frame?.Dispose();
+                    throw;
+                }
+            });
+            using var evidence = observation.Frame;
+            if (evidence is not null)
+            {
+                token.ThrowIfCancellationRequested();
+                Assert.False(Dispatcher.UIThread.CheckAccess(), "PNG encoding and evidence writes must run on the test worker.");
+                Assert.NotNull(directory);
+                Assert.NotNull(observation.FileName);
+                RemoteControlIntegrationTests.SaveEvidenceFrame(evidence, directory, observation.FileName);
+            }
+            return observation.State;
+        }
 
         private string Gesture(string action) => Assert.IsType<string>(Control<TextBlock>(RowId(action) + ".Gesture").Text);
         private static string RowId(string action) => action == LibraryAction ? "Shortcuts.Player.OpenLibrary" : "Shortcuts.Library.Search";

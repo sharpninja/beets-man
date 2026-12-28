@@ -21,6 +21,8 @@ public sealed record FfmpegSetupObservation(FfmpegSetupStep Step, string Subject
 public sealed class FfmpegSetupAction(FfmpegRuntimeDiscovery setupDiscovery, FfmpegRuntimeDiscovery appDiscovery,
     IFfmpegArchiveDownload downloads, Action<FfmpegSetupObservation>? observe = null)
 {
+    private const int WindowsRollbackRetryLimit = 150;
+
     /// <summary>Executes the install action. MSI repair and upgrade use the same idempotent operation. Uninstall does not invoke it.</summary>
     public async Task<FfmpegSetupResult> DispatchAsync(IReadOnlyList<string> arguments, string applicationRoot,
         IEnumerable<string> existingCandidates, IEnumerable<string> desktopCandidates, CancellationToken token)
@@ -140,6 +142,8 @@ public sealed class FfmpegSetupAction(FfmpegRuntimeDiscovery setupDiscovery, Ffm
         return File.OpenRead(path);
     }
 
+    /// <summary>Publishes the verified pair and restores the prior owned directory when discovery rejects it.</summary>
+    /// <remarks>2026-12-28: TEST-MEDIAWORKFLOW-001#ac-windows-rollback-retry covers transient Windows rename failures while restoring the prior pair.</remarks>
     private async Task<FfmpegSetupResult> PublishAsync(string destination, string staged, string[] desktopPaths, string executable,
         VerifiedFfmpegManifest manifest, CancellationToken token)
     {
@@ -169,10 +173,34 @@ public sealed class FfmpegSetupAction(FfmpegRuntimeDiscovery setupDiscovery, Ffm
         catch
         {
             if (moved)
-                Directory.Move(destination, staged);
+                await RestoreDirectoryAsync(destination, staged).ConfigureAwait(false);
             if (Directory.Exists(retained))
-                Directory.Move(retained, destination);
+                await RestoreDirectoryAsync(retained, destination).ConfigureAwait(false);
             throw;
+        }
+    }
+
+    /// <summary>Renames an owned directory during rollback, even if the original operation was canceled.</summary>
+    /// <remarks>2026-12-28: TEST-MEDIAWORKFLOW-001#ac-windows-rollback-retry keeps the provision lock held while Windows releases its image or file handles.</remarks>
+    private static Task RestoreDirectoryAsync(string source, string destination) =>
+        RetryRollbackRenameAsync(() => Directory.Move(source, destination), static () => Task.Delay(100),
+            OperatingSystem.IsWindows(), WindowsRollbackRetryLimit);
+
+    /// <summary>Retries Windows rename denials within the rollback budget and propagates other failures immediately.</summary>
+    /// <remarks>2026-12-28: TEST-MEDIAWORKFLOW-001#ac-windows-rollback-retry bounds retries for Windows access denial, sharing or lock violations, and mapped files.</remarks>
+    internal static async Task RetryRollbackRenameAsync(Action rename, Func<Task> delay, bool windows, int retryLimit)
+    {
+        for (var retries = 0; ; retries++)
+        {
+            try
+            {
+                rename();
+                return;
+            }
+            catch (IOException error) when (windows && retries < retryLimit && (error.HResult & 0xffff) is 5 or 32 or 33 or 1224)
+            {
+                await delay().ConfigureAwait(false);
+            }
         }
     }
 

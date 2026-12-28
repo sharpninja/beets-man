@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using BeetsMan.Desktop.Application.Configuration;
 using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.MetadataProviders;
 using BeetsMan.Desktop.Application.Playback;
@@ -21,6 +22,7 @@ public sealed partial class NativeTrackDetailsViewModel(PresentationServices ser
     private DirectPeerCatalogTarget? directScope;
     private long? nativeDraftRevision;
     private NativeTrackPlaybackOptions? optionDraft;
+    private readonly Dictionary<(NativeEntityKey Recording, DirectPeerCatalogTarget? DirectOwner), RejectedDraft> rejectedDrafts = [];
 
     /// <summary>Opens the exact selected track without submitting any playback request.</summary>
     /// <remarks>2026-12-27: Keep Library and Now Playing on the same passive Track Details route for FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
@@ -43,7 +45,8 @@ public sealed partial class NativeTrackDetailsViewModel(PresentationServices ser
         return ReloadAsync(false, token);
     }
 
-    /// <summary>Closes the modal and drops only its unsaved local draft.</summary>
+    /// <summary>Closes the modal while retaining rejected submitted edits for the same owner.</summary>
+    /// <remarks>2026-12-27: Restore refused edits after reopening under FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
     [RelayCommand]
     private void Close()
     {
@@ -105,12 +108,21 @@ public sealed partial class NativeTrackDetailsViewModel(PresentationServices ser
             draft.Tags, draft.OptionsChanged ? optionDraft : null);
         return WriteAsync(request, result =>
         {
+            var rejectedTags = result.NativeTags.Disposition is TrackDetailsSaveDisposition.Failed or TrackDetailsSaveDisposition.Stale
+                ? request.TagChanges : null;
+            var rejectedOptions = result.PlaybackOptions.Disposition is TrackDetailsSaveDisposition.Failed or TrackDetailsSaveDisposition.Stale
+                ? request.Options : null;
+            var owner = (DraftRecording(read.File.Identity), directScope);
+            if (rejectedTags is { Count: > 0 } || rejectedOptions is not null)
+                rejectedDrafts[owner] = new(rejectedTags, request.ExpectedTagRevision, rejectedOptions, result);
+            else
+                rejectedDrafts.Remove(owner);
             SaveResult = result;
             if (result.NativeTags.Disposition == TrackDetailsSaveDisposition.Saved)
                 nativeDraftRevision = null;
             if (result.PlaybackOptions.Disposition == TrackDetailsSaveDisposition.Saved)
                 optionDraft = null;
-        }, token, _ => OpenedTrack == read.File.Identity.StableEntityId,
+        }, token, _ => HasCurrentOwner && Snapshot?.File.Identity == read.File.Identity,
             afterResult: () => SaveResult is not null ? ReloadAsync(true, token) : Task.CompletedTask);
     }
 
@@ -186,6 +198,22 @@ public sealed partial class NativeTrackDetailsViewModel(PresentationServices ser
     /// <summary>Checks the captured native owner before dispatching any request for an open draft.</summary>
     private bool HasCurrentOwner => scope.HasValue && selectedCatalog?.Invoke() == scope && selectedDirectCatalog?.Invoke() == directScope;
 
+    /// <summary>Identifies the verified recording independently of a catalog revision change.</summary>
+    /// <remarks>2026-12-27: Scope rejected edits to the exact recording for FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
+    internal static NativeEntityKey DraftRecording(NativeEntityKey identity) => identity with { LastObservedRevision = 0 };
+
+    /// <summary>Finds a prior rejected submission for the currently selected exact recording.</summary>
+    /// <remarks>2026-12-27: Include the Direct owner when restoring drafts for FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
+    internal RejectedDraft? FindRejectedDraft(NativeEntityKey identity) =>
+        HasCurrentOwner && OpenedTrack == identity.StableEntityId
+            ? rejectedDrafts.GetValueOrDefault((DraftRecording(identity), directScope))
+            : null;
+
+    /// <summary>Holds the rejected parts and their original edit revisions for a retry.</summary>
+    /// <remarks>2026-12-27: Track native and app rejection independently for TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
+    internal sealed record RejectedDraft(ImmutableDictionary<string, string?>? Tags, long TagRevision,
+        NativeTrackPlaybackOptions? Options, NativeTrackDetailsSaveResult Result);
+
     /// <inheritdoc />
     /// <remarks>2026-12-27: Send a selected Direct owner to the existing agreement dispatcher for FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
     protected override DirectPeerCatalogTarget? CatalogForRequest(object request) => directScope;
@@ -202,7 +230,17 @@ public sealed partial class NativeTrackDetailsViewModel(PresentationServices ser
             optionDraft = null;
         }
 
-        return ReadAsync(new GetNativeTrackDetails(track, currentScope), "track-details", result => Snapshot = result, token,
+        return ReadAsync(new GetNativeTrackDetails(track, currentScope), "track-details", result =>
+        {
+            if (Snapshot is null || DraftRecording(Snapshot.File.Identity) != DraftRecording(result.File.Identity))
+            {
+                var rejected = FindRejectedDraft(result.File.Identity);
+                nativeDraftRevision = rejected?.Tags is { Count: > 0 } ? rejected.TagRevision : null;
+                optionDraft = rejected?.Options;
+                SaveResult = rejected?.Result;
+            }
+            Snapshot = result;
+        }, token,
             result => HasCurrentOwner && OpenedTrack == track && scope == currentScope && result.File.Identity.StableEntityId == track &&
                 (!currentScope.HasValue || result.File.Identity.LocalCatalogId == currentScope), preserveFailure: retainDrafts);
     }

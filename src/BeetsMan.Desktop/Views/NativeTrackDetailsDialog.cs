@@ -219,7 +219,8 @@ internal sealed class NativeTrackDetailsDialog
     /// <summary>Checks whether the active playback queue can safely open this dialog.</summary>
     internal bool CanOpenFromPlayback() => model.CanOpenPlaybackDetails;
 
-    /// <summary>Projects accepted results while retaining the failed portion of a still-open edit.</summary>
+    /// <summary>Projects accepted results and restores rejected edits when the same recording reopens.</summary>
+    /// <remarks>2026-12-27: Show the exact recording's rejected draft under FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
     private void Project()
     {
         Dialog.IsVisible = model.OpenedTrack.HasValue;
@@ -235,9 +236,9 @@ internal sealed class NativeTrackDetailsDialog
         }
         else if (!ReferenceEquals(displayed, state))
         {
-            var sameTrack = displayed?.File.Identity.StableEntityId == state.File.Identity.StableEntityId &&
-                displayed?.File.Identity.LocalCatalogId == state.File.Identity.LocalCatalogId;
-            var sameScope = sameTrack && displayed?.File.Identity.LibraryId == state.File.Identity.LibraryId;
+            var sameScope = displayed is { } prior &&
+                NativeTrackDetailsViewModel.DraftRecording(prior.File.Identity) == NativeTrackDetailsViewModel.DraftRecording(state.File.Identity);
+            var reopenedDraft = sameScope ? null : model.FindRejectedDraft(state.File.Identity);
             var retainedTags = sameScope && model.SaveResult?.NativeTags.Disposition is TrackDetailsSaveDisposition.Failed or TrackDetailsSaveDisposition.Stale or TrackDetailsSaveDisposition.Pending;
             var retainedOptions = sameScope && model.SaveResult?.PlaybackOptions.Disposition is TrackDetailsSaveDisposition.Failed or TrackDetailsSaveDisposition.Stale;
             // 2026-12-27: An album-only receipt must not replace unapplied track controls under FR-PLAYBACKPROFILE-001#ac-eq-profiles.
@@ -273,7 +274,8 @@ internal sealed class NativeTrackDetailsDialog
             foreach (var (key, _) in Editable)
             {
                 if (!retainedTags)
-                    editors[key].Text = state.CatalogTags.Tags.GetValueOrDefault(key);
+                    editors[key].Text = reopenedDraft?.Tags?.TryGetValue(key, out var draftTag) == true
+                        ? draftTag : state.CatalogTags.Tags.GetValueOrDefault(key);
                 embedded[key].Text = state.Embedded?.Tags.GetValueOrDefault(key) is { } tag ? $"Embedded: {tag}" : "Embedded: empty";
             }
             foreach (var (key, _) in TrackDetailsExtendedTags.Fields)
@@ -283,9 +285,10 @@ internal sealed class NativeTrackDetailsDialog
             }
             if (!retainedOptions)
             {
-                fade.Text = state.Options.CrossfadeOffsetTicks is { } ticks
+                var trackOptions = reopenedDraft?.Options ?? state.Options;
+                fade.Text = trackOptions.CrossfadeOffsetTicks is { } ticks
                     ? TimeSpan.FromTicks(ticks).TotalSeconds.ToString("G", CultureInfo.CurrentCulture) : null;
-                ProjectTrackProfiles(state, state.Options.EqProfileId);
+                ProjectTrackProfiles(state, trackOptions.EqProfileId);
             }
             ProjectAlbum(state);
             versions.ItemsSource = state.VersionRows.Select(row => new VersionChoice(row)).ToArray();

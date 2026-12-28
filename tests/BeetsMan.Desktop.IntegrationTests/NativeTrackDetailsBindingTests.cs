@@ -29,6 +29,7 @@ public sealed partial class NativeTrackDetailsBindingTests
 {
     /// <summary>Opens one exact file, keeps playback paused, and saves only the accepted app options.</summary>
     /// <remarks>2026-12-27: Bind both extended tag owner projections to the shared dialog for FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
+    /// <remarks>2026-12-27: Reopen the rejected native draft on the same recording for TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
     [Fact]
     public async Task SharedDialogPreservesPausedPlaybackAndTheRejectedNativeDraft()
     {
@@ -101,6 +102,18 @@ public sealed partial class NativeTrackDetailsBindingTests
                     Assert.Equal(selected.Occurrence, selected.Playback.State.ActiveQueueEntryId);
                     var request = Assert.Single(selected.Native.Requests);
                     Assert.Equal("genre", Assert.Single(request.TagChanges).Key);
+
+                    await ClickAsync("TrackDetails.Close");
+                    await ClickAsync("Player.NowPlaying.TrackDetails");
+                    await Assert.IsAssignableFrom<Task>(model.OpenCommand.ExecutionTask).WaitAsync(token);
+                    Assert.Equal(opened.File.Identity, model.Snapshot!.File.Identity);
+                    Assert.Equal("Rock", model.Snapshot.CatalogTags.Tags["genre"]);
+                    var reopenedGenre = Assert.Single(view.GetVisualDescendants().OfType<TextBox>(),
+                        editor => AutomationProperties.GetAutomationId(editor) == "TrackDetails.Tags.genre");
+                    Assert.Equal("Alternative Rock", reopenedGenre.Text);
+                    Assert.Single(selected.Native.Requests);
+                    Assert.Equal(TransportStatus.Paused, selected.Playback.State!.Status);
+                    Assert.Equal(selected.Occurrence, selected.Playback.State.ActiveQueueEntryId);
 
                     void AssertExtendedTags()
                     {

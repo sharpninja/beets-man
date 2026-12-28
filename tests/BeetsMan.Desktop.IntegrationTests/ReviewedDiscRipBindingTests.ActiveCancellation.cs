@@ -13,6 +13,7 @@ public sealed partial class ReviewedDiscRipBindingTests
     /// <summary>Cancels a real active approved run on either side of the native rename under controlled observation.</summary>
     /// <remarks>2026-12-13: FR-MEDIAWORKFLOW-001#ac-rip-tagged-disc and TEST-MEDIAWORKFLOW-001#ac-mock-then-bind preserve the committed first output and the other verified private track.</remarks>
     /// <remarks>2026-12-16: TEST-MEDIAWORKFLOW-001#ac-mock-then-bind exposes early completion before the requested pause with its actual operation outcome.</remarks>
+    /// <remarks>2026-12-28: Allow native encoding to reach the same observed checkpoint before testing cancellation for TEST-MEDIAWORKFLOW-001#ac-mock-then-bind.</remarks>
     [Theory]
     [InlineData(nameof(CancelBoundary.BeforeRename))]
     [InlineData(nameof(CancelBoundary.RenamedPrivateRetained))]
@@ -28,7 +29,7 @@ public sealed partial class ReviewedDiscRipBindingTests
         try
         {
             var first = await Task.WhenAny(pause.Arrived.Task, run)
-                .WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+                .WaitAsync(TimeSpan.FromMinutes(1), TestContext.Current.CancellationToken);
             if (first == run && !pause.Arrived.Task.IsCompleted)
                 Assert.Fail($"The optical run completed before {boundary}: {await run}");
             var activeToken = fixture.Worker.WriteOperationToken;

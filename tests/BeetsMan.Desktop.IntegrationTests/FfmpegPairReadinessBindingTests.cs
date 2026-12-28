@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using BeetsMan.Desktop.Adapters.MediaJobs;
 using BeetsMan.Desktop.Application.Dispatch;
@@ -124,6 +125,7 @@ public sealed partial class FfmpegPairReadinessBindingTests
     }
 
     /// <summary>Rolls back a changed yet launchable installed probe and allows retry from the original pair.</summary>
+    /// <remarks>2026-12-28: Wait for the test-owned executable to become writable before seeding the prior pair for TEST-MEDIAWORKFLOW-001#ac-mock-then-bind.</remarks>
     [Fact]
     public async Task PostPublicationProbeMismatchRestoresBothPreviousFilesAndCanBeRetried()
     {
@@ -131,8 +133,9 @@ public sealed partial class FfmpegPairReadinessBindingTests
         var manifest = fixture.SeedManifest(hosted: false, completeManifest: true, completeArchive: true);
         Assert.NotNull((await fixture.DispatchAsync(manifest, [])).Runtime);
 
-        File.AppendAllText(fixture.Managed, "Earlier owned encoder.");
-        File.WriteAllText(fixture.ManagedProbe, "Earlier unusable owned probe.");
+        var token = TestContext.Current.CancellationToken;
+        await WritePriorFixtureAsync(fixture.Managed, FileMode.Append, "Earlier owned encoder.", token);
+        await WritePriorFixtureAsync(fixture.ManagedProbe, FileMode.Create, "Earlier unusable owned probe.", token);
         var retained = Assert.IsType<PairAssertions.Pair>(ReadPair(fixture.Managed, fixture.ManagedProbe));
         fixture.Steps.Clear();
         fixture.AppIdentity.Calls.Clear();
@@ -150,6 +153,30 @@ public sealed partial class FfmpegPairReadinessBindingTests
         var retried = await fixture.DispatchAsync(manifest, []);
         PairAssertions.Verify(fixture.ExpectedManaged, retained, null, false, 1,
             fixture.Observe(retried, retained, fixture.Managed, fixture.ManagedProbe));
+    }
+
+    /// <summary>Writes the prior-pair fixture after any transient Windows lock on its freshly probed file clears.</summary>
+    /// <remarks>2026-12-28: Retry only a denied open and write the original fixture bytes once for TEST-MEDIAWORKFLOW-001#ac-mock-then-bind.</remarks>
+    private static async Task WritePriorFixtureAsync(string path, FileMode mode, string text, CancellationToken token)
+    {
+        var elapsed = System.Diagnostics.Stopwatch.StartNew();
+        FileStream file;
+        while (true)
+        {
+            token.ThrowIfCancellationRequested();
+            try
+            {
+                file = File.Open(path, mode, FileAccess.Write, FileShare.Read);
+                break;
+            }
+            catch (IOException error) when (OperatingSystem.IsWindows() &&
+                (error.HResult & 0xffff) is 32 or 33 && elapsed.Elapsed < TimeSpan.FromSeconds(15))
+            {
+                await Task.Delay(100, token).ConfigureAwait(false);
+            }
+        }
+        await using (file)
+            await file.WriteAsync(Encoding.UTF8.GetBytes(text), token).ConfigureAwait(false);
     }
 
     private static PairAssertions.Pair? ReadPair(string encoder, string probe) =>

@@ -112,6 +112,8 @@ public sealed partial class ReviewedDiscRipBindingTests
         finally { root.Delete(recursive: true); }
     }
 
+    /// <summary>Drives manual review, runtime preparation, and the approved rip through the mounted dialog.</summary>
+    /// <remarks>2026-12-28: Await the actual runtime command before observing its result for TEST-MEDIAWORKFLOW-001#ac-mock-then-bind.</remarks>
     private static async Task<(MediaJob Job, MediaImportDraft Intake)> VisitBareDiscAsync(IRequestDispatcher routes, PortableDisc disc,
         ReviewedDiscRipAssertions.Tag[] tags, string output, string platform, Func<Task> verifyBeforeStart, CancellationToken token)
     {
@@ -163,6 +165,7 @@ public sealed partial class ReviewedDiscRipBindingTests
                 RemoteControlIntegrationTests.CaptureEvidence(window, $"media-cd-bare-{platform}-manual-grid.png");
 
                 await screen.ClickAsync("Media.Disc.ChooseEncoding");
+                await Assert.IsAssignableFrom<Task>(model.LoadRuntimeCommand.ExecutionTask).WaitAsync(TimeSpan.FromMinutes(1), token);
                 await screen.WaitStateAsync("CD encoding runtime", () => model.Runtime is not null,
                     () => $"runtime present={model.Runtime is not null}, {DescribeDiscFailure(model)}");
                 var flac = model.Runtime!.Encodings.Select((choice, index) => (choice, index))

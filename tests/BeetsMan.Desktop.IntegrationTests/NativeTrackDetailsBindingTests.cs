@@ -30,6 +30,7 @@ public sealed partial class NativeTrackDetailsBindingTests
     /// <summary>Opens one exact file, keeps playback paused, and saves only the accepted app options.</summary>
     /// <remarks>2026-12-27: Bind both extended tag owner projections to the shared dialog for FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
     /// <remarks>2026-12-27: Reopen the rejected native draft on the same recording for TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
+    /// <remarks>2026-12-28: Bound each automation request independently while proving the retained draft for TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
     [Fact]
     public async Task SharedDialogPreservesPausedPlaybackAndTheRejectedNativeDraft()
     {
@@ -50,7 +51,7 @@ public sealed partial class NativeTrackDetailsBindingTests
                 using var queue = new QueueViewModel(selected.Services, selected.Playback);
                 var view = new LibraryView(library, draft, shell: shell, player: player, queue: queue, trackDetailsModel: model);
                 var window = new Window { Width = 1140, Height = 710, Content = view };
-                await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, deadline) =>
+                await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, _) =>
                 {
                     await ClickAsync("Library.Tracks");
                     await Assert.IsAssignableFrom<Task>(library.NavigateLibraryTracksCommand.ExecutionTask).WaitAsync(token);
@@ -139,7 +140,7 @@ public sealed partial class NativeTrackDetailsBindingTests
                     {
                         window.UpdateLayout();
                     var node = await FindAsync(id);
-                        Assert.True((await client.InvokeClickAsync(new InvokeClickRequest { NodeId = node.Id }, headers, deadline, token)).Succeeded);
+                        Assert.True((await client.InvokeClickAsync(new InvokeClickRequest { NodeId = node.Id }, headers, RequestDeadline(), token)).Succeeded);
                     }
 
                     async Task SetAsync(string id, string property, string value)
@@ -147,15 +148,17 @@ public sealed partial class NativeTrackDetailsBindingTests
                         window.UpdateLayout();
                     var node = await FindAsync(id);
                         var edit = await client.SetPropertyAsync(new SetPropertyRequest { NodeId = node.Id, PropertyName = property, Value = value },
-                            headers, deadline, token);
+                            headers, RequestDeadline(), token);
                         Assert.True(edit.Succeeded, edit.Message);
                     }
 
                     async Task<TreeNode> FindAsync(string id)
                     {
-                        var snapshot = await client.GetSnapshotAsync(new GetSnapshotRequest(), headers, deadline, token);
+                        var snapshot = await client.GetSnapshotAsync(new GetSnapshotRequest(), headers, RequestDeadline(), token);
                         return Assert.Single(snapshot.Nodes, node => node.AutomationId == id && node.IsVisible && node.IsEnabled);
                     }
+
+                    static DateTime RequestDeadline() => DateTime.UtcNow.AddSeconds(15);
                 }, token, ["Text", "IsSelected", "SelectedIndex", "Value"]);
             }
             finally

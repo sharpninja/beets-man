@@ -86,7 +86,11 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<AdvancePla
         if (target is IPlaybackOccurrenceTarget options && outgoing.TrackId is { } outgoingTrack &&
             options.ReadPreparedCrossfadeOffset(outgoing.DeckId, outgoingTrack) is { } offset && offset >= TimeSpan.Zero && offset <= duration)
             length = offset;
-        if (length <= TimeSpan.Zero || duration - outgoing.Position > length)
+        else if (length <= TimeSpan.Zero)
+            return Success();
+
+        // 2026-12-27: A saved zero offset hands off at the end for FR-PLAYBACKPROFILE-001#ac-crossfade-offset.
+        if (duration - outgoing.Position > length)
             return Success();
 
         return await BeginFadeAsync(target, outgoing, otherDeck, entry!, token).ConfigureAwait(false);

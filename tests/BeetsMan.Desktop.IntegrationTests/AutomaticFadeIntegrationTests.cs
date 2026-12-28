@@ -179,14 +179,15 @@ public sealed partial class PLAYERAcceptanceTests : IDisposable
                     : null));
     }
 
-    private async Task<FadeFixture> OpenAsync(IRecordingPlaybackSource? recording = null)
+    private async Task<FadeFixture> OpenAsync(IRecordingPlaybackSource? recording = null, AudioClock? deckClock = null,
+        Guid? outgoing = null, TimeSpan? defaultFade = null)
     {
         var library = Guid.NewGuid();
         var session = Guid.NewGuid();
         var store = LiteDbDesktopPlaylistStore.Open(Path.Combine(folder.FullName, $"{session:N}.db"), true);
         try
         {
-            var audio = new AudioClock();
+            var audio = deckClock ?? new AudioClock();
             var preferences = new PlaybackPreferenceHandlers(library, store);
             var initial = new PlaybackState(session, 0, new(0, [], false), PlaybackCapabilities.Transport | PlaybackCapabilities.Seek |
                 PlaybackCapabilities.Mixer, TransportStatus.Stopped);
@@ -194,9 +195,9 @@ public sealed partial class PLAYERAcceptanceTests : IDisposable
                 .Register(new())).Build();
             var request = new RequestContext(Guid.NewGuid(), null);
             Value(await dispatcher.SendAsync(new SetLocalOverride(PlaybackPreferences.AutomaticFadeDuration,
-                new PreferenceValue.Duration(TimeSpan.FromSeconds(6)), 0), new(request, Guid.NewGuid()), Token));
+                new PreferenceValue.Duration(defaultFade ?? TimeSpan.FromSeconds(6)), 0), new(request, Guid.NewGuid()), Token));
             Value(await dispatcher.SendAsync(new SetMix(session, new MixEdit.AutoFadeEnabled(true)), new(request, Guid.NewGuid()), Token));
-            var started = Value(await dispatcher.SendAsync(new EnqueueTracks(session, [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()],
+            var started = Value(await dispatcher.SendAsync(new EnqueueTracks(session, [outgoing ?? Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()],
                 EnqueueMode.PlayNow), new(request, Guid.NewGuid()), Token));
             return new(store, session, dispatcher, request, started, audio, Token);
         }
@@ -234,7 +235,8 @@ public sealed partial class PLAYERAcceptanceTests : IDisposable
         }
     }
 
-    private sealed class AudioClock : IDesktopPlaybackOutput, IPlaybackMixTarget, IPlaybackFileTarget
+    private sealed class AudioClock(TimeSpan? duration = null, IReadOnlyDictionary<Guid, TimeSpan?>? offsets = null) :
+        IDesktopPlaybackOutput, IPlaybackMixTarget, IPlaybackFileTarget, IPlaybackOccurrenceTarget
     {
         private readonly object gate = new();
         private readonly Dictionary<DeckId, DeckState> native = [];
@@ -246,10 +248,25 @@ public sealed partial class PLAYERAcceptanceTests : IDisposable
         internal int Reads => Volatile.Read(ref reads);
         internal bool HasDeck(DeckId deck) => native.ContainsKey(deck);
         internal TransportStatus Status(DeckId deck) => native[deck].Status;
-        internal void SetPosition(DeckId deck, double seconds)
+        internal void SetPosition(DeckId deck, double seconds) => SetPosition(deck, TimeSpan.FromSeconds(seconds));
+
+        /// <summary>Exposes the exact device clock, including the sample immediately preceding a task boundary.</summary>
+        /// <remarks>2026-12-27: FR-PLAYBACKPROFILE-001#ac-crossfade-offset checks the boundary at one tick before the configured start.</remarks>
+        internal void SetPosition(DeckId deck, TimeSpan position)
         {
             lock (gate)
-                native[deck] = native[deck] with { Position = TimeSpan.FromSeconds(seconds) };
+                native[deck] = native[deck] with { Position = position };
+        }
+
+        /// <inheritdoc />
+        public Task<Outcome<DeckState>> PrepareOccurrenceAsync(DeckId deck, Guid track, Guid? albumContext, TimeSpan position,
+            TransportStatus status, CancellationToken token) => ChangeAsync(deck, track, position, status, token);
+
+        /// <inheritdoc />
+        public TimeSpan? ReadPreparedCrossfadeOffset(DeckId deck, Guid track)
+        {
+            lock (gate)
+                return native.TryGetValue(deck, out var state) && state.TrackId == track ? offsets?.GetValueOrDefault(track) : null;
         }
 
         /// <inheritdoc />
@@ -270,7 +287,7 @@ public sealed partial class PLAYERAcceptanceTests : IDisposable
                     return Task.FromResult<Outcome<DeckState>>(new Outcome<DeckState>.Invalid([new("track-not-available")]));
                 }
                 Events.Add($"{deck}:{status}");
-                native[deck] = new(deck, trackId, startPosition ?? native[deck].Position, TimeSpan.FromSeconds(10), status, true, 1);
+                native[deck] = new(deck, trackId, startPosition ?? native[deck].Position, duration ?? TimeSpan.FromSeconds(10), status, true, 1);
                 return ReadAsync(deck, trackId, token);
             }
         }

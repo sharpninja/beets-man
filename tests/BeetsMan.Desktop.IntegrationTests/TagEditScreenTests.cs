@@ -35,6 +35,119 @@ public sealed class TagEditScreenTests
         ["album"] = "Northern Lines", ["year"] = "2023", ["disc"] = "1", ["track"] = "1", ["genre"] = "Ambient"
     }.ToImmutableDictionary(StringComparer.Ordinal);
 
+    /// <summary>Verifies that acknowledged tag edits respect the editor lifetime during overlay close.</summary>
+    /// <remarks>2026-12-28: Fence obsolete close continuations for FR-BEETS-001#ac-edit and FR-LIBRARY-002#ac-batch-local.</remarks>
+    [Theory]
+    [InlineData("batch", false, "correct", null)]
+    [InlineData("batch", true, "correct", null)]
+    [InlineData("publish", true, "correct", null)]
+    [InlineData("publish", false, "correct", null)]
+    [InlineData("batch", true, "stale reset", "the retired draft must remain untouched")]
+    [InlineData("publish", true, "stale follow", "job follow-up must belong to a live editor")]
+    [InlineData("batch", false, "missing reset", "the live draft must be cleared")]
+    [InlineData("batch", false, "production", null)]
+    [InlineData("batch", true, "production", null)]
+    [InlineData("publish", true, "production", null)]
+    [InlineData("publish", false, "production", null)]
+    [Trait("Category", "Integration")]
+    public async Task AcceptedSaveHonorsEditorLifetime(string branch, bool retireOnClose, string binding, string? rejected)
+    {
+        var observation = binding == "production"
+            ? await ProductionSaveCloseAsync(branch, retireOnClose)
+            : await MockSaveCloseAsync(branch, retireOnClose, binding);
+        void Check()
+        {
+            Assert.True(observation.Closed, "The acknowledged save must close its dialog.");
+            Assert.True(observation.DraftCleared != retireOnClose, retireOnClose
+                ? "After close the retired draft must remain untouched."
+                : "After close the live draft must be cleared.");
+            Assert.True(observation.FollowUps == (branch == "publish" && !retireOnClose ? 1 : 0),
+                "Host job follow-up must belong to a live editor and an acknowledged host job.");
+        }
+
+        if (rejected is null)
+            Check();
+        else
+            Assert.Contains(rejected, Assert.ThrowsAny<XunitException>(Check).Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Models an acknowledged save that can lose its owner while the close operation completes.</summary>
+    /// <remarks>2026-12-28: Supply correct outcomes and stale-continuation controls for FR-BEETS-001#ac-edit.</remarks>
+    private static async Task<SaveCloseObservation> MockSaveCloseAsync(string branch, bool retireOnClose, string binding)
+    {
+        var open = true;
+        var active = true;
+        var draft = Tags;
+        var jobs = new List<Guid>();
+
+        async Task CloseAsync()
+        {
+            await Task.Yield();
+            open = false;
+            active = !retireOnClose;
+        }
+
+        await CloseAsync();
+        if (binding == "stale reset" || (active && binding != "missing reset"))
+            draft = draft.Clear();
+        if (branch == "publish" && (active || binding == "stale follow"))
+            jobs.Add(Job);
+        return new(!open, draft.IsEmpty, jobs.Count);
+    }
+
+    /// <summary>Retires the actual editor during close acknowledgment and observes the save task through completion.</summary>
+    /// <remarks>2026-12-28: Bind the lifetime assertions to the production panel for FR-BEETS-001#ac-edit and FR-LIBRARY-002#ac-batch-local.</remarks>
+    private static Task<SaveCloseObservation> ProductionSaveCloseAsync(string branch, bool retireOnClose)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(RemoteControlTestApp).Assembly);
+        return session.Dispatch<SaveCloseObservation>(async () =>
+        {
+            var port = new TagsPort(branch);
+            var windowId = Guid.NewGuid();
+            var ownerId = Guid.NewGuid();
+            var overlay = new OverlayState(Guid.NewGuid(), ownerId, new OverlayIntent.EditTags(Track));
+            var initial = new ShellState(windowId, 0, new(Workspace.Library), PresentationMode.Normal, PresentationMode.Normal,
+                Guid.NewGuid(), [overlay]);
+            var routes = new ShellHandlers(initial, null).Register(new RequestDispatcher.Builder()
+                .RegisterQuery<GetTrackTags, TrackTagSnapshot>(port)
+                .RegisterCommand<EditTrackTags, LibraryJobReceipt>(port));
+            var services = new PresentationServices(routes.Build(), new AvaloniaUiScheduler());
+            using var shell = new ShellViewModel(services, windowId, initial);
+            using var tags = new TagEditViewModel(services, ownerId, Library);
+            var jobs = new List<Guid>();
+            var editor = new TagEditPanel(tags, shell, (receipt, _, _) =>
+            {
+                jobs.Add(receipt.JobId);
+                return Task.CompletedTask;
+            });
+            var window = new Window { Content = editor.Dialog };
+            window.Show();
+            try
+            {
+                shell.PropertyChanged += (_, args) =>
+                {
+                    if (retireOnClose && args.PropertyName == nameof(ShellViewModel.State) && shell.State is { Overlays.IsEmpty: true })
+                        tags.Dispose();
+                };
+                await tags.OpenCommand.ExecuteAsync(Track);
+                tags.Changes = tags.Changes.Add("genre", "Downtempo");
+                port.Accept.TrySetResult(true);
+                await editor.SaveAsync();
+                Assert.Single(port.Writes);
+                return new SaveCloseObservation(shell.State is { Overlays.IsEmpty: true }, tags.Track is null && tags.Changes.IsEmpty, jobs.Count);
+            }
+            finally
+            {
+                window.Close();
+            }
+        }, token);
+    }
+
+    /// <summary>Describes what the tag editor did after the host or local batch acknowledged a save.</summary>
+    /// <remarks>2026-12-28: Share verification of close, draft and job outcomes for FR-BEETS-001#ac-edit.</remarks>
+    private sealed record SaveCloseObservation(bool Closed, bool DraftCleared, int FollowUps);
+
     /// <summary>Proves the eight fields, exact revision and patch, cancellation, local staging and host publication.</summary>
     [Theory]
     [InlineData("publish", "correct", null)]

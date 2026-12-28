@@ -114,17 +114,20 @@ internal sealed class TagEditPanel
     }
 
     /// <summary>Shows the accepted result only for the save initiated by the still-current dialog.</summary>
-    private async Task SaveAsync()
+    /// <remarks>2026-12-28: Fence save completion after the tag editor retires for FR-BEETS-001#ac-edit and FR-LIBRARY-002#ac-batch-local.</remarks>
+    internal async Task SaveAsync()
     {
         if (Overlay() is not { } overlay || model.Track is not { } track || !model.SaveCommand.CanExecute(null))
             return;
+        var scope = model.Scope;
         var labels = Titles.Where(field => model.Changes.ContainsKey(field.Key)).ToImmutableArray();
         await model.SaveCommand.ExecuteAsync(null);
-        if (model.Failure is not null || Overlay()?.OverlayId != overlay.OverlayId || model.AcceptedJob is null && model.StagedEdit is null)
+        if (!Owns(scope) || model.Failure is not null || Overlay()?.OverlayId != overlay.OverlayId ||
+            model.AcceptedJob is null && model.StagedEdit is null)
             return;
         var receipt = model.AcceptedJob;
         await shell.CloseDialogCommand.ExecuteAsync(overlay.OverlayId);
-        if (Overlay() is not null)
+        if (!Owns(scope) || Overlay() is not null)
             return;
         model.ResetDraft();
         if (receipt is not null && shell.State is { Route.Workspace: Workspace.Library, Overlays.IsEmpty: true })
@@ -132,14 +135,20 @@ internal sealed class TagEditPanel
     }
 
     /// <summary>Discards the visible draft without submitting any tag edit.</summary>
+    /// <remarks>2026-12-28: Keep cancel completion within the editor scope for FR-BEETS-001#ac-edit.</remarks>
     private async Task CancelAsync()
     {
         if (Overlay() is not { } overlay || loading || model.IsWriting)
             return;
+        var scope = model.Scope;
         await shell.CancelDialogCommand.ExecuteAsync(overlay.OverlayId);
-        if (Overlay() is null)
+        if (Owns(scope) && Overlay() is null)
             model.ResetDraft();
     }
+
+    /// <summary>Checks that the live shell still owns the editor epoch that initiated a command.</summary>
+    /// <remarks>2026-12-28: Reject obsolete continuations for FR-BEETS-001#ac-edit.</remarks>
+    private bool Owns(PresentationScope scope) => shell.IsActive && model.IsActive && model.Scope == scope;
 
     /// <summary>Projects only the currently owned track and leaves an unsuccessful draft editable.</summary>
     private void Project()

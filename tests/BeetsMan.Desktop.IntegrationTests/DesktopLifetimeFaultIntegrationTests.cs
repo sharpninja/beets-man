@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using BeetsMan.Desktop.Bootstrap;
@@ -12,6 +13,7 @@ namespace BeetsMan.Desktop.IntegrationTests;
 public sealed class DesktopLifetimeFaultIntegrationTests
 {
     /// <summary>Confirms that an escaped callback reaches ILogger and the dispatcher services the next callback.</summary>
+    /// <remarks>2026-12-27: Observe the dispatcher callback independently of process-wide task notifications for FR-DISPATCH-001#ac-responsive and FR-CONFIG-001#ac-logs.</remarks>
     [Fact]
     [Trait("Category", "Integration")]
     public async Task DispatcherLogsEscapeAndKeepsProcessing()
@@ -29,7 +31,12 @@ public sealed class DesktopLifetimeFaultIntegrationTests
             dispatcher.Post(() => throw error);
             dispatcher.Post(reached.SetResult);
             await reached.Task.WaitAsync(token);
-            var entry = Assert.Single(logger.Events);
+            var unrelated = new InvalidOperationException("unrelated task failure");
+            faults.Report(DesktopFaults.DetachedTask, unrelated);
+            var events = logger.Events.ToArray();
+            var entry = Assert.Single(events,
+                observation => observation.Id == DesktopFaults.Dispatcher || ReferenceEquals(error, observation.Exception));
+            Assert.Contains(events, observation => observation.Id == DesktopFaults.DetachedTask && ReferenceEquals(unrelated, observation.Exception));
             Assert.Equal(DesktopFaults.Dispatcher, entry.Id);
             Assert.Equal(LogLevel.Error, entry.Level);
             Assert.Same(error, entry.Exception);
@@ -39,11 +46,11 @@ public sealed class DesktopLifetimeFaultIntegrationTests
 
     private sealed class Logger : ILogger
     {
-        internal List<(EventId Id, LogLevel Level, Exception? Exception)> Events { get; } = [];
+        internal ConcurrentQueue<(EventId Id, LogLevel Level, Exception? Exception)> Events { get; } = new();
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
         public bool IsEnabled(LogLevel logLevel) => true;
 
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-            Func<TState, Exception?, string> formatter) => Events.Add((eventId, logLevel, exception));
+            Func<TState, Exception?, string> formatter) => Events.Enqueue((eventId, logLevel, exception));
     }
 }

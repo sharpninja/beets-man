@@ -77,9 +77,10 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
             return false;
         var committed = ReadCheckpoint(row);
         return committed == (checkpoint with { Queue = committed.Queue, RetainedManualQueue = committed.RetainedManualQueue,
-                UncheckedAlbumMembers = committed.UncheckedAlbumMembers }) &&
+                UncheckedAlbumMembers = committed.UncheckedAlbumMembers, UncheckedOpticalEntries = committed.UncheckedOpticalEntries }) &&
             committed.Queue.SequenceEqual(checkpoint.Queue) && committed.RetainedManualQueue.SequenceEqual(checkpoint.RetainedManualQueue) &&
-            committed.UncheckedAlbumMembers.SequenceEqual(checkpoint.UncheckedAlbumMembers);
+            committed.UncheckedAlbumMembers.SequenceEqual(checkpoint.UncheckedAlbumMembers) &&
+            committed.UncheckedOpticalEntries.SequenceEqual(checkpoint.UncheckedOpticalEntries);
     }
 
     private Outcome<PlaybackCheckpoint> SaveCheckpoint(PlaybackCheckpoint proposed, long expectedRevision)
@@ -88,7 +89,7 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
             proposed.CheckpointRevision != expectedRevision + 1 || proposed.QueueRevision < 0 ||
             proposed.Position < TimeSpan.Zero || (proposed.ActiveEntryId is null && proposed.Position != TimeSpan.Zero) ||
             !Enum.IsDefined(proposed.Repeat) || !ValidQueue(proposed.Queue, proposed.ActiveEntryId) || !ValidActivePlay(proposed) ||
-            !ValidQueue(proposed.RetainedManualQueue, null) || !ValidAlbumQueue(proposed) ||
+            !ValidQueue(proposed.RetainedManualQueue, null) || !ValidAlbumQueue(proposed) || !ValidOpticalQueue(proposed) ||
             !ValidQueueCatalog(proposed.PlaylistBacking))
             return new Outcome<PlaybackCheckpoint>.Invalid([new("invalid-playback-checkpoint")]);
 
@@ -100,7 +101,9 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
         if (current is not null && (proposed.QueueRevision < current.QueueRevision ||
             (proposed.QueueRevision == current.QueueRevision && (!current.Queue.SequenceEqual(proposed.Queue) ||
                 !current.RetainedManualQueue.SequenceEqual(proposed.RetainedManualQueue) || current.NativeAlbum != proposed.NativeAlbum ||
-                !current.UncheckedAlbumMembers.SequenceEqual(proposed.UncheckedAlbumMembers)))))
+                !current.UncheckedAlbumMembers.SequenceEqual(proposed.UncheckedAlbumMembers) ||
+                !string.Equals(current.OpticalLayoutDigest, proposed.OpticalLayoutDigest, StringComparison.Ordinal) ||
+                !current.UncheckedOpticalEntries.SequenceEqual(proposed.UncheckedOpticalEntries)))))
             return new Outcome<PlaybackCheckpoint>.Conflict("stale-playback-queue", current.QueueRevision);
 
         sessions.Upsert(WriteCheckpoint(proposed));
@@ -134,6 +137,8 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
         ["Queue"] = new BsonArray(checkpoint.Queue.Select(entry => (BsonValue)WritePlaybackQueueEntry(entry))),
         ["RetainedManualQueue"] = new BsonArray(checkpoint.RetainedManualQueue.Select(entry => (BsonValue)WritePlaybackQueueEntry(entry))),
         ["NativeAlbum"] = checkpoint.NativeAlbum is { } album ? WriteNativeAlbum(album) : BsonValue.Null,
+        ["OpticalLayoutDigest"] = checkpoint.OpticalLayoutDigest is { } disc ? new BsonValue(disc) : BsonValue.Null,
+        ["UncheckedOpticalEntries"] = new BsonArray(checkpoint.UncheckedOpticalEntries.Select(entry => new BsonValue(entry))),
         ["UncheckedAlbumMembers"] = new BsonArray(checkpoint.UncheckedAlbumMembers.Select(member => (BsonValue)new BsonDocument
         {
             ["LibraryId"] = member.LibraryId, ["AlbumId"] = member.AlbumId, ["MemberId"] = member.MemberId
@@ -172,9 +177,24 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
     {
         RetainedManualQueue = row["RetainedManualQueue"].IsArray ? [.. row["RetainedManualQueue"].AsArray.Select(ReadPlaybackQueueEntry)] : [],
         NativeAlbum = row["NativeAlbum"].IsDocument ? ReadNativeAlbum(row["NativeAlbum"].AsDocument) : null,
+        OpticalLayoutDigest = row["OpticalLayoutDigest"].IsString ? row["OpticalLayoutDigest"].AsString : null,
+        UncheckedOpticalEntries = row["UncheckedOpticalEntries"].IsArray ? [.. row["UncheckedOpticalEntries"].AsArray.Select(entry => entry.AsGuid)] : [],
         UncheckedAlbumMembers = row["UncheckedAlbumMembers"].IsArray ? [.. row["UncheckedAlbumMembers"].AsArray.Select(member =>
             new UncheckedAlbumMember(member.AsDocument["LibraryId"].AsGuid, member.AsDocument["AlbumId"].AsGuid, member.AsDocument["MemberId"].AsGuid))] : []
     };
+
+    /// <summary>Verifies that optical checkpoints own their playback checks independently of saved playlists and catalog albums.</summary>
+    /// <remarks>2026-12-29: Validate persisted disc checks for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
+    private static bool ValidOpticalQueue(PlaybackCheckpoint checkpoint)
+    {
+        var uncheckedEntries = checkpoint.UncheckedOpticalEntries;
+        if (uncheckedEntries.IsDefault || uncheckedEntries.Contains(Guid.Empty) || uncheckedEntries.Distinct().Count() != uncheckedEntries.Length)
+            return false;
+        return checkpoint.OpticalLayoutDigest is not { } disc ||
+            disc.Length == 64 && disc.All(char.IsAsciiHexDigitUpper) && checkpoint.PlaylistBacking is null && checkpoint.NativeAlbum is null &&
+            checkpoint.Queue.All(entry => entry.EntryId == entry.TrackId && entry.AlbumContextId is null &&
+                entry.IsChecked != uncheckedEntries.Contains(entry.EntryId));
+    }
 
     /// <summary>Persists an occurrence's unchecked marker in the playback checkpoint only.</summary>
     /// <remarks>2026-12-29: Keep saved playlist records independent of playback checks for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>

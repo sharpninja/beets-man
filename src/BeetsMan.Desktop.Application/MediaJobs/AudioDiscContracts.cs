@@ -59,6 +59,19 @@ public sealed class AudioDiscLayout
     /// <summary>Gets the SHA-256 of the big-endian track numbers, sector starts and final lead-out.</summary>
     public string LayoutDigest { get; }
 
+    /// <summary>Gets the exact inclusive start and exclusive end of one audio track.</summary>
+    /// <remarks>2026-12-29: Share native track boundaries between capture and direct playback for FR-PLAYQUEUE-001#ac-cd-album-mode.</remarks>
+    public (int Start, int End)? FindAudioTrack(int trackNumber)
+    {
+        for (var index = 0; index < Tracks.Length; index++)
+        {
+            var track = Tracks[index];
+            if (track.Number == trackNumber && track.IsAudio)
+                return (track.StartSector, index + 1 < Tracks.Length ? Tracks[index + 1].StartSector : LeadOutSector);
+        }
+        return null;
+    }
+
     /// <summary>Checks that the requested sectors lie within one audio track of this layout.</summary>
     public bool ContainsAudioRange(int firstSector, int sectorCount)
     {

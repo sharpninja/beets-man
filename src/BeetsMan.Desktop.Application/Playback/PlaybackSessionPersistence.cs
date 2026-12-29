@@ -25,6 +25,14 @@ public sealed record PlaybackCheckpoint(Guid SessionId, long CheckpointRevision,
     /// <summary>Gets the durable unchecked album member keys.</summary>
     /// <remarks>2026-12-29: Preserve separate album choices for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
     public ImmutableArray<UncheckedAlbumMember> UncheckedAlbumMembers { get; init; } = [];
+
+    /// <summary>Gets the optical layout saved as the current Album before restart.</summary>
+    /// <remarks>2026-12-29: Require explicit disc selection on reopen for FR-PLAYQUEUE-001#ac-cd-album-mode.</remarks>
+    public string? OpticalLayoutDigest { get; init; }
+
+    /// <summary>Gets the durable optical checks for all observed discs.</summary>
+    /// <remarks>2026-12-29: Rebind checks to the same media layout after reopening for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
+    public ImmutableArray<Guid> UncheckedOpticalEntries { get; init; } = [];
 }
 
 /// <summary>Ties an already recorded play to the track and queue occurrence it started.</summary>

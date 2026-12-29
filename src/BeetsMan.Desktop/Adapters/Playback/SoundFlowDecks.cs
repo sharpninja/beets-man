@@ -82,14 +82,27 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, IP
 
     /// <summary>Loads a track with a policy already resolved on the control path.</summary>
     /// <remarks>2026-12-27: Publish bounded native gain and one active EQ bank for TR-PLAYBACKPROFILE-ARCH-001#ac-contract and FR-PLAYBACKPROFILE-001#ac-loudness and ac-eq-profiles.</remarks>
-    internal async Task<Outcome<DeckState>> PrepareAsync(DeckId deck, Guid trackId, string localPath, TimeSpan position,
-        TransportStatus status, ResolvedNativePlaybackPolicy policy, CancellationToken token)
+    internal Task<Outcome<DeckState>> PrepareAsync(DeckId deck, Guid trackId, string localPath, TimeSpan position,
+        TransportStatus status, ResolvedNativePlaybackPolicy policy, CancellationToken token) =>
+        !Path.IsPathFullyQualified(localPath) ? Task.FromResult<Outcome<DeckState>>(new Outcome<DeckState>.Invalid([new("invalid-deck-source")])) :
+        PrepareSourceAsync(deck, trackId, () => File.OpenRead(localPath), localPath, position, status, policy, token);
+
+    /// <summary>Routes CD-DA PCM through the existing decoder, buffering, transport and output controls.</summary>
+    /// <remarks>2026-12-29: Admit a native sector-backed stream for FR-PLAYQUEUE-001#ac-cd-album-mode.</remarks>
+    internal Task<Outcome<DeckState>> PrepareOpticalAsync(DeckId deck, Guid trackId, Stream stream, TimeSpan position,
+        TransportStatus status, CancellationToken token) =>
+        PrepareSourceAsync(deck, trackId, () => stream, null, position, status, ResolvedNativePlaybackPolicy.Default, token);
+
+    /// <summary>Installs the new player only after its source can be opened, buffered and positioned.</summary>
+    /// <remarks>2026-12-29: Reuse the verified mixer path for FR-PLAYQUEUE-001#ac-cd-album-mode.</remarks>
+    private async Task<Outcome<DeckState>> PrepareSourceAsync(DeckId deck, Guid trackId, Func<Stream> open, string? localPath,
+        TimeSpan position, TransportStatus status, ResolvedNativePlaybackPolicy policy, CancellationToken token)
     {
         var result = await InvokeAsync<DeckState>(() =>
         {
-            if (!Enum.IsDefined(deck) || !Enum.IsDefined(status) || trackId == Guid.Empty || !Path.IsPathFullyQualified(localPath) || position < TimeSpan.Zero)
+            if (!Enum.IsDefined(deck) || !Enum.IsDefined(status) || trackId == Guid.Empty || position < TimeSpan.Zero)
                 return new Outcome<DeckState>.Invalid([new("invalid-deck-source")]);
-            var player = OpenPlayer(localPath);
+            var player = OpenPlayer(open());
             var installed = false;
             try
             {
@@ -263,11 +276,13 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, IP
         {
             if (disposed || !ReferenceEquals(liveLeveling, accepted))
                 return;
-            pending = decks.Where(item => NeedsLevelingMeasurement(item.Value.Policy)).ToArray();
+            pending = decks.Where(item => item.Value.LocalPath is not null && NeedsLevelingMeasurement(item.Value.Policy)).ToArray();
         }
         foreach (var (id, captured) in pending)
         {
-            var measured = await loudnessAnalysis.MeasureAsync(captured.LocalPath, CancellationToken.None).ConfigureAwait(false);
+            if (captured.LocalPath is not { } path)
+                continue;
+            var measured = await loudnessAnalysis.MeasureAsync(path, CancellationToken.None).ConfigureAwait(false);
             if (measured is null)
                 continue;
             lock (gate)
@@ -331,9 +346,8 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, IP
 
     /// <summary>Opens a floating-point decoder and aligns the resulting channels and sample clock with the mixer.</summary>
     /// <remarks>2026-11-26: Keep FFmpeg PCM, duration, seeking, and hardware gain correct for FR-PLAYER-001#ac-transport and ac-mix.</remarks>
-    private SoundPlayer OpenPlayer(string path)
+    private SoundPlayer OpenPlayer(Stream stream)
     {
-        var stream = File.OpenRead(path);
         ISoundDecoder? decoder = null;
         MixerAudioProvider? provider = null;
         try
@@ -465,5 +479,5 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, IP
 
     /// <summary>Retains the exact prepared player and source for later control changes.</summary>
     /// <remarks>2026-12-28: Identify and fence live analysis for FR-PLAYBACKPROFILE-001#ac-loudness.</remarks>
-    private sealed record LoadedDeck(Guid TrackId, string LocalPath, SoundPlayer Player, ResolvedNativePlaybackPolicy Policy);
+    private sealed record LoadedDeck(Guid TrackId, string? LocalPath, SoundPlayer Player, ResolvedNativePlaybackPolicy Policy);
 }

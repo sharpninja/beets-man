@@ -71,7 +71,7 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<AdvancePla
             return mayAdvance ? await StartEntryAsync(entry!, TimeSpan.Zero, token, newOccurrence: true).ConfigureAwait(false)
                 : await CommitAsync(state, true, CancellationToken.None).ConfigureAwait(false);
 
-        if (!mayAdvance || outgoing is not { Status: TransportStatus.Playing, Duration: { } duration } ||
+        if (!mayAdvance || state.Queue.OpticalAlbum is not null || outgoing is not { Status: TransportStatus.Playing, Duration: { } duration } ||
             state.Output?.AutoFadeEnabled != true || automaticFadePreference is null || MixBackend is null ||
             mix.CrossfaderPosition != BlendEndpoint(PrimaryDeck))
             return Success();

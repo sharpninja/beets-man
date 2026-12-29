@@ -33,6 +33,9 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<SetQueueOc
             queue = queue with { UncheckedAlbumMembers = command.IsChecked
                 ? queue.UncheckedAlbumMembers.Remove(member) : queue.UncheckedAlbumMembers.Add(member) };
         }
+        if (queue.OpticalAlbum is not null)
+            queue = queue with { UncheckedOpticalEntries = command.IsChecked
+                ? queue.UncheckedOpticalEntries.Remove(entry.EntryId) : queue.UncheckedOpticalEntries.Add(entry.EntryId) };
         if (exhausted || !command.IsChecked && automaticFade?.Entry.EntryId == entry.EntryId)
         {
             var reset = await CancelAutomaticFadeAsync(token).ConfigureAwait(false);

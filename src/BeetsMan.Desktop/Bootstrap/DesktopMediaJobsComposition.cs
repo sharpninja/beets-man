@@ -14,10 +14,8 @@ public sealed partial class DesktopStartup
     /// <remarks>2026-12-13: TR-MEDIAWORKFLOW-ARCH-001#ac-contract connects both desktop compositions before the ViewModels use the commands.</remarks>
     /// <remarks>2026-12-13: FR-NATIVELIBRARY-001#ac-import-retag reuses the same checked published media draft for native intake.</remarks>
     private MediaJobCoordinator RegisterMediaJobs(RequestDispatcher.Builder routes, LiteDbDesktopPlaylistStore store, IMetadataLookup metadata,
-        string databasePath)
+        string databasePath, IAudioDiscReader reader)
     {
-        IAudioDiscReader reader = OperatingSystem.IsWindows() ? new WindowsAudioDiscReader()
-            : OperatingSystem.IsLinux() ? new LinuxAudioDiscReader() : new UnsupportedAudioDiscReader();
         var discovery = new FfmpegRuntimeDiscovery(new FfmpegProcessProbe());
         var runtime = new FfmpegMediaFileWorker(discovery, EnumerateFfmpegCandidates().ToArray(), recoveryLog);
         var jobs = new MediaJobCoordinator(reader, runtime, store, metadata, Path.GetDirectoryName(Path.GetFullPath(databasePath))!,
@@ -25,6 +23,11 @@ public sealed partial class DesktopStartup
         jobs.Register(routes);
         return jobs;
     }
+
+    /// <summary>Provides the same native reader for disc playback and intake.</summary>
+    /// <remarks>2026-12-29: Bind native drive selection for FR-PLAYQUEUE-001#ac-cd-album-mode.</remarks>
+    private static IAudioDiscReader CreateAudioDiscReader() => OperatingSystem.IsWindows() ? new WindowsAudioDiscReader() :
+        OperatingSystem.IsLinux() ? new LinuxAudioDiscReader() : new UnsupportedAudioDiscReader();
 
     /// <summary>Provides only absolute FFmpeg candidates, preferring the user's installed runtime on Windows.</summary>
     /// <remarks>2026-12-27: Reuse the verified candidate search for FR-PLAYBACKPROFILE-001#ac-loudness.</remarks>

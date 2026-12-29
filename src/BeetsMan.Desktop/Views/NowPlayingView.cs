@@ -340,7 +340,7 @@ internal sealed class NowPlayingView : UserControl
         ProjectStatus(state);
         ProjectRecording(state?.Recording);
         shuffle.IsChecked = state?.Queue.Shuffle == true;
-        shuffle.IsEnabled = model.SetShuffleCommand.CanExecute(state?.Queue.Shuffle != true);
+        shuffle.IsEnabled = state?.Queue.IsAlbum != true && model.SetShuffleCommand.CanExecute(state?.Queue.Shuffle != true);
         NameControl(shuffle, shuffle.IsChecked == true ? "Shuffle on" : "Shuffle off");
         repeat.IsChecked = state?.Queue.Repeat is RepeatMode.All or RepeatMode.One;
         repeat.IsEnabled = model.SetRepeatCommand.CanExecute(state?.Queue.Repeat ?? RepeatMode.Off);

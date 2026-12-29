@@ -10,7 +10,7 @@ namespace BeetsMan.Desktop.Adapters.Playback;
 /// <remarks>2026-11-25: Share the native application adapter with mixer and EQ commands for FR-PLAYER-001#ac-mix.</remarks>
 /// <remarks>2026-11-30: Prepare verified shared media directly for TR-PEERSYNC-ARCH-001#ac-scoped-effects.</remarks>
 public sealed class SoundFlowPlaybackTransport(LiteDbCatalogReader catalog, SoundFlowDecks decks, IPlaybackLoudnessAnalyzer? analysis = null)
-    : IPlaybackTransportTarget, IPlaybackMixTarget, IPlaybackPolicyFileTarget, IPlaybackOccurrenceTarget, IPlaybackRecordingTarget
+    : IPlaybackTransportTarget, IPlaybackMixTarget, IPlaybackPolicyFileTarget, IPlaybackOccurrenceTarget, IPlaybackRecordingTarget, IOpticalPlaybackTarget
 {
     /// <inheritdoc />
     public async Task<Outcome<DeckState>> ChangeAsync(DeckId deck, Guid trackId, TimeSpan? startPosition, TransportStatus status,
@@ -58,6 +58,11 @@ public sealed class SoundFlowPlaybackTransport(LiteDbCatalogReader catalog, Soun
     /// <inheritdoc />
     public Task<Outcome<DeckState>> PrepareFileAsync(DeckId deck, Guid track, string path, TimeSpan position, TransportStatus status,
         CancellationToken token) => decks.PrepareAsync(deck, track, path, position, status, token);
+
+    /// <inheritdoc />
+    /// <remarks>2026-12-29: Prepare the admitted optical track without catalog lookup for FR-PLAYQUEUE-001#ac-cd-album-mode.</remarks>
+    public Task<Outcome<DeckState>> PrepareOpticalAsync(DeckId deck, Guid track, Stream stream, TimeSpan position,
+        TransportStatus status, CancellationToken token) => decks.PrepareOpticalAsync(deck, track, stream, position, status, token);
 
     /// <inheritdoc />
     /// <remarks>2026-12-27: Apply the admitted Direct owner's immutable policy for TR-PLAYBACKPROFILE-ARCH-001#ac-contract.</remarks>

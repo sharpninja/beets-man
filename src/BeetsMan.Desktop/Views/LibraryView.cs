@@ -140,7 +140,17 @@ internal sealed partial class LibraryView : UserControl
         if (mediaJobs is not null && shell is not null && mediaImportTarget is not null && mediaLogger is not null)
             media = new(mediaJobs, mediaImportTarget, () => shell.NavigateCommand.Execute(new WorkspaceRoute(Workspace.LibrarySettings)),
                 mediaLogger, nativeIntake is null ? null : draft => nativeIntake.OpenPublishedAsync(new(draft.JobId, draft.JobRevision,
-                    [.. draft.Files.Select((file, ordinal) => new PublishedMediaMember(ordinal, file.Sha256))])));
+                    [.. draft.Files.Select((file, ordinal) => new PublishedMediaMember(ordinal, file.Sha256))])),
+                player is null ? null : async (device, disc) =>
+                {
+                    await player.PlayAudioDiscAsync(device.DeviceId, disc.LayoutDigest, CancellationToken.None);
+                    if (player.Failure is { } failure)
+                        return failure.Issues.FirstOrDefault()?.Code ?? failure.Code ?? "The audio CD could not be played.";
+                    if (player.State?.Queue.OpticalAlbum?.LayoutDigest != disc.LayoutDigest)
+                        return "Audio CD playback is unavailable.";
+                    showQueue?.Invoke();
+                    return null;
+                });
         if (directSync is not null)
         {
             requestAudio = IconButton("Review missing audio", "Library.RequestAudio", "M 7,1 H 9 V 8 L 12,5 L 13,6 L 8,11 L 3,6 L 4,5 L 7,8 Z M 2,12 H 14 V 14 H 2 Z", null);

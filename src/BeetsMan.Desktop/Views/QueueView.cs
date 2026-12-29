@@ -204,9 +204,10 @@ internal sealed class QueueView : UserControl
         var queue = model.Queue;
         var entries = queue?.Entries ?? [];
         caption.Text = queue?.NativeAlbum is { } album ? $"Album: {album.Title} · {entries.Length} tracks" :
+            queue?.OpticalAlbum is not null ? $"Album: Audio CD · {entries.Length} tracks" :
             queue?.BackingPlaylistName is { } name ? $"Playlist: {name} · {entries.Length} tracks" : $"{entries.Length} tracks";
         autoSave.IsVisible = queue?.BackingPlaylist is not null;
-        manual.IsVisible = queue?.BackingPlaylist is not null || queue?.NativeAlbum is not null;
+        manual.IsVisible = queue?.BackingPlaylist is not null || queue?.IsAlbum == true;
         autoSave.IsChecked = queue?.AutoSave == true;
         autoSave.CommandParameter = queue?.AutoSave != true;
         status.Text = model.Failure is { } failure ? failure.Issues.FirstOrDefault()?.Code ?? failure.Code ?? "The queue could not be changed." :
@@ -255,8 +256,11 @@ internal sealed class QueueView : UserControl
         replacingRows = true;
         try
         {
-            var updated = entries.Select((entry, index) => new QueueRow(entry, index + 1, metadata(entry.TrackId),
-                CanDrag: group == CatalogGrouping.None && model.Queue?.NativeAlbum is null, QueueRevision: displayedRevision)).ToArray();
+            var optical = model.Queue?.OpticalAlbum;
+            var orderedAlbum = model.Queue?.IsAlbum == true;
+            var updated = entries.Select((entry, index) => new QueueRow(entry, index + 1, optical is null ? metadata(entry.TrackId) :
+                new CatalogRow(entry.TrackId, $"CD track {optical.Tracks[index].Number}", [entry.TrackId]),
+                CanDrag: group == CatalogGrouping.None && !orderedAlbum, QueueRevision: displayedRevision)).ToArray();
             if (groupingChanged || !queueRows.SequenceEqual(updated))
             {
                 rows.RefreshOwnedRows(() =>

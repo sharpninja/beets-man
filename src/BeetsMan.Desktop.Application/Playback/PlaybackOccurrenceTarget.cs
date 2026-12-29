@@ -22,3 +22,12 @@ public interface IPlaybackRecordingTarget
     Task<Outcome<DeckState>> PrepareRecordingAsync(DeckId deck, QueueEntry occurrence, RecordingVersionCandidate recording,
         TimeSpan position, TransportStatus status, CancellationToken token);
 }
+
+/// <summary>Prepares a native optical stream in the shared playback mixer.</summary>
+/// <remarks>2026-12-29: Keep audio CD playback independent of catalog files for FR-PLAYQUEUE-001#ac-cd-album-mode.</remarks>
+public interface IOpticalPlaybackTarget
+{
+    /// <summary>Prepares the exact track and takes stream ownership on success.</summary>
+    Task<Outcome<DeckState>> PrepareOpticalAsync(DeckId deck, Guid track, Stream stream, TimeSpan position,
+        TransportStatus status, CancellationToken token);
+}

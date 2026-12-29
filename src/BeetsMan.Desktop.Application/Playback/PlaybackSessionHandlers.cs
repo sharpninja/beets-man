@@ -36,7 +36,8 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
     LibraryRecordScope? historyScope = null, TimeProvider? clock = null, IPlaybackRestartPreference? restartPreference = null,
     IPlaybackFadePreference? fadePreference = null, CliPlaybackRegistration? cli = null,
     Func<DirectPeerCatalogTarget, QueuePlaylistPublication>? sharedQueuePlaylists = null, ISharedPlaybackCatalog? sharedPlayback = null,
-    IRecordingPlaybackSource? recordingSources = null, IPlaybackOutputProcessingPreference? outputProcessingPreference = null) :
+    IRecordingPlaybackSource? recordingSources = null, IPlaybackOutputProcessingPreference? outputProcessingPreference = null,
+    BeetsMan.Desktop.Application.MediaJobs.IAudioDiscReader? opticalReader = null) :
     IQueryHandler<GetPlaybackState, PlaybackState>, ICommandHandler<Seek, PlaybackState>, ICommandHandler<Transport, PlaybackState>,
     ICommandHandler<EnqueueTracks, PlaybackState>, ICommandHandler<CueDeck, PlaybackState>,
     ICommandHandler<PlayQueueEntry, PlaybackState>,
@@ -101,6 +102,7 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
             .RegisterCommand<LoadPlaylistQueue, PlaybackState>(this).RegisterCommand<EditQueue, PlaybackState>(this)
             .RegisterCommand<ReturnToManualQueue, PlaybackState>(this)
             .RegisterCommand<LoadNativeAlbumQueue, PlaybackState>(this)
+            .RegisterCommand<PlayAudioDisc, PlaybackState>(this)
             .RegisterCommand<SetQueueAutoSave, PlaybackState>(this)
             .RegisterCommand<InitializePlayback, PlaybackState>(this).RegisterCommand<SavePlaybackForRestart, PlaybackState>(this)
             .RegisterCommand<SetMix, PlaybackState>(this).RegisterCommand<SetEqualizer, PlaybackState>(this)
@@ -211,7 +213,7 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
 
     private async Task<Outcome<PlaybackState>> EnqueueAsync(EnqueueTracks command, CommandContext context, CancellationToken token)
     {
-        if (state.Queue.NativeAlbum is not null)
+        if (state.Queue.IsAlbum)
             return Conflict("queue-album-order-fixed", state.Queue.QueueRevision);
         // 2026-11-30: New track IDs must belong to the current queue's catalog for TR-PEERSYNC-ARCH-001#ac-scoped-effects.
         if (context.Request.DirectCatalog != playlistBinding?.DirectCatalog)
@@ -262,6 +264,9 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
 
     private Task<Outcome<PlaybackState>> ChangeOptionsAsync(QueuePlaybackEdit edit, CancellationToken token)
     {
+        // 2026-12-29: Keep native track order in Album mode for FR-PLAYQUEUE-001#ac-mode-order.
+        if (state.Queue.IsAlbum && edit is QueuePlaybackEdit.Shuffle { Enabled: true })
+            return Task.FromResult(Invalid("album-queue-order-fixed"));
         QueueSnapshot? queue = edit switch
         {
             QueuePlaybackEdit.Shuffle shuffle => state.Queue with { Shuffle = shuffle.Enabled },
@@ -333,7 +338,7 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
                 await StartEntryAsync(entry, state.ActiveQueueEntryId == entry.EntryId ? state.Position : TimeSpan.Zero, token).ConfigureAwait(false);
         }
         if (!command.DeckId.HasValue && status == TransportStatus.Playing && state.ActiveQueueEntryId is null &&
-            (playlistBinding is not null || state.Queue.NativeAlbum is not null) &&
+            (playlistBinding is not null || state.Queue.IsAlbum) &&
             AdjacentEntry(1) is { } fromPlaylist)
             return await StartEntryAsync(fromPlaylist, TimeSpan.Zero, token).ConfigureAwait(false);
         if (!command.DeckId.HasValue && status == TransportStatus.Playing && playlistBinding is { DirectCatalog: null } && sharedDecks.ContainsKey(deckId))
@@ -433,7 +438,7 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
         var applied = success.Value;
         if (!MatchesDeck(applied, deckId, track))
             return new Outcome<PlaybackState>.DependencyFailure("invalid-playback-deck-receipt", false);
-        if (requested is { } intent)
+        if (requested is { } intent && track != opticalDeckTrack)
             ObservePlaybackOccurrence(applied, track, deckId == PrimaryDeck ? queueEntry : null, intent, newOccurrence);
 
         var previous = state.Decks.FirstOrDefault(item => item.DeckId == deckId);
@@ -527,21 +532,26 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
             if (read.Value is { } saved)
             {
                 checkpointRevision = saved.CheckpointRevision;
-                retainedManualQueue = saved.RetainedManualQueue;
-                restartCheckpoint = saved;
+                var lastWasOptical = saved.OpticalLayoutDigest is not null;
+                var restoredQueue = lastWasOptical ? saved.RetainedManualQueue : saved.Queue;
+                var restoredEntry = lastWasOptical ? null : saved.ActiveEntryId;
+                retainedManualQueue = lastWasOptical ? [] : saved.RetainedManualQueue;
+                restartCheckpoint = lastWasOptical ? null : saved;
                 if (saved.ActivePlay is { } occurrence)
                     playingOccurrences[PrimaryDeck] = occurrence;
                 playlistBinding = saved.PlaylistBacking;
                 state = state with
                 {
-                    Queue = state.Queue with { Entries = saved.Queue, QueueRevision = saved.QueueRevision, Shuffle = saved.Shuffle, Repeat = saved.Repeat,
+                    Queue = state.Queue with { Entries = restoredQueue, QueueRevision = lastWasOptical ? checked(saved.QueueRevision + 1) : saved.QueueRevision,
+                        Shuffle = saved.Shuffle, Repeat = saved.Repeat,
                         BackingPlaylist = playlistBinding?.Version, AutoSave = playlistBinding is not null && initialAutoSave,
                         BackingPlaylistName = playlistBinding?.Name, DirectCatalog = saved.NativeAlbum?.DirectCatalog ?? playlistBinding?.DirectCatalog,
                         NativeAlbum = saved.NativeAlbum, UncheckedAlbumMembers = saved.UncheckedAlbumMembers,
+                        UncheckedOpticalEntries = saved.UncheckedOpticalEntries,
                         SaveStatus = QueueSaveStatus.NotRequested, SaveReceipt = null, BatchSave = null },
-                    ActiveQueueEntryId = saved.ActiveEntryId,
-                    ActiveTrackId = saved.Queue.FirstOrDefault(entry => entry.EntryId == saved.ActiveEntryId)?.TrackId,
-                    Position = saved.Position, Duration = null, Status = TransportStatus.Stopped,
+                    ActiveQueueEntryId = restoredEntry,
+                    ActiveTrackId = restoredQueue.FirstOrDefault(entry => entry.EntryId == restoredEntry)?.TrackId,
+                    Position = lastWasOptical ? TimeSpan.Zero : saved.Position, Duration = null, Status = TransportStatus.Stopped,
                     Decks = [.. state.Decks.Where(deck => deck.DeckId != PrimaryDeck)]
                 };
                 await RefreshSaveStatusAsync(token).ConfigureAwait(false);
@@ -572,7 +582,7 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
         if (alreadyApplied)
             return new Outcome<PlaybackState>.Success(state);
         var before = state.Revision;
-        var changesAudioContext = intent is Seek or Transport or CueDeck or InitializePlayback or ChangePlaybackStrategy or EnqueueTracks { Mode: EnqueueMode.PlayNow };
+        var changesAudioContext = intent is Seek or Transport or CueDeck or InitializePlayback or ChangePlaybackStrategy or PlayAudioDisc or EnqueueTracks { Mode: EnqueueMode.PlayNow };
         if (changesAudioContext)
             Interlocked.Increment(ref visualizationDiscontinuity);
         Outcome<PlaybackState> result;

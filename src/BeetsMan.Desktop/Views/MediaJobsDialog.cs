@@ -23,23 +23,26 @@ internal sealed partial class MediaJobsDialog
     private readonly Action openSettings;
     private readonly ILogger logger;
     private readonly Func<MediaImportDraft, Task>? openNativeIntake;
+    private readonly Func<AudioDiscDevice, AudioDiscLayout, Task<string?>>? playDisc;
     private readonly StackPanel body = new StackPanel().WithSpacing(gap: 12);
     private readonly TextBlock feedback = Text(string.Empty);
     private readonly TextBlock currentProgress = Text(string.Empty);
     private readonly ProgressBar progress = Named(new ProgressBar { Maximum = 1 }, "Media.Progress");
     private readonly Cursor wait = new(StandardCursorType.Wait);
     private Page current;
+    private bool playDiscOnly;
 
     /// <summary>Creates a single modal host shared by the source list and the Settings CD action.</summary>
     /// <remarks>2026-12-13: FR-NATIVELIBRARY-001#ac-import-retag opens the separate approved native review from exact published media.</remarks>
     internal MediaJobsDialog(MediaJobViewModel model, Func<MediaImportTarget?> importTarget, Action openSettings, ILogger logger,
-        Func<MediaImportDraft, Task>? openNativeIntake = null)
+        Func<MediaImportDraft, Task>? openNativeIntake = null, Func<AudioDiscDevice, AudioDiscLayout, Task<string?>>? playDisc = null)
     {
         this.model = model;
         this.importTarget = importTarget;
         this.openSettings = openSettings;
         this.logger = logger;
         this.openNativeIntake = openNativeIntake;
+        this.playDisc = playDisc;
         var close = Action("Close", "Media.Close", () => { Close(); return Task.CompletedTask; });
         var content = new Grid { RowDefinitions = new RowDefinitions("*,Auto,Auto") };
         content.Children.Add(new ScrollViewer { Content = body });
@@ -69,8 +72,13 @@ internal sealed partial class MediaJobsDialog
     internal void Open() => Show(Page.Sources);
 
     /// <summary>Opens CD identification directly from the current Settings page.</summary>
-    internal async Task OpenDiscAsync()
+    internal Task OpenDiscAsync() => OpenDiscPickerAsync(false);
+
+    /// <summary>Refreshes the native drive list for playback or intake.</summary>
+    /// <remarks>2026-12-29: Keep the playback picker independent of metadata lookup for FR-PLAYQUEUE-001#ac-cd-album-mode.</remarks>
+    private async Task OpenDiscPickerAsync(bool play)
     {
+        playDiscOnly = play;
         Show(Page.Disc);
         await model.LoadDrivesCommand.ExecuteAsync(null).ConfigureAwait(true);
         if (current == Page.Disc && Dialog.IsVisible)
@@ -104,8 +112,10 @@ internal sealed partial class MediaJobsDialog
     private void ShowSources()
     {
         AddTitle("Add music", "Choose the source to prepare.");
-        body.Children.Add(WorkspaceChrome.Card(Panel(Text("Audio CD", 17),
-            Action("Rip audio CD", "Media.Source.Disc", OpenDiscAsync))).WithSpacing(padding: new Thickness(14)));
+        var discActions = Actions(Action("Rip audio CD", "Media.Source.Disc", OpenDiscAsync));
+        if (playDisc is not null)
+            discActions.Children.Insert(0, Action("Play audio CD", "Media.Source.PlayDisc", () => OpenDiscPickerAsync(true)));
+        body.Children.Add(WorkspaceChrome.Card(Panel(Text("Audio CD", 17), discActions)).WithSpacing(padding: new Thickness(14)));
         body.Children.Add(WorkspaceChrome.Card(Panel(Text("Local audio", 17),
             Action("Convert audio", "Media.Source.Audio", () => OpenFileAsync(video: false)))).WithSpacing(padding: new Thickness(14)));
         body.Children.Add(WorkspaceChrome.Card(Panel(Text("Local video", 17),

@@ -60,11 +60,11 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadNative
             Entries = [.. members.OrderBy(member => member.DiscNumber).ThenBy(member => member.TrackNumber).ThenBy(member => member.MemberId)
                 .Select(member => new QueueEntry(member.MemberId, member.TrackId, album.AlbumId)
                 { IsChecked = !uncheckedMembers.Contains(new(album.Catalog.LibraryId, album.AlbumId, member.MemberId)) })],
-            NativeAlbum = album, DirectCatalog = album.DirectCatalog, Shuffle = false,
+            NativeAlbum = album, OpticalAlbum = null, DirectCatalog = album.DirectCatalog, Shuffle = false,
             BackingPlaylist = null, BackingPlaylistName = null, AutoSave = false,
             SaveStatus = QueueSaveStatus.NotRequested, SaveReceipt = null, BatchSave = null
         };
-        var manual = playlistBinding is null && state.Queue.NativeAlbum is null ? state.Queue.Entries : retainedManualQueue;
+        var manual = playlistBinding is null && !state.Queue.IsAlbum ? state.Queue.Entries : retainedManualQueue;
         return await StoreUnbackedQueueAsync(queue, manual, token).ConfigureAwait(false);
     }
 }

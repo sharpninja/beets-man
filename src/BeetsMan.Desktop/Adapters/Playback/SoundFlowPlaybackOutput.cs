@@ -20,7 +20,7 @@ namespace BeetsMan.Desktop.Adapters.Playback;
 internal sealed partial class SoundFlowPlaybackOutput(LiteDbCatalogReader catalog, Func<MiniAudioEngine>? createEngine = null,
     IPlaybackLoudnessAnalyzer? analysis = null, Func<string?>? readWindowsEndpoint = null) : IDesktopPlaybackOutput, IPlaybackMixTarget, IPlaybackVisualizationSource,
     IPlaybackPolicyFileTarget, IPlaybackOccurrenceTarget, IPlaybackRecordingTarget, IPlaybackOutputProcessingProofSource, IPlaybackEqualizerReadback,
-    IPlaybackLevelingReadback, INativePlaybackLevelingTarget
+    IPlaybackLevelingReadback, INativePlaybackLevelingTarget, IOpticalPlaybackTarget
 {
     private OutputGraph? graph;
     private PlaybackMixSettings initialMix = PlaybackMixSettings.Default;
@@ -64,6 +64,12 @@ internal sealed partial class SoundFlowPlaybackOutput(LiteDbCatalogReader catalo
     /// <inheritdoc />
     public Task<Outcome<DeckState>> PrepareFileAsync(DeckId deck, Guid track, string path, TimeSpan position, TransportStatus status,
         CancellationToken token) => UseAsync(output => output.PrepareFileAsync(deck, track, path, position, status, token), token);
+
+    /// <inheritdoc />
+    /// <remarks>2026-12-29: Reuse the system mixer for FR-PLAYQUEUE-001#ac-cd-album-mode.</remarks>
+    public Task<Outcome<DeckState>> PrepareOpticalAsync(DeckId deck, Guid track, Stream stream, TimeSpan position,
+        TransportStatus status, CancellationToken token) =>
+        UseAsync(output => output.PrepareOpticalAsync(deck, track, stream, position, status, token), token);
 
     /// <inheritdoc />
     /// <remarks>2026-12-27: Forward the already-resolved Direct media and settings to the normal native deck for FR-PLAYBACKPROFILE-001#ac-loudness.</remarks>

@@ -37,6 +37,12 @@ public sealed partial class PlaybackViewModel : PresentationViewModel
     /// <summary>Gets whether a live slider is updating the current mix on the shared write lane.</summary>
     internal bool IsAdjustingAudio => audioEdits is not null;
 
+    /// <summary>Starts the audio CD confirmed by the local picker.</summary>
+    /// <remarks>2026-12-29: Use the current queue revision for FR-PLAYQUEUE-001#ac-cd-album-mode.</remarks>
+    internal Task PlayAudioDiscAsync(string deviceId, string layoutDigest, CancellationToken token) =>
+        State is { } state && CanTransport() ? Send(new PlayAudioDisc(playback.SessionId, state.Queue.QueueRevision, deviceId, layoutDigest), token) :
+            Task.CompletedTask;
+
     [RelayCommand]
     private Task LoadAsync(CancellationToken token) =>
         ReadAsync(new GetPlaybackState(playback.SessionId), "playback", playback.Apply, token, playback.Accepts);

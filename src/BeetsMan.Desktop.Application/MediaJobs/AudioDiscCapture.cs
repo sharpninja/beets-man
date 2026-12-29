@@ -22,15 +22,10 @@ internal static class AudioDiscCapture
         CancellationToken cancellationToken)
     {
         var layout = session.Layout;
-        var tracks = layout.Tracks;
-        var index = 0;
-        while (index < tracks.Length && tracks[index].Number != trackNumber)
-            index++;
-        if (index == tracks.Length || !tracks[index].IsAudio)
+        if (layout.FindAudioTrack(trackNumber) is not { } range)
             return new Outcome<bool>.Invalid([new ValidationIssue("disc-track-unavailable", nameof(trackNumber))]);
 
-        var first = tracks[index].StartSector;
-        var end = index + 1 < tracks.Length ? tracks[index + 1].StartSector : layout.LeadOutSector;
+        var (first, end) = range;
         var sectorCount = end - first;
         var payloadBytes = (long)sectorCount * SectorBytes;
         if (!layout.ContainsAudioRange(first, sectorCount) || payloadBytes > uint.MaxValue - (HeaderBytes - RiffPrefixBytes))
@@ -70,7 +65,9 @@ internal static class AudioDiscCapture
         }
     }
 
-    private static byte[] WaveHeader(uint payloadBytes)
+    /// <summary>Builds the PCM descriptor for this sector payload.</summary>
+    /// <remarks>2026-12-29: Reuse the same PCM description for FR-PLAYQUEUE-001#ac-cd-album-mode.</remarks>
+    internal static byte[] WaveHeader(uint payloadBytes)
     {
         var header = new byte[HeaderBytes];
         "RIFF"u8.CopyTo(header);

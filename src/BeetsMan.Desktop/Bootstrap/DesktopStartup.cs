@@ -319,7 +319,8 @@ public sealed partial class DesktopStartup : IAsyncDisposable
                     Outcome<PlaybackOutputProcessingPreference>.Success { Value: var initialOutput })
                     nativeOutput.ApplyOutputPreference(initialOutput);
             }
-            var mediaJobs = RegisterMediaJobs(routes, store, metadata, settings.DatabasePath);
+            var opticalReader = CreateAudioDiscReader();
+            var mediaJobs = RegisterMediaJobs(routes, store, metadata, settings.DatabasePath, opticalReader);
             // 2026-12-13: FR-NATIVELIBRARY-001#ac-import-retag uses the verified local owner with the accepted media provider.
             var nativeIntake = new NativeIntakeComposition(metadata, mediaJobs, nativeImportPicker,
                 diagnostics.CreateLogger("Desktop.NativeIntake"), origin);
@@ -352,7 +353,7 @@ public sealed partial class DesktopStartup : IAsyncDisposable
                 historyScope: new LibraryRecordScope(library, origin), restartPreference: preferences, fadePreference: preferences,
                 cli: new(cliProfiles, profile => new CliPlaybackOutput(profile, catalog.ResolveTrackAsync)),
                 sharedQueuePlaylists: target => directCatalogs.QueueFor(target), sharedPlayback: directPlayback,
-                recordingSources: catalog, outputProcessingPreference: preferences);
+                recordingSources: catalog, outputProcessingPreference: preferences, opticalReader: opticalReader);
             IRequestDispatcher dispatcher = null!;
             RegisterTrackDetails(routes, catalog, () => dispatcher);
 

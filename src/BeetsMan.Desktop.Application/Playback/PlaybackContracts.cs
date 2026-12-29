@@ -56,6 +56,18 @@ public sealed record QueueSnapshot(long QueueRevision, ImmutableArray<QueueEntry
     /// <remarks>2026-12-29: Distinguish Album from Playlist and manual Queue for FR-PLAYQUEUE-001#ac-mode-order.</remarks>
     public NativeAlbumQueueIdentity? NativeAlbum { get; init; }
 
+    /// <summary>Gets the selected optical Album.</summary>
+    /// <remarks>2026-12-29: Expose native disc identity for FR-PLAYQUEUE-001#ac-cd-album-mode.</remarks>
+    public OpticalAlbumQueue? OpticalAlbum { get; init; }
+
+    /// <summary>Gets whether the queue retains a single Album's native ordering.</summary>
+    /// <remarks>2026-12-29: Apply Album rules to catalog and optical playback for FR-PLAYQUEUE-001#ac-mode-order.</remarks>
+    public bool IsAlbum => NativeAlbum is not null || OpticalAlbum is not null;
+
+    /// <summary>Gets the durable unchecked optical occurrences independently of the selected catalog.</summary>
+    /// <remarks>2026-12-29: Carry disc checks through source switches for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
+    internal ImmutableArray<Guid> UncheckedOpticalEntries { get; init; } = [];
+
     /// <summary>Gets the retained unchecked album member keys for the session.</summary>
     /// <remarks>2026-12-29: Keep album choices across source switches for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
     internal ImmutableArray<UncheckedAlbumMember> UncheckedAlbumMembers { get; init; } = [];

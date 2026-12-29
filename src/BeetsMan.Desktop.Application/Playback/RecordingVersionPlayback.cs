@@ -89,6 +89,9 @@ public sealed partial class PlaybackSessionHandlers :
     {
         if (!entry.IsChecked)
             return Invalid("queue-entry-unchecked");
+        if (state.Queue.OpticalAlbum is { } optical)
+            return explicitTrack is null ? await StartOpticalEntryAsync(optical, entry, position, token).ConfigureAwait(false) :
+                Invalid("optical-recording-selection-unavailable");
         recordingOffer = null;
         var lookup = await ResolveRecordingAsync(entry, recordingMode, explicitTrack, token).ConfigureAwait(false);
         if (lookup is not Outcome<RecordingVersionDecision?>.Success { Value: var decision })

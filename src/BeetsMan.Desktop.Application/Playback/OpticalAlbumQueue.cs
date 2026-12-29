@@ -1,0 +1,138 @@
+using System.Collections.Immutable;
+using BeetsMan.Desktop.Application.Dispatch;
+using BeetsMan.Desktop.Application.MediaJobs;
+
+namespace BeetsMan.Desktop.Application.Playback;
+
+/// <summary>Starts playback of the audio disc selected in the local drive picker.</summary>
+/// <remarks>2026-12-29: Verify the selected medium and capture its native ordering for FR-PLAYQUEUE-001#ac-cd-album-mode.</remarks>
+public sealed record PlayAudioDisc(Guid SessionId, long ExpectedQueueRevision, string DeviceId, string LayoutDigest) : ICommand<PlaybackState>;
+
+/// <summary>Identifies the native track number and its stable disc-scoped occurrence.</summary>
+/// <remarks>2026-12-29: Keep optical checks stable after drive changes for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
+public readonly record struct OpticalQueueTrack(Guid EntryId, int Number);
+
+/// <summary>Identifies the selected optical layout and its ordered audio tracks.</summary>
+/// <remarks>2026-12-29: Keep optical Album independent of the catalog for FR-PLAYQUEUE-001#ac-cd-album-mode.</remarks>
+public sealed record OpticalAlbumQueue(string DeviceId, string LayoutDigest, ImmutableArray<OpticalQueueTrack> Tracks);
+
+/// <summary>Loads the exact optical Album and sends only its own sectors to the playback deck.</summary>
+/// <remarks>2026-12-29: Bind native sectors and ordered queue transport for FR-PLAYQUEUE-001#ac-cd-album-mode.</remarks>
+public sealed partial class PlaybackSessionHandlers : ICommandHandler<PlayAudioDisc, PlaybackState>
+{
+    private Guid? opticalDeckTrack;
+
+    /// <inheritdoc />
+    public Task<Outcome<PlaybackState>> HandleAsync(PlayAudioDisc command, CommandContext context, CancellationToken token) =>
+        RunCommandAsync(command.SessionId, command, context, ct => LoadOpticalQueueAsync(command, ct), token);
+
+    /// <summary>Opens the captured drive and switches to its album only after the first eligible track is prepared.</summary>
+    /// <remarks>2026-12-29: Preserve the current queue on an unavailable disc for FR-PLAYQUEUE-001#ac-cd-album-mode.</remarks>
+    private async Task<Outcome<PlaybackState>> LoadOpticalQueueAsync(PlayAudioDisc command, CancellationToken token)
+    {
+        if (command.ExpectedQueueRevision != state.Queue.QueueRevision)
+            return Conflict("stale-playback-queue", state.Queue.QueueRevision);
+        if (opticalReader is null || Backend is not IOpticalPlaybackTarget)
+            return Invalid("optical-playback-unavailable");
+        if (string.IsNullOrWhiteSpace(command.DeviceId) || string.IsNullOrEmpty(command.LayoutDigest))
+            return Invalid("disc-selection-required");
+
+        var opened = await opticalReader.OpenAsync(command.DeviceId, token).ConfigureAwait(false);
+        if (opened is not Outcome<IAudioDiscSession>.Success selected)
+            return CopyFailure(opened);
+        AudioDiscLayout layout;
+        await using (selected.Value.ConfigureAwait(false))
+            layout = selected.Value.Layout;
+        if (!string.Equals(layout.LayoutDigest, command.LayoutDigest, StringComparison.Ordinal))
+            return Conflict("disc-source-changed", state.Queue.QueueRevision);
+
+        var identity = new Guid(Convert.FromHexString(layout.LayoutDigest).AsSpan(0,16));
+        var optical = new OpticalAlbumQueue(command.DeviceId, layout.LayoutDigest,
+            [.. layout.Tracks.Where(track => track.IsAudio).Select(track => new OpticalQueueTrack(QueueEntryId(identity, track.Number), track.Number))]);
+        var entries = optical.Tracks.Select(track => new QueueEntry(track.EntryId, track.EntryId)
+            { IsChecked = !state.Queue.UncheckedOpticalEntries.Contains(track.EntryId) }).ToImmutableArray();
+        if (entries.IsEmpty)
+            return Invalid("disc-unavailable");
+        if (entries.FirstOrDefault(entry => entry.IsChecked) is not { } first)
+            return Invalid("playback-queue-empty");
+        var ready = await PrepareOpticalDeckAsync(optical, first, TimeSpan.Zero, token).ConfigureAwait(false);
+        if (ready is not Outcome<DeckState>.Success prepared)
+            return CopyFailure(ready);
+        if (!MatchesDeck(prepared.Value, PrimaryDeck, first.TrackId) || prepared.Value.Status != TransportStatus.Playing)
+            return InvalidDeckReceipt();
+
+        if (playlistBinding is null && !state.Queue.IsAlbum)
+            retainedManualQueue = state.Queue.Entries;
+        playlistBinding = null;
+        recordingOffer = null;
+        playingOccurrences.Remove(PrimaryDeck);
+        var queue = state.Queue with
+        {
+            QueueRevision = checked(state.Queue.QueueRevision + 1), Entries = entries, OpticalAlbum = optical,
+            NativeAlbum = null, DirectCatalog = null, Shuffle = false, BackingPlaylist = null, BackingPlaylistName = null,
+            AutoSave = false, SaveStatus = QueueSaveStatus.NotRequested, SaveReceipt = null, BatchSave = null
+        };
+        state = state with { Queue = queue, Recording = null };
+        return await ApplyDeckResultAsync(ready, PrimaryDeck, first.TrackId, first.EntryId, true).ConfigureAwait(false);
+    }
+
+    /// <summary>Plays the exact checked disc occurrence without consulting a catalog or creating local listening history.</summary>
+    /// <remarks>2026-12-29: Use native optical order for FR-PLAYQUEUE-001#ac-cd-album-mode.</remarks>
+    private async Task<Outcome<PlaybackState>> StartOpticalEntryAsync(OpticalAlbumQueue album, QueueEntry entry, TimeSpan position,
+        CancellationToken token)
+    {
+        var prepared = await PrepareOpticalDeckAsync(album, entry, position, token).ConfigureAwait(false);
+        if (prepared is not Outcome<DeckState>.Success accepted)
+            return CopyFailure(prepared);
+        if (!MatchesDeck(accepted.Value, PrimaryDeck, entry.TrackId) || accepted.Value.Status != TransportStatus.Playing)
+            return InvalidDeckReceipt();
+        return await ApplyDeckResultAsync(prepared, PrimaryDeck, entry.TrackId, entry.EntryId, true).ConfigureAwait(false);
+    }
+
+    /// <summary>Transfers the verified native stream to the mixer and closes it if preparation is rejected.</summary>
+    /// <remarks>2026-12-29: Recheck disc identity on each prepare for FR-PLAYQUEUE-001#ac-cd-album-mode.</remarks>
+    private async Task<Outcome<DeckState>> PrepareOpticalDeckAsync(OpticalAlbumQueue album, QueueEntry entry, TimeSpan position,
+        CancellationToken token)
+    {
+        if (opticalReader is null || Backend is not IOpticalPlaybackTarget target)
+            return new Outcome<DeckState>.Invalid([new("optical-playback-unavailable")]);
+        var track = album.Tracks.FirstOrDefault(track => track.EntryId == entry.EntryId);
+        if (track.Number <= 0 || track.EntryId != entry.TrackId)
+            return new Outcome<DeckState>.Invalid([new("disc-track-unavailable")]);
+        var opened = await AudioDiscWaveStream.OpenAsync(opticalReader, album.DeviceId, album.LayoutDigest, track.Number, token).ConfigureAwait(false);
+        if (opened is not Outcome<Stream>.Success source)
+            return ConvertOpticalFailure(opened);
+        var stream = source.Value;
+        var retained = false;
+        try
+        {
+            var reset = await CancelAutomaticFadeAsync(token).ConfigureAwait(false);
+            if (reset is not Outcome<PlaybackState>.Success)
+                return ConvertOpticalFailure(reset);
+            var prepared = await target.PrepareOpticalAsync(PrimaryDeck, entry.TrackId, stream, position, TransportStatus.Playing, token).ConfigureAwait(false);
+            retained = prepared is Outcome<DeckState>.Success;
+            if (retained)
+            {
+                opticalDeckTrack = entry.TrackId;
+                sharedDecks.Remove(PrimaryDeck);
+            }
+            return prepared;
+        }
+        finally
+        {
+            if (!retained)
+                await stream.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Preserves the native outcome while changing the result payload type.</summary>
+    /// <remarks>2026-12-29: Keep absent or changed media observable for FR-PLAYQUEUE-001#ac-cd-album-mode.</remarks>
+    private static Outcome<DeckState> ConvertOpticalFailure<T>(Outcome<T> failure) => failure switch
+    {
+        Outcome<T>.Cancelled => new Outcome<DeckState>.Cancelled(),
+        Outcome<T>.Conflict conflict => new Outcome<DeckState>.Conflict(conflict.Code, conflict.ActualRevision),
+        Outcome<T>.Invalid invalid => new Outcome<DeckState>.Invalid(invalid.Issues),
+        Outcome<T>.DependencyFailure dependency => new Outcome<DeckState>.DependencyFailure(dependency.Code, dependency.Retryable),
+        _ => throw new InvalidOperationException("A successful optical preparation has no failure to copy.")
+    };
+}

@@ -14,12 +14,29 @@ internal sealed partial class MediaJobsDialog
     /// <remarks>2026-12-13: FR-MEDIAWORKFLOW-001#ac-explicit-provider and ac-rip-tagged-disc preserve alternate-source scope and distinct compilation artists.</remarks>
     private void ShowDisc()
     {
-        AddTitle("Review CD metadata", model.Drives.IsEmpty ? "No local optical drive was found." : null);
+        AddTitle(playDiscOnly ? "Play audio CD" : "Review CD metadata", model.Drives.IsEmpty ? "No local optical drive was found." : null);
         var drives = Choose(model.Drives, device => device.DisplayName, "Media.Disc.Drive");
         drives.SelectedItem = model.SelectedDrive;
         if (drives.SelectedItem is null && model.Drives.Length == 1)
             drives.SelectedIndex = 0;
         body.Children.Add(drives);
+        if (playDiscOnly && playDisc is { } start)
+        {
+            body.Children.Add(Actions(Action("Play CD", "Media.Disc.Play", async () =>
+            {
+                if (drives.SelectedItem is not AudioDiscDevice device)
+                    return;
+                await model.OpenDiscCommand.ExecuteAsync(device);
+                if (model.Disc is not { } selected || model.SelectedDrive != device || model.Failure is not null)
+                    return;
+                var failure = await start(device, selected);
+                if (failure is null)
+                    Close();
+                else
+                    feedback.Text = failure;
+            }), Action("Refresh drives", "Media.Disc.Refresh", () => OpenDiscPickerAsync(true)), Back(Page.Sources)));
+            return;
+        }
         body.Children.Add(Actions(Action("Look up CD", "Media.Disc.Lookup", () => LookupDiscAsync(drives.SelectedItem as AudioDiscDevice)),
             Action("Refresh drives", "Media.Disc.Refresh", OpenDiscAsync), Back(Page.Sources)));
         if (model.Disc is not { } layout || model.SelectedDrive is null)

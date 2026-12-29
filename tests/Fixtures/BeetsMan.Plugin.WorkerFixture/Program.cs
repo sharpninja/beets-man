@@ -36,7 +36,8 @@ switch (mode)
                 "panel" => new[] { new { contributionId = "listening-notes", kind = "panel" }, new { contributionId = "save-note", kind = "action" } },
                 "panel-no-action" => new[] { new { contributionId = "listening-notes", kind = "panel" } },
                 "visualization" => new object[] { new { contributionId = "levels", kind = "visualization", telemetryProtocol = 1 } },
-                "video" or "video-retired" or "video-invalid-id" => new[] { new { contributionId = "music-video", kind = "video" } },
+                "video" or "video-retired" or "video-invalid-id" or "video-workflow" or "video-offline" or "video-no-matches" =>
+                    new[] { new { contributionId = "music-video", kind = "video" } },
                 _ => new[] { new { contributionId = mode is "undeclared" ? "unknown" : "levels", kind = "visualization" } }
             }
         }));
@@ -115,16 +116,21 @@ else if (mode is "visualization")
         }));
     }
 }
-else if (mode is "video" or "video-retired" or "video-invalid-id")
+else if (mode is "video" or "video-retired" or "video-invalid-id" or "video-workflow" or "video-offline" or "video-no-matches")
 {
     // 2026-12-29: Return independently scripted video replies for TR-MUSICVIDEO-ARCH-001#ac-contract.
+    // 2026-12-29: Return a usable second lookup after an offline or empty first lookup for TEST-MUSICVIDEO-001#ac-mock-then-bind.
+    var expectedTitle = mode is "video-workflow" or "video-offline" or "video-no-matches" ? "Night Drive" : "Test recording";
+    var firstLookup = true;
     while (await Console.In.ReadLineAsync().ConfigureAwait(false) is { } line)
     {
         using var message = JsonDocument.Parse(line);
         var call = message.RootElement;
         if (call.GetProperty("kind").GetString() is not "lookup-video" || call.GetProperty("contributionId").GetString() is not "music-video" ||
-            call.GetProperty("title").GetString() is not "Test recording")
+            !string.Equals(call.GetProperty("title").GetString(), expectedTitle, StringComparison.Ordinal))
             return 24;
+        var status = firstLookup && (mode is "video-offline" or "video-no-matches") ? mode["video-".Length..] : "matches";
+        firstLookup = false;
         Console.WriteLine(JsonSerializer.Serialize(new
         {
             protocol = 1, kind = "video-candidates", requestId = call.GetProperty("requestId").GetGuid(),
@@ -132,12 +138,12 @@ else if (mode is "video" or "video-retired" or "video-invalid-id")
             activationId = mode is "video-retired" ? Guid.NewGuid() : call.GetProperty("activationId").GetGuid(),
             sessionId = call.GetProperty("sessionId").GetGuid(), entryId = call.GetProperty("entryId"),
             libraryId = call.GetProperty("libraryId").GetGuid(), catalogId = call.GetProperty("catalogId").GetGuid(),
-            recordingId = call.GetProperty("recordingId").GetGuid(), status = "matches",
-            candidates = new[]
+            recordingId = call.GetProperty("recordingId").GetGuid(), status,
+            candidates = status == "matches" ? new[]
             {
                 new { videoId = mode is "video-invalid-id" ? "http://host" : "fixture_001", title = "First fixture" },
                 new { videoId = "fixture_002", title = "Second fixture" }
-            }
+            } : []
         }));
     }
 }

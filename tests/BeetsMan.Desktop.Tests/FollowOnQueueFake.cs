@@ -77,6 +77,15 @@ internal sealed class FollowOnQueueFake : IFollowOnQueueScenarioOwner
             store.WritePlaylist(saved with { Entries = entries });
         }
         var manual = manualState ?? throw new InvalidOperationException("The fixture must load the manual queue before switching.");
+        if (state.Transport.Motion != Motion.Stopped)
+        {
+            if (fault == "retain-stale-album-transport")
+            {
+                SetState(manual with { Transport = state.Transport });
+                return;
+            }
+            audio.Stop();
+        }
         audio.Adopt(manual.Transport);
         SetState(manual);
     }
@@ -157,6 +166,12 @@ internal sealed class FollowOnQueueFake : IFollowOnQueueScenarioOwner
 
     public void Start()
     {
+        if (fault == "retain-stale-album-transport" && state is { Mode: Mode.Queue, Transport: { Motion: Motion.Paused, ActiveEntry: { } stale } })
+        {
+            audio.Play(stale);
+            SetState(state with { Transport = audio.Observed });
+            return;
+        }
         Continue(state.Entries, reportTransport: !prematureTransport);
         prematureTransport = false;
     }
@@ -172,7 +187,8 @@ internal sealed class FollowOnQueueFake : IFollowOnQueueScenarioOwner
         var eligible = entries.FirstOrDefault(item => item.IsChecked);
         if (eligible is null)
         {
-            Stop();
+            if (state.Transport.Motion != Motion.Stopped)
+                Stop();
             return;
         }
 
@@ -288,6 +304,8 @@ internal sealed class FollowOnQueueFake : IFollowOnQueueScenarioOwner
         var tracks = disc.Tracks.OrderBy(track => track.Ordinal).ToArray();
         var layout = string.Join('|', tracks.Select(track => FormattableString.Invariant($"{track.Ordinal}@{track.Sector}")));
         var digest = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(FormattableString.Invariant($"{layout}|{disc.LeadOut}"))));
+        if (state is { Mode: Mode.Playlist, Scope: { } owner } && fault == "write-playlist-on-disc-switch")
+            store.WritePlaylist(store.ReadPlaylist(owner, state.Source));
         effects.Add($"optical:{disc.Drive}/{digest}");
         if (store.ReadCheckpoint() is { Scope: null } optical && optical.Source == digest)
         {
@@ -299,7 +317,10 @@ internal sealed class FollowOnQueueFake : IFollowOnQueueScenarioOwner
 
         Load(Mode.Album, digest, null, tracks.Select(track =>
             new Entry(FormattableString.Invariant($"cd-{track.Ordinal}"), FormattableString.Invariant($"disc-track-{track.Ordinal}"))));
-        Start();
+        if (fault == "discard-all-unchecked-disc-choices" && state.Entries.All(entry => !entry.IsChecked))
+            SetState(state with { Entries = state.Entries.Select(entry => entry with { IsChecked = true }).ToArray() });
+        if (state.Entries.Any(entry => entry.IsChecked))
+            Start();
     }
 
     public void EnterFullScreen(Surface surface)
@@ -378,14 +399,14 @@ internal sealed class FollowOnQueueFake : IFollowOnQueueScenarioOwner
                 break;
             case "retain-previous-load": states[^1] = Replace(states[^1], 1, row => row with { IsChecked = false }); break;
             case "leak-other-album-check": states[1] = Replace(states[1], 1, row => row with { IsChecked = false }); break;
-            case "keep-playlist-mode": states[^1] = states[^1] with { Mode = Mode.Playlist }; break;
+            case "keep-playlist-mode": states[1] = states[1] with { Mode = Mode.Playlist }; break;
             case "catalog-substitute": states[^1] = Replace(states[^1], 0, row => row with { Entry = row.Entry with { Track = "night-drive" } }); break;
             case "drive-scoped": states[1] = Replace(states[1], 1, row => row with { IsChecked = true }); break;
             case "attempt-transport": return observed with { Effects = [.. observed.Effects, "play:unexpected"] };
-            case "reverse-saved-playlist" or "rewrite-saved-playlist" or "resume-on-recheck" or "transport-on-recheck"
+            case "reverse-saved-playlist" or "rewrite-saved-playlist" or "resume-on-recheck" or "transport-on-recheck" or "write-playlist-on-disc-switch"
                 or "lookup-wrong-library" or "discard-wrong-library-checkpoint" or "discard-optical-on-native-restore" or "share-same-library-album-checks"
                 or "merge-album-occurrence-checks" or "alias-persisted-album-members"
-                or "lose-persisted-album-checks" or "lose-disc-source-choices-on-reopen"
+                or "lose-persisted-album-checks" or "lose-disc-source-choices-on-reopen" or "discard-all-unchecked-disc-choices" or "retain-stale-album-transport"
                 or "couple-visibility" or "hide-play-control" or "hide-pause-control"
                 or "stop-before-final-uncheck" or "partition-native-album-by-catalog" or "persist-native-choice-by-occurrence"
                 or "omit-native-album-library" or "stale-surface" or "stale-now-playing" or "disable-play-control"

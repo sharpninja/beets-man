@@ -1,6 +1,6 @@
 # Follow-on C4 views
 
-These views render the [follow-on Structurizr model](../follow-on.dsl) and its two entity includes. The validation receipt pins the root, includes, collection inventory, and combined input digest `A0C6FC7A3F8AC7F1C5F4B3F3EA1A3B05613FFC4481F2FB078C646AF2A0C6AF41`. The [Phase 0 model](../workspace.dsl) remains available for its separate review.
+These views render the [follow-on Structurizr model](../follow-on.dsl) and its two includes. The validation receipt pins the model sources and the collection inventory by SHA-256. It also records validation of the [Phase 0 model](../workspace.dsl) and its includes.
 
 - [System context](FollowOnContext.svg)
 - [Containers](FollowOnContainers.svg)
@@ -17,4 +17,4 @@ These views render the [follow-on Structurizr model](../follow-on.dsl) and its t
 - [Host record and native-operation collections](FollowOnHostRecordEntities.svg)
 - [Host export and media collections](FollowOnHostMediaEntities.svg)
 
-The [validation receipt](validation.json) records the exact Structurizr image, command, input and view digests, exit status, stdout, and stderr. PlantUML rendered all 14 diagrams with Smetana. The published SVGs retain existing files wherever the view content is equivalent. The receipt lists the fresh render and published file digests and records collection or relationship coverage gaps. The [plan and binding ledger](../../plans/PLAN-BEETSMAN-001.migration.md#scope-and-bindings) maps the affected requirements and task groups to C4 element IDs.
+The [validation receipt](validation.json) records the pinned Structurizr image, executable and input digests, commands, exit statuses, and log paths. PlantUML rendered all 14 diagrams with Smetana. The desktop listener diagram reflects the successor playback checkpoint. The other 13 PlantUML sources matched the previous render inputs, and their published SVGs retain their verified digests. The [plan and binding ledger](../../plans/PLAN-BEETSMAN-001.migration.md#scope-and-bindings) maps the affected requirements and task groups to C4 element IDs.

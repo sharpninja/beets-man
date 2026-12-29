@@ -1,54 +1,213 @@
 {
-  "checkedAt": "2026-12-15T18:43:15.3712446-06:00",
-  "command": [
-    "docker",
-    "run",
-    "--rm",
-    "--pull",
-    "never",
-    "--network",
-    "none",
-    "--hostname",
-    "beets-c4",
-    "--add-host",
-    "beets-c4:127.0.0.1",
-    "--mount",
-    "type=bind,source=/mnt/dev/beets-man-slice-003-external/task4-c4-reviewed-88/model,target=/workspace,readonly",
-    "structurizr/structurizr@sha256:a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84",
-    "validate",
-    "-workspace",
-    "/workspace/follow-on.dsl"
-  ],
+  "checkedAt": "2026-12-29T09:49:11",
   "image": "structurizr/structurizr@sha256:a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84",
-  "input": "docs/architecture/follow-on.dsl",
-  "inputGitBlob": "a5c52380f90d122dccf0e7b0b15909b7e6c1dfa7",
-  "inputSha256": "1B55E9CB30745ABA04CF3108E3BF068FB047C35A5A9B6333089ACCB180D7EE79",
-  "exitCode": 0,
-  "stdout": null,
-  "stderr": null,
-  "modelDigest": "A0C6FC7A3F8AC7F1C5F4B3F3EA1A3B05613FFC4481F2FB078C646AF2A0C6AF41",
+  "previousValidationSHA256": "C2210223526FD201D722DBC805AAC6EA364FCC151C7426B717677FE8F180B328",
+  "approvedPlanModelDigest": "A2530385608FCA0A3F52F47EB9D8AF0597A0647EE7ED4AD02E927BCA79C3E261",
+  "structurizrWarSHA256": "AC1A2806E246364B88261A542A36CA7F3006EF48E5DE68830AFA8672F58690F1",
+  "javaLayerSHA256": "C598504294317537FE2EDFCA4FE2D105B93E91CFB69347FA86B5F2D20A5BC0D6",
+  "structurizrLayerSHA256": "0BD35A0DF0533B0609577EA1550E5ABE8E1C65555479A2D1BA0E46285465A463",
+  "plantUmlSHA256": "30A66B81A16127FD3EC560992F31964FE9AE3F1233C614EF4558A4558A21489E",
   "inputs": [
     {
-      "path": "docs/architecture/follow-on.dsl",
-      "gitBlob": "a5c52380f90d122dccf0e7b0b15909b7e6c1dfa7",
-      "sha256": "1B55E9CB30745ABA04CF3108E3BF068FB047C35A5A9B6333089ACCB180D7EE79"
+      "Path": "docs/architecture/follow-on.dsl",
+      "SHA256": "1B55E9CB30745ABA04CF3108E3BF068FB047C35A5A9B6333089ACCB180D7EE79"
     },
     {
-      "path": "docs/architecture/follow-on-litedb-entities.dsl",
-      "gitBlob": "e3bd511d25a87eb47b8532d01d859fc4a8c0cb56",
-      "sha256": "2CE91EE586DAFD0C1871E46C53D2EB03294EC9C96CA92FB97CDCBDFDC8AC8EC1"
+      "Path": "docs/architecture/follow-on-litedb-entities.dsl",
+      "SHA256": "3D7043AE26EA6EA870BA66706174D604214DDBEC7E40FC4727689C2E677D5697"
     },
     {
-      "path": "docs/architecture/follow-on-litedb-views.dsl",
-      "gitBlob": "bbd30338ee70aa9a5d754f9bdd968f0a6ab414c8",
-      "sha256": "E24FDACC03D0A2DD8FC4B389B89DFB98FEC2BFAC8FBE9DE62974DAEECA47451C"
+      "Path": "docs/architecture/follow-on-litedb-views.dsl",
+      "SHA256": "E24FDACC03D0A2DD8FC4B389B89DFB98FEC2BFAC8FBE9DE62974DAEECA47451C"
     },
     {
-      "path": "docs/architecture/follow-on-litedb-inventory.json",
-      "gitBlob": "6de2705d77e90b8f33497457fd8ff91612eb3a37",
-      "sha256": "A4CC656BED87E1864403E71F693710F8D8A83EEB6BB20C25F527CC060FCBC967"
+      "Path": "docs/architecture/follow-on-litedb-inventory.json",
+      "SHA256": "4219803062231CC91BEEB21E5ED7684F791E488B282E2F1E34EA472D88ED6B10"
+    },
+    {
+      "Path": "docs/architecture/workspace.dsl",
+      "SHA256": "968CAD8B5FD7FAE2E2DFEE43B6EB14B2C021F1340E201A60C24E4297F88E35F0"
+    },
+    {
+      "Path": "docs/architecture/litedb-entities.dsl",
+      "SHA256": "604C7553D69A227CB00C71E05CB7159FB62C9F4BAF8127F860A8B2E28BC816B3"
+    },
+    {
+      "Path": "docs/architecture/direct-peer-entities.dsl",
+      "SHA256": "DD3887ABDF70EBE946EC2F115FF7B118CF6758C58D1D51AE5FC056A9FE91E592"
     }
   ],
+  "validation": [
+    {
+      "Command": [
+        "bwrap",
+        "--unshare-user",
+        "--unshare-net",
+        "--ro-bind",
+        "/",
+        "/",
+        "--dev",
+        "/dev",
+        "--proc",
+        "/proc",
+        "--tmpfs",
+        "/tmp",
+        "--bind",
+        "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/export",
+        "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/export",
+        "--bind",
+        "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/render",
+        "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/render",
+        "--chdir",
+        "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/runtime",
+        "--",
+        "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/runtime/opt/java/openjdk/bin/java",
+        "-Djava.awt.headless=true",
+        "-Dio.netty.noUnsafe=true",
+        "--enable-native-access=ALL-UNNAMED",
+        "-jar",
+        "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/runtime/usr/local/structurizr.war",
+        "validate",
+        "-workspace",
+        "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/model/follow-on.dsl"
+      ],
+      "ExitCode": 0,
+      "Stdout": "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/validate-follow-on.stdout",
+      "Stderr": "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/validate-follow-on.stderr"
+    },
+    {
+      "Command": [
+        "bwrap",
+        "--unshare-user",
+        "--unshare-net",
+        "--ro-bind",
+        "/",
+        "/",
+        "--dev",
+        "/dev",
+        "--proc",
+        "/proc",
+        "--tmpfs",
+        "/tmp",
+        "--bind",
+        "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/export",
+        "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/export",
+        "--bind",
+        "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/render",
+        "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/render",
+        "--chdir",
+        "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/runtime",
+        "--",
+        "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/runtime/opt/java/openjdk/bin/java",
+        "-Djava.awt.headless=true",
+        "-Dio.netty.noUnsafe=true",
+        "--enable-native-access=ALL-UNNAMED",
+        "-jar",
+        "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/runtime/usr/local/structurizr.war",
+        "validate",
+        "-workspace",
+        "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/model/workspace.dsl"
+      ],
+      "ExitCode": 0,
+      "Stdout": "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/validate-phase-zero.stdout",
+      "Stderr": "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/validate-phase-zero.stderr"
+    }
+  ],
+  "export": {
+    "Command": [
+      "bwrap",
+      "--unshare-user",
+      "--unshare-net",
+      "--ro-bind",
+      "/",
+      "/",
+      "--dev",
+      "/dev",
+      "--proc",
+      "/proc",
+      "--tmpfs",
+      "/tmp",
+      "--bind",
+      "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/export",
+      "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/export",
+      "--bind",
+      "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/render",
+      "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/render",
+      "--chdir",
+      "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/runtime",
+      "--",
+      "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/runtime/opt/java/openjdk/bin/java",
+      "-Djava.awt.headless=true",
+      "-Dio.netty.noUnsafe=true",
+      "--enable-native-access=ALL-UNNAMED",
+      "-jar",
+      "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/runtime/usr/local/structurizr.war",
+      "export",
+      "-workspace",
+      "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/model/follow-on.dsl",
+      "-format",
+      "plantuml",
+      "-output",
+      "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/export"
+    ],
+    "ExitCode": 0,
+    "Stdout": "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/export-follow-on.stdout",
+    "Stderr": "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/export-follow-on.stderr"
+  },
+  "render": {
+    "Command": [
+      "bwrap",
+      "--unshare-user",
+      "--unshare-net",
+      "--ro-bind",
+      "/",
+      "/",
+      "--dev",
+      "/dev",
+      "--proc",
+      "/proc",
+      "--tmpfs",
+      "/tmp",
+      "--bind",
+      "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/export",
+      "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/export",
+      "--bind",
+      "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/render",
+      "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/render",
+      "--chdir",
+      "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/runtime",
+      "--",
+      "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/runtime/opt/java/openjdk/bin/java",
+      "-Djava.awt.headless=true",
+      "-DPLANTUML_SECURITY_PROFILE=SANDBOX",
+      "-jar",
+      "/home/sharpninja/.local/share/AssetReview/plantuml.jar",
+      "-tsvg",
+      "-charset",
+      "UTF-8",
+      "-nbthread",
+      "1",
+      "-o",
+      "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/render",
+      "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/plantuml/ContinuousMusicGrid.puml",
+      "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/plantuml/FollowOnContainers.puml",
+      "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/plantuml/FollowOnContext.puml",
+      "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/plantuml/FollowOnDesktopComponents.puml",
+      "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/plantuml/FollowOnDesktopListenerEntities.puml",
+      "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/plantuml/FollowOnDesktopReplicaEntities.puml",
+      "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/plantuml/FollowOnHostMediaEntities.puml",
+      "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/plantuml/FollowOnHostRecordEntities.puml",
+      "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/plantuml/MixedLibraryBatchPublication.puml",
+      "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/plantuml/NativeReplicaApply.puml",
+      "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/plantuml/RegisteredHostComponents.puml",
+      "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/plantuml/RegisteredReplicaPublish.puml",
+      "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/plantuml/SharedMetadataSelection.puml",
+      "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/plantuml/VideoExtensionRecovery.puml"
+    ],
+    "ExitCode": 0,
+    "Stdout": "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/render-follow-on.stdout",
+    "Stderr": "/mnt/Data/agent-work/beets-task5-track-details-20261227T071331/task6-successor-c4-validation-20261229T094858/render-follow-on.stderr"
+  },
   "views": [
     {
       "path": "ContinuousMusicGrid.svg",
@@ -76,9 +235,9 @@
     },
     {
       "path": "FollowOnDesktopListenerEntities.svg",
-      "sha256": "4ECDC1FB45F90A82E87A1BF225790791BCC55DCD8E21524124D497AB5FB80179",
-      "renderedSha256": "17D3E156F47153260D1B5690E5C8EEFBEE3D40DBCC1E56343D8390AB975039EE",
-      "modelChanged": false
+      "sha256": "1F211A94A652DC0317877A55E404FA6B52603F160D023838CD1C634B9FF52A67",
+      "renderedSha256": "1F211A94A652DC0317877A55E404FA6B52603F160D023838CD1C634B9FF52A67",
+      "modelChanged": true
     },
     {
       "path": "FollowOnDesktopReplicaEntities.svg",
@@ -102,7 +261,7 @@
       "path": "MixedLibraryBatchPublication.svg",
       "sha256": "E974CA78C35067E1E0C82FF09F0F8D517A8A44A79BF414F96351BAAFCA53855F",
       "renderedSha256": "E974CA78C35067E1E0C82FF09F0F8D517A8A44A79BF414F96351BAAFCA53855F",
-      "modelChanged": true
+      "modelChanged": false
     },
     {
       "path": "NativeReplicaApply.svg",
@@ -134,38 +293,5 @@
       "renderedSha256": "19CC14FF68D1CDC3D0F96B198146330BD0C8FFB2CB0E4A588BD7E222190FE48C",
       "modelChanged": false
     }
-  ],
-  "plantUmlSha256": "30A66B81A16127FD3EC560992F31964FE9AE3F1233C614EF4558A4558A21489E",
-  "renderedEntityCoverage": {
-    "collections": 77,
-    "distinctRenderedCollections": 77,
-    "missingCollections": [],
-    "expectedRelationships": 126,
-    "distinctRenderedRelationships": 126,
-    "missing": [],
-    "extra": [],
-    "views": [
-      {
-        "path": "FollowOnDesktopListenerEntities.svg",
-        "entities": 27,
-        "arrows": 41
-      },
-      {
-        "path": "FollowOnDesktopReplicaEntities.svg",
-        "entities": 24,
-        "arrows": 35
-      },
-      {
-        "path": "FollowOnHostMediaEntities.svg",
-        "entities": 16,
-        "arrows": 25
-      },
-      {
-        "path": "FollowOnHostRecordEntities.svg",
-        "entities": 23,
-        "arrows": 37
-      }
-    ]
-  },
-  "approvedPlanModelDigest": "A2530385608FCA0A3F52F47EB9D8AF0597A0647EE7ED4AD02E927BCA79C3E261"
+  ]
 }

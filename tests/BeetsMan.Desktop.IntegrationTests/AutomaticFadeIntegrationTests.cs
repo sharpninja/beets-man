@@ -170,6 +170,9 @@ public sealed partial class PLAYERAcceptanceTests : IDisposable
         internal QueueEntry? Incoming { get; set; }
 
         /// <inheritdoc />
+        public RecordingCatalogScope? ActiveCatalog => recording.Scope;
+
+        /// <inheritdoc />
         public Task<Outcome<RecordingVersionDecision?>> ResolveOccurrenceAsync(QueueEntry occurrence,
             RecordingSelectionMode mode, Guid? explicitTrack, CancellationToken token) =>
             Task.FromResult<Outcome<RecordingVersionDecision?>>(new Outcome<RecordingVersionDecision?>.Success(
@@ -235,7 +238,9 @@ public sealed partial class PLAYERAcceptanceTests : IDisposable
         }
     }
 
-    private sealed class AudioClock(TimeSpan? duration = null, IReadOnlyDictionary<Guid, TimeSpan?>? offsets = null) :
+    /// <summary>Records starts and positions at the audio target, independently of the playback dispatcher.</summary>
+    /// <remarks>2026-12-29: Reuse the transport witness for the Manual queue screen in TEST-PLAYQUEUE-001#ac-mock-then-bind.</remarks>
+    internal sealed class AudioClock(TimeSpan? duration = null, IReadOnlyDictionary<Guid, TimeSpan?>? offsets = null) :
         IDesktopPlaybackOutput, IPlaybackMixTarget, IPlaybackFileTarget, IPlaybackOccurrenceTarget
     {
         private readonly object gate = new();

@@ -20,7 +20,12 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
         OnLaneAsync<PlaybackCheckpoint?>(() =>
         {
             var row = database.GetCollection<BsonDocument>("playback_sessions").FindById(sessionId);
+            if (row is not null && !ValidCheckpointSource(row))
+                return new Outcome<PlaybackCheckpoint?>.Invalid([new("invalid-playback-checkpoint")]);
             var checkpoint = row is null ? null : ReadCheckpoint(row);
+            if (checkpoint is { ManualCatalog: null, ManualCatalogUnresolved: false } legacy &&
+                !(IsManualCheckpoint(legacy) ? legacy.Queue : legacy.RetainedManualQueue).IsEmpty)
+                checkpoint = ResolveLegacyManualCatalog(legacy);
             return ValidQueueCatalog(checkpoint?.PlaylistBacking) ? new Outcome<PlaybackCheckpoint?>.Success(checkpoint) :
                 new Outcome<PlaybackCheckpoint?>.Invalid([new("invalid-playback-checkpoint")]);
         }, cancellationToken);
@@ -73,29 +78,35 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
     private bool IsCommittedPlaybackCheckpoint(PlaybackCheckpoint checkpoint)
     {
         var row = database.GetCollection<BsonDocument>("playback_sessions").FindById(checkpoint.SessionId);
-        if (row is null)
+        if (row is null || !ValidCheckpointSource(row))
             return false;
+        checkpoint = BindPlaylistCatalog(checkpoint);
         var committed = ReadCheckpoint(row);
         return committed == (checkpoint with { Queue = committed.Queue, RetainedManualQueue = committed.RetainedManualQueue,
                 UncheckedAlbumMembers = committed.UncheckedAlbumMembers, UncheckedOpticalEntries = committed.UncheckedOpticalEntries,
-                AlbumSourceCheckEdit = null }) &&
+                OpticalTracks = committed.OpticalTracks, AlbumSourceCheckEdit = null }) &&
             committed.Queue.SequenceEqual(checkpoint.Queue) && committed.RetainedManualQueue.SequenceEqual(checkpoint.RetainedManualQueue) &&
+            committed.OpticalTracks.SequenceEqual(checkpoint.OpticalTracks) &&
             committed.UncheckedAlbumMembers.SequenceEqual(checkpoint.UncheckedAlbumMembers) &&
             committed.UncheckedOpticalEntries.SequenceEqual(checkpoint.UncheckedOpticalEntries);
     }
 
     private Outcome<PlaybackCheckpoint> SaveCheckpoint(PlaybackCheckpoint proposed, long expectedRevision)
     {
+        proposed = BindPlaylistCatalog(proposed);
         if (proposed.SessionId == Guid.Empty || expectedRevision < 0 || expectedRevision == long.MaxValue ||
             proposed.CheckpointRevision != expectedRevision + 1 || proposed.QueueRevision < 0 ||
             proposed.Position < TimeSpan.Zero || (proposed.ActiveEntryId is null && proposed.Position != TimeSpan.Zero) ||
             !Enum.IsDefined(proposed.Repeat) || !ValidQueue(proposed.Queue, proposed.ActiveEntryId) || !ValidActivePlay(proposed) ||
             !ValidQueue(proposed.RetainedManualQueue, null) || !ValidAlbumQueue(proposed) || !ValidOpticalQueue(proposed) ||
-            !ValidQueueCatalog(proposed.PlaylistBacking) || !ValidAlbumSourceCheck(proposed))
+            !ValidQueueCatalog(proposed.PlaylistBacking) || !ValidAlbumSourceCheck(proposed) ||
+            proposed.ManualCatalog is { } owner && (owner.LibraryId == Guid.Empty || owner.LocalCatalogId == Guid.Empty))
             return new Outcome<PlaybackCheckpoint>.Invalid([new("invalid-playback-checkpoint")]);
 
         var sessions = database.GetCollection<BsonDocument>("playback_sessions");
         var existing = sessions.FindById(proposed.SessionId);
+        if (existing is not null && !ValidCheckpointSource(existing))
+            return new Outcome<PlaybackCheckpoint>.Invalid([new("invalid-playback-checkpoint")]);
         var current = existing is null ? null : ReadCheckpoint(existing);
         if ((current?.CheckpointRevision ?? 0) != expectedRevision)
         {
@@ -107,6 +118,8 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
         if (current is not null && (proposed.QueueRevision < current.QueueRevision ||
             (proposed.QueueRevision == current.QueueRevision && (!current.Queue.SequenceEqual(proposed.Queue) ||
                 !current.RetainedManualQueue.SequenceEqual(proposed.RetainedManualQueue) || current.NativeAlbum != proposed.NativeAlbum ||
+                current.ManualCatalog is not null && current.ManualCatalog != proposed.ManualCatalog ||
+                !current.OpticalTracks.SequenceEqual(proposed.OpticalTracks) ||
                 !current.UncheckedAlbumMembers.SequenceEqual(proposed.UncheckedAlbumMembers) ||
                 !string.Equals(current.OpticalLayoutDigest, proposed.OpticalLayoutDigest, StringComparison.Ordinal) ||
                 !current.UncheckedOpticalEntries.SequenceEqual(proposed.UncheckedOpticalEntries)))))
@@ -139,19 +152,62 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
         ["ActiveEntryId"] = checkpoint.ActiveEntryId is { } active ? active : BsonValue.Null,
         ["Shuffle"] = checkpoint.Shuffle, ["Repeat"] = checkpoint.Repeat.ToString(),
         ["WasPlaying"] = checkpoint.WasPlaying,
+        ["Mode"] = IsManualCheckpoint(checkpoint) ? "Queue" : checkpoint.PlaylistBacking is null ? "Album" : "Playlist",
+        ["Source"] = WriteCheckpointSource(checkpoint),
+        ["LibraryId"] = CheckpointCatalog(checkpoint) is { } owner
+            ? new BsonValue(owner.LibraryId) : BsonValue.Null,
+        ["LocalCatalogId"] = CheckpointCatalog(checkpoint) is { } catalog
+            ? new BsonValue(catalog.LocalCatalogId) : BsonValue.Null,
+        ["RetainedManualCatalog"] = !IsManualCheckpoint(checkpoint) && checkpoint.ManualCatalog is { } retained
+            ? new BsonDocument { ["LibraryId"] = retained.LibraryId, ["LocalCatalogId"] = retained.LocalCatalogId } : BsonValue.Null,
         ["ActivePlay"] = checkpoint.ActivePlay is { } play ? new BsonDocument { ["PlayId"] = play.PlayId, ["TrackId"] = play.TrackId,
             ["QueueEntryId"] = play.QueueEntryId!.Value } : BsonValue.Null,
         ["PlaylistBacking"] = checkpoint.PlaylistBacking is { } backing ? WriteQueueBinding(backing) : BsonValue.Null,
-        ["Queue"] = new BsonArray(checkpoint.Queue.Select(entry => (BsonValue)WritePlaybackQueueEntry(entry))),
-        ["RetainedManualQueue"] = new BsonArray(checkpoint.RetainedManualQueue.Select(entry => (BsonValue)WritePlaybackQueueEntry(entry))),
-        ["NativeAlbum"] = checkpoint.NativeAlbum is { } album ? WriteNativeAlbum(album) : BsonValue.Null,
-        ["OpticalLayoutDigest"] = checkpoint.OpticalLayoutDigest is { } disc ? new BsonValue(disc) : BsonValue.Null,
+        ["Queue"] = new BsonArray(checkpoint.Queue.Select((entry, index) => (BsonValue)(checkpoint.OpticalLayoutDigest is { } disc
+            ? WriteOpticalPlaybackQueueEntry(entry, disc, checkpoint.OpticalTracks[index].Number)
+            : WritePlaybackQueueEntry(entry, IsManualCheckpoint(checkpoint))))),
+        ["RetainedManualQueue"] = new BsonArray(checkpoint.RetainedManualQueue.Select(entry => (BsonValue)WritePlaybackQueueEntry(entry, true))),
         ["UncheckedOpticalEntries"] = new BsonArray(checkpoint.UncheckedOpticalEntries.Select(entry => new BsonValue(entry))),
         ["UncheckedAlbumMembers"] = new BsonArray(checkpoint.UncheckedAlbumMembers.Select(member => (BsonValue)new BsonDocument
         {
             ["LibraryId"] = member.LibraryId, ["AlbumId"] = member.AlbumId, ["MemberId"] = member.MemberId
         }))
     };
+
+    /// <summary>Writes the discriminated source for the active checkpoint queue.</summary>
+    /// <remarks>2026-12-29: Bind successor source identity for TR-RECORDS-ARCH-001#ac-litedb-c4-entities.</remarks>
+    private static BsonDocument WriteCheckpointSource(PlaybackCheckpoint checkpoint) => checkpoint switch
+    {
+        { NativeAlbum: { } album } => new()
+        {
+            ["Kind"] = "NativeAlbum", ["StableAlbumId"] = album.AlbumId, ["Title"] = album.Title,
+            ["AgreementId"] = album.DirectCatalog is { } direct ? direct.AgreementId : BsonValue.Null
+        },
+        { OpticalLayoutDigest: { } layout } => new() { ["Kind"] = "AudioDisc", ["DiscLayoutDigest"] = layout },
+        { PlaylistBacking: { } list } => new() { ["Kind"] = "SavedPlaylist", ["PlaylistId"] = list.Version.PlaylistId },
+        _ => new() { ["Kind"] = "ManualSession", ["SessionId"] = checkpoint.SessionId }
+    };
+
+    /// <summary>Returns the captured owner of the active native-backed source.</summary>
+    /// <remarks>2026-12-29: Preserve the native pair and keep optical identity independent under FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
+    private static RecordingCatalogScope? CheckpointCatalog(PlaybackCheckpoint checkpoint) =>
+        checkpoint.NativeAlbum is { } album ? album.Catalog :
+        checkpoint.PlaylistBacking is { } list ? list.NativeCatalog :
+        IsManualCheckpoint(checkpoint) ? checkpoint.ManualCatalog : null;
+
+    /// <summary>Uses the selected Direct agreement's recorded native binding when writing its playlist checkpoint.</summary>
+    /// <remarks>2026-12-29: Save only the exact admitted native owner for TR-RECORDS-ARCH-001#ac-litedb-c4-entities.</remarks>
+    private PlaybackCheckpoint BindPlaylistCatalog(PlaybackCheckpoint checkpoint)
+    {
+        if (checkpoint.PlaylistBacking is not { NativeCatalog: null } playlist)
+            return checkpoint;
+        if (playlist.RegisteredCatalog is { } registered)
+            return checkpoint with { PlaylistBacking = playlist with { NativeCatalog = new(registered.LibraryId, registered.LocalCatalogId) } };
+        if (playlist.DirectCatalog is { } target && ActiveDraftCatalog(database, target.AgreementId) is { } owner &&
+            owner.LocalCatalogId == target.LocalCatalogId)
+            return checkpoint with { PlaylistBacking = playlist with { NativeCatalog = new(owner.LibraryId, owner.LocalCatalogId) } };
+        return checkpoint;
+    }
 
     private static BsonDocument WriteQueueBinding(PlaylistQueueBinding backing)
     {
@@ -175,21 +231,151 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
     private static PlaybackCheckpoint ReadCheckpoint(BsonDocument row) => new(
         row["_id"].AsGuid, row["CheckpointRevision"].IsNumber ? row["CheckpointRevision"].AsInt64 : 0,
         row["QueueRevision"].AsInt64,
-        [.. row["Queue"].AsArray.Select(ReadPlaybackQueueEntry)],
+        ReadCheckpointQueue(row),
         row["ActiveEntryId"].IsGuid ? row["ActiveEntryId"].AsGuid : null, TimeSpan.FromTicks(row["PositionTicks"].AsInt64),
         row["Shuffle"].IsBoolean && row["Shuffle"].AsBoolean,
         row["Repeat"].IsString ? Enum.Parse<RepeatMode>(row["Repeat"].AsString) : RepeatMode.Off,
-        row["PlaylistBacking"].IsDocument ? ReadQueueBinding(row["PlaylistBacking"].AsDocument) : null,
+        row["PlaylistBacking"].IsDocument ? ReadQueueBinding(row["PlaylistBacking"].AsDocument) with { NativeCatalog = ReadCatalogPair(row) } : null,
         row["ActivePlay"].IsDocument ? ReadActivePlay(row["ActivePlay"].AsDocument) : null,
         row["WasPlaying"].IsBoolean && row["WasPlaying"].AsBoolean)
     {
+        ManualCatalog = ReadManualCatalog(row),
+        ManualCatalogUnresolved = ReadManualCatalog(row) is null && HasManualCatalogMarker(row),
         RetainedManualQueue = row["RetainedManualQueue"].IsArray ? [.. row["RetainedManualQueue"].AsArray.Select(ReadPlaybackQueueEntry)] : [],
-        NativeAlbum = row["NativeAlbum"].IsDocument ? ReadNativeAlbum(row["NativeAlbum"].AsDocument) : null,
-        OpticalLayoutDigest = row["OpticalLayoutDigest"].IsString ? row["OpticalLayoutDigest"].AsString : null,
-        UncheckedOpticalEntries = row["UncheckedOpticalEntries"].IsArray ? [.. row["UncheckedOpticalEntries"].AsArray.Select(entry => entry.AsGuid)] : [],
-        UncheckedAlbumMembers = row["UncheckedAlbumMembers"].IsArray ? [.. row["UncheckedAlbumMembers"].AsArray.Select(member =>
-            new UncheckedAlbumMember(member.AsDocument["LibraryId"].AsGuid, member.AsDocument["AlbumId"].AsGuid, member.AsDocument["MemberId"].AsGuid))] : []
+        NativeAlbum = ReadCheckpointAlbum(row),
+        OpticalLayoutDigest = ReadOpticalLayout(row),
+        OpticalTracks = !row["Source"].IsDocument || row["Source"].AsDocument["Kind"].AsString != "AudioDisc" ? [] :
+            [.. row["Queue"].AsArray.Select(entry => new OpticalQueueTrack(entry.AsDocument["EntryId"].AsGuid,
+                entry.AsDocument["AudioDisc"].AsDocument["TrackNumber"].AsInt32))],
+        UncheckedOpticalEntries = ReadUncheckedOpticalEntries(row),
+        UncheckedAlbumMembers = ReadUncheckedAlbumMembers(row)
     };
+
+    /// <summary>Identifies checkpoints whose active rows are Manual rather than retained beneath a different source.</summary>
+    /// <remarks>2026-12-29: Keep native ownership separate from the optical source for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
+    private static bool IsManualCheckpoint(PlaybackCheckpoint checkpoint) =>
+        checkpoint.PlaylistBacking is null && checkpoint.NativeAlbum is null && checkpoint.OpticalLayoutDigest is null;
+
+    /// <summary>Reads the Manual binding pair while keeping active optical and retained native identities separate.</summary>
+    /// <remarks>2026-12-29: Read exactly the persisted owner for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
+    private static RecordingCatalogScope? ReadManualCatalog(BsonDocument row)
+    {
+        if (row["RetainedManualCatalog"].IsDocument)
+            return ReadCatalogPair(row["RetainedManualCatalog"].AsDocument);
+        return IsManualCheckpointRow(row) ? ReadCatalogPair(row) : null;
+    }
+
+    /// <summary>Reads a complete BSON library and catalog pair.</summary>
+    /// <remarks>2026-12-29: Reject incomplete ownership in TR-RECORDS-ARCH-001#ac-litedb-c4-entities.</remarks>
+    private static RecordingCatalogScope? ReadCatalogPair(BsonDocument binding) =>
+        binding["LibraryId"].IsGuid && binding["LocalCatalogId"].IsGuid &&
+            binding["LibraryId"].AsGuid != Guid.Empty && binding["LocalCatalogId"].AsGuid != Guid.Empty
+            ? new(binding["LibraryId"].AsGuid, binding["LocalCatalogId"].AsGuid) : null;
+
+    /// <summary>Recognizes an active Manual source in a successor or older checkpoint.</summary>
+    /// <remarks>2026-12-29: Separate the active and retained owner for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
+    private static bool IsManualCheckpointRow(BsonDocument row) => row["Mode"].IsString
+        ? string.Equals(row["Mode"].AsString, "Queue", StringComparison.Ordinal)
+        : row["PlaylistBacking"].IsNull && row["NativeAlbum"].IsNull && row["OpticalLayoutDigest"].IsNull;
+
+    /// <summary>Distinguishes malformed persisted identity from an older checkpoint with no native identity.</summary>
+    /// <remarks>2026-12-29: Fail closed on incomplete owner pairs for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
+    private static bool HasManualCatalogMarker(BsonDocument row) =>
+        !row["RetainedManualCatalog"].IsNull ||
+        IsManualCheckpointRow(row) && (!row["LibraryId"].IsNull || !row["LocalCatalogId"].IsNull);
+
+    /// <summary>Resolves an older Manual checkpoint only through its original immutable profile binding.</summary>
+    /// <remarks>2026-12-29: Preserve unresolved legacy checkpoints without assuming the current owner for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
+    private PlaybackCheckpoint ResolveLegacyManualCatalog(PlaybackCheckpoint checkpoint)
+    {
+        var bindings = database.GetCollection<BsonDocument>(NativeLibraryBindings);
+        var original = bindings.FindById(checkpoint.SessionId);
+        if (original is not null && ReadNativeBinding(original) is { } binding)
+            return checkpoint with { ManualCatalog = new(binding.LibraryId, binding.LocalCatalogId) };
+        return bindings.Exists(Query.All()) ? checkpoint with { ManualCatalogUnresolved = true } : checkpoint;
+    }
+
+    /// <summary>Validates mode, source identity and optical occurrence shape before reading successor checkpoints.</summary>
+    /// <remarks>2026-12-29: Keep canonical and legacy reads distinct for TR-RECORDS-ARCH-001#ac-litedb-c4-entities.</remarks>
+    private static bool ValidCheckpointSource(BsonDocument row)
+    {
+        if (row["Mode"].IsNull && row["Source"].IsNull)
+            return true;
+        if (!row["Mode"].IsString || !row["Source"].IsDocument || !row["Queue"].IsArray)
+            return false;
+        var source = row["Source"].AsDocument;
+        if (!source["Kind"].IsString ||
+            (row["LibraryId"].IsNull != row["LocalCatalogId"].IsNull) &&
+            !string.Equals(source["Kind"].AsString, "ManualSession", StringComparison.Ordinal))
+            return false;
+        return (row["Mode"].AsString, source["Kind"].AsString) switch
+        {
+            ("Queue", "ManualSession") => source["SessionId"].IsGuid && source["SessionId"] == row["_id"] &&
+                row["PlaylistBacking"].IsNull && ValidNativeRows(row),
+            ("Playlist", "SavedPlaylist") => source["PlaylistId"].IsGuid && row["PlaylistBacking"].IsDocument &&
+                source["PlaylistId"] == row["PlaylistBacking"].AsDocument["PlaylistId"] && ValidNativeRows(row),
+            ("Album", "NativeAlbum") => source["StableAlbumId"].IsGuid && source["Title"].IsString &&
+                ReadCatalogPair(row) is not null && row["PlaylistBacking"].IsNull && ValidNativeRows(row),
+            ("Album", "AudioDisc") => source["DiscLayoutDigest"].IsString && row["PlaylistBacking"].IsNull &&
+                row["LibraryId"].IsNull && row["LocalCatalogId"].IsNull && row["Queue"].AsArray.All(item =>
+                    item.IsDocument && item.AsDocument["EntryId"].IsGuid && item.AsDocument["TrackId"].IsNull &&
+                    item.AsDocument["AudioDisc"].IsDocument && item.AsDocument["AudioDisc"].AsDocument is { } optical &&
+                    optical["DiscLayoutDigest"] == source["DiscLayoutDigest"] && optical["TrackNumber"].IsInt32 && optical["TrackNumber"].AsInt32 > 0),
+            _ => false
+        };
+
+        static bool ValidNativeRows(BsonDocument document) => document["Queue"].AsArray.All(item =>
+            item.IsDocument && item.AsDocument["EntryId"].IsGuid && item.AsDocument["TrackId"].IsGuid && item.AsDocument["AudioDisc"].IsNull);
+    }
+
+    /// <summary>Reads the active native album from the successor discriminator or the legacy record.</summary>
+    /// <remarks>2026-12-29: Preserve native album ownership under TR-RECORDS-ARCH-001#ac-litedb-c4-entities.</remarks>
+    private static NativeAlbumQueueIdentity? ReadCheckpointAlbum(BsonDocument row)
+    {
+        if (row["Source"].IsDocument && row["Source"].AsDocument is { } source && source["Kind"].AsString == "NativeAlbum" &&
+            ReadCatalogPair(row) is { } catalog)
+            return new(catalog, source["StableAlbumId"].AsGuid, source["Title"].AsString,
+                source["AgreementId"].IsGuid ? new(source["AgreementId"].AsGuid, catalog.LocalCatalogId) : null);
+        return row["NativeAlbum"].IsDocument ? ReadNativeAlbum(row["NativeAlbum"].AsDocument) : null;
+    }
+
+    /// <summary>Reads the disc identity without consulting any catalog owner.</summary>
+    /// <remarks>2026-12-29: Support prior optical checkpoints for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
+    private static string? ReadOpticalLayout(BsonDocument row) =>
+        row["Source"].IsDocument && row["Source"].AsDocument["DiscLayoutDigest"].IsString
+            ? row["Source"].AsDocument["DiscLayoutDigest"].AsString
+            : row["OpticalLayoutDigest"].IsString ? row["OpticalLayoutDigest"].AsString : null;
+
+    /// <summary>Reopens ordered recording references with default or source-owned eligibility.</summary>
+    /// <remarks>2026-12-29: Only Manual rows carry a stored checkbox marker under FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
+    private static ImmutableArray<QueueEntry> ReadCheckpointQueue(BsonDocument row)
+    {
+        var entries = row["Queue"].AsArray.Select(ReadPlaybackQueueEntry);
+        if (!row["Mode"].IsString)
+            return [.. entries];
+        if (ReadOpticalLayout(row) is not null)
+        {
+            var uncheckedEntries = ReadUncheckedOpticalEntries(row);
+            return [.. entries.Select(entry => entry with { IsChecked = !uncheckedEntries.Contains(entry.EntryId) })];
+        }
+        if (ReadCheckpointAlbum(row) is { } album)
+        {
+            var uncheckedMembers = ReadUncheckedAlbumMembers(row);
+            return [.. entries.Select(entry => entry with { IsChecked = !uncheckedMembers.Contains(
+                new(album.Catalog.LibraryId, album.AlbumId, entry.EntryId)) })];
+        }
+        return string.Equals(row["Mode"].AsString, "Playlist", StringComparison.Ordinal)
+            ? [.. entries.Select(entry => entry with { IsChecked = true })] : [.. entries];
+    }
+
+    /// <summary>Reads the compatibility snapshots of previously confirmed source choices.</summary>
+    private static ImmutableArray<Guid> ReadUncheckedOpticalEntries(BsonDocument row) =>
+        row["UncheckedOpticalEntries"].IsArray ? [.. row["UncheckedOpticalEntries"].AsArray.Select(entry => entry.AsGuid)] : [];
+
+    /// <summary>Reads the compatibility snapshot for native album choices.</summary>
+    private static ImmutableArray<UncheckedAlbumMember> ReadUncheckedAlbumMembers(BsonDocument row) =>
+        row["UncheckedAlbumMembers"].IsArray ? [.. row["UncheckedAlbumMembers"].AsArray.Select(member =>
+            new UncheckedAlbumMember(member.AsDocument["LibraryId"].AsGuid, member.AsDocument["AlbumId"].AsGuid, member.AsDocument["MemberId"].AsGuid))] : [];
 
     /// <summary>Verifies that optical checkpoints own their playback checks independently of saved playlists and catalog albums.</summary>
     /// <remarks>2026-12-29: Validate persisted disc checks for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
@@ -200,17 +386,19 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
             return false;
         return checkpoint.OpticalLayoutDigest is not { } disc ||
             disc.Length == 64 && disc.All(char.IsAsciiHexDigitUpper) && checkpoint.PlaylistBacking is null && checkpoint.NativeAlbum is null &&
+            !checkpoint.OpticalTracks.IsDefault && checkpoint.OpticalTracks.Select(track => track.EntryId).SequenceEqual(checkpoint.Queue.Select(entry => entry.EntryId)) &&
+            checkpoint.OpticalTracks.All(track => track.Number > 0) && checkpoint.OpticalTracks.Select(track => track.Number).Distinct().Count() == checkpoint.OpticalTracks.Length &&
             checkpoint.Queue.All(entry => entry.EntryId == entry.TrackId && entry.AlbumContextId is null &&
                 entry.IsChecked != uncheckedEntries.Contains(entry.EntryId));
     }
 
     /// <summary>Persists an occurrence's unchecked marker in the playback checkpoint only.</summary>
     /// <remarks>2026-12-29: Keep saved playlist records independent of playback checks for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
-    private static BsonDocument WritePlaybackQueueEntry(QueueEntry entry)
+    private static BsonDocument WritePlaybackQueueEntry(QueueEntry entry, bool manual)
     {
         var row = WritePlaylistOccurrence(entry.EntryId, entry.TrackId, entry.AlbumContextId);
-        if (!entry.IsChecked)
-            row["IsChecked"] = false;
+        if (manual && !entry.IsChecked)
+            row["ManualChecked"] = false;
         return row;
     }
 
@@ -218,8 +406,13 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
     /// <remarks>2026-12-29: Reopen old checkpoints and retain explicit unchecked entries for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
     private static QueueEntry ReadPlaybackQueueEntry(BsonValue row)
     {
+        if (row.AsDocument["AudioDisc"].IsDocument)
+        {
+            var entryId = row.AsDocument["EntryId"].AsGuid;
+            return new(entryId, entryId);
+        }
         var entry = ReadPlaylistOccurrence(row);
-        var marker = row.AsDocument["IsChecked"];
+        var marker = row.AsDocument["ManualChecked"].IsBoolean ? row.AsDocument["ManualChecked"] : row.AsDocument["IsChecked"];
         return new(entry.EntryId, entry.TrackId, entry.AlbumContextId) { IsChecked = !marker.IsBoolean || marker.AsBoolean };
     }
 
@@ -240,13 +433,11 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
                 entry.IsChecked != members.Contains(new(album.Catalog.LibraryId, album.AlbumId, entry.EntryId)));
     }
 
-    /// <summary>Stores and restores the exact native album owner.</summary>
-    /// <remarks>2026-12-29: Keep the active catalog scope distinct from check ownership for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
-    private static BsonDocument WriteNativeAlbum(NativeAlbumQueueIdentity album) => new()
+    /// <summary>Writes a disc track reference without persisting the synthetic in-memory track ID.</summary>
+    /// <remarks>2026-12-29: Store layout identity and physical track number for TR-RECORDS-ARCH-001#ac-litedb-c4-entities.</remarks>
+    private static BsonDocument WriteOpticalPlaybackQueueEntry(QueueEntry entry, string layout, int trackNumber) => new()
     {
-        ["LibraryId"] = album.Catalog.LibraryId, ["CatalogId"] = album.Catalog.LocalCatalogId,
-        ["AlbumId"] = album.AlbumId, ["Title"] = album.Title,
-        ["AgreementId"] = album.DirectCatalog is { } direct ? direct.AgreementId : BsonValue.Null
+        ["EntryId"] = entry.EntryId, ["AudioDisc"] = new BsonDocument { ["DiscLayoutDigest"] = layout, ["TrackNumber"] = trackNumber }
     };
 
     /// <summary>Reads the active album identity without deriving catalog or album identifiers.</summary>

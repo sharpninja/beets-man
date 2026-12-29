@@ -90,7 +90,12 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadPlayli
             playlist.Entries.Select(entry => entry.EntryId).Distinct().Count() != playlist.Entries.Length)
             return Invalid("invalid-cached-playlist");
 
-        var binding = new PlaylistQueueBinding(playlist.Version, playlist.Name) { DirectCatalog = catalog, RegisteredCatalog = playlist.RegisteredCatalog };
+        var binding = new PlaylistQueueBinding(playlist.Version, playlist.Name)
+        {
+            DirectCatalog = catalog, RegisteredCatalog = playlist.RegisteredCatalog,
+            NativeCatalog = playlist.RegisteredCatalog is { } registered ? new(registered.LibraryId, registered.LocalCatalogId)
+                : catalog is null ? recordingSources?.ActiveCatalog : null
+        };
         if (sameCatalog && playlistBinding is { LastSave: { } key } prior && prior.Version == playlist.Version)
         {
             var last = await publication.Store.ReadQueueSaveAsync(key, token).ConfigureAwait(false);
@@ -130,7 +135,7 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadPlayli
     }
 
     /// <summary>Reopens the manual queue without altering any saved playlist or starting transport.</summary>
-    /// <remarks>2026-12-29: Persist an explicit mode transition with the exact manual occurrences for FR-PLAYQUEUE-001#ac-mode-order.</remarks>
+    /// <remarks>2026-12-29: Restore the exact Manual occurrences stopped for FR-PLAYQUEUE-001#ac-mode-order and ac-checked-occurrence.</remarks>
     private async Task<Outcome<PlaybackState>> RestoreManualQueueAsync(ReturnToManualQueue command, RequestContext request, CancellationToken token)
     {
         if (!MatchesQueueCatalog(request))
@@ -139,17 +144,21 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadPlayli
             return Conflict("stale-playback-queue", state.Queue.QueueRevision);
         if (playlistBinding is null && !state.Queue.IsAlbum)
             return Success();
-        var reset = await CancelAutomaticFadeAsync(token).ConfigureAwait(false);
-        if (reset is not Outcome<PlaybackState>.Success)
-            return reset;
+        if (!retainedManualQueue.IsEmpty && !MatchesManualCatalog(manualCatalog, manualCatalogUnresolved))
+            return Conflict("playback-manual-catalog-unresolved", state.Queue.QueueRevision);
         var queue = state.Queue with
         {
             QueueRevision = checked(state.Queue.QueueRevision + 1), Entries = retainedManualQueue, AutoSave = false,
             BackingPlaylist = null, BackingPlaylistName = null, DirectCatalog = null, NativeAlbum = null, OpticalAlbum = null,
             SaveStatus = QueueSaveStatus.NotRequested, SaveReceipt = null, BatchSave = null
         };
-        return await StoreUnbackedQueueAsync(queue, [], token).ConfigureAwait(false);
+        return await OpenStoppedQueueAsync(queue, [], token).ConfigureAwait(false);
     }
+
+    /// <summary>Allows a Manual queue to resolve occurrences only in its recorded native catalog.</summary>
+    /// <remarks>2026-12-29: Fence unresolved and foreign catalogs before lookup for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
+    private bool MatchesManualCatalog(RecordingCatalogScope? expected, bool unresolved) =>
+        !unresolved && expected == recordingSources?.ActiveCatalog;
 
     /// <summary>Checkpoints a manual or Album projection before publishing the new queue source.</summary>
     /// <remarks>2026-12-29: Keep queue source transitions atomic for FR-PLAYQUEUE-001#ac-mode-order.</remarks>
@@ -385,9 +394,13 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadPlayli
             next.ActiveQueueEntryId.HasValue && next.Status == TransportStatus.Playing)
         {
             RetainedManualQueue = binding is null && !next.Queue.IsAlbum ? [] : retainedManualQueue,
+            ManualCatalog = binding is null && !next.Queue.IsAlbum
+                ? next.Queue.Entries.IsEmpty ? null : manualCatalog ?? recordingSources?.ActiveCatalog
+                : manualCatalog,
             NativeAlbum = next.Queue.NativeAlbum,
             UncheckedAlbumMembers = next.Queue.UncheckedAlbumMembers,
             OpticalLayoutDigest = next.Queue.OpticalAlbum?.LayoutDigest,
+            OpticalTracks = next.Queue.OpticalAlbum?.Tracks ?? [],
             UncheckedOpticalEntries = next.Queue.UncheckedOpticalEntries
         };
 

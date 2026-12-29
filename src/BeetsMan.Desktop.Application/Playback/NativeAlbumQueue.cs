@@ -39,6 +39,7 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadNative
     /// <summary>Activates complete album order and reapplies only that album's durable checks.</summary>
     /// <remarks>2026-12-29: Leave the manual queue and saved playlist records intact for FR-PLAYQUEUE-001#ac-mode-order.</remarks>
     /// <remarks>2026-12-29: Read choices from the source store with legacy checkpoint fallback for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
+    /// <remarks>2026-12-29: Revalidate the captured native Album owner before reading its choices for FR-TRACKVERSION-001#ac-album-precedence.</remarks>
     private async Task<Outcome<PlaybackState>> LoadAlbumQueueAsync(LoadNativeAlbumQueue command, RequestContext request, CancellationToken token)
     {
         if (command.ExpectedQueueRevision != state.Queue.QueueRevision)
@@ -51,6 +52,8 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadNative
             members.IsDefaultOrEmpty || members.Any(member => member.MemberId == Guid.Empty || member.TrackId == Guid.Empty) ||
             members.Select(member => member.MemberId).Distinct().Count() != members.Length)
             return Invalid("invalid-queue-album-membership");
+        if (LocalAlbumOwnerChanged(album))
+            return Conflict("album-playback-owner-changed", state.Queue.QueueRevision);
         var saved = await ReadAlbumSourceChecksAsync(new AlbumSourceCheckScope.NativeAlbum(album.Catalog.LibraryId, album.AlbumId), token)
             .ConfigureAwait(false);
         if (saved is not Outcome<ImmutableDictionary<string, bool>>.Success choices)
@@ -81,4 +84,9 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadNative
         var manual = playlistBinding is null && !state.Queue.IsAlbum ? state.Queue.Entries : retainedManualQueue;
         return await StoreUnbackedQueueAsync(queue, manual, token).ConfigureAwait(false);
     }
+
+    /// <summary>Identifies a captured local Album whose native owner has since changed.</summary>
+    /// <remarks>2026-12-29: Fence Album choice and audio reads for FR-PLAYQUEUE-001#ac-check-persistence and FR-TRACKVERSION-001#ac-album-precedence.</remarks>
+    private bool LocalAlbumOwnerChanged(NativeAlbumQueueIdentity album) =>
+        album.DirectCatalog is null && recordingSources is { } source && source.ActiveCatalog != album.Catalog;
 }

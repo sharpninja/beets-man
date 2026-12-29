@@ -120,6 +120,8 @@
     <!-- 2026-11-27: Apply the independent TEST-LIBRARY-005 fit and wrap probes to real grids. -->
     <Compile Include="../Shared/GridFitWrapAssertions.cs" Link="GridFitWrapAssertions.cs" />
     <Compile Include="../Shared/PlaybackCheckpointAssertions.cs" Link="PlaybackCheckpointAssertions.cs" />
+    <Compile Include="../Shared/ManualQueueScreenAssertions.cs" Link="ManualQueueScreenAssertions.cs" />
+    <Compile Include="../Shared/NativeAlbumPlaybackAssertions.cs" Link="NativeAlbumPlaybackAssertions.cs" />
     <Compile Include="../Shared/PlaybackHistoryAssertions.cs" Link="PlaybackHistoryAssertions.cs" />
     <Compile Include="../Shared/PlaybackRestartAssertions.cs" Link="PlaybackRestartAssertions.cs" />
     <Compile Include="../Shared/PlaybackMixAssertions.cs" Link="PlaybackMixAssertions.cs" />

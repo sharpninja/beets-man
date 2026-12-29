@@ -60,6 +60,8 @@ internal static class FollowOnQueueScenario
     internal static (Observations Expected, Observations Observed) Run(string name, Func<IFollowOnQueueScenarioOwner> createOwner) => name switch
     {
         "mode-order" => ModeOrder(createOwner),
+        "manual-return-eligible" => ReturnToManualPlayUsesOnlyCheckedManualOccurrences(createOwner, true),
+        "manual-return-exhausted" => ReturnToManualPlayUsesOnlyCheckedManualOccurrences(createOwner, false),
         "eligibility" => Eligibility(createOwner),
         "manual-restart" => ManualRestart(createOwner),
         "legacy-unique" => LegacyRestart(createOwner, false),
@@ -71,6 +73,7 @@ internal static class FollowOnQueueScenario
         "disc-from-manual" => DiscChoice(createOwner, fromPlaylist: false, present: true),
         "disc-unavailable" => DiscChoice(createOwner, fromPlaylist: true, present: false),
         "disc-restart" => DiscRestart(createOwner),
+        "disc-all-unchecked-reopen" => AllUncheckedDiscReopensStoppedAndAllowsRecheck(createOwner),
         "screen-album" or "screen-playlist" or "screen-manual" or "screen-disc" => Screens(createOwner, name),
         _ => throw new ArgumentOutOfRangeException(nameof(name))
     };
@@ -114,6 +117,30 @@ internal static class FollowOnQueueScenario
             playlist, manual, playlist],
             ["group:unknown:second-night", "group:concert-album:first-night,grey"]) with { SavedPlaylists = [saved, saved] };
         return (expected, fake.Result());
+    }
+
+    /// <summary>Switches back to Manual from a paused Album and attempts explicit playback with each eligibility state.</summary>
+    /// <remarks>2026-12-29: Trace the outgoing transport boundary for FR-PLAYQUEUE-001#ac-mode-order and ac-checked-occurrence.</remarks>
+    private static (Observations, Observations) ReturnToManualPlayUsesOnlyCheckedManualOccurrences(
+        Func<IFollowOnQueueScenarioOwner> createOwner, bool eligible)
+    {
+        var owner = CatalogFixture(createOwner);
+        owner.OpenManual(OwningCatalog, Last);
+        if (!eligible)
+            owner.Toggle(Last.Id, false);
+        owner.OpenAlbum(OwningCatalog, "concert-album");
+        owner.Start();
+        owner.Pause();
+        owner.ReturnToManual();
+        owner.Observe();
+        owner.Start();
+        owner.Observe();
+
+        var rows = new CheckedEntry(Last, eligible);
+        var afterPlay = eligible ? Playing(Last.Id) : Stopped;
+        string[] stopped = ["play:first-night", "pause", "stop"];
+        return (Readbacks([Queue(OwningCatalog, Stopped, rows), Queue(OwningCatalog, afterPlay, rows)],
+            eligible ? [.. stopped, "play:grey"] : stopped), owner.Result());
     }
 
     private static (Observations, Observations) Eligibility(Func<IFollowOnQueueScenarioOwner> createOwner)
@@ -298,22 +325,45 @@ internal static class FollowOnQueueScenario
             Playlist(Stopped, Checked(First), Checked(Repeat), Checked(Last))], []), fake.Result());
     }
 
+    /// <summary>Loads a disc from a live source and verifies that saved list order and transient checks remain independent.</summary>
+    /// <remarks>2026-12-29: Bind the loaded Playlist branch of FR-PLAYQUEUE-001#ac-cd-album-mode and ac-check-persistence.</remarks>
     private static (Observations, Observations) DiscChoice(Func<IFollowOnQueueScenarioOwner> createOwner, bool fromPlaylist, bool present)
     {
         var fake = CatalogFixture(createOwner);
         if (fromPlaylist)
-            fake.OpenPlaylist(OwningCatalog, "evening-mix", First, Repeat);
+        {
+            fake.SeedSavedPlaylist(OwningCatalog, "evening-mix", First, Repeat);
+            fake.OpenSavedPlaylist(OwningCatalog, "evening-mix");
+            if (present)
+            {
+                fake.ObserveSavedPlaylist(OwningCatalog, "evening-mix");
+                fake.Toggle(Repeat.Id, false);
+            }
+        }
         else
             fake.OpenManual(OwningCatalog, Repeat, First);
         fake.Observe();
         fake.PlayDisc(present ? Disc("drive-1") : null);
         fake.Observe();
 
-        var previous = fromPlaylist ? Playlist(Stopped, Checked(First), Checked(Repeat)) :
+        var previous = fromPlaylist ? Playlist(Stopped, Checked(First), new(Repeat, !present)) :
             Queue(OwningCatalog, Stopped, Checked(Repeat), Checked(First));
         var expected = present
             ? Readbacks([previous, Optical(DiscDigest, Playing("cd-1"), DiscRows)], [$"optical:drive-1/{DiscDigest}", "play:cd-1"])
             : Readbacks([previous, previous], ["disc-unavailable"]);
+        if (fromPlaylist && present)
+        {
+            fake.ObserveSavedPlaylist(OwningCatalog, "evening-mix");
+            fake = fake.Reopen(OwningCatalog);
+            fake.OpenSavedPlaylist(OwningCatalog, "evening-mix");
+            fake.Observe();
+            var saved = new StoredPlaylist(OwningCatalog, "evening-mix", [First, Repeat]);
+            expected = expected with
+            {
+                States = [.. expected.States, Playlist(Stopped, Checked(First), Checked(Repeat))],
+                SavedPlaylists = [saved, saved]
+            };
+        }
         return (expected, fake.Result());
     }
 
@@ -355,6 +405,33 @@ internal static class FollowOnQueueScenario
             CheckpointReads = [new(OtherCatalog, opticalCheckpoint)]
         };
         return (expected, fake.Result());
+    }
+
+    /// <summary>Reopens the same unselected disc in another drive and starts only after an explicit transport request.</summary>
+    /// <remarks>2026-12-29: Cover FR-PLAYQUEUE-001#ac-checked-occurrence, ac-check-persistence, and ac-cd-album-mode.</remarks>
+    private static (Observations, Observations) AllUncheckedDiscReopensStoppedAndAllowsRecheck(Func<IFollowOnQueueScenarioOwner> createOwner)
+    {
+        var owner = CatalogFixture(createOwner);
+        owner.PlayDisc(Disc("drive-1"));
+        owner.Toggle("cd-1", false);
+        owner.Toggle("cd-2", false);
+        owner.Toggle("cd-3", false);
+        owner.Observe();
+
+        owner = owner.Reopen(OtherCatalog);
+        owner.PlayDisc(Disc("drive-2"));
+        owner.Observe();
+        owner.Toggle("cd-2", true);
+        owner.Observe();
+        owner.Start();
+        owner.Observe();
+
+        var uncheckedRows = DiscRows.Select(row => row with { IsChecked = false }).ToArray();
+        var rechecked = new[] { uncheckedRows[0], DiscRows[1], uncheckedRows[2] };
+        return (Readbacks([
+            Optical(DiscDigest, Stopped, uncheckedRows), Optical(DiscDigest, Stopped, uncheckedRows),
+            Optical(DiscDigest, Stopped, rechecked), Optical(DiscDigest, Playing("cd-2"), rechecked)
+        ], [$"optical:drive-1/{DiscDigest}", "play:cd-1", "stop", $"optical:drive-2/{DiscDigest}", "play:cd-2"]), owner.Result());
     }
 
     private static DiscLayout Disc(string drive, bool changedLayout = false) =>

@@ -6,9 +6,20 @@ namespace BeetsMan.Desktop.Application.Playback;
 /// <remarks>2026-12-27: Keep ordinary and explicitly selected recording playback on the same native resolution boundary for FR-TRACKVERSION-001#ac-album-precedence.</remarks>
 public interface IRecordingPlaybackSource
 {
+    /// <summary>Gets the admitted native owner of the current playback catalog, if present.</summary>
+    /// <remarks>2026-12-29: Match the persisted Manual owner before resolving occurrences for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
+    RecordingCatalogScope? ActiveCatalog => null;
+
     /// <summary>Returns a scoped decision from the active native owner. Legacy sources return an absent decision.</summary>
     Task<Outcome<RecordingVersionDecision?>> ResolveOccurrenceAsync(QueueEntry occurrence, RecordingSelectionMode mode,
         Guid? explicitTrack, CancellationToken token);
+
+    /// <summary>Resolves the occurrence only through its expected native owner.</summary>
+    /// <remarks>2026-12-29: Carry the Manual checkpoint scope through lookup for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
+    Task<Outcome<RecordingVersionDecision?>> ResolveBoundOccurrenceAsync(RecordingCatalogScope expected, QueueEntry occurrence,
+        RecordingSelectionMode mode, Guid? explicitTrack, CancellationToken token) => ActiveCatalog == expected
+        ? ResolveOccurrenceAsync(occurrence, mode, explicitTrack, token)
+        : Task.FromResult<Outcome<RecordingVersionDecision?>>(new Outcome<RecordingVersionDecision?>.Conflict("playback-manual-catalog-unresolved", null));
 }
 
 /// <summary>Changes the listener's current recording mode without reordering or restarting the queue.</summary>
@@ -117,13 +128,22 @@ public sealed partial class PlaybackSessionHandlers :
 
     /// <summary>Queries only the queue's actual owner, including for fallback and automatic fade.</summary>
     /// <remarks>2026-12-27: Never resolve a Direct occurrence in the private catalog under FR-TRACKVERSION-001#ac-album-precedence.</remarks>
+    /// <remarks>2026-12-29: Pin local Album resolution to its admitted catalog before any recording lookup for FR-TRACKVERSION-001#ac-album-precedence.</remarks>
     private Task<Outcome<RecordingVersionDecision?>> ResolveRecordingAsync(QueueEntry entry, RecordingSelectionMode mode,
         Guid? explicitTrack, CancellationToken token)
     {
+        var album = state.Queue.NativeAlbum;
+        if (album is not null && LocalAlbumOwnerChanged(album))
+            return Task.FromResult<Outcome<RecordingVersionDecision?>>(
+                new Outcome<RecordingVersionDecision?>.Conflict("album-playback-owner-changed", state.Queue.QueueRevision));
+
+        var owner = album?.Catalog ?? (playlistBinding is null && !state.Queue.IsAlbum ? manualCatalog : null);
         var operation = state.Queue.DirectCatalog is { } direct
             ? sharedPlayback?.ResolveRecordingAsync(direct, entry, mode, explicitTrack, token)
-            : recordingSources?.ResolveOccurrenceAsync(entry, mode, explicitTrack, token);
-        return operation ?? Task.FromResult<Outcome<RecordingVersionDecision?>>(state.Queue.NativeAlbum is null
+            : owner is { } expected
+                ? recordingSources?.ResolveBoundOccurrenceAsync(expected, entry, mode, explicitTrack, token)
+                : recordingSources?.ResolveOccurrenceAsync(entry, mode, explicitTrack, token);
+        return operation ?? Task.FromResult<Outcome<RecordingVersionDecision?>>(album is null
             ? new Outcome<RecordingVersionDecision?>.Success(null)
             : new Outcome<RecordingVersionDecision?>.DependencyFailure("album-playback-owner-unavailable", true));
     }

@@ -16,6 +16,7 @@ public sealed partial class RecordingVersionPlaybackTests
 {
     /// <summary>Reopens the native store and mixer before and after restoring a missing preferred recording.</summary>
     /// <remarks>2026-12-29: Bind durable preference and exact file recovery for FR-TRACKVERSION-001#ac-confirmed-versions and TEST-TRACKVERSION-001#ac-mock-then-bind.</remarks>
+    /// <remarks>2026-12-29: Seed the accepted Manual owner for the saved occurrence under FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
     [Fact]
     public async Task PreferredFileReturnsToTheSameOccurrenceWithoutSavingAgain()
     {
@@ -47,7 +48,11 @@ public sealed partial class RecordingVersionPlaybackTests
                 var versions = (IRecordingVersionStore)store;
                 var confirmed = Accepted(await versions.ConfirmVersionAsync(original, preferred, RecordingClassification.Studio, 0, token));
                 savedPreference = Accepted(await versions.SaveVersionPreferenceAsync(original, preferred.StableEntityId, confirmed.Revision, token));
-                _ = Accepted(await store.SaveCheckpointAsync(new(session, 1, 1, [occurrence], null, TimeSpan.Zero, false, RepeatMode.Off), 0, token));
+                var checkpoint = new PlaybackCheckpoint(session, 1, 1, [occurrence], null, TimeSpan.Zero, false, RepeatMode.Off)
+                {
+                    ManualCatalog = new(library, catalog)
+                };
+                _ = Accepted(await store.SaveCheckpointAsync(checkpoint, 0, token));
             }
 
             Assert.False(File.Exists(preferredPath));

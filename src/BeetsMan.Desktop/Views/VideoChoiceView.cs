@@ -17,6 +17,7 @@ internal sealed class VideoChoiceView
 {
     private readonly DesktopVideoServices services;
     private readonly PlaybackViewModel player;
+    private readonly Func<Border, string, Action<Guid, string>, ISuspendableEmbeddedVideoAudio> createAttempt;
     private readonly TextBlock status = new() { TextWrapping = Avalonia.Media.TextWrapping.Wrap };
     private readonly ComboBox candidates = new() { MinWidth = 240 };
     private readonly Grid playerHost = new() { MinHeight = 270, IsVisible = false };
@@ -25,11 +26,12 @@ internal sealed class VideoChoiceView
     private readonly Button preview = new() { Content = "Play video", IsEnabled = false };
     private readonly Button save = new() { Content = "Save preferred video", IsEnabled = false };
     private readonly Button clear = new() { Content = "Clear preference", IsEnabled = false };
+    private readonly Button close = new() { Content = "Close" };
     private CancellationTokenSource? request;
     private (VideoContributionReference Source, VideoLookupSubject Subject)? scope;
     private PluginVideoMatches? lookup;
     private VideoPreference? preference;
-    private YouTubeVideoAttempt? active;
+    private ISuspendableEmbeddedVideoAudio? active;
     private Border? activePanel;
     private Guid? openingAttempt;
     private string? openingFailure;
@@ -38,11 +40,13 @@ internal sealed class VideoChoiceView
     private bool searchPending;
 
     /// <summary>Creates the candidate chooser with provider controls and the action buttons in separate rows.</summary>
-    internal VideoChoiceView(DesktopVideoServices services, PlaybackViewModel player)
+    /// <remarks>2026-12-29: Preserve the existing browser attachment boundary for TEST-MUSICVIDEO-001#ac-mock-then-bind.</remarks>
+    internal VideoChoiceView(DesktopVideoServices services, PlaybackViewModel player,
+        Func<Border, string, Action<Guid, string>, ISuspendableEmbeddedVideoAudio>? createAttempt = null)
     {
         this.services = services;
         this.player = player;
-        var close = new Button { Content = "Close" };
+        this.createAttempt = createAttempt ?? ((host, id, finish) => new YouTubeVideoAttempt(host, id, services.BrowserProfileDirectory, finish));
         candidates.ItemTemplate = new FuncDataTemplate<VideoCandidate>((candidate, _) => new TextBlock { Text = candidate?.Title });
         candidates.SelectionChanged += (_, _) => ProjectCommands();
         preview.Click += async (_, _) =>
@@ -151,6 +155,7 @@ internal sealed class VideoChoiceView
         attached = null;
         candidates.ItemsSource = null;
         status.Text = "Reading video preferences…";
+        close.Content = "Close";
         Dialog.IsVisible = true;
         ProjectCommands();
         return request.Token;
@@ -191,6 +196,7 @@ internal sealed class VideoChoiceView
     }
 
     /// <summary>Refreshes matches on request while preserving the accepted saved choice.</summary>
+    /// <remarks>2026-12-29: Dismiss an obsolete chooser without applying its earlier lookup for FR-MUSICVIDEO-001#ac-video-choice.</remarks>
     private async Task SearchAsync()
     {
         if (operationPending || searchPending || request is not { } current || scope is not { } admitted)
@@ -202,13 +208,18 @@ internal sealed class VideoChoiceView
         lookup = null;
         candidates.ItemsSource = null;
         status.Text = "Looking up video matches…";
+        close.Content = "Close";
         ProjectCommands();
         try
         {
             // Closing the chooser retires its result without interrupting the shared worker's bounded exchange.
             var choices = await services.Workers.LookupVideoAsync(admitted.Source, admitted.Subject, CancellationToken.None);
             if (!IsCurrentRequest(admitted.Subject, token))
+            {
+                if (ReferenceEquals(request, current) && !token.IsCancellationRequested)
+                    await CloseAsync();
                 return;
+            }
             if (choices is not Outcome<PluginVideoMatches>.Success result || result.Value.Source != admitted.Source ||
                 result.Value.Subject != admitted.Subject)
             {
@@ -225,6 +236,8 @@ internal sealed class VideoChoiceView
                 VideoLookupStatus.NoMatches => "No matching videos were found.",
                 _ => "Choose a video to play."
             };
+            if (lookup.Status is VideoLookupStatus.NoMatches or VideoLookupStatus.Offline)
+                close.Content = "Done";
         }
         finally
         {
@@ -238,6 +251,7 @@ internal sealed class VideoChoiceView
 
     /// <summary>Starts either the persisted exact match or a candidate admitted by the current lookup.</summary>
     /// <remarks>2026-12-29: Keep the local deck paused and the prior player recoverable during replacement.</remarks>
+    /// <remarks>2026-12-29: Show the observed embed or autoplay denial for FR-MUSICVIDEO-001#ac-video-choice.</remarks>
     private async Task PreviewAsync(VideoCandidate selected)
     {
         if (operationPending || searchPending || request is not { } current || scope is not { } admitted ||
@@ -256,7 +270,7 @@ internal sealed class VideoChoiceView
                 if (args.Property == Decorator.ChildProperty && nextPanel.Child is null)
                     ProjectCommands();
             };
-            var attempt = new YouTubeVideoAttempt(nextPanel, selected.VideoId, services.BrowserProfileDirectory, (id, reason) =>
+            var attempt = createAttempt(nextPanel, selected.VideoId, (id, reason) =>
                 Dispatcher.UIThread.Post(async () => await FinishAsync(id, reason)));
             openingAttempt = attempt.AttemptId;
             openingFailure = null;
@@ -268,6 +282,7 @@ internal sealed class VideoChoiceView
             playerHost.Children.Add(nextPanel);
             playerHost.IsVisible = true;
             status.Text = "Opening the embedded player…";
+            close.Content = "Close";
             var result = prior is null
                 ? await services.Playback.BeginVideoAudioAsync(admitted.Subject, state.Revision, attempt, IsCurrent, token)
                 : await services.Playback.ReplaceVideoAudioAsync(admitted.Subject, state.Revision, prior.AttemptId, attempt, IsCurrent, token);
@@ -288,8 +303,12 @@ internal sealed class VideoChoiceView
                 if ((priorPanel?.Child is null && !await ReleaseAsync()) || nextPanel.Child is not null)
                     status.Text = "Waiting for the embedded player to stop.";
                 else
-                    status.Text = result is Outcome<PlaybackState>.DependencyFailure { Code: "video-autoplay-blocked" }
-                        ? "The embedded player blocked playback." : "The video could not be played.";
+                {
+                    var code = (result as Outcome<PlaybackState>.DependencyFailure)?.Code;
+                    status.Text = EmbeddedFailureLabel(code, "The video could not be played.");
+                    if (code is "video-embed-blocked" or "video-autoplay-blocked")
+                        close.Content = "Done";
+                }
             }
 
             bool IsCurrent() => !token.IsCancellationRequested && services.Workers.IsCurrentVideoContribution(admitted.Source);
@@ -308,6 +327,7 @@ internal sealed class VideoChoiceView
     }
 
     /// <summary>Reports a terminal callback only from the active player.</summary>
+    /// <remarks>2026-12-29: Show the active attempt's observed reason for FR-MUSICVIDEO-001#ac-video-choice.</remarks>
     private async Task FinishAsync(Guid id, string reason)
     {
         if (openingAttempt == id)
@@ -318,9 +338,18 @@ internal sealed class VideoChoiceView
         if (active?.AttemptId != id)
             return;
         if (await ReleaseAsync())
-            status.Text = reason == "video-ended" ? "Video ended." : "Video playback ended unexpectedly.";
+            status.Text = reason == "video-ended" ? "Video ended." : EmbeddedFailureLabel(reason, "Video playback ended unexpectedly.");
         ProjectCommands();
     }
+
+    /// <summary>Reports known provider and browser playback denials using the reason from the active attempt.</summary>
+    /// <remarks>2026-12-29: Distinguish provider embedding restrictions from autoplay denial for FR-MUSICVIDEO-001#ac-video-choice.</remarks>
+    internal static string EmbeddedFailureLabel(string? code, string fallback) => code switch
+    {
+        "video-embed-blocked" => "This video does not allow embedded playback.",
+        "video-autoplay-blocked" => "The embedded player blocked automatic playback.",
+        _ => fallback
+    };
 
     /// <summary>Saves only a successfully attached candidate or clears the exact recording's preference.</summary>
     private async Task SaveAsync(bool clearChoice)

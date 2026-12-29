@@ -16,7 +16,8 @@ public enum PluginWorkerStatus { Stopped, Starting, Ready, Failed }
 public sealed record PluginWorkerFailure(string Code, Guid CorrelationId, DateTimeOffset OccurredAt);
 
 /// <summary>Classifies an approved contribution.</summary>
-public enum PluginContributionKind { Action, Panel, Visualization }
+/// <remarks>2026-12-29: Negotiate video lookup separately from host actions for TR-MUSICVIDEO-ARCH-001#ac-contract.</remarks>
+public enum PluginContributionKind { Action, Panel, Visualization, Video }
 
 /// <summary>Describes a validated contribution owned by one installed worker.</summary>
 /// <remarks>2026-11-25: Pin optional host action grants to the admitted manifest for FR-PLUGINS-001#ac-visualize.</remarks>

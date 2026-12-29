@@ -36,6 +36,7 @@ switch (mode)
                 "panel" => new[] { new { contributionId = "listening-notes", kind = "panel" }, new { contributionId = "save-note", kind = "action" } },
                 "panel-no-action" => new[] { new { contributionId = "listening-notes", kind = "panel" } },
                 "visualization" => new object[] { new { contributionId = "levels", kind = "visualization", telemetryProtocol = 1 } },
+                "video" or "video-retired" or "video-invalid-id" => new[] { new { contributionId = "music-video", kind = "video" } },
                 _ => new[] { new { contributionId = mode is "undeclared" ? "unknown" : "levels", kind = "visualization" } }
             }
         }));
@@ -111,6 +112,32 @@ else if (mode is "visualization")
             sessionId = call.GetProperty("sessionId").GetGuid(),
             sequence = count == 2 ? sequence - 1 : sequence,
             levels = count == 2 ? new[] { 0.98f } : new[] { 0.125f, 0.5f, 0.875f }
+        }));
+    }
+}
+else if (mode is "video" or "video-retired" or "video-invalid-id")
+{
+    // 2026-12-29: Return independently scripted video replies for TR-MUSICVIDEO-ARCH-001#ac-contract.
+    while (await Console.In.ReadLineAsync().ConfigureAwait(false) is { } line)
+    {
+        using var message = JsonDocument.Parse(line);
+        var call = message.RootElement;
+        if (call.GetProperty("kind").GetString() is not "lookup-video" || call.GetProperty("contributionId").GetString() is not "music-video" ||
+            call.GetProperty("title").GetString() is not "Test recording")
+            return 24;
+        Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            protocol = 1, kind = "video-candidates", requestId = call.GetProperty("requestId").GetGuid(),
+            pluginId = "example.visualizer", version = "1.0.0", contributionId = "music-video",
+            activationId = mode is "video-retired" ? Guid.NewGuid() : call.GetProperty("activationId").GetGuid(),
+            sessionId = call.GetProperty("sessionId").GetGuid(), entryId = call.GetProperty("entryId"),
+            libraryId = call.GetProperty("libraryId").GetGuid(), catalogId = call.GetProperty("catalogId").GetGuid(),
+            recordingId = call.GetProperty("recordingId").GetGuid(), status = "matches",
+            candidates = new[]
+            {
+                new { videoId = mode is "video-invalid-id" ? "http://host" : "fixture_001", title = "First fixture" },
+                new { videoId = "fixture_002", title = "Second fixture" }
+            }
         }));
     }
 }

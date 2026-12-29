@@ -28,6 +28,65 @@ public sealed class PluginWorkerIntegrationTests : IDisposable
     private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("beets-plugin-worker-");
     private readonly CancellationToken token = TestContext.Current.CancellationToken;
 
+    /// <summary>Exercises the bounded video descriptor through the real worker process.</summary>
+    /// <remarks>2026-12-29: Check exact activation and candidate IDs for TR-MUSICVIDEO-ARCH-001#ac-contract and TEST-PLUGINS-002.</remarks>
+    [Theory]
+    [InlineData("video")]
+    [InlineData("video-retired")]
+    [InlineData("video-invalid-id")]
+    public async Task VideoWorkerLookupRejectsStaleOrUnsafeCandidates(string mode)
+    {
+        var (factory, package) = await PrepareAsync(mode);
+        using var worker = Success(await factory.StartAsync(package, token));
+        var offered = Assert.Single(worker.Contributions);
+        Assert.Equal(PluginContributionKind.Video, offered.Kind);
+        var source = new VideoContributionReference(Plugin, Version, offered.ContributionId, Guid.NewGuid());
+        var recording = new VideoRecordingKey(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var subject = new VideoLookupSubject(Guid.NewGuid(), Guid.NewGuid(), recording, "Test recording", "Fixture artist");
+        var result = await worker.LookupVideoAsync(source, subject, token);
+        if (mode is "video")
+        {
+            var matches = Success(result);
+            Assert.Equal(source, matches.Source);
+            Assert.Equal(subject, matches.Subject);
+            Assert.Equal(VideoLookupStatus.Matches, matches.Status);
+            Assert.Equal(new[] { "fixture_001", "fixture_002" }, matches.Candidates.Select(item => item.VideoId));
+        }
+        else
+            Assert.Equal("plugin-worker-protocol-invalid", Assert.IsType<Outcome<PluginVideoMatches>.DependencyFailure>(result).Code);
+    }
+
+    /// <summary>Verifies that choices and clears survive reopening at the exact recording scope.</summary>
+    /// <remarks>2026-12-29: Bind recording-specific persistence for FR-MUSICVIDEO-001#ac-video-choice.</remarks>
+    [Fact]
+    public async Task LocalVideoPreferenceRetainsExactRecordingAndClearRevision()
+    {
+        var path = Path.Combine(root.FullName, "preferences.db");
+        var original = new VideoRecordingKey(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var other = original with { RecordingId = Guid.NewGuid() };
+        var otherCatalog = original with { CatalogId = Guid.NewGuid() };
+        using (var store = LiteDbDesktopPlaylistStore.Open(path, allowCreate: true))
+        {
+            var preferred = Success(await store.SaveVideoPreferenceAsync(original, "fixture_001", 0, token));
+            Assert.Equal(1, preferred.Revision);
+            Assert.Equal(1, Success(await store.SaveVideoPreferenceAsync(other, "fixture_002", 0, token)).Revision);
+            Assert.Null(Success(await store.ReadVideoPreferenceAsync(otherCatalog, token)).VideoId);
+        }
+        using (var store = LiteDbDesktopPlaylistStore.Open(path, allowCreate: false))
+        {
+            Assert.Equal("fixture_001", Success(await store.ReadVideoPreferenceAsync(original, token)).VideoId);
+            var cleared = Success(await store.SaveVideoPreferenceAsync(original, null, 1, token));
+            Assert.Null(cleared.VideoId);
+            Assert.Equal(2, cleared.Revision);
+        }
+        using (var store = LiteDbDesktopPlaylistStore.Open(path, allowCreate: false))
+        {
+            _ = Assert.IsType<Outcome<VideoPreference>.Conflict>(await store.SaveVideoPreferenceAsync(original, "fixture_001", 1, token));
+            Assert.Equal(new(original, 2, null), Success(await store.ReadVideoPreferenceAsync(original, token)));
+            Assert.Equal("fixture_002", Success(await store.ReadVideoPreferenceAsync(other, token)).VideoId);
+        }
+    }
+
     /// <summary>Runs a real negotiated action through Toolkit, CQRS, and the selected playback backend.</summary>
     /// <remarks>2026-11-25: Bind FR-PLUGINS-001#ac-visualize and ac-recovery to exact grants and worker timeouts.</remarks>
     [Fact]
@@ -499,6 +558,7 @@ public sealed class PluginWorkerIntegrationTests : IDisposable
                 {
                     "actions" => new object[] { new { contributionId = "pause", kind = "action", hostAction = PluginHostActions.PausePlayback },
                         new { contributionId = "note", kind = "action" } },
+                    "video" or "video-retired" or "video-invalid-id" => new object[] { new { contributionId = "music-video", kind = "video" } },
                     "panel" or "panel-no-action" => new object[]
                     {
                         new { contributionId = "save-note", kind = "action" },

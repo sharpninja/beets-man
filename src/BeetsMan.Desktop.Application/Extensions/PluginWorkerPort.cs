@@ -27,6 +27,11 @@ public interface IPluginWorker : IDisposable
     /// <summary>Offers the latest frame, or skips the exchange when the worker is already busy.</summary>
     Task<Outcome<ImmutableArray<float>?>> RenderVisualizationAsync(Guid sessionId, string contributionId,
         PlaybackVisualizationFrame frame, CancellationToken token);
+
+    /// <summary>Returns the exact negotiated video candidates without starting a player.</summary>
+    /// <remarks>2026-12-29: Keep playback authority in the desktop for TR-MUSICVIDEO-ARCH-001#ac-contract.</remarks>
+    Task<Outcome<PluginVideoMatches>> LookupVideoAsync(VideoContributionReference source, VideoLookupSubject subject, CancellationToken token) =>
+        Task.FromResult<Outcome<PluginVideoMatches>>(new Outcome<PluginVideoMatches>.DependencyFailure("video-contribution-unavailable", false));
 }
 
 /// <summary>Prepares and negotiates a worker for an exact locally enabled package.</summary>

@@ -179,6 +179,49 @@ public sealed class PluginWorkerFactory(LocalPluginPackages packages) : IPluginW
             }, token, skipWhenBusy: true);
         }
 
+        /// <inheritdoc />
+        /// <remarks>2026-12-29: Validate the exact video lookup identity and accept only provider IDs for TR-MUSICVIDEO-ARCH-001#ac-contract.</remarks>
+        public Task<Outcome<PluginVideoMatches>> LookupVideoAsync(VideoContributionReference source, VideoLookupSubject subject,
+            CancellationToken token)
+        {
+            if (!string.Equals(source.PluginId, package.PluginId, StringComparison.Ordinal) ||
+                !string.Equals(source.Version, package.Version, StringComparison.Ordinal) ||
+                !Contributions.Any(item => item.Kind == PluginContributionKind.Video &&
+                    string.Equals(item.ContributionId, source.ContributionId, StringComparison.Ordinal)))
+                return Task.FromResult<Outcome<PluginVideoMatches>>(new Outcome<PluginVideoMatches>.Invalid([new("video-contribution-unavailable")]));
+            var recording = subject.Recording;
+            var request = new WorkerVideoLookup(PluginPackage.HostProtocol, "lookup-video", Guid.NewGuid(), package.PluginId, package.Version,
+                source.ContributionId, source.ActivationId, subject.SessionId, subject.EntryId, recording.LibraryId, recording.CatalogId,
+                recording.RecordingId, subject.Title, subject.Artist);
+            return ExchangeAsync<PluginVideoMatches>(request, line =>
+            {
+                var reply = JsonSerializer.Deserialize<WorkerVideoLookupResult>(line, WireOptions);
+                if (reply is not { Kind: "video-candidates", Candidates.IsDefault: false } || reply.Protocol != request.Protocol ||
+                    reply.RequestId != request.RequestId || reply.PluginId != request.PluginId || reply.Version != request.Version ||
+                    reply.ContributionId != request.ContributionId || reply.ActivationId != request.ActivationId ||
+                    reply.SessionId != request.SessionId || reply.EntryId != request.EntryId || reply.LibraryId != request.LibraryId ||
+                    reply.CatalogId != request.CatalogId || reply.RecordingId != request.RecordingId || reply.Candidates.Length > 12)
+                    throw new InvalidDataException();
+                var status = reply.Status switch
+                {
+                    "matches" when reply.Candidates.Length > 0 => VideoLookupStatus.Matches,
+                    "no-matches" when reply.Candidates.IsEmpty => VideoLookupStatus.NoMatches,
+                    "offline" when reply.Candidates.IsEmpty => VideoLookupStatus.Offline,
+                    _ => throw new InvalidDataException()
+                };
+                var ids = new HashSet<string>(StringComparer.Ordinal);
+                var candidates = ImmutableArray.CreateBuilder<VideoCandidate>(reply.Candidates.Length);
+                foreach (var candidate in reply.Candidates)
+                {
+                    if (candidate is not { Title.Length: > 0 and <= 256 } || !VideoCandidate.IsValidId(candidate.VideoId) ||
+                        candidate.Title.Any(char.IsControl) || !ids.Add(candidate.VideoId))
+                        throw new InvalidDataException();
+                    candidates.Add(new(candidate.VideoId, candidate.Title));
+                }
+                return new(source, subject, status, candidates.MoveToImmutable());
+            }, token);
+        }
+
         /// <summary>Runs one worker exchange and records activity after validating the response.</summary>
         /// <remarks>2026-11-26: Exclude timed out and invalid replies from SCR24 activity for FR-PLUGINS-001#ac-recovery.</remarks>
         private async Task<Outcome<TResult>> ExchangeAsync<TResult>(object request, Func<string, TResult> decode, CancellationToken token,

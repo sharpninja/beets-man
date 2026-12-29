@@ -191,6 +191,7 @@ public sealed class WhitespaceMockTests
 
     /// <summary>Rejects incorrect player spacing, a missing mode, and a disappeared seek or volume control.</summary>
     /// <remarks>2026-11-27: Mock player chrome evidence for TEST-SETTINGS-002#ac-ui-whitespace-desktop.</remarks>
+    /// <remarks>2026-12-29: Reject a missing or mis-sized full-screen Now Playing transport for FR-PLAYQUEUE-001#ac-fullscreen-queue.</remarks>
     [Fact]
     public void TransportSpacingPreservesAllPlayerModes()
     {
@@ -199,7 +200,8 @@ public sealed class WhitespaceMockTests
             new("Normal", 5.25, 7, 8.75, 45, true, false),
             new("Minimum", 5.25, 7, 8.75, 45, true, true),
             new("BoundedVisualization", 5.25, 7, 8.75, 45, true, false),
-            new("FullVisualization", 5.25, 7, 8.75, 45, true, true)
+            new("FullVisualization", 5.25, 7, 8.75, 45, true, true),
+            new("FullNowPlaying", 5.25, 7, 8.75, 45, true, true)
         ];
         WhitespaceAssertions.VerifyPlayerLayout(correct);
         var full = correct[^1];

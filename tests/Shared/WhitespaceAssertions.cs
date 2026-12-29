@@ -216,9 +216,10 @@ internal static class WhitespaceAssertions
 
     /// <summary>Checks all native transport layouts use common spacing and retain their existing controls.</summary>
     /// <remarks>2026-11-27: Verify the player modes for TEST-SETTINGS-002#ac-ui-whitespace-desktop.</remarks>
+    /// <remarks>2026-12-29: Require the full-screen Now Playing transport for FR-PLAYQUEUE-001#ac-fullscreen-queue.</remarks>
     internal static void VerifyPlayerLayout(PlayerLayout[] observed)
     {
-        Assert.Equal(["Normal", "Minimum", "BoundedVisualization", "FullVisualization"], observed.Select(mode => mode.Mode));
+        Assert.Equal(["Normal", "Minimum", "BoundedVisualization", "FullVisualization", "FullNowPlaying"], observed.Select(mode => mode.Mode));
         foreach (var mode in observed)
         {
             Assert.Equal(5.25, mode.Minimal);
@@ -226,7 +227,7 @@ internal static class WhitespaceAssertions
             Assert.Equal(8.75, mode.Spacious);
             Assert.True(mode.SmallestTransport >= 45);
             Assert.True(mode.SeekVisible);
-            Assert.Equal(mode.Mode is "Minimum" or "FullVisualization", mode.VolumeVisible);
+            Assert.Equal(mode.Mode is "Minimum" or "FullVisualization" or "FullNowPlaying", mode.VolumeVisible);
         }
     }
 

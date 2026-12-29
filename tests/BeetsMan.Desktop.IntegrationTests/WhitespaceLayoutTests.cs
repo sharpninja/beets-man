@@ -496,6 +496,8 @@ public sealed class WhitespaceLayoutTests
 
     /// <summary>Checks the same attached playback controls in every presentation mode.</summary>
     /// <remarks>2026-11-27: Bind the independently verified player assertions for TEST-SETTINGS-002#ac-ui-whitespace-desktop.</remarks>
+    /// <summary>Observes density and control availability in each mounted playback transport.</summary>
+    /// <remarks>2026-12-29: Include full-screen Now Playing for TEST-SETTINGS-002#ac-ui-whitespace-desktop and FR-PLAYQUEUE-001#ac-fullscreen-queue.</remarks>
     private static void VerifyTransport(ProbeWindow probe)
     {
         var observed = new List<WhitespaceAssertions.PlayerLayout>();
@@ -509,9 +511,15 @@ public sealed class WhitespaceLayoutTests
                 {
                     PresentationMode.Minimum => "SCR16.C01",
                     PresentationMode.FullVisualization => "SCR18.C02",
+                    PresentationMode.FullNowPlaying => "Player.FullNowPlaying.PlayPause",
                     _ => "Player.PlayPause"
                 };
-                var volumeId = mode == PresentationMode.FullVisualization ? "Player.FullVisualization.Volume" : "Player.Minimum.Volume";
+                var volumeId = mode switch
+                {
+                    PresentationMode.FullVisualization => "Player.FullVisualization.Volume",
+                    PresentationMode.FullNowPlaying => "Player.FullNowPlaying.Volume",
+                    _ => "Player.Minimum.Volume"
+                };
                 var normal = Observe(AppearancePreferences.Normal);
                 var minimal = Observe(AppearancePreferences.Minimal);
                 var spacious = Observe(AppearancePreferences.Spacious);

@@ -24,6 +24,7 @@
     <Compile Include="../Shared/PlaybackPolicyGenreCompatibility.cs" Link="PlaybackPolicyGenreCompatibility.cs" />
     <Compile Include="../Shared/NativeAudioCallbackSourceAssertions.cs" Link="NativeAudioCallbackSourceAssertions.cs" />
     <Compile Include="../Shared/TrackDetailsInheritanceAssertions.cs" Link="TrackDetailsInheritanceAssertions.cs" />
+    <Compile Include="../Shared/TrackDetailsSaveAssertions.cs" Link="TrackDetailsSaveAssertions.cs" />
     <EmbeddedResource Include="../../docs/architecture/follow-on-litedb-inventory.json" LogicalName="NativeReplica.C4Inventory" />
     <EmbeddedResource Include="../../build/windows-installer/BeetsMan.wxs" LogicalName="BeetsMan.Installer.Authoring" />
     <Compile Include="../../build/WindowsInstallerAuthoring.cs" Link="WindowsInstallerAuthoring.cs" />

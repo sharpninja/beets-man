@@ -113,6 +113,7 @@
     <Compile Include="../Shared/PlaybackPolicyGenreCompatibility.cs" Link="Contracts/PlaybackPolicyGenreCompatibility.cs" />
     <Compile Include="../Shared/NativeAudioCallbackSourceAssertions.cs" Link="Contracts/NativeAudioCallbackSourceAssertions.cs" />
     <Compile Include="../Shared/TrackDetailsInheritanceAssertions.cs" Link="Contracts/TrackDetailsInheritanceAssertions.cs" />
+    <Compile Include="../Shared/TrackDetailsSaveAssertions.cs" Link="Contracts/TrackDetailsSaveAssertions.cs" />
     <!-- 2026-11-27: Bind the TEST-LIBRARY-005 grouping fixture to the LiteDB CQRS route. -->
     <Compile Include="../Shared/CatalogGroupingAssertions.cs" Link="CatalogGroupingAssertions.cs" />
     <!-- 2026-11-27: Bind the verified TEST-LIBRARY-005 assertions to the actual grid views. -->

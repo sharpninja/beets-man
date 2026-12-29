@@ -17,6 +17,7 @@ public static partial class Program
     private sealed class VideoBrowserProbe : Avalonia.Application
     {
         /// <inheritdoc />
+        /// <remarks>2026-12-29: Exercise the platform script binding used for TEST-MUSICVIDEO-001#ac-silence-during-video-replacement.</remarks>
         public override void OnFrameworkInitializationCompleted()
         {
             if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop)
@@ -25,28 +26,53 @@ public static partial class Program
             var host = new Border { Child = browser };
             var window = new Window { Title = "Beets Man native browser probe", Width = 420, Height = 300, Content = host };
             var adapterCreated = false;
-            var bridgeReceived = false;
+            var phase = 0;
             browser.AdapterCreated += (_, _) => adapterCreated = true;
             browser.AdapterDestroyed += (_, _) =>
             {
-                if (!adapterCreated || !bridgeReceived)
+                if (!adapterCreated || phase != 3)
                 {
                     desktop.Shutdown(2);
                     return;
                 }
-                Console.WriteLine("native-adapter-created; document-message-received; native-adapter-destroyed");
+                Console.WriteLine("native-adapter-created; document-message-received; pause-and-resume-acknowledged; native-adapter-destroyed");
                 desktop.Shutdown();
             };
-            browser.WebMessageReceived += (_, args) =>
+            browser.WebMessageReceived += async (_, args) =>
             {
-                if (!string.Equals(args.Body, "native-video-probe", StringComparison.Ordinal))
-                    return;
-                bridgeReceived = true;
-                browser.Stop();
-                host.Child = null;
+                try
+                {
+                    switch (phase, args.Body)
+                    {
+                        case (0, "native-video-probe"):
+                            phase = 1;
+                            await browser.InvokeScript("beetsPause()");
+                            break;
+                        case (1, "native-video-paused"):
+                            phase = 2;
+                            await browser.InvokeScript("beetsResume()");
+                            break;
+                        case (2, "native-video-playing"):
+                            phase = 3;
+                            browser.Stop();
+                            host.Child = null;
+                            break;
+                    }
+                }
+                catch (Exception error)
+                {
+                    Console.Error.WriteLine(error);
+                    desktop.Shutdown(3);
+                }
             };
             window.Opened += (_, _) => browser.NavigateToString(
-                """<!doctype html><html><body><script>invokeCSharpAction('native-video-probe');</script></body></html>""",
+                """
+                <!doctype html><html><body><script>
+                window.beetsPause = () => invokeCSharpAction('native-video-paused');
+                window.beetsResume = () => invokeCSharpAction('native-video-playing');
+                invokeCSharpAction('native-video-probe');
+                </script></body></html>
+                """,
                 new Uri("https://io.github.sharpninja.beetsman/"));
             desktop.MainWindow = window;
             base.OnFrameworkInitializationCompleted();

@@ -8,7 +8,8 @@ namespace BeetsMan.Desktop.IntegrationTests;
 [Trait("Category", "NativeDesktop")]
 public sealed class NativeVideoBrowserIntegrationTests
 {
-    /// <summary>Waits for both the document bridge and the native adapter release after removing the browser.</summary>
+    /// <summary>Waits for the native script round trips and adapter release after removing the browser.</summary>
+    /// <remarks>2026-12-29: Verify native pause and resume acknowledgements for TEST-MUSICVIDEO-001#ac-silence-during-video-replacement.</remarks>
     [Fact]
     public async Task NativeAdapterLoadsReportsAndDetachesWithoutProviderMedia()
     {
@@ -31,7 +32,8 @@ public sealed class NativeVideoBrowserIntegrationTests
         {
             await process.WaitForExitAsync(token).WaitAsync(TimeSpan.FromSeconds(35), token);
             Assert.True(process.ExitCode == 0, $"Native browser probe exit {process.ExitCode}: {await errors}");
-            Assert.Contains("native-adapter-created; document-message-received; native-adapter-destroyed", await output, StringComparison.Ordinal);
+            Assert.Contains("native-adapter-created; document-message-received; pause-and-resume-acknowledged; native-adapter-destroyed",
+                await output, StringComparison.Ordinal);
         }
         finally
         {

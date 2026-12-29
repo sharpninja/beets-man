@@ -20,15 +20,19 @@ internal sealed class VideoChoiceView
     private readonly TextBlock status = new() { TextWrapping = Avalonia.Media.TextWrapping.Wrap };
     private readonly ComboBox candidates = new() { MinWidth = 240 };
     private readonly Border playerHost = new() { MinHeight = 270, IsVisible = false };
+    private readonly Button reopen = new() { Content = "Open saved video" };
+    private readonly Button search = new() { Content = "Choose a different video" };
     private readonly Button preview = new() { Content = "Play video", IsEnabled = false };
     private readonly Button save = new() { Content = "Save preferred video", IsEnabled = false };
     private readonly Button clear = new() { Content = "Clear preference", IsEnabled = false };
     private CancellationTokenSource? request;
+    private (VideoContributionReference Source, VideoLookupSubject Subject)? scope;
     private PluginVideoMatches? lookup;
     private VideoPreference? preference;
     private YouTubeVideoAttempt? active;
     private VideoCandidate? attached;
     private bool operationPending;
+    private bool searchPending;
 
     /// <summary>Creates the candidate chooser with provider controls and the action buttons in separate rows.</summary>
     internal VideoChoiceView(DesktopVideoServices services, PlaybackViewModel player)
@@ -38,7 +42,17 @@ internal sealed class VideoChoiceView
         var close = new Button { Content = "Close" };
         candidates.ItemTemplate = new FuncDataTemplate<VideoCandidate>((candidate, _) => new TextBlock { Text = candidate?.Title });
         candidates.SelectionChanged += (_, _) => ProjectCommands();
-        preview.Click += async (_, _) => await PreviewAsync();
+        preview.Click += async (_, _) =>
+        {
+            if (lookup is { } matches && candidates.SelectedItem is VideoCandidate selected && matches.Candidates.Contains(selected))
+                await PreviewAsync(selected);
+        };
+        reopen.Click += async (_, _) =>
+        {
+            if (preference is { VideoId: { } id } saved)
+                await PreviewAsync(new(id, saved.Title ?? id));
+        };
+        search.Click += async (_, _) => await SearchAsync();
         save.Click += async (_, _) => await SaveAsync(clearChoice: false);
         clear.Click += async (_, _) => await SaveAsync(clearChoice: true);
         close.Click += async (_, _) => await CloseAsync();
@@ -49,11 +63,13 @@ internal sealed class VideoChoiceView
         };
         AutomationProperties.SetAutomationId(candidates, "Video.Candidates");
         AutomationProperties.SetAutomationId(preview, "Video.Preview");
+        AutomationProperties.SetAutomationId(reopen, "Video.Preferred.Open");
+        AutomationProperties.SetAutomationId(search, "Video.Search");
         AutomationProperties.SetAutomationId(save, "Video.Preference.Save");
         AutomationProperties.SetAutomationId(clear, "Video.Preference.Clear");
         AutomationProperties.SetAutomationId(close, "Video.Close");
         AutomationProperties.SetAutomationId(status, "Video.Status");
-        var actions = new WrapPanel { Children = { preview, save, clear, close } }.WithSpacing(itemGap: 8, lineGap: 8);
+        var actions = new WrapPanel { Children = { reopen, search, preview, save, clear, close } }.WithSpacing(itemGap: 8, lineGap: 8);
         var content = new StackPanel { Children = { candidates, status, playerHost, actions } }.WithSpacing(gap: 12);
         Dialog = WorkspaceDialog.Frame(content, 680, centered: true);
         Dialog.IsVisible = false;
@@ -71,6 +87,9 @@ internal sealed class VideoChoiceView
     /// <summary>Gets the surface shared between Now Playing and Track Details.</summary>
     internal Border Dialog { get; }
 
+    /// <summary>Reports an accepted save or clear for the exact recording shown in Track Details.</summary>
+    internal event Action<VideoPreference>? PreferenceChanged;
+
     /// <summary>Reads the exact audible recording from its native catalog before contacting the enabled worker.</summary>
     internal async Task OpenFromPlaybackAsync()
     {
@@ -85,7 +104,7 @@ internal sealed class VideoChoiceView
         if (token.IsCancellationRequested || request?.Token != token || !StillCurrent(state.SessionId, occurrence, track))
             return;
         if (outcome is Outcome<NativeTrackDetailsSnapshot>.Success result && result.Value.File.Identity.StableEntityId == track)
-            await LookupAsync(result.Value, state.SessionId, occurrence, token);
+            await LoadAsync(result.Value, state.SessionId, occurrence, token);
         else
             status.Text = "The current recording is unavailable.";
     }
@@ -98,7 +117,26 @@ internal sealed class VideoChoiceView
         var recording = details.File.Identity.StableEntityId;
         var occurrence = state.Status == TransportStatus.Stopped ? null : state.ActiveQueueEntryId;
         if (StillCurrent(state.SessionId, occurrence, recording) && Open() is { } token)
-            await LookupAsync(details, state.SessionId, occurrence, token);
+            await LoadAsync(details, state.SessionId, occurrence, token);
+    }
+
+    /// <summary>Reads the saved choice without a provider search when the extension is enabled.</summary>
+    /// <remarks>2026-12-29: Show durable preferences from both Track Details entry points for FR-MUSICVIDEO-001#ac-video-choice.</remarks>
+    internal async Task<VideoPreference?> ReadPreferenceAsync(NativeTrackDetailsSnapshot details)
+    {
+        var extensions = await services.Dispatcher.QueryAsync(new GetPluginState(), new RequestContext(Guid.NewGuid(), services.Origin),
+            CancellationToken.None);
+        return extensions is Outcome<PluginState>.Success state && state.Value.Plugins.Any(item =>
+            item.Enabled && item.Trust == PluginTrust.Local && item.Contributions.Any(value => value.Kind == PluginContributionKind.Video)) &&
+            await services.Preferences.ReadVideoPreferenceAsync(RecordingOf(details), CancellationToken.None) is Outcome<VideoPreference>.Success saved
+            ? saved.Value : null;
+    }
+
+    /// <summary>Identifies one native recording for local preference access.</summary>
+    internal static VideoRecordingKey RecordingOf(NativeTrackDetailsSnapshot details)
+    {
+        var identity = details.File.Identity;
+        return new(identity.LibraryId, identity.LocalCatalogId, identity.StableEntityId);
     }
 
     /// <summary>Resets the visual chooser and issues one request token for its lifetime.</summary>
@@ -107,24 +145,26 @@ internal sealed class VideoChoiceView
         if (Dialog.IsVisible || operationPending)
             return null;
         request = new CancellationTokenSource();
+        scope = null;
+        searchPending = false;
         lookup = null;
         preference = null;
         attached = null;
         candidates.ItemsSource = null;
-        status.Text = "Looking up video matches…";
+        status.Text = "Reading video preferences…";
         Dialog.IsVisible = true;
         ProjectCommands();
         return request.Token;
     }
 
-    /// <summary>Looks up candidates after confirming a ready trusted video provider.</summary>
-    private async Task LookupAsync(NativeTrackDetailsSnapshot details, Guid session, Guid? occurrence, CancellationToken token)
+    /// <summary>Admits the ready provider and reads the exact preference before deciding whether to search.</summary>
+    /// <remarks>2026-12-29: Keep saved playback independent of fresh provider search for FR-MUSICVIDEO-001#ac-video-choice.</remarks>
+    private async Task LoadAsync(NativeTrackDetailsSnapshot details, Guid session, Guid? occurrence, CancellationToken token)
     {
-        var identity = details.File.Identity;
-        var key = new VideoRecordingKey(identity.LibraryId, identity.LocalCatalogId, identity.StableEntityId);
+        var key = RecordingOf(details);
         var subject = new VideoLookupSubject(session, occurrence, key, details.File.Title, details.CatalogTags.Tags.GetValueOrDefault("artist"));
         var plugins = await services.Dispatcher.QueryAsync(new GetPluginState(), new RequestContext(Guid.NewGuid(), services.Origin), token);
-        if (!IsCurrentRequest())
+        if (!IsCurrentRequest(subject, token))
             return;
         var source = (plugins as Outcome<PluginState>.Success)?.Value.Plugins
             .Where(item => item.Enabled && item.Trust == PluginTrust.Local && item.Worker == PluginWorkerStatus.Ready && item.ActivationId.HasValue)
@@ -138,12 +178,44 @@ internal sealed class VideoChoiceView
         }
 
         var saved = await services.Preferences.ReadVideoPreferenceAsync(key, token);
-        var choices = await services.Workers.LookupVideoAsync(source, subject, token);
-        if (!IsCurrentRequest())
+        if (!IsCurrentRequest(subject, token))
             return;
         preference = (saved as Outcome<VideoPreference>.Success)?.Value;
-        if (choices is Outcome<PluginVideoMatches>.Success result && result.Value.Source == source && result.Value.Subject == subject)
+        scope = (source, subject);
+        if (preference is { VideoId: { } id } current)
         {
+            status.Text = $"Preferred video: {current.Title ?? id}";
+            ProjectCommands();
+        }
+        else
+            await SearchAsync();
+    }
+
+    /// <summary>Refreshes matches on request while preserving the accepted saved choice.</summary>
+    private async Task SearchAsync()
+    {
+        if (operationPending || searchPending || request is not { } current || scope is not { } admitted)
+            return;
+        var token = current.Token;
+        if (!IsCurrentRequest(admitted.Subject, token))
+            return;
+        searchPending = true;
+        lookup = null;
+        candidates.ItemsSource = null;
+        status.Text = "Looking up video matches…";
+        ProjectCommands();
+        try
+        {
+            // Closing the chooser retires its result without interrupting the shared worker's bounded exchange.
+            var choices = await services.Workers.LookupVideoAsync(admitted.Source, admitted.Subject, CancellationToken.None);
+            if (!IsCurrentRequest(admitted.Subject, token))
+                return;
+            if (choices is not Outcome<PluginVideoMatches>.Success result || result.Value.Source != admitted.Source ||
+                result.Value.Subject != admitted.Subject)
+            {
+                status.Text = "The video extension is unavailable.";
+                return;
+            }
             lookup = result.Value;
             candidates.ItemsSource = lookup.Candidates;
             candidates.SelectedItem = lookup.Candidates.FirstOrDefault(candidate => candidate.VideoId == preference?.VideoId);
@@ -155,20 +227,21 @@ internal sealed class VideoChoiceView
                 _ => "Choose a video to play."
             };
         }
-        else
-            status.Text = "The video extension is unavailable.";
-        ProjectCommands();
-
-        bool IsCurrentRequest() => !token.IsCancellationRequested && request?.Token == token &&
-            StillCurrent(session, occurrence, identity.StableEntityId);
+        finally
+        {
+            if (ReferenceEquals(request, current))
+            {
+                searchPending = false;
+                ProjectCommands();
+            }
+        }
     }
 
-    /// <summary>Starts only a candidate from the current admitted response.</summary>
-    private async Task PreviewAsync()
+    /// <summary>Starts either the persisted exact match or a candidate admitted by the current lookup.</summary>
+    private async Task PreviewAsync(VideoCandidate selected)
     {
-        if (operationPending || request is not { } current || lookup is not { } matches ||
-            candidates.SelectedItem is not VideoCandidate selected || !matches.Candidates.Contains(selected) ||
-            player.State is not { } state || !StillCurrent(matches.Subject.SessionId, matches.Subject.EntryId, matches.Subject.Recording.RecordingId))
+        if (operationPending || searchPending || request is not { } current || scope is not { } admitted ||
+            player.State is not { } state || !IsCurrentRequest(admitted.Subject, current.Token))
             return;
         operationPending = true;
         var token = current.Token;
@@ -182,8 +255,8 @@ internal sealed class VideoChoiceView
             active = attempt;
             playerHost.IsVisible = true;
             status.Text = "Opening the embedded player…";
-            var result = await services.Playback.BeginVideoAudioAsync(matches.Subject, player.State?.Revision ?? state.Revision, attempt,
-                () => !current.IsCancellationRequested && services.Workers.IsCurrentVideoContribution(matches.Source), token);
+            var result = await services.Playback.BeginVideoAudioAsync(admitted.Subject, player.State?.Revision ?? state.Revision, attempt,
+                () => !token.IsCancellationRequested && services.Workers.IsCurrentVideoContribution(admitted.Source), token);
             if (result is Outcome<PlaybackState>.Success started)
             {
                 attached = selected;
@@ -217,8 +290,8 @@ internal sealed class VideoChoiceView
     /// <summary>Saves only a successfully attached candidate or clears the exact recording's preference.</summary>
     private async Task SaveAsync(bool clearChoice)
     {
-        if (operationPending || request is not { } current || preference is not { } saved || lookup is not { } matches ||
-            !StillCurrent(matches.Subject.SessionId, matches.Subject.EntryId, saved.Recording.RecordingId) ||
+        if (operationPending || searchPending || request is not { } current || preference is not { } saved || scope is not { } admitted ||
+            !IsCurrentRequest(admitted.Subject, current.Token) ||
             !clearChoice && (attached is null || active is null || playerHost.Child is null))
             return;
         operationPending = true;
@@ -226,13 +299,14 @@ internal sealed class VideoChoiceView
         try
         {
             var changed = await services.Preferences.SaveVideoPreferenceAsync(saved.Recording,
-                clearChoice ? null : attached!.VideoId, saved.Revision, current.Token);
+                clearChoice ? null : attached!.VideoId, saved.Revision, current.Token, clearChoice ? null : attached!.Title);
             if (!ReferenceEquals(request, current))
                 return;
             if (changed is Outcome<VideoPreference>.Success accepted)
             {
                 preference = accepted.Value;
-                status.Text = clearChoice ? "Preferred video cleared." : "Preferred video saved.";
+                PreferenceChanged?.Invoke(accepted.Value);
+                status.Text = clearChoice ? "Preferred video cleared." : "Preferred video saved. Video audio is playing.";
             }
             else
                 status.Text = "The video preference could not be saved.";
@@ -278,12 +352,25 @@ internal sealed class VideoChoiceView
         (occurrence is null ? state.Status == TransportStatus.Stopped : state.ActiveQueueEntryId == occurrence &&
             track == (state.Recording?.SelectedTrackId ?? state.ActiveTrackId));
 
+    /// <summary>Retires UI results from closed choosers and superseded occurrences.</summary>
+    private bool IsCurrentRequest(VideoLookupSubject subject, CancellationToken token) =>
+        !token.IsCancellationRequested && request?.Token == token &&
+        StillCurrent(subject.SessionId, subject.EntryId, subject.Recording.RecordingId);
+
     /// <summary>Projects candidate and preference availability while operations are active.</summary>
     private void ProjectCommands()
     {
-        preview.IsEnabled = !operationPending && lookup is not null && candidates.SelectedItem is VideoCandidate;
-        save.IsEnabled = !operationPending && attached is not null && Equals(attached, candidates.SelectedItem) &&
+        var ready = !operationPending && !searchPending && scope is not null;
+        reopen.IsVisible = preference?.VideoId is not null;
+        reopen.IsEnabled = ready && reopen.IsVisible;
+        search.IsVisible = scope is not null;
+        search.Content = preference?.VideoId is null ? "Search for videos" : "Choose a different video";
+        search.IsEnabled = ready;
+        candidates.IsVisible = lookup is { Candidates.IsEmpty: false };
+        preview.IsVisible = candidates.IsVisible;
+        preview.IsEnabled = ready && candidates.SelectedItem is VideoCandidate;
+        save.IsEnabled = ready && attached is not null && Equals(attached, candidates.SelectedItem) &&
             preference is not null && playerHost.Child is not null;
-        clear.IsEnabled = !operationPending && preference?.VideoId is not null;
+        clear.IsEnabled = ready && preference?.VideoId is not null;
     }
 }

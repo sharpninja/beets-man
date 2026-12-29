@@ -67,16 +67,23 @@ public sealed class PluginWorkerIntegrationTests : IDisposable
         var otherCatalog = original with { CatalogId = Guid.NewGuid() };
         using (var store = LiteDbDesktopPlaylistStore.Open(path, allowCreate: true))
         {
-            var preferred = Success(await store.SaveVideoPreferenceAsync(original, "fixture_001", 0, token));
+            var preferred = Success(await store.SaveVideoPreferenceAsync(original, "fixture_001", 0, token, "Official music video"));
             Assert.Equal(1, preferred.Revision);
+            Assert.Equal("Official music video", preferred.Title);
             Assert.Equal(1, Success(await store.SaveVideoPreferenceAsync(other, "fixture_002", 0, token)).Revision);
             Assert.Null(Success(await store.ReadVideoPreferenceAsync(otherCatalog, token)).VideoId);
         }
         using (var store = LiteDbDesktopPlaylistStore.Open(path, allowCreate: false))
         {
-            Assert.Equal("fixture_001", Success(await store.ReadVideoPreferenceAsync(original, token)).VideoId);
+            var restored = Success(await store.ReadVideoPreferenceAsync(original, token));
+            Assert.Equal("fixture_001", restored.VideoId);
+            Assert.Equal("Official music video", restored.Title);
+            Assert.Null(Success(await store.ReadVideoPreferenceAsync(other, token)).Title);
+            Assert.IsType<Outcome<VideoPreference>.Invalid>(
+                await store.SaveVideoPreferenceAsync(original, "fixture_001", 1, token, "Untrusted\nlabel"));
             var cleared = Success(await store.SaveVideoPreferenceAsync(original, null, 1, token));
             Assert.Null(cleared.VideoId);
+            Assert.Null(cleared.Title);
             Assert.Equal(2, cleared.Revision);
         }
         using (var store = LiteDbDesktopPlaylistStore.Open(path, allowCreate: false))

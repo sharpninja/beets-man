@@ -171,7 +171,10 @@ internal sealed partial class LibraryView : UserControl
         // 2026-12-27: Library and Now Playing share the same exact-track modal for FR-PLAYBACKPROFILE-001#ac-track-details.
         var videoChoice = video is null || player is null ? null : new VideoChoiceView(video, player);
         var trackDetails = trackDetailsModel is null ? null : new NativeTrackDetailsDialog(trackDetailsModel, () => tracks.Values,
-            videoChoice is null ? null : videoChoice.OpenFromDetailsAsync);
+            videoChoice is null ? null : videoChoice.OpenFromDetailsAsync,
+            videoChoice is null ? null : videoChoice.ReadPreferenceAsync);
+        if (videoChoice is not null && trackDetails is not null)
+            videoChoice.PreferenceChanged += trackDetails.ShowVideoPreference;
         if (trackDetails is not null)
         {
             trackDetailsButton = IconButton("Track Details", "Library.TrackDetails",

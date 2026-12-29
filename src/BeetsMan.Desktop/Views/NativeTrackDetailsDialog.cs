@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using BeetsMan.Desktop.Application.Extensions;
 using BeetsMan.Desktop.Application.Library;
 using BeetsMan.Desktop.Application.MetadataProviders;
 using BeetsMan.Desktop.Application.Playback;
@@ -31,6 +32,8 @@ internal sealed class NativeTrackDetailsDialog
     private readonly TextBlock format = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock gain = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock message = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock videoPreference = Named(new TextBlock { IsVisible = false, TextWrapping = TextWrapping.Wrap },
+        "TrackDetails.Video.Preference", "Preferred video");
     private readonly TextBox fade = Named(new TextBox { PlaceholderText = "Use automatic duration", MinWidth = 160 },
         "TrackDetails.Playback.FadeSeconds", "Crossfade start seconds before track end");
     private readonly ComboBox profiles = Named(new ComboBox { MinWidth = 180 }, "TrackDetails.Playback.Equalizer", "Track equalizer profile");
@@ -53,14 +56,19 @@ internal sealed class NativeTrackDetailsDialog
     private readonly Button readEmbedded = Named(new Button { Content = "Read embedded tags", IsVisible = false },
         "TrackDetails.Tags.ReadEmbedded", "Read embedded tags for this lookup");
     private readonly TabControl tabs;
+    private readonly Func<NativeTrackDetailsSnapshot, Task<VideoPreference?>>? readVideoPreference;
+    private VideoPreference? acceptedVideoPreference;
     private NativeTrackDetailsSnapshot? displayed;
 
     /// <summary>Builds the dialog in the workspace modal host with reachable compact actions.</summary>
+    /// <remarks>2026-12-29: Display the exact saved video through either entry point for FR-MUSICVIDEO-001#ac-video-choice.</remarks>
     internal NativeTrackDetailsDialog(NativeTrackDetailsViewModel model, Func<IEnumerable<CatalogRow>> knownTracks,
-        Func<NativeTrackDetailsSnapshot, Task>? openVideo = null)
+        Func<NativeTrackDetailsSnapshot, Task>? openVideo = null,
+        Func<NativeTrackDetailsSnapshot, Task<VideoPreference?>>? readVideoPreference = null)
     {
         this.model = model;
         this.knownTracks = knownTracks;
+        this.readVideoPreference = readVideoPreference;
         var fields = new StackPanel().WithSpacing(gap: 5);
         foreach (var (key, label) in Editable)
         {
@@ -102,7 +110,7 @@ internal sealed class NativeTrackDetailsDialog
                 if (model.Snapshot is { } recording)
                     await openVideo(recording);
             };
-            tagPanel.Children.Insert(0, video);
+            tagPanel.Children.Insert(0, new WrapPanel { Children = { video, videoPreference } }.WithSpacing(itemGap: 8, lineGap: 6));
         }
         var saveAlbum = Named(new Button { Content = "Save album profile" }, "TrackDetails.Playback.SaveAlbumProfile", "Save album EQ profile");
         saveAlbum.Click += async (_, _) =>
@@ -218,9 +226,25 @@ internal sealed class NativeTrackDetailsDialog
     /// <summary>Reopens the same modal for the supplied exact track.</summary>
     internal async Task OpenAsync(Guid track)
     {
+        videoPreference.IsVisible = false;
         await model.OpenCommand.ExecuteAsync(track);
         if (Dialog.IsVisible)
             (save.IsEnabled ? (Control)save : tabs).Focus();
+        if (readVideoPreference is not null && model.Snapshot is { } snapshot &&
+            await readVideoPreference(snapshot) is { } preference)
+            ShowVideoPreference(preference);
+    }
+
+    /// <summary>Shows saved or cleared video readback only for the recording the dialog still owns.</summary>
+    internal void ShowVideoPreference(VideoPreference preference)
+    {
+        if (!Dialog.IsVisible || model.Snapshot is not { } snapshot ||
+            VideoChoiceView.RecordingOf(snapshot) != preference.Recording ||
+            acceptedVideoPreference is { } current && current.Recording == preference.Recording && current.Revision > preference.Revision)
+            return;
+        acceptedVideoPreference = preference;
+        videoPreference.Text = $"Preferred video: {preference.Title ?? preference.VideoId ?? "None"}";
+        videoPreference.IsVisible = true;
     }
 
     /// <summary>Opens the audible track when the active playback owner agrees with the selected native catalog.</summary>

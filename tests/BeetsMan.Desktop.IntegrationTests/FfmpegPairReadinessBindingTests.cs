@@ -239,13 +239,17 @@ public sealed partial class FfmpegPairReadinessBindingTests
             return Convert.ToHexString(SHA256.HashData(manifest));
         }
 
-        internal Task<FfmpegSetupResult> DispatchAsync(string manifest, string[] external, IFfmpegCapabilityProbe? capability = null)
+        /// <summary>Starts a fresh setup action over the current fixture root and reports the setup boundary observations.</summary>
+        /// <remarks>2026-12-28: TEST-MEDIAWORKFLOW-001#ac-windows-rollback-retry observes the recovered pair before setup probes it again.</remarks>
+        internal Task<FfmpegSetupResult> DispatchAsync(string manifest, string[] external, IFfmpegCapabilityProbe? capability = null,
+            Action<FfmpegSetupObservation>? onObservation = null)
         {
             var process = capability ?? new FfmpegProcessProbe();
             var action = new FfmpegSetupAction(new(process, SetupIdentity),
                 new(process, AppIdentity), Downloads, observation =>
                 {
                     Steps.Add(observation);
+                    onObservation?.Invoke(observation);
                     if (observation.Step is not FfmpegSetupStep.InstallPayload)
                         return;
                     // The Windows package uses .exe files. Give the test's native ELF binaries execute permissions on Omarchy.

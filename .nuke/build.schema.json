@@ -36,6 +36,7 @@
         "PublishLinux",
         "PublishWindows",
         "PublishWindowsInstaller",
+        "SealOmarchyPayload",
         "Test",
         "TestGroups"
       ]
@@ -130,6 +131,14 @@
         "linux-artifacts": {
           "type": "string",
           "description": "Directory for a staged Linux publish"
+        },
+        "qualified-omarchy-manifest": {
+          "type": "string",
+          "description": "Inventory beside the qualified Omarchy release payload"
+        },
+        "qualified-omarchy-manifest-sha256": {
+          "type": "string",
+          "description": "Approved SHA-256 of the complete Omarchy inventory"
         },
         "test-binaries": {
           "type": "string",

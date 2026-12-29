@@ -35,6 +35,12 @@ internal sealed partial class Build : NukeBuild
     [Parameter("Directory for a staged Linux publish", Name = "linux-artifacts")]
     private readonly string? linuxArtifacts = null;
 
+    [Parameter("Inventory beside the qualified Omarchy release payload", Name = "qualified-omarchy-manifest")]
+    private readonly string? qualifiedOmarchyManifest = null;
+
+    [Parameter("Approved SHA-256 of the complete Omarchy inventory", Name = "qualified-omarchy-manifest-sha256")]
+    private readonly string? qualifiedOmarchyManifestSha256 = null;
+
     [Parameter("Path to the appimagetool executable", Name = "appimage-tool")]
     private readonly string appImageTool = "appimagetool";
 
@@ -49,7 +55,30 @@ internal sealed partial class Build : NukeBuild
     /// <summary>Stages a Linux package without changing the installed launcher.</summary>
     /// <remarks>2026-11-26: Verify the requested Linux publish mode before deploying the normal FR-CONFIG-001#ac-defaults entry point.</remarks>
     private Target PublishLinux => _ => _.Executes(() =>
-        PublishLinuxDesktop(linuxArtifacts ?? throw new InvalidOperationException("Specify --linux-artifacts for the Linux output.")));
+    {
+        if (!OperatingSystem.IsLinux())
+            throw new PlatformNotSupportedException("Linux desktop packaging runs on Linux.");
+        var output = Required(linuxArtifacts, "--linux-artifacts");
+        PublishLinuxDesktop(output);
+        SealPublishedOmarchyPayload(output);
+    });
+
+    /// <summary>Records the complete inventory of an existing unpacked Omarchy payload.</summary>
+    /// <remarks>2026-12-29: Seal the files selected for the exact PLAN-BEETSMAN-001 release without publishing again.</remarks>
+    private Target SealOmarchyPayload => _ => _.Executes(() =>
+    {
+        if (!OperatingSystem.IsLinux())
+            throw new PlatformNotSupportedException("Omarchy payload inventory runs on Linux.");
+        SealPublishedOmarchyPayload(Required(linuxArtifacts, "--linux-artifacts"));
+    });
+
+    /// <summary>Emits the manifest identity used by the qualification and activation gates.</summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("linux")]
+    private static void SealPublishedOmarchyPayload(string output)
+    {
+        var manifest = QualifiedOmarchyPayload.Seal(output);
+        Serilog.Log.Information("Omarchy payload inventory {Manifest} has SHA-256 {Sha256}", manifest.Path, manifest.Sha256);
+    }
 
     /// <summary>Packages the self-contained Linux desktop and its launcher assets as an x86-64 AppImage.</summary>
     /// <remarks>2026-11-30: Offer a portable FR-CONFIG-001#ac-defaults entry point using the existing ReadyToRun publish profile.</remarks>
@@ -108,7 +137,11 @@ internal sealed partial class Build : NukeBuild
         var project = RootDirectory / "src" / "BeetsMan.Desktop";
         var launcherSource = project / "Packaging" / desktopId;
         var command = DesktopExec(executable);
-        PublishLinuxDesktop(binaries);
+        if (qualifiedOmarchyManifest is null && qualifiedOmarchyManifestSha256 is null)
+            PublishLinuxDesktop(binaries);
+        else
+            QualifiedOmarchyPayload.Stage(Required(qualifiedOmarchyManifest, "--qualified-omarchy-manifest"),
+                Required(qualifiedOmarchyManifestSha256, "--qualified-omarchy-manifest-sha256"), binaries);
         if (!File.Exists(executable) || (File.GetUnixFileMode(executable) & UnixFileMode.UserExecute) == UnixFileMode.None)
             throw new InvalidOperationException($"The desktop executable was not published at '{executable}'.");
 

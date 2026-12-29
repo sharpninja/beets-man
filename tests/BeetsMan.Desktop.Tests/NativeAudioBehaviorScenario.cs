@@ -77,6 +77,8 @@ internal static class NativeAudioBehaviorScenario
         Assert.True(after.Embedded.SequenceEqual(before.Embedded), "genre settings preserve the independently reread embedded media tags");
     }
 
+    /// <summary>Verifies the timing, inclusive saves, and disabling of automatic fades.</summary>
+    /// <remarks>2026-12-29: Exercise disabled then enabled scheduling with the same stored offset and successor for FR-PLAYBACKPROFILE-001#ac-crossfade-offset.</remarks>
     internal static async Task CrossfadeOffsetStartsAtExpectedPosition(INativeAudioPolicyScenario owner)
     {
         var duration = TimeSpan.FromSeconds(120);
@@ -88,16 +90,19 @@ internal static class NativeAudioBehaviorScenario
         Assert.True((await owner.ReadFadeAsync(Quiet, clock with { Position = clock.Position - TimeSpan.FromTicks(1) })).StartedAt is null,
             "fade time is measured from the outgoing track end");
         await VerifyNoFade(owner, clock with { Automatic = false });
+        await VerifyFadeStarts(owner, clock, 112, entry);
         await VerifyNoFade(owner, clock with { Playing = false });
         await VerifyNoFade(owner, clock with { Playable = false });
         await VerifyNoFade(owner, clock with { Successor = null });
         Assert.False(await owner.SaveFadeOffsetAsync(Quiet, duration, duration + TimeSpan.FromTicks(1)));
         Assert.False(await owner.SaveFadeOffsetAsync(Quiet, duration, TimeSpan.FromTicks(-1)));
         await VerifyFadeStarts(owner, clock, 112, entry);
-        Assert.True(await owner.SaveFadeOffsetAsync(Quiet, duration, TimeSpan.Zero));
+        Assert.True(await owner.SaveFadeOffsetAsync(Quiet, duration, TimeSpan.Zero),
+            "saving the inclusive zero offset succeeds");
         await VerifyNoFade(owner, clock with { Position = duration - TimeSpan.FromTicks(1) });
         await VerifyFadeStarts(owner, clock with { Position = duration }, 120, entry);
-        Assert.True(await owner.SaveFadeOffsetAsync(Quiet, duration, duration));
+        Assert.True(await owner.SaveFadeOffsetAsync(Quiet, duration, duration),
+            "saving the inclusive full-duration offset succeeds");
         await VerifyFadeStarts(owner, clock with { Position = TimeSpan.Zero }, 0, entry);
         Assert.True(await owner.SaveFadeOffsetAsync(Quiet, duration, null));
         owner = await owner.ReopenAsync();

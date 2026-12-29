@@ -109,7 +109,7 @@ code|desktopDraft|LiteDbDesktopPlaylistStore|private static BsonValue PlaylistDr
 map|desktopDraft|LiteDbRegisteredPlaylistScope|private static BsonDocument WriteRegisteredPlaylistScope|private static RegisteredNativePlaylistScope? ReadRegisteredPlaylistScope|LibraryId AgreementId SnapshotId LocalCatalogId OriginInstanceId AgreementRevision ScopeDigest
 code|desktopDraft|LiteDbDesktopPlaylistStore|private static BsonDocument WriteDraft|private static PlaylistDraft ReadDraft|["PlaylistId"] = draft.BasePlaylist is { } saved ? saved.PlaylistId : BsonValue.Null
 code|desktopDraft|LiteDbDesktopPlaylistStore|private static BsonDocument WriteDraft|private static PlaylistDraft ReadDraft|["ExpectedHostRevision"] = draft.BasePlaylist is { } version ? version.Revision : BsonValue.Null
-map|desktopPlayback|LiteDbPlaybackCheckpoints|private static BsonDocument WriteCheckpoint|private static PlaybackCheckpoint ReadCheckpoint|_id CheckpointRevision QueueRevision PositionTicks ActiveEntryId Shuffle Repeat WasPlaying ActivePlay PlayId TrackId QueueEntryId PlaylistBacking Queue PlaylistId Revision Name DirectCatalog AgreementId LocalCatalogId LastSave StagedSave OperationId BatchId Position RegisteredPlaylistScope
+map|desktopPlayback|LiteDbPlaybackCheckpoints|private static BsonDocument WriteCheckpoint|private static PlaybackCheckpoint ReadCheckpoint|_id CheckpointRevision QueueRevision PositionTicks ActiveEntryId Shuffle Repeat WasPlaying ActivePlay PlayId TrackId QueueEntryId PlaylistBacking Queue RetainedManualQueue NativeAlbum OpticalLayoutDigest UncheckedOpticalEntries UncheckedAlbumMembers LibraryId AlbumId MemberId PlaylistId Revision Name DirectCatalog AgreementId LocalCatalogId LastSave StagedSave OperationId BatchId Position RegisteredPlaylistScope
 code|desktopPlayback|LiteDbPlaybackCheckpoints|private static BsonDocument WriteCheckpoint|private static PlaybackCheckpoint ReadCheckpoint|["_id"] = checkpoint.SessionId
 code|desktopPlayback|LiteDbPlaybackCheckpoints|private static BsonDocument WriteCheckpoint|private static PlaybackCheckpoint ReadCheckpoint|["ActiveEntryId"] = checkpoint.ActiveEntryId is { } active ? active : BsonValue.Null
 rule|desktopPlayback||||An absent occurrence context is null for older checkpoints.
@@ -117,12 +117,24 @@ map|desktopPlayback|LiteDbRegisteredPlaylistScope|private static BsonDocument Wr
 code|desktopPlayback|LiteDbPlaybackCheckpoints|private static BsonDocument WriteQueueBinding|private static PlaybackCheckpoint ReadCheckpoint|row["RegisteredPlaylistScope"] = WriteRegisteredPlaylistScope(scope)
 code|desktopPlayback|LiteDbDesktopPlaylistStore|private static BsonDocument WritePlaylistOccurrence|return occurrence;|if (albumContextId is { } album)
 code|desktopPlayback|LiteDbDesktopPlaylistStore|internal static PlaylistEntry ReadPlaylistOccurrence|private bool DesktopPlaylistOccurrencesResolve|context.IsNull || context.IsGuid && context.AsGuid != Guid.Empty
-code|desktopPlayback|LiteDbPlaybackCheckpoints|private static PlaybackCheckpoint ReadCheckpoint|private static PlaybackPlayOccurrence ReadActivePlay|ReadEntries(row["Queue"].AsArray).Select(entry => new QueueEntry(entry.EntryId, entry.TrackId, entry.AlbumContextId))
+code|desktopPlayback|LiteDbPlaybackCheckpoints|private static PlaybackCheckpoint ReadCheckpoint|private static bool ValidOpticalQueue|row["Queue"].AsArray.Select(ReadPlaybackQueueEntry)
+code|desktopPlayback|LiteDbPlaybackCheckpoints|private static PlaybackCheckpoint ReadCheckpoint|private static bool ValidOpticalQueue|row["RetainedManualQueue"].IsArray ? [.. row["RetainedManualQueue"].AsArray.Select(ReadPlaybackQueueEntry)] : []
 map|desktopPlayback|LiteDbDesktopPlaylistStore|private static BsonDocument WritePlaylistOccurrence|return occurrence;|EntryId TrackId AlbumContextId
-code|desktopPlayback|LiteDbPlaybackCheckpoints|private static BsonDocument WriteCheckpoint|private static PlaybackCheckpoint ReadCheckpoint|WritePlaylistOccurrence(entry.EntryId, entry.TrackId, entry.AlbumContextId)
+map|desktopPlayback|LiteDbPlaybackCheckpoints|private static BsonDocument WritePlaybackQueueEntry|private static QueueEntry ReadPlaybackQueueEntry|IsChecked
+code|desktopPlayback|LiteDbPlaybackCheckpoints|private static BsonDocument WritePlaybackQueueEntry|private static QueueEntry ReadPlaybackQueueEntry|WritePlaylistOccurrence(entry.EntryId, entry.TrackId, entry.AlbumContextId)
+code|desktopPlayback|LiteDbPlaybackCheckpoints|private static QueueEntry ReadPlaybackQueueEntry|private static bool ValidAlbumQueue|IsChecked = !marker.IsBoolean || marker.AsBoolean
+rule|desktopPlayback||||A missing check marker reads as checked.
+map|desktopPlayback|LiteDbPlaybackCheckpoints|private static BsonDocument WriteNativeAlbum|private static NativeAlbumQueueIdentity ReadNativeAlbum|LibraryId CatalogId AlbumId Title AgreementId
+code|desktopPlayback|LiteDbPlaybackCheckpoints|private static BsonDocument WriteCheckpoint|private static BsonDocument WriteQueueBinding|["OpticalLayoutDigest"] = checkpoint.OpticalLayoutDigest is { } disc ? new BsonValue(disc) : BsonValue.Null
 code|desktopPlayback|LiteDbPlaybackCheckpoints|private static PlaybackCheckpoint ReadCheckpoint|private static PlaybackPlayOccurrence ReadActivePlay|row["WasPlaying"].IsBoolean && row["WasPlaying"].AsBoolean
 code|desktopPlayback|LiteDbPlaybackCheckpoints|private static PlaybackCheckpoint ReadCheckpoint|private static PlaybackPlayOccurrence ReadActivePlay|row["PlaylistBacking"].IsDocument ? ReadQueueBinding(row["PlaylistBacking"].AsDocument) : null
 code|desktopPlayback|LiteDbPlaybackCheckpoints|private static PlaybackCheckpoint ReadCheckpoint|private static PlaybackPlayOccurrence ReadActivePlay|row["ActivePlay"].IsDocument ? ReadActivePlay(row["ActivePlay"].AsDocument) : null
+key|desktopVideoPreference||||(LibraryId, CatalogId, RecordingId) as colon-delimited Guid N strings
+map|desktopVideoPreference|LiteDbVideoPreferences|public Task<Outcome<VideoPreference>> SaveVideoPreferenceAsync|private VideoPreference ReadVideoPreference|_id revision videoId title
+code|desktopVideoPreference|LiteDbVideoPreferences|public Task<Outcome<VideoPreference>> SaveVideoPreferenceAsync|private VideoPreference ReadVideoPreference|["_id"] = key
+code|desktopVideoPreference|LiteDbVideoPreferences|private static string VideoPreferenceKey||$"{recording.LibraryId:N}:{recording.CatalogId:N}:{recording.RecordingId:N}"
+code|desktopVideoPreference|LiteDbVideoPreferences|private VideoPreference ReadVideoPreference|private static bool ValidVideoRecording|Title = row["title"].IsString ? row["title"].AsString : null
+rule|desktopVideoPreference||||title: optional display title, read as null for older rows.
 map|desktopOverride|LiteDbPlaybackPreferences|private static void SaveOverride|private static bool HasValidOverrideRevision|_id RegistryVersion LocalRevision Value
 code|desktopOverride|LiteDbPlaybackPreferences|private static void SaveOverride|private static bool HasValidOverrideRevision|["_id"] = key
 code|desktopOverride|LiteDbPlaybackPreferences|var value = change.Value switch|SaveOverride(overrides, change.Key, revision, value);|_ => BsonValue.Null

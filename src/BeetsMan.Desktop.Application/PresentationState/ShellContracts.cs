@@ -11,7 +11,8 @@ namespace BeetsMan.Desktop.Application.PresentationState;
 public enum Workspace { Bootstrap, Library, NowPlaying, Sync, Settings, Diagnostics, Extensions, HostLibrary, Records, Shortcuts, LibrarySettings, LibraryJobs }
 
 /// <summary>Identifies a player presentation.</summary>
-public enum PresentationMode { Normal, Minimum, BoundedVisualization, FullVisualization }
+/// <remarks>2026-12-29: Add full-screen Now Playing for FR-PLAYQUEUE-001#ac-fullscreen-queue.</remarks>
+public enum PresentationMode { Normal, Minimum, BoundedVisualization, FullVisualization, FullNowPlaying }
 
 /// <summary>Distinguishes the reason an overlay was closed.</summary>
 public enum OverlayCloseReason { Cancel, Close, Dismiss }

@@ -60,7 +60,8 @@ public sealed class ShellHandlers(ShellState initial, IAndroidConnectionRegistry
             var next = command.ModeOrRestore.Mode ?? current.PriorWindowedMode;
             if (!Enum.IsDefined(next))
                 return Invalid("invalid-presentation-mode");
-            var prior = next == PresentationMode.FullVisualization ? current.PriorWindowedMode : next;
+            // 2026-12-29: Both full-screen surfaces preserve the windowed mode for FR-PLAYQUEUE-001#ac-fullscreen-queue.
+            var prior = next is PresentationMode.FullVisualization or PresentationMode.FullNowPlaying ? current.PriorWindowedMode : next;
             return Accept(current with { Mode = next, PriorWindowedMode = prior });
         });
 

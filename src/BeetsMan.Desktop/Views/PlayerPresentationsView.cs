@@ -34,6 +34,13 @@ internal sealed class PlayerPresentationsView : UserControl
     private readonly Control normal;
     private readonly Border minimum;
     private readonly Grid visualization;
+    private readonly Grid fullNowPlaying = new() { IsVisible = false };
+    private readonly Border fullNowPlayingContent = new();
+    private readonly Border? windowedNowPlayingContent;
+    private readonly NowPlayingView? nowPlaying;
+    private readonly Control? visualizerQueue;
+    private readonly Button? visualizerQueueToggle;
+    private bool showVisualizerQueue;
     private readonly Border chooser;
     private readonly VisualizationSurface plot = new();
     private readonly TextBlock minimumTitle = new() { FontWeight = FontWeight.SemiBold, FontSize = 22, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -57,8 +64,10 @@ internal sealed class PlayerPresentationsView : UserControl
 
     /// <summary>Hosts the normal workspace and playback surfaces beside the same output controls.</summary>
     /// <remarks>2026-11-26: Host SCR24 above the workspace so playback can continue during FR-PLUGINS-001#ac-recovery.</remarks>
+    /// <remarks>2026-12-29: Both full-screen surfaces project the same queue owner for FR-PLAYQUEUE-001#ac-fullscreen-queue.</remarks>
     internal PlayerPresentationsView(Control normal, PlaybackBar transport, ShellViewModel shell, PlaybackViewModel player,
-        ExtensionsViewModel? extensions, Func<Guid, CatalogRow?> findTrack, Border? pluginDiagnostics = null)
+        ExtensionsViewModel? extensions, Func<Guid, CatalogRow?> findTrack, Border? pluginDiagnostics = null,
+        Border? windowedNowPlayingContent = null, QueueView? nowPlayingQueue = null, QueueView? visualizerQueue = null)
     {
         this.normal = normal;
         this.transport = transport;
@@ -67,6 +76,9 @@ internal sealed class PlayerPresentationsView : UserControl
         this.extensions = extensions;
         this.pluginDiagnostics = pluginDiagnostics;
         this.findTrack = findTrack;
+        this.windowedNowPlayingContent = windowedNowPlayingContent;
+        nowPlaying = windowedNowPlayingContent?.Child as NowPlayingView;
+        this.visualizerQueue = visualizerQueue;
         AutomationProperties.SetAutomationId(this, "Player.Presentation.Surface");
         exitMinimum = ModeButton("Normal view", "SCR16.C02", WindowGlyph, new(PresentationMode.Normal));
         var identity = new StackPanel { Children = { minimumTitle, minimumArtist } }.WithSpacing(gap: 4);
@@ -101,14 +113,46 @@ internal sealed class PlayerPresentationsView : UserControl
             inspectVisualization.HorizontalAlignment = HorizontalAlignment.Center;
             visualFeedback.Children.Add(inspectVisualization);
         }
-        visualization = new Grid { Children = { plot, visualHeader, visualFeedback } };
+        var plotContent = new Grid { Children = { plot, visualHeader, visualFeedback } };
+        visualization = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { plotContent } };
+        if (visualizerQueue is not null)
+        {
+            visualizerQueueToggle = CreateQueueToggle("Player.FullVisualization.QueueToggle", visible =>
+            {
+                showVisualizerQueue = visible;
+                ProjectQueueVisibility(shell.State?.Mode ?? PresentationMode.Normal);
+            });
+            visualActions.Children.Insert(0, StylePlotAction(visualizerQueueToggle));
+            AddQueuePane(visualization, visualizerQueue, "Player.FullVisualization.Queue");
+        }
         AutomationProperties.SetAutomationId(plot, "Player.Visualization.Values");
         AutomationProperties.SetAutomationId(visualization, "Player.Visualization");
         AutomationProperties.SetAutomationId(visualStatus, "Player.Visualization.Status");
 
+        if (nowPlaying is not null)
+        {
+            var nowPlayingActions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            if (nowPlayingQueue is not null)
+            {
+                nowPlayingActions.Children.Add(CreateQueueToggle("Player.FullNowPlaying.QueueToggle", visible => nowPlayingQueue.IsVisible = visible));
+                AddQueuePane(fullNowPlaying, nowPlayingQueue, "Player.FullNowPlaying.Queue");
+                Grid.SetRow(nowPlayingQueue, 1);
+            }
+            nowPlayingActions.Children.Add(ModeButton("Exit full screen", "Player.FullNowPlaying.Exit", BackGlyph, ModeSelection.RestoreWindowed));
+            fullNowPlaying.ColumnDefinitions = new ColumnDefinitions("*,Auto");
+            fullNowPlaying.RowDefinitions = new RowDefinitions("Auto,*");
+            Grid.SetColumnSpan(nowPlayingActions, 2);
+            Grid.SetRow(fullNowPlayingContent, 1);
+            fullNowPlaying.Children.Add(nowPlayingActions);
+            fullNowPlaying.Children.Add(fullNowPlayingContent);
+            AutomationProperties.SetAutomationId(fullNowPlaying, "Player.FullNowPlaying");
+        }
+
         var menu = new StackPanel { MinWidth = 228, Children = { new TextBlock { Text = "Presentation", FontWeight = FontWeight.SemiBold } } }.WithSpacing(gap: 5);
         foreach (var mode in Enum.GetValues<PresentationMode>())
         {
+            if (mode == PresentationMode.FullNowPlaying && nowPlayingQueue is null)
+                continue;
             var option = new Button { Content = Caption(mode), HorizontalAlignment = HorizontalAlignment.Stretch };
             AutomationProperties.SetAutomationId(option, $"Player.Presentation.Choose.{mode}");
             option.Click += async (_, _) => await ChooseAsync(mode);
@@ -126,7 +170,7 @@ internal sealed class PlayerPresentationsView : UserControl
         }
         AutomationProperties.SetAutomationId(chooser, "Player.Presentation.Chooser");
         chooser.IsVisible = false;
-        var content = new Grid { Children = { normal, minimum, visualization } };
+        var content = new Grid { Children = { normal, minimum, visualization, fullNowPlaying } };
         var overlays = new List<Control>();
         if (pluginDiagnostics is not null)
             overlays.Add(pluginDiagnostics);
@@ -181,6 +225,33 @@ internal sealed class PlayerPresentationsView : UserControl
         return button;
     }
 
+    /// <summary>Changes the visibility of one queue projection without issuing a playback command.</summary>
+    /// <remarks>2026-12-29: Retain each surface's own toggle state for FR-PLAYQUEUE-001#ac-fullscreen-queue.</remarks>
+    private static Button CreateQueueToggle(string id, Action<bool> setVisible)
+    {
+        var visible = false;
+        var button = new Button { Content = "Show queue" };
+        AutomationProperties.SetAutomationId(button, id);
+        button.Click += (_, _) =>
+        {
+            visible = !visible;
+            button.Content = visible ? "Hide queue" : "Show queue";
+            setVisible(visible);
+        };
+        return button;
+    }
+
+    /// <summary>Adds the existing queue controls beside a full-screen surface.</summary>
+    /// <remarks>2026-12-29: Keep the transport outside the queue panel for FR-PLAYQUEUE-001#ac-fullscreen-queue.</remarks>
+    private static void AddQueuePane(Grid surface, QueueView queue, string id)
+    {
+        queue.Width = 420;
+        queue.IsVisible = false;
+        AutomationProperties.SetAutomationId(queue, id);
+        Grid.SetColumn(queue, 1);
+        surface.Children.Add(queue);
+    }
+
     /// <summary>Pairs an opaque background with a readable icon against the dark visualization.</summary>
     /// <remarks>2026-11-26: Keep SCR17 and SCR18 legible in both themes for FR-PLAYER-001#ac-modes.</remarks>
     private static Button StylePlotAction(Button button)
@@ -228,7 +299,8 @@ internal sealed class PlayerPresentationsView : UserControl
             if (extensions.CancelVisualizationPickerCommand.CanExecute(null))
                 extensions.CancelVisualizationPickerCommand.Execute(null);
         }
-        else if (CurrentChooser is null && shell.State?.Mode == PresentationMode.FullVisualization && shell.ChangePresentationCommand.CanExecute(ModeSelection.RestoreWindowed))
+        else if (CurrentChooser is null && shell.State?.Mode is (PresentationMode.FullVisualization or PresentationMode.FullNowPlaying) &&
+            shell.ChangePresentationCommand.CanExecute(ModeSelection.RestoreWindowed))
         {
             args.Handled = true;
             await shell.ChangePresentationCommand.ExecuteAsync(ModeSelection.RestoreWindowed);
@@ -245,6 +317,8 @@ internal sealed class PlayerPresentationsView : UserControl
         normal.IsVisible = mode == PresentationMode.Normal;
         minimum.IsVisible = mode == PresentationMode.Minimum;
         visualization.IsVisible = mode is PresentationMode.BoundedVisualization or PresentationMode.FullVisualization;
+        ProjectNowPlaying(mode == PresentationMode.FullNowPlaying);
+        ProjectQueueVisibility(mode);
         AutomationProperties.SetName(this, Caption(mode));
         showFull.IsVisible = exitBounded.IsVisible = mode == PresentationMode.BoundedVisualization;
         exitFull.IsVisible = mode == PresentationMode.FullVisualization;
@@ -256,20 +330,49 @@ internal sealed class PlayerPresentationsView : UserControl
         }
         chooser.IsVisible = open is not null;
         SetWaiting(chooser.IsVisible && shell.IsWriting);
-        if (!wasOpen && chooser.IsVisible)
-            choices[mode].Focus();
+        if (!wasOpen && chooser.IsVisible && choices.TryGetValue(mode, out var focusedChoice))
+            focusedChoice.Focus();
         transport.ApplyPresentation(mode);
+    }
+
+    /// <summary>Places the same Now Playing view in the active layout.</summary>
+    /// <remarks>2026-12-29: Avoid replacing the view or playback session for FR-PLAYQUEUE-001#ac-fullscreen-queue.</remarks>
+    private void ProjectNowPlaying(bool full)
+    {
+        if (nowPlaying is null || windowedNowPlayingContent is null)
+            return;
+        if (full != fullNowPlaying.IsVisible)
+        {
+            var previous = full ? windowedNowPlayingContent : fullNowPlayingContent;
+            var next = full ? fullNowPlayingContent : windowedNowPlayingContent;
+            previous.Child = null;
+            next.Child = nowPlaying;
+            fullNowPlaying.IsVisible = full;
+        }
+    }
+
+    /// <summary>Projects the visualizer queue only in the active full-screen mode.</summary>
+    /// <remarks>2026-12-29: Restore the visualizer-specific visibility when re-entered for FR-PLAYQUEUE-001#ac-fullscreen-queue.</remarks>
+    private void ProjectQueueVisibility(PresentationMode mode)
+    {
+        if (visualizerQueue is not null && visualizerQueueToggle is not null)
+        {
+            visualizerQueueToggle.IsVisible = mode == PresentationMode.FullVisualization;
+            visualizerQueue.IsVisible = visualizerQueueToggle.IsVisible && showVisualizerQueue;
+        }
     }
 
     private void SetWindowMode(Window window, PresentationMode mode)
     {
         var previous = appliedMode;
         appliedMode = mode;
-        if (previous != PresentationMode.FullVisualization)
+        var wasFull = previous is PresentationMode.FullVisualization or PresentationMode.FullNowPlaying;
+        if (!wasFull)
             windowed[previous] = new(window.Width, window.Height, window.MinWidth, window.MinHeight, window.CanResize, window.WindowState);
-        if (mode == PresentationMode.FullVisualization)
+        if (mode is PresentationMode.FullVisualization or PresentationMode.FullNowPlaying)
         {
-            beforeFullFocus = window.FocusManager?.GetFocusedElement();
+            if (!wasFull)
+                beforeFullFocus = window.FocusManager?.GetFocusedElement();
             window.WindowState = WindowState.FullScreen;
             return;
         }
@@ -283,7 +386,7 @@ internal sealed class PlayerPresentationsView : UserControl
         window.Height = size.Height;
         window.CanResize = size.CanResize;
         window.WindowState = size.State;
-        if (previous == PresentationMode.FullVisualization)
+        if (wasFull)
         {
             var returnFocus = beforeFullFocus;
             beforeFullFocus = null;
@@ -300,6 +403,7 @@ internal sealed class PlayerPresentationsView : UserControl
     {
         PresentationMode.BoundedVisualization => "Bounded Visualization",
         PresentationMode.FullVisualization => "Full Visualization",
+        PresentationMode.FullNowPlaying => "Full-screen Now Playing",
         _ => mode.ToString()
     };
 

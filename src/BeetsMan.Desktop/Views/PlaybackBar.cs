@@ -150,6 +150,7 @@ internal sealed class PlaybackBar : UserControl
     /// <summary>Rearranges the same live controls for the acknowledged transport presentation.</summary>
     /// <remarks>2026-11-26: Preserve track and gesture identity across SCR16 through SCR18 for FR-PLAYER-001#ac-modes.</remarks>
     /// <remarks>2026-11-27: Show the existing live master volume in SCR18 for FR-PLAYER-001#ac-transport and FR-PLAYER-001#ac-modes.</remarks>
+    /// <remarks>2026-12-29: Keep the shared Play/Pause control in full-screen Now Playing for FR-PLAYQUEUE-001#ac-fullscreen-queue.</remarks>
     internal void ApplyPresentation(PresentationMode mode)
     {
         if (presentationMode == mode)
@@ -159,7 +160,7 @@ internal sealed class PlaybackBar : UserControl
         presentationMode = mode;
         var compact = mode == PresentationMode.Minimum;
         var normal = mode == PresentationMode.Normal;
-        var full = mode == PresentationMode.FullVisualization;
+        var full = mode is PresentationMode.FullVisualization or PresentationMode.FullNowPlaying;
         metadata.IsVisible = normal;
         volumePanel.IsVisible = compact || full;
         previous.IsVisible = next.IsVisible = !full;
@@ -170,11 +171,13 @@ internal sealed class PlaybackBar : UserControl
         Grid.SetRow(transport, compact ? 1 : 0);
         Grid.SetColumn(volumePanel, full ? 3 : 2);
         Grid.SetRow(volumePanel, compact ? 1 : 0);
-        AutomationProperties.SetAutomationId(volume, full ? "Player.FullVisualization.Volume" : "Player.Minimum.Volume");
+        AutomationProperties.SetAutomationId(volume, mode == PresentationMode.FullNowPlaying ? "Player.FullNowPlaying.Volume" :
+            full ? "Player.FullVisualization.Volume" : "Player.Minimum.Volume");
         AutomationProperties.SetAutomationId(playPause, mode switch
         {
             PresentationMode.Minimum => "SCR16.C01",
             PresentationMode.FullVisualization => "SCR18.C02",
+            PresentationMode.FullNowPlaying => "Player.FullNowPlaying.PlayPause",
             _ => "Player.PlayPause"
         });
         Refresh();

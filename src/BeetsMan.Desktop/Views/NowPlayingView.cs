@@ -53,6 +53,7 @@ internal sealed class NowPlayingView : UserControl
     /// <summary>Creates the expanded view over the playback model used by the shared seek bar.</summary>
     /// <remarks>2026-11-27: Display the captured SCR12 waveform alongside the transport for FR-PLAYER-001#ac-transport.</remarks>
     /// <remarks>2026-11-27: Subscribe to the SCR19 profile catalog for the active engine label under FR-CLI-001#ac-switch.</remarks>
+    /// <remarks>2026-12-29: Keep waveform interest and windowed navigation scoped to the visible presentation for FR-PLAYQUEUE-001#ac-fullscreen-queue.</remarks>
     internal NowPlayingView(PlaybackViewModel model, ShellViewModel shell, Func<Guid, CatalogRow?> findTrack,
         SettingsViewModel? settings = null, Func<IEnumerable<Guid>>? knownTracks = null, ExtensionsViewModel? extensions = null,
         CliPlaybackViewModel? cliPlayback = null, Func<Guid, Task>? openTrackDetails = null, Func<bool>? canOpenTrackDetails = null)
@@ -73,6 +74,7 @@ internal sealed class NowPlayingView : UserControl
         AutomationProperties.SetAutomationId(waveform, "Player.NowPlaying.Waveform");
         AutomationProperties.SetName(waveform, "Playback waveform");
         var back = new Button { Content = "Library", Command = shell.NavigateCommand, CommandParameter = new WorkspaceRoute(Workspace.Library) };
+        back.IsVisible = shell.State?.Mode != PresentationMode.FullNowPlaying;
         AutomationProperties.SetAutomationId(back, "NowPlaying.Back");
         play = LibraryView.IconButton("Play", "SCR12.C01", PlaybackBar.PlayIcon, model.PlayPauseCommand);
         var previous = LibraryView.IconButton("Previous", "Player.NowPlaying.Previous", PlaybackBar.PreviousIcon, model.PreviousCommand);
@@ -193,6 +195,7 @@ internal sealed class NowPlayingView : UserControl
         AttachedToVisualTree += (_, _) =>
         {
             waveformAttached = true;
+            back.IsVisible = shell.State?.Mode != PresentationMode.FullNowPlaying;
             shell.PropertyChanged += ShellChanged;
             model.PropertyChanged += PlayerChanged;
             if (cliPlayback is not null)
@@ -217,11 +220,14 @@ internal sealed class NowPlayingView : UserControl
         void ShellChanged(object? sender, PropertyChangedEventArgs args)
         {
             if (args.PropertyName == nameof(ShellViewModel.State))
+            {
+                back.IsVisible = shell.State?.Mode != PresentationMode.FullNowPlaying;
                 UpdateWaveformInterest();
+            }
         }
 
         void UpdateWaveformInterest() => model.SetNowPlayingWaveformVisible(waveformAttached && IsVisible && dashboard.IsVisible &&
-            shell.State is { Mode: PresentationMode.Normal, Route.Workspace: Workspace.NowPlaying });
+            shell.State is ({ Mode: PresentationMode.Normal, Route.Workspace: Workspace.NowPlaying } or { Mode: PresentationMode.FullNowPlaying }));
     }
 
     /// <summary>Refreshes the visible now-playing and next-track labels after a catalog read.</summary>

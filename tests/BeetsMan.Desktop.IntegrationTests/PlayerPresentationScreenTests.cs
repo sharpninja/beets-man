@@ -31,6 +31,94 @@ public sealed class PlayerPresentationScreenTests
     private static readonly ShellState Initial = new(WindowId, 1, new(Workspace.NowPlaying), PresentationMode.Normal,
         PresentationMode.Normal, SessionId, []);
 
+    /// <summary>Checks independent queue visibility in both full-screen layouts against a live playback projection.</summary>
+    /// <remarks>2026-12-29: Bind the reviewed screen replay for FR-PLAYQUEUE-001#ac-fullscreen-queue to mounted controls.</remarks>
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task FullScreenQueuePanelsKeepIndependentVisibilityAndOneLiveTransport()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var ui = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(RemoteControlTestApp).Assembly);
+        await ui.Dispatch(async () =>
+        {
+            var port = new PresentationPort();
+            var bus = new RequestDispatcher.Builder().RegisterCommand<ChangePresentation, ShellState>(port)
+                .RegisterCommand<Transport, PlaybackState>(port).Build();
+            var services = new PresentationServices(bus, new AvaloniaUiScheduler());
+            var playback = new PlaybackPresentation(SessionId);
+            using var shell = new ShellViewModel(services, WindowId, Initial);
+            using var player = new PlaybackViewModel(services, playback);
+            using var queue = new QueueViewModel(services, playback);
+            using var library = new LibraryViewModel(services, Guid.NewGuid(), playback);
+            using var draft = new PlaylistDraftViewModel(services, Guid.NewGuid(), playback);
+            var view = new LibraryView(library, draft, shell: shell, player: player, queue: queue);
+            var window = new Window { Width = 1080, Height = 690, Content = view };
+            var entry = new QueueEntry(Guid.NewGuid(), TrackId);
+            var state = port.Player with { Queue = port.Player.Queue with { Entries = [entry] } };
+            await player.ReceiveAsync(state);
+            await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, deadline) =>
+            {
+                const string now = "Player.FullNowPlaying";
+                const string visualizer = "Player.FullVisualization";
+
+                T Find<T>(string id) where T : Control =>
+                    Assert.Single(view.GetVisualDescendants().OfType<T>(), item => AutomationProperties.GetAutomationId(item) == id);
+
+                async Task Click(string id)
+                {
+                    window.UpdateLayout();
+                    var snapshot = await client.GetSnapshotAsync(new GetSnapshotRequest(), headers, deadline, token);
+                    var node = Assert.Single(snapshot.Nodes, item => item.AutomationId == id && item.IsVisible && item.IsEnabled);
+                    var result = await client.InvokeClickAsync(new InvokeClickRequest { NodeId = node.Id }, headers, deadline, token);
+                    Assert.True(result.Succeeded, result.Message);
+                }
+
+                async Task Enter(PresentationMode mode, string transport)
+                {
+                    await shell.ChangePresentationCommand.ExecuteAsync(new ModeSelection(mode));
+                    window.UpdateLayout();
+                    Assert.Equal(WindowState.FullScreen, window.WindowState);
+                    var pause = Find<Button>(transport);
+                    Assert.True(pause.IsEffectivelyVisible && pause.IsEffectivelyEnabled);
+                    Assert.Equal("Pause", AutomationProperties.GetName(pause));
+                    Assert.Equal(SessionId, shell.State!.PlaybackSessionId);
+                }
+
+                CheckBox VisibleOccurrence()
+                {
+                    window.UpdateLayout();
+                    return Assert.Single(view.GetVisualDescendants().OfType<CheckBox>(), item =>
+                        item.IsEffectivelyVisible && AutomationProperties.GetAutomationId(item) == $"Queue.Occurrence.{entry.EntryId}.Checked");
+                }
+
+                await Enter(PresentationMode.FullNowPlaying, now + ".PlayPause");
+                Assert.False(Find<QueueView>(now + ".Queue").IsEffectivelyVisible);
+                await Click(now + ".QueueToggle");
+                Assert.True(VisibleOccurrence().IsChecked);
+                await Enter(PresentationMode.FullVisualization, "SCR18.C02");
+                Assert.False(Find<QueueView>(visualizer + ".Queue").IsEffectivelyVisible);
+                await Click(visualizer + ".QueueToggle");
+                Assert.True(VisibleOccurrence().IsChecked);
+                state = state with { Revision = state.Revision + 1,
+                    Queue = state.Queue with { Entries = [entry with { IsChecked = false }], QueueRevision = 2 } };
+                await player.ReceiveAsync(state);
+                Assert.False(VisibleOccurrence().IsChecked);
+                await Click(visualizer + ".QueueToggle");
+                Assert.False(Find<QueueView>(visualizer + ".Queue").IsEffectivelyVisible);
+                await Enter(PresentationMode.FullNowPlaying, now + ".PlayPause");
+                Assert.False(VisibleOccurrence().IsChecked);
+                await Click(now + ".QueueToggle");
+                Assert.False(Find<QueueView>(now + ".Queue").IsEffectivelyVisible);
+                Assert.Same(state, player.State);
+                Assert.All(port.Writes, item => Assert.IsType<ChangePresentation>(item));
+                await Click(now + ".PlayPause");
+                var transportRequest = Assert.IsType<Transport>(port.Writes.Last());
+                Assert.Equal(SessionId, transportRequest.SessionId);
+            }, token);
+            return true;
+        }, token);
+    }
+
     /// <summary>Verifies that fullscreen master volume sends live changes and respects capability.</summary>
     /// <remarks>2026-11-27: Exercise FR-PLAYER-001#ac-transport and FR-PLAYER-001#ac-modes with the shared session in SCR18.</remarks>
     [Theory]

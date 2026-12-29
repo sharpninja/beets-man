@@ -39,6 +39,8 @@ internal sealed partial class LibraryView : UserControl
     private readonly NowPlayingView? nowPlaying;
     private readonly QueueView? compactQueue;
     private readonly QueueView? mainQueue;
+    private readonly QueueView? nowPlayingQueue;
+    private readonly QueueView? visualizerQueue;
     private readonly LibraryBatchControls? batchControls;
     private readonly GuidedImportPanel? guidedImport;
     private readonly MediaJobsDialog? media;
@@ -191,6 +193,12 @@ internal sealed partial class LibraryView : UserControl
                 .WithSpacing(margin: new Thickness(15));
             mainQueue = new QueueView(queue, draft, id => tracks.GetValueOrDefault(id), compact: false, RevealDraft, library) { IsVisible = false }
                 .WithSpacing(margin: new Thickness(18));
+            // 2026-12-29: Every queue projection uses the existing live session for FR-PLAYQUEUE-001#ac-fullscreen-queue.
+            if (nowPlaying is not null)
+            {
+                nowPlayingQueue = new QueueView(queue, draft, id => tracks.GetValueOrDefault(id), compact: true, RevealDraft, library);
+                visualizerQueue = new QueueView(queue, draft, id => tracks.GetValueOrDefault(id), compact: true, RevealDraft, library);
+            }
             loadSavedIntoQueue = IconButton("Load saved playlist into queue", "Library.Queue.LoadSaved",
                 "M 1,1 H 12 V 2 H 1 Z M 1,4 H 12 V 5 H 1 Z M 1,7 H 7 V 8 H 1 Z M 8,7 L 13,10 L 8,13 Z", null);
             loadSavedIntoQueue.IsVisible = false;
@@ -315,16 +323,18 @@ internal sealed partial class LibraryView : UserControl
             Place(layout, settingsPane, 0, 1);
             Grid.SetColumnSpan(settingsPane, 2);
         }
+        Border? windowedNowPlaying = null;
         if (nowPlaying is not null)
         {
-            Place(layout, nowPlaying, 0, 1);
-            Grid.SetColumnSpan(nowPlaying, 2);
+            windowedNowPlaying = new Border { Child = nowPlaying };
+            Place(layout, windowedNowPlaying, 0, 1);
+            Grid.SetColumnSpan(windowedNowPlaying, 2);
         }
         Control workspace = layout;
         if (playbackBar is not null && player is not null && shell is not null)
         {
             presentations = new PlayerPresentationsView(layout, playbackBar, shell, player, extensions,
-                track => tracks.GetValueOrDefault(track), pluginDiagnostics?.Dialog);
+                track => tracks.GetValueOrDefault(track), pluginDiagnostics?.Dialog, windowedNowPlaying, nowPlayingQueue, visualizerQueue);
             workspace = presentations;
         }
         else if (playbackBar is not null)
@@ -438,7 +448,8 @@ internal sealed partial class LibraryView : UserControl
                 diagnostics is not null && shell?.State?.Route.Workspace == Workspace.Diagnostics ||
                 plugins is not null && shell?.State?.Route.Workspace == Workspace.Extensions ||
                 shortcuts is not null && shell?.State?.Route.Workspace == Workspace.Shortcuts);
-            var showNowPlaying = nowPlaying is not null && shell?.State?.Route.Workspace == Workspace.NowPlaying;
+            var showNowPlaying = nowPlaying is not null && (shell?.State?.Route.Workspace == Workspace.NowPlaying ||
+                shell?.State?.Mode == PresentationMode.FullNowPlaying);
             var showJobs = guidedImport is not null && shell?.State?.Route.Workspace == Workspace.LibraryJobs;
             if (showSettings || showNowPlaying || showSync || showJobs)
             {
@@ -972,6 +983,8 @@ internal sealed partial class LibraryView : UserControl
         nowPlaying?.RefreshMetadata();
         compactQueue?.RefreshMetadata();
         mainQueue?.RefreshMetadata();
+        nowPlayingQueue?.RefreshMetadata();
+        visualizerQueue?.RefreshMetadata();
         batchControls?.RefreshMetadata();
         PresentDraft();
     }

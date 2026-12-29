@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using BeetsMan.Desktop.Views;
 
 namespace BeetsMan.Desktop.NativeFixture;
 
@@ -18,11 +19,18 @@ public static partial class Program
     {
         /// <inheritdoc />
         /// <remarks>2026-12-29: Exercise the platform script binding used for TEST-MUSICVIDEO-001#ac-silence-during-video-replacement.</remarks>
+        /// <remarks>2026-12-29: Bind Windows profile initialization to the production browser for FR-MUSICVIDEO-001#ac-single-source-fallback.</remarks>
         public override void OnFrameworkInitializationCompleted()
         {
             if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop)
                 throw new InvalidOperationException("The video browser probe requires a desktop lifetime.");
             var browser = new NativeWebView();
+            if (OperatingSystem.IsWindows())
+            {
+                var profile = Environment.GetEnvironmentVariable("WEBVIEW2_USER_DATA_FOLDER") ??
+                    throw new InvalidOperationException("The Windows browser probe requires an isolated profile directory.");
+                YouTubeVideoAttempt.ConfigureBrowserProfile(browser, profile);
+            }
             var host = new Border { Child = browser };
             var window = new Window { Title = "Beets Man native browser probe", Width = 420, Height = 300, Content = host };
             var adapterCreated = false;

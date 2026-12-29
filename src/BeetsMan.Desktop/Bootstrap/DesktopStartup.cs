@@ -444,7 +444,8 @@ public sealed partial class DesktopStartup : IAsyncDisposable
                     registeredNativeSelected: () => catalog.HasRegisteredNativeSelection,
                     registeredRatingScope: () => catalog.SelectedRegisteredRatingScope,
                     registeredRatingTrackTitle: catalog.ReadRegisteredRatingTrackTitle, nativeSetupProfileId: store.StoreId,
-                    video: new(dispatcher, origin, plugins.Supervisor, store, session)).ConfigureAwait(false);
+                    video: new(dispatcher, origin, plugins.Supervisor, store, session,
+                        Path.Combine(Path.GetDirectoryName(settings.DatabasePath)!, "video-browser"))).ConfigureAwait(false);
                 arrivals = null;
                 // 2026-11-27: Resolve the accepted layout before publishing the configured workspace for FR-SETTINGS-001#ac-ui-whitespace.
                 Task loadWhitespace = Task.CompletedTask;

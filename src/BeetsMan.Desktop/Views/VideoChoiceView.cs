@@ -256,7 +256,7 @@ internal sealed class VideoChoiceView
                 if (args.Property == Decorator.ChildProperty && nextPanel.Child is null)
                     ProjectCommands();
             };
-            var attempt = new YouTubeVideoAttempt(nextPanel, selected.VideoId, (id, reason) =>
+            var attempt = new YouTubeVideoAttempt(nextPanel, selected.VideoId, services.BrowserProfileDirectory, (id, reason) =>
                 Dispatcher.UIThread.Post(async () => await FinishAsync(id, reason)));
             openingAttempt = attempt.AttemptId;
             openingFailure = null;

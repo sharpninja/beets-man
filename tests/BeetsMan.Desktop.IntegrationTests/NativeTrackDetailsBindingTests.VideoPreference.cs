@@ -45,7 +45,8 @@ public sealed partial class NativeTrackDetailsBindingTests
                 await using var workers = new PluginWorkerSupervisor(new NoWorkerStart());
                 var before = Assert.IsType<PlaybackState>(player.State);
                 var handlers = new PlaybackSessionHandlers(before, DeckId.A, new NoVideoSeek());
-                var video = new VideoChoiceView(new(bus, Guid.NewGuid(), workers, database, handlers), player);
+                var video = new VideoChoiceView(new(bus, Guid.NewGuid(), workers, database, handlers,
+                    Path.Combine(folder.FullName, "video-browser")), player);
                 var details = new NativeTrackDetailsDialog(model, () => [], video.OpenFromDetailsAsync, video.ReadPreferenceAsync);
                 video.PreferenceChanged += details.ShowVideoPreference;
                 var window = new Window { Width = 1140, Height = 710, Content = new Grid { Children = { details.Dialog, video.Dialog } } };

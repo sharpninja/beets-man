@@ -1,5 +1,6 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.Extensions;
@@ -9,7 +10,8 @@ namespace BeetsMan.Desktop.Views;
 
 /// <summary>Hosts one supported YouTube player inside the opt-in video panel.</summary>
 /// <remarks>2026-12-29: Route this player through the single audio owner for FR-MUSICVIDEO-001#ac-video-choice and ac-single-source-fallback.</remarks>
-internal sealed class YouTubeVideoAttempt(Border host, string videoId, Action<Guid, string> finished) : ISuspendableEmbeddedVideoAudio
+internal sealed class YouTubeVideoAttempt(Border host, string videoId, string browserProfileDirectory, Action<Guid, string> finished)
+    : ISuspendableEmbeddedVideoAudio
 {
     private static readonly Uri ClientOrigin = new("https://io.github.sharpninja.beetsman/");
     private readonly TaskCompletionSource<Outcome<bool>> started = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -33,7 +35,8 @@ internal sealed class YouTubeVideoAttempt(Border host, string videoId, Action<Gu
             return await started.Task.WaitAsync(TimeSpan.FromSeconds(18), token).ConfigureAwait(false);
         }
         catch (TimeoutException) { return Unavailable("video-embed-timeout"); }
-        catch (Exception error) when (error is InvalidOperationException or NotSupportedException or DllNotFoundException)
+        catch (Exception error) when (error is InvalidOperationException or NotSupportedException or DllNotFoundException or
+            IOException or UnauthorizedAccessException)
         {
             return Unavailable("video-embed-unavailable");
         }
@@ -101,6 +104,7 @@ internal sealed class YouTubeVideoAttempt(Border host, string videoId, Action<Gu
             return;
         }
         var control = new NativeWebView { MinWidth = 200, MinHeight = 200 };
+        ConfigureBrowserProfile(control, browserProfileDirectory);
         AutomationProperties.SetAutomationId(control, "Video.YouTube.Player");
         control.AdapterCreated += (_, _) => adapterCreated = true;
         control.AdapterDestroyed += (_, _) =>
@@ -131,6 +135,22 @@ internal sealed class YouTubeVideoAttempt(Border host, string videoId, Action<Gu
         browser = control;
         host.Child = control;
         control.NavigateToString(BuildDocument(videoId, AttemptId), ClientOrigin);
+    }
+
+    /// <summary>Sets the WebView2 data directory before the Windows adapter starts.</summary>
+    /// <remarks>2026-12-29: Initialize the Windows browser in the workspace's private data directory for FR-MUSICVIDEO-001#ac-single-source-fallback.</remarks>
+    /// <param name="control">The browser control that is about to be mounted.</param>
+    /// <param name="profileDirectory">The browser data directory under the configured Beets Man data location.</param>
+    internal static void ConfigureBrowserProfile(NativeWebView control, string profileDirectory)
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        Directory.CreateDirectory(profileDirectory);
+        control.EnvironmentRequested += (_, args) =>
+        {
+            if (args is WindowsWebView2EnvironmentRequestedEventArgs windows)
+                windows.UserDataFolder = profileDirectory;
+        };
     }
 
     /// <summary>Detaches the browser and waits for its native adapter to release the player.</summary>

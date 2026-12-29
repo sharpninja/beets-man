@@ -297,6 +297,7 @@ public sealed partial class DesktopStartup : IAsyncDisposable
             native.Register(routes);
             new NativePlaybackSettingsHandlers(store, audio as INativePlaybackLevelingTarget).Register(routes);
             routes.RegisterQuery<GetRecordingVersionDecision, RecordingVersionDecision>(catalog);
+            routes.RegisterQuery<ReadNativeAlbumQueue, NativeAlbumQueueSource>(catalog);
             // 2026-12-13: FR-NATIVELIBRARY-001#ac-native-query and ac-inspection bind the active standalone or Registered owner.
             new NativeLibraryReadHandlers(nativeWorker, catalog, catalog, media: catalog).Register(routes);
             routes.RegisterQuery<GetActiveNativeManagementOwner, NativeCatalogScope?>(new NativeManagementOwnerQuery(catalog));

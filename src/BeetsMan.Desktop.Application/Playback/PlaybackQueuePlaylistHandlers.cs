@@ -19,7 +19,7 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadPlayli
     private QueuePlaylistPublication? QueuePublication(DirectPeerCatalogTarget? catalog) => catalog is { } shared
         ? sharedPlaylistPublication?.Invoke(shared) : playlistPublication;
 
-    private bool MatchesQueueCatalog(RequestContext request) => request.DirectCatalog is null || request.DirectCatalog == playlistBinding?.DirectCatalog;
+    private bool MatchesQueueCatalog(RequestContext request) => request.DirectCatalog is null || request.DirectCatalog == state.Queue.DirectCatalog;
 
     /// <summary>Rejects a transport action for a previously selected queue.</summary>
     /// <remarks>2026-11-30: Fence explicit queue commands for TR-PEERSYNC-ARCH-001#ac-scoped-effects.</remarks>
@@ -111,13 +111,13 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadPlayli
         var queue = state.Queue with
         {
             QueueRevision = checked(state.Queue.QueueRevision + 1), BackingPlaylist = playlist.Version,
-            BackingPlaylistName = binding.Name, DirectCatalog = catalog,
+            BackingPlaylistName = binding.Name, DirectCatalog = catalog, NativeAlbum = null,
             Entries = [.. playlist.Entries.Select(entry => new QueueEntry(entry.EntryId, entry.TrackId, entry.AlbumContextId))],
             AutoSave = sameCatalog && playlistBinding?.Version.PlaylistId == playlist.Version.PlaylistId ? state.Queue.AutoSave : initialAutoSave,
             SaveStatus = QueueSaveStatus.NotRequested, SaveReceipt = null, BatchSave = null
         };
         var next = WithQueue(queue) with { Revision = checked(state.Revision + 1) };
-        var manual = playlistBinding is null ? state.Queue.Entries : retainedManualQueue;
+        var manual = playlistBinding is null && state.Queue.NativeAlbum is null ? state.Queue.Entries : retainedManualQueue;
         var checkpoint = MakeCheckpoint(next, binding) with { RetainedManualQueue = manual };
         var write = await publication.Store.SaveCheckpointAsync(checkpoint, checkpointRevision, token).ConfigureAwait(false);
         if (write is not Outcome<PlaybackCheckpoint>.Success saved)
@@ -137,7 +137,7 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadPlayli
             return await RejectedQueueScope().ConfigureAwait(false);
         if (command.ExpectedQueueRevision != state.Queue.QueueRevision)
             return Conflict("stale-playback-queue", state.Queue.QueueRevision);
-        if (playlistBinding is null)
+        if (playlistBinding is null && state.Queue.NativeAlbum is null)
             return Success();
         var reset = await CancelAutomaticFadeAsync(token).ConfigureAwait(false);
         if (reset is not Outcome<PlaybackState>.Success)
@@ -145,18 +145,26 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadPlayli
         var queue = state.Queue with
         {
             QueueRevision = checked(state.Queue.QueueRevision + 1), Entries = retainedManualQueue, AutoSave = false,
-            BackingPlaylist = null, BackingPlaylistName = null, DirectCatalog = null,
+            BackingPlaylist = null, BackingPlaylistName = null, DirectCatalog = null, NativeAlbum = null,
             SaveStatus = QueueSaveStatus.NotRequested, SaveReceipt = null, BatchSave = null
         };
+        return await StoreUnbackedQueueAsync(queue, [], token).ConfigureAwait(false);
+    }
+
+    /// <summary>Checkpoints a manual or Album projection before publishing the new queue source.</summary>
+    /// <remarks>2026-12-29: Keep queue source transitions atomic for FR-PLAYQUEUE-001#ac-mode-order.</remarks>
+    private async Task<Outcome<PlaybackState>> StoreUnbackedQueueAsync(QueueSnapshot queue, ImmutableArray<QueueEntry> manual, CancellationToken token)
+    {
         var next = WithQueue(queue) with { Revision = checked(state.Revision + 1) };
         if (checkpointStore is not null)
         {
-            var saved = await checkpointStore.SaveCheckpointAsync(MakeCheckpoint(next, null), checkpointRevision, token).ConfigureAwait(false);
+            var checkpoint = MakeCheckpoint(next, null) with { RetainedManualQueue = manual };
+            var saved = await checkpointStore.SaveCheckpointAsync(checkpoint, checkpointRevision, token).ConfigureAwait(false);
             if (saved is not Outcome<PlaybackCheckpoint>.Success accepted)
                 return CopyFailure(saved);
             checkpointRevision = accepted.Value.CheckpointRevision;
         }
-        retainedManualQueue = [];
+        retainedManualQueue = manual;
         playlistBinding = null;
         state = next;
         return Success();
@@ -175,6 +183,8 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadPlayli
 
     private async Task<Outcome<PlaybackState>> EditQueueAsync(EditQueue command, CommandContext context, CancellationToken token)
     {
+        if (state.Queue.NativeAlbum is not null)
+            return Conflict("queue-album-order-fixed", state.Queue.QueueRevision);
         if (!MatchesQueueCatalog(context.Request))
             return Conflict("queue-catalog-selection-changed", state.Queue.QueueRevision);
         var intent = command.Edit switch
@@ -360,7 +370,7 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadPlayli
     private PlaybackState WithQueue(QueueSnapshot queue) => state with
     {
         Queue = queue,
-        ActiveQueueEntryId = queue.DirectCatalog == state.Queue.DirectCatalog &&
+        ActiveQueueEntryId = queue.DirectCatalog == state.Queue.DirectCatalog && queue.NativeAlbum == state.Queue.NativeAlbum &&
             queue.Entries.Any(entry => entry.EntryId == state.ActiveQueueEntryId && entry.TrackId == state.ActiveTrackId)
             ? state.ActiveQueueEntryId : null
     };
@@ -372,7 +382,11 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadPlayli
             binding is null ? next.Queue.Entries : [.. next.Queue.Entries.Select(entry => entry with { IsChecked = true })], next.ActiveQueueEntryId,
             next.ActiveQueueEntryId.HasValue ? next.Position : TimeSpan.Zero, next.Queue.Shuffle, next.Queue.Repeat, binding, ActivePlaybackOccurrence(next),
             next.ActiveQueueEntryId.HasValue && next.Status == TransportStatus.Playing)
-        { RetainedManualQueue = binding is null ? [] : retainedManualQueue };
+        {
+            RetainedManualQueue = binding is null && next.Queue.NativeAlbum is null ? [] : retainedManualQueue,
+            NativeAlbum = next.Queue.NativeAlbum,
+            UncheckedAlbumMembers = next.Queue.UncheckedAlbumMembers
+        };
 
     private static string HashIntent<T>(T intent) => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(intent)));
 

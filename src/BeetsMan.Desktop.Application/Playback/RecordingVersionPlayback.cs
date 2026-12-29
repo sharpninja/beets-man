@@ -93,6 +93,8 @@ public sealed partial class PlaybackSessionHandlers :
         var lookup = await ResolveRecordingAsync(entry, recordingMode, explicitTrack, token).ConfigureAwait(false);
         if (lookup is not Outcome<RecordingVersionDecision?>.Success { Value: var decision })
             return CopyFailure(lookup);
+        if (decision is null && state.Queue.NativeAlbum is not null)
+            return Conflict("album-playback-owner-unavailable", state.Queue.QueueRevision);
         if (decision is null)
             return explicitTrack is null
                 ? await StartDefaultRecordingAsync(entry, position, token, newOccurrence).ConfigureAwait(false)
@@ -115,10 +117,12 @@ public sealed partial class PlaybackSessionHandlers :
     private Task<Outcome<RecordingVersionDecision?>> ResolveRecordingAsync(QueueEntry entry, RecordingSelectionMode mode,
         Guid? explicitTrack, CancellationToken token)
     {
-        var operation = playlistBinding?.DirectCatalog is { } direct
+        var operation = state.Queue.DirectCatalog is { } direct
             ? sharedPlayback?.ResolveRecordingAsync(direct, entry, mode, explicitTrack, token)
             : recordingSources?.ResolveOccurrenceAsync(entry, mode, explicitTrack, token);
-        return operation ?? Task.FromResult<Outcome<RecordingVersionDecision?>>(new Outcome<RecordingVersionDecision?>.Success(null));
+        return operation ?? Task.FromResult<Outcome<RecordingVersionDecision?>>(state.Queue.NativeAlbum is null
+            ? new Outcome<RecordingVersionDecision?>.Success(null)
+            : new Outcome<RecordingVersionDecision?>.DependencyFailure("album-playback-owner-unavailable", true));
     }
 
     /// <summary>Prepares the selected file while retaining the logical queue track and occurrence IDs.</summary>
@@ -146,7 +150,9 @@ public sealed partial class PlaybackSessionHandlers :
     private async Task<Outcome<DeckState>> PrepareSelectedRecordingAsync(IPlaybackTransportTarget target, DeckId deck,
         QueueEntry entry, RecordingVersionCandidate file, TimeSpan position, TransportStatus status, CancellationToken token)
     {
-        if (playlistBinding?.DirectCatalog is { } direct)
+        if (state.Queue.NativeAlbum is { } album && file.Scope != album.Catalog)
+            return new Outcome<DeckState>.Conflict("album-playback-owner-changed", state.Queue.QueueRevision);
+        if (state.Queue.DirectCatalog is { } direct)
             return await PrepareDeckAsync(target, deck, entry.TrackId, position, status, direct, token, entry.AlbumContextId, file)
                 .ConfigureAwait(false);
         Outcome<DeckState> applied;

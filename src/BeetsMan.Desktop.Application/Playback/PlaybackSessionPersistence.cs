@@ -17,6 +17,14 @@ public sealed record PlaybackCheckpoint(Guid SessionId, long CheckpointRevision,
     /// <summary>Gets the manual occurrences retained while playing from another queue source.</summary>
     /// <remarks>2026-12-29: Preserve manual order and checks across a playlist-backed restart for FR-PLAYQUEUE-001#ac-mode-order and ac-check-persistence.</remarks>
     public ImmutableArray<QueueEntry> RetainedManualQueue { get; init; } = [];
+
+    /// <summary>Gets the active catalog album, if any.</summary>
+    /// <remarks>2026-12-29: Restore Album mode with its exact owner for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
+    public NativeAlbumQueueIdentity? NativeAlbum { get; init; }
+
+    /// <summary>Gets the durable unchecked album member keys.</summary>
+    /// <remarks>2026-12-29: Preserve separate album choices for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
+    public ImmutableArray<UncheckedAlbumMember> UncheckedAlbumMembers { get; init; } = [];
 }
 
 /// <summary>Ties an already recorded play to the track and queue occurrence it started.</summary>

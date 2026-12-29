@@ -1118,7 +1118,12 @@ internal sealed partial class LibraryView : UserControl
         visualSelection = ordered.Select(row => row.SelectionId).ToHashSet();
         library.SelectedIds = [.. ordered.Select(row => row.Catalog.Id)];
         ImmutableArray<Guid> tracks = [.. ordered.SelectMany(row => row.Catalog.TrackIds)];
-        play.CommandParameter = enqueue.CommandParameter = add.CommandParameter = tracks;
+        play.CommandParameter = add.CommandParameter = tracks;
+        var albums = library.Page?.Category == CatalogCategory.Albums;
+        if (albums && ordered is [{ Catalog.NativeEntityRevision: not null } selectedAlbum])
+            BindQueueAction(library.QueueNativeAlbumCommand, selectedAlbum.Catalog.Id);
+        else
+            BindQueueAction(albums ? library.QueueAlbumCommand : library.AddToQueueCommand, tracks);
         if (trackDetailsButton is not null)
             trackDetailsButton.IsEnabled = SelectedTrackForDetails().HasValue;
         var group = ordered.Length == 1 ? ordered[0].Catalog.Id : Guid.Empty;
@@ -1128,6 +1133,14 @@ internal sealed partial class LibraryView : UserControl
             library.Page?.Category is CatalogCategory.Library or CatalogCategory.Tracks or CatalogCategory.Search ? tracks[0] : null);
         maintenance?.SetSelection(library.Page, ordered.Select(row => row.Catalog));
         ProjectMissingAudioAction();
+
+        void BindQueueAction(System.Windows.Input.ICommand command, object parameter)
+        {
+            if (enqueue.Command != command)
+                enqueue.Command = null;
+            enqueue.CommandParameter = parameter;
+            enqueue.Command = command;
+        }
     }
 
     /// <summary>Uses the exact selected Details track and its latest local availability for the audio review action.</summary>

@@ -207,6 +207,24 @@ public sealed partial class LibraryViewModel(PresentationServices services, Guid
     [RelayCommand(CanExecute = nameof(CanEnqueueMany))]
     private Task QueueAlbumAsync(ImmutableArray<Guid> tracks, CancellationToken token) => EnqueueAsync(tracks, EnqueueMode.Append, token);
 
+    /// <summary>Loads the exact native album rather than the displayed page of tracks.</summary>
+    /// <remarks>2026-12-29: Bind the album action to the captured catalog and queue for FR-PLAYQUEUE-001#ac-mode-order.</remarks>
+    [RelayCommand(CanExecute = nameof(CanQueueNativeAlbum))]
+    private async Task QueueNativeAlbumAsync(Guid albumId, CancellationToken token)
+    {
+        var catalog = selectedCatalog;
+        var revision = playback.State?.Queue.QueueRevision ?? 0;
+        NativeAlbumQueueSource? source = null;
+        var accepted = await ReadAsync(new ReadNativeAlbumQueue(albumId), "queue-album", value => source = value, token,
+            value => value.Identity.AlbumId == albumId && catalog == selectedCatalog && SelectedIds.Contains(albumId));
+        if (accepted && source is not null && catalog == selectedCatalog && SelectedIds.Contains(albumId))
+            await WriteAsync(new LoadNativeAlbumQueue(playback.SessionId, revision, source), playback.Apply, token, playback.Accepts);
+    }
+
+    /// <summary>Enables the album action for one displayed source.</summary>
+    /// <remarks>2026-12-29: Queue album order is defined by its admitted membership for FR-PLAYQUEUE-001#ac-mode-order.</remarks>
+    private bool CanQueueNativeAlbum(Guid albumId) => CanWrite && albumId != Guid.Empty;
+
     [RelayCommand(CanExecute = nameof(CanEnqueueMany))]
     private Task AddToQueueAsync(ImmutableArray<Guid> tracks, CancellationToken token) => EnqueueAsync(tracks, EnqueueMode.Append, token);
 
@@ -214,7 +232,7 @@ public sealed partial class LibraryViewModel(PresentationServices services, Guid
     {
         PlaySelectionCommand.NotifyCanExecuteChanged(); PlayTrackCommand.NotifyCanExecuteChanged();
         PlaySearchResultCommand.NotifyCanExecuteChanged(); PlayPlaylistCommand.NotifyCanExecuteChanged();
-        QueueAlbumCommand.NotifyCanExecuteChanged(); AddToQueueCommand.NotifyCanExecuteChanged();
+        QueueAlbumCommand.NotifyCanExecuteChanged(); QueueNativeAlbumCommand.NotifyCanExecuteChanged(); AddToQueueCommand.NotifyCanExecuteChanged();
         SetRatingCommand.NotifyCanExecuteChanged();
     }
 

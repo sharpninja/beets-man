@@ -203,9 +203,10 @@ internal sealed class QueueView : UserControl
     {
         var queue = model.Queue;
         var entries = queue?.Entries ?? [];
-        caption.Text = queue?.BackingPlaylistName is { } name ? $"Playlist: {name} · {entries.Length} tracks" : $"{entries.Length} tracks";
+        caption.Text = queue?.NativeAlbum is { } album ? $"Album: {album.Title} · {entries.Length} tracks" :
+            queue?.BackingPlaylistName is { } name ? $"Playlist: {name} · {entries.Length} tracks" : $"{entries.Length} tracks";
         autoSave.IsVisible = queue?.BackingPlaylist is not null;
-        manual.IsVisible = queue?.BackingPlaylist is not null;
+        manual.IsVisible = queue?.BackingPlaylist is not null || queue?.NativeAlbum is not null;
         autoSave.IsChecked = queue?.AutoSave == true;
         autoSave.CommandParameter = queue?.AutoSave != true;
         status.Text = model.Failure is { } failure ? failure.Issues.FirstOrDefault()?.Code ?? failure.Code ?? "The queue could not be changed." :
@@ -255,7 +256,7 @@ internal sealed class QueueView : UserControl
         try
         {
             var updated = entries.Select((entry, index) => new QueueRow(entry, index + 1, metadata(entry.TrackId),
-                CanDrag: group == CatalogGrouping.None, QueueRevision: displayedRevision)).ToArray();
+                CanDrag: group == CatalogGrouping.None && model.Queue?.NativeAlbum is null, QueueRevision: displayedRevision)).ToArray();
             if (groupingChanged || !queueRows.SequenceEqual(updated))
             {
                 rows.RefreshOwnedRows(() =>

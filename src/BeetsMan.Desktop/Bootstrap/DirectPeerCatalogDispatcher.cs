@@ -29,7 +29,7 @@ internal sealed class DirectPeerCatalogDispatcher(RequestDispatcher primary, Lit
             return primary.SendAsync(command, context, cancellationToken);
         return context.Request.DirectCatalog is { } target
             ? RouteAsync(target, context.Request, command.GetType(), command.GetType() != typeof(RevertLibraryBatch) &&
-                command is not (LoadPlaylistQueue or ReturnToManualQueue or PlayQueueEntry or SetQueueOccurrenceCheck or PlayRecordingVersion or DecideRecordingFallback or
+                command is not (LoadPlaylistQueue or LoadNativeAlbumQueue or ReturnToManualQueue or PlayQueueEntry or SetQueueOccurrenceCheck or PlayRecordingVersion or DecideRecordingFallback or
                     SetRecordingMode or Transport or Seek or RefreshNativeLibraryCatalog),
                 (dispatcher, destination) => dispatcher.SendAsync(command, context with { Request = destination }, cancellationToken), cancellationToken)
             : primary.SendAsync(command, context, cancellationToken);
@@ -76,7 +76,7 @@ internal sealed class DirectPeerCatalogDispatcher(RequestDispatcher primary, Lit
                     return await dispatch(native.RoutesFor(target, binding).Dispatcher, scoped).ConfigureAwait(false);
                 if (request == typeof(GetLibraryBatchMode) || request == typeof(GetLibraryBatchReview) || request == typeof(RevertLibraryBatch))
                     return await dispatch(native.RoutesFor(target, binding).Dispatcher, scoped).ConfigureAwait(false);
-                var view = await native.OpenAsync(target, binding, request == typeof(OpenMusicGrid) || request == typeof(BrowseCatalog) ||
+                var view = await native.OpenAsync(target, binding, request == typeof(OpenMusicGrid) || request == typeof(BrowseCatalog) || request == typeof(ReadNativeAlbumQueue) ||
                     request == typeof(OpenNativeMusicGrid), token)
                     .ConfigureAwait(false);
                 if (view is not Outcome<DirectNativeCatalogViews.CatalogView>.Success { Value: var opened })
@@ -102,7 +102,7 @@ internal sealed class DirectPeerCatalogDispatcher(RequestDispatcher primary, Lit
 
     private static bool UsesPlayer(Type request) => request == typeof(LoadPlaylistQueue) || request == typeof(EditQueue) ||
         request == typeof(EnqueueTracks) || request == typeof(SetQueueAutoSave) || request == typeof(PlayQueueEntry) ||
-        request == typeof(SetQueueOccurrenceCheck) || request == typeof(ReturnToManualQueue) ||
+        request == typeof(SetQueueOccurrenceCheck) || request == typeof(ReturnToManualQueue) || request == typeof(LoadNativeAlbumQueue) ||
         request == typeof(Transport) || request == typeof(Seek) || request == typeof(PlayRecordingVersion) ||
         request == typeof(DecideRecordingFallback) || request == typeof(SetRecordingMode);
 
@@ -115,7 +115,8 @@ internal sealed class DirectPeerCatalogDispatcher(RequestDispatcher primary, Lit
     {
         if (native is null) return;
         var saved = await store.ReadCheckpointAsync(session, token).ConfigureAwait(false);
-        if (saved is not Outcome<PlaybackCheckpoint?>.Success { Value.PlaylistBacking.DirectCatalog: { } target }) return;
+        if (saved is not Outcome<PlaybackCheckpoint?>.Success { Value: { } checkpoint } ||
+            (checkpoint.NativeAlbum?.DirectCatalog ?? checkpoint.PlaylistBacking?.DirectCatalog) is not { } target) return;
         var verified = await store.ReadDirectNativeCatalogAsync(target, false, token).ConfigureAwait(false);
         if (verified is Outcome<SelectedDirectNativeCatalog?>.Success { Value: { } owner }) _ = native.RoutesFor(target, owner);
     }

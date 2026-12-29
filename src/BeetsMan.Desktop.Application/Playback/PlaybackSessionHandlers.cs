@@ -100,6 +100,7 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
             .RegisterCommand<SetQueueOccurrenceCheck, PlaybackState>(this)
             .RegisterCommand<LoadPlaylistQueue, PlaybackState>(this).RegisterCommand<EditQueue, PlaybackState>(this)
             .RegisterCommand<ReturnToManualQueue, PlaybackState>(this)
+            .RegisterCommand<LoadNativeAlbumQueue, PlaybackState>(this)
             .RegisterCommand<SetQueueAutoSave, PlaybackState>(this)
             .RegisterCommand<InitializePlayback, PlaybackState>(this).RegisterCommand<SavePlaybackForRestart, PlaybackState>(this)
             .RegisterCommand<SetMix, PlaybackState>(this).RegisterCommand<SetEqualizer, PlaybackState>(this)
@@ -210,6 +211,8 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
 
     private async Task<Outcome<PlaybackState>> EnqueueAsync(EnqueueTracks command, CommandContext context, CancellationToken token)
     {
+        if (state.Queue.NativeAlbum is not null)
+            return Conflict("queue-album-order-fixed", state.Queue.QueueRevision);
         // 2026-11-30: New track IDs must belong to the current queue's catalog for TR-PEERSYNC-ARCH-001#ac-scoped-effects.
         if (context.Request.DirectCatalog != playlistBinding?.DirectCatalog)
             return Conflict("queue-catalog-selection-changed", state.Queue.QueueRevision);
@@ -322,21 +325,22 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
         }
         var deck = state.Decks.FirstOrDefault(item => item.DeckId == deckId);
         // 2026-11-30: Shared transport must use the selected queue, even when a private deck is already ready.
-        if (!command.DeckId.HasValue && status == TransportStatus.Playing && playlistBinding?.DirectCatalog is { } shared &&
+        if (!command.DeckId.HasValue && status == TransportStatus.Playing && state.Queue.DirectCatalog is { } shared &&
             (state.ActiveQueueEntryId is null || sharedDecks.GetValueOrDefault(deckId)?.Target != shared))
         {
             var entry = state.Queue.Entries.FirstOrDefault(item => item.EntryId == state.ActiveQueueEntryId) ?? AdjacentEntry(1);
             return entry is null ? SharedMediaUnavailable<PlaybackState>() :
                 await StartEntryAsync(entry, state.ActiveQueueEntryId == entry.EntryId ? state.Position : TimeSpan.Zero, token).ConfigureAwait(false);
         }
-        if (!command.DeckId.HasValue && status == TransportStatus.Playing && state.ActiveQueueEntryId is null && playlistBinding is not null &&
+        if (!command.DeckId.HasValue && status == TransportStatus.Playing && state.ActiveQueueEntryId is null &&
+            (playlistBinding is not null || state.Queue.NativeAlbum is not null) &&
             AdjacentEntry(1) is { } fromPlaylist)
             return await StartEntryAsync(fromPlaylist, TimeSpan.Zero, token).ConfigureAwait(false);
         if (!command.DeckId.HasValue && status == TransportStatus.Playing && playlistBinding is { DirectCatalog: null } && sharedDecks.ContainsKey(deckId))
             return Invalid("playback-queue-empty");
         if (deck is { Ready: true, TrackId: { } track })
             return await ChangeAsync(deckId, track, null, status,
-                sharedDecks.GetValueOrDefault(deckId)?.Target == playlistBinding?.DirectCatalog ? state.ActiveQueueEntryId : null,
+                sharedDecks.GetValueOrDefault(deckId)?.Target == state.Queue.DirectCatalog ? state.ActiveQueueEntryId : null,
                 status == TransportStatus.Stopped, token).ConfigureAwait(false);
 
         if (command.DeckId.HasValue)
@@ -387,7 +391,7 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
         var reset = await CancelAutomaticFadeAsync(token).ConfigureAwait(false);
         return reset is Outcome<PlaybackState>.Success
             ? await ChangeAsync(PrimaryDeck, entry.TrackId, position, TransportStatus.Playing, entry.EntryId, true, token, newOccurrence,
-                playlistBinding?.DirectCatalog, entry.AlbumContextId).ConfigureAwait(false)
+                state.Queue.DirectCatalog, entry.AlbumContextId).ConfigureAwait(false)
             : reset;
     }
 
@@ -532,7 +536,8 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
                 {
                     Queue = state.Queue with { Entries = saved.Queue, QueueRevision = saved.QueueRevision, Shuffle = saved.Shuffle, Repeat = saved.Repeat,
                         BackingPlaylist = playlistBinding?.Version, AutoSave = playlistBinding is not null && initialAutoSave,
-                        BackingPlaylistName = playlistBinding?.Name, DirectCatalog = playlistBinding?.DirectCatalog,
+                        BackingPlaylistName = playlistBinding?.Name, DirectCatalog = saved.NativeAlbum?.DirectCatalog ?? playlistBinding?.DirectCatalog,
+                        NativeAlbum = saved.NativeAlbum, UncheckedAlbumMembers = saved.UncheckedAlbumMembers,
                         SaveStatus = QueueSaveStatus.NotRequested, SaveReceipt = null, BatchSave = null },
                     ActiveQueueEntryId = saved.ActiveEntryId,
                     ActiveTrackId = saved.Queue.FirstOrDefault(entry => entry.EntryId == saved.ActiveEntryId)?.TrackId,

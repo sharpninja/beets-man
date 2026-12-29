@@ -116,6 +116,7 @@ internal sealed class DirectNativeCatalogViews(LiteDbDesktopPlaylistStore store,
                 scope.OriginInstanceId, tags, batches);
             var builder = new RequestDispatcher.Builder()
                 .RegisterQuery<BrowseCatalog, CatalogPage>(Reader)
+                .RegisterQuery<ReadNativeAlbumQueue, NativeAlbumQueueSource>(Reader)
                 .RegisterQuery<OpenMusicGrid, MusicGridResult>(Reader)
                 .RegisterQuery<ReadMusicGridRange, MusicGridRange>(Reader)
                 .RegisterQuery<ResolveMusicGridSelection, MusicGridSelection>(Reader)

@@ -99,11 +99,13 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<AdvancePla
     private async Task<Outcome<PlaybackState>> BeginFadeAsync(IPlaybackTransportTarget target, DeckState outgoing, DeckId incomingDeck,
         QueueEntry entry, CancellationToken token)
     {
-        var catalog = playlistBinding?.DirectCatalog;
+        var catalog = state.Queue.DirectCatalog;
         // 2026-12-27: Resolve a fade's incoming occurrence using the same exact recording policy as ordinary playback for FR-TRACKVERSION-001#ac-album-precedence.
         var resolved = await ResolveRecordingAsync(entry, recordingMode, null, token).ConfigureAwait(false);
         if (resolved is not Outcome<RecordingVersionDecision?>.Success { Value: var decision })
             return CopyFailure(resolved);
+        if (decision is null && state.Queue.NativeAlbum is not null)
+            return Conflict("album-playback-owner-unavailable", state.Queue.QueueRevision);
         if (decision is not null && decision is not { Disposition: RecordingVersionDisposition.Play, File: not null })
             return Success();
         var alreadyCued = state.Decks.FirstOrDefault(deck => deck.DeckId == incomingDeck && deck.TrackId == entry.TrackId &&

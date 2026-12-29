@@ -51,6 +51,14 @@ public sealed record QueueSnapshot(long QueueRevision, ImmutableArray<QueueEntry
     /// <summary>Gets the selected shared catalog of the current queue backing.</summary>
     /// <remarks>2026-11-30: Report shared queue ownership for FR-PLAYER-001#ac-queue-autosave.</remarks>
     public DirectPeerCatalogTarget? DirectCatalog { get; init; }
+
+    /// <summary>Gets the album that owns the current ordered queue, when one is active.</summary>
+    /// <remarks>2026-12-29: Distinguish Album from Playlist and manual Queue for FR-PLAYQUEUE-001#ac-mode-order.</remarks>
+    public NativeAlbumQueueIdentity? NativeAlbum { get; init; }
+
+    /// <summary>Gets the retained unchecked album member keys for the session.</summary>
+    /// <remarks>2026-12-29: Keep album choices across source switches for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
+    internal ImmutableArray<UncheckedAlbumMember> UncheckedAlbumMembers { get; init; } = [];
 }
 
 /// <summary>Contains the state of a specific deck.</summary>

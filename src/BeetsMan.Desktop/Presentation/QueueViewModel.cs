@@ -95,10 +95,10 @@ public sealed partial class QueueViewModel : PresentationViewModel
     }
 
     private bool CanLoad() => CanWrite;
-    private bool CanReturnToManual() => CanWrite && Queue?.BackingPlaylist is not null;
+    private bool CanReturnToManual() => CanWrite && Queue is { } queue && (queue.BackingPlaylist is not null || queue.NativeAlbum is not null);
     private bool CanPlayEntry(Guid entryId) => CanWrite && playback.State is { } state &&
         state.Capabilities.HasFlag(PlaybackCapabilities.Transport) && state.Queue.Entries.Any(entry => entry.EntryId == entryId && entry.IsChecked);
-    private bool CanEdit(ImmutableArray<Guid> ids) => CanWrite && Queue is not null && !ids.IsDefaultOrEmpty;
+    private bool CanEdit(ImmutableArray<Guid> ids) => CanWrite && Queue is { NativeAlbum: null } && !ids.IsDefaultOrEmpty;
     private bool CanSetAutoSave() => CanWrite && Queue?.BackingPlaylist is not null;
 
     private Task EditAsync(QueueEdit edit, CancellationToken token)

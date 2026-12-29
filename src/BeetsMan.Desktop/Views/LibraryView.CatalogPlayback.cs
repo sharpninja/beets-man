@@ -17,7 +17,6 @@ internal sealed partial class LibraryView
         var albums = category == CatalogCategory.Albums;
         openArtist.IsVisible = category == CatalogCategory.Artists;
         openAlbum.IsVisible = albums;
-        enqueue.Command = albums ? library.QueueAlbumCommand : library.AddToQueueCommand;
         var label = albums ? "Queue album" : "Add to queue";
         AutomationProperties.SetAutomationId(enqueue, albums ? "SCR07.C02" : "Library.AddToQueue");
         AutomationProperties.SetName(enqueue, label);

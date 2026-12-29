@@ -76,8 +76,10 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
         if (row is null)
             return false;
         var committed = ReadCheckpoint(row);
-        return committed == (checkpoint with { Queue = committed.Queue, RetainedManualQueue = committed.RetainedManualQueue }) &&
-            committed.Queue.SequenceEqual(checkpoint.Queue) && committed.RetainedManualQueue.SequenceEqual(checkpoint.RetainedManualQueue);
+        return committed == (checkpoint with { Queue = committed.Queue, RetainedManualQueue = committed.RetainedManualQueue,
+                UncheckedAlbumMembers = committed.UncheckedAlbumMembers }) &&
+            committed.Queue.SequenceEqual(checkpoint.Queue) && committed.RetainedManualQueue.SequenceEqual(checkpoint.RetainedManualQueue) &&
+            committed.UncheckedAlbumMembers.SequenceEqual(checkpoint.UncheckedAlbumMembers);
     }
 
     private Outcome<PlaybackCheckpoint> SaveCheckpoint(PlaybackCheckpoint proposed, long expectedRevision)
@@ -86,7 +88,7 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
             proposed.CheckpointRevision != expectedRevision + 1 || proposed.QueueRevision < 0 ||
             proposed.Position < TimeSpan.Zero || (proposed.ActiveEntryId is null && proposed.Position != TimeSpan.Zero) ||
             !Enum.IsDefined(proposed.Repeat) || !ValidQueue(proposed.Queue, proposed.ActiveEntryId) || !ValidActivePlay(proposed) ||
-            !ValidQueue(proposed.RetainedManualQueue, null) ||
+            !ValidQueue(proposed.RetainedManualQueue, null) || !ValidAlbumQueue(proposed) ||
             !ValidQueueCatalog(proposed.PlaylistBacking))
             return new Outcome<PlaybackCheckpoint>.Invalid([new("invalid-playback-checkpoint")]);
 
@@ -97,7 +99,8 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
             return new Outcome<PlaybackCheckpoint>.Conflict("stale-playback-checkpoint", current?.CheckpointRevision ?? 0);
         if (current is not null && (proposed.QueueRevision < current.QueueRevision ||
             (proposed.QueueRevision == current.QueueRevision && (!current.Queue.SequenceEqual(proposed.Queue) ||
-                !current.RetainedManualQueue.SequenceEqual(proposed.RetainedManualQueue)))))
+                !current.RetainedManualQueue.SequenceEqual(proposed.RetainedManualQueue) || current.NativeAlbum != proposed.NativeAlbum ||
+                !current.UncheckedAlbumMembers.SequenceEqual(proposed.UncheckedAlbumMembers)))))
             return new Outcome<PlaybackCheckpoint>.Conflict("stale-playback-queue", current.QueueRevision);
 
         sessions.Upsert(WriteCheckpoint(proposed));
@@ -129,7 +132,12 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
             ["QueueEntryId"] = play.QueueEntryId!.Value } : BsonValue.Null,
         ["PlaylistBacking"] = checkpoint.PlaylistBacking is { } backing ? WriteQueueBinding(backing) : BsonValue.Null,
         ["Queue"] = new BsonArray(checkpoint.Queue.Select(entry => (BsonValue)WritePlaybackQueueEntry(entry))),
-        ["RetainedManualQueue"] = new BsonArray(checkpoint.RetainedManualQueue.Select(entry => (BsonValue)WritePlaybackQueueEntry(entry)))
+        ["RetainedManualQueue"] = new BsonArray(checkpoint.RetainedManualQueue.Select(entry => (BsonValue)WritePlaybackQueueEntry(entry))),
+        ["NativeAlbum"] = checkpoint.NativeAlbum is { } album ? WriteNativeAlbum(album) : BsonValue.Null,
+        ["UncheckedAlbumMembers"] = new BsonArray(checkpoint.UncheckedAlbumMembers.Select(member => (BsonValue)new BsonDocument
+        {
+            ["LibraryId"] = member.LibraryId, ["AlbumId"] = member.AlbumId, ["MemberId"] = member.MemberId
+        }))
     };
 
     private static BsonDocument WriteQueueBinding(PlaylistQueueBinding backing)
@@ -162,7 +170,10 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
         row["ActivePlay"].IsDocument ? ReadActivePlay(row["ActivePlay"].AsDocument) : null,
         row["WasPlaying"].IsBoolean && row["WasPlaying"].AsBoolean)
     {
-        RetainedManualQueue = row["RetainedManualQueue"].IsArray ? [.. row["RetainedManualQueue"].AsArray.Select(ReadPlaybackQueueEntry)] : []
+        RetainedManualQueue = row["RetainedManualQueue"].IsArray ? [.. row["RetainedManualQueue"].AsArray.Select(ReadPlaybackQueueEntry)] : [],
+        NativeAlbum = row["NativeAlbum"].IsDocument ? ReadNativeAlbum(row["NativeAlbum"].AsDocument) : null,
+        UncheckedAlbumMembers = row["UncheckedAlbumMembers"].IsArray ? [.. row["UncheckedAlbumMembers"].AsArray.Select(member =>
+            new UncheckedAlbumMember(member.AsDocument["LibraryId"].AsGuid, member.AsDocument["AlbumId"].AsGuid, member.AsDocument["MemberId"].AsGuid))] : []
     };
 
     /// <summary>Persists an occurrence's unchecked marker in the playback checkpoint only.</summary>
@@ -183,6 +194,38 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
         var marker = row.AsDocument["IsChecked"];
         return new(entry.EntryId, entry.TrackId, entry.AlbumContextId) { IsChecked = !marker.IsBoolean || marker.AsBoolean };
     }
+
+    /// <summary>Checks that persisted native album identity and occurrence keys agree with the queue.</summary>
+    /// <remarks>2026-12-29: Reject ambiguous album checkpoint state for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
+    private static bool ValidAlbumQueue(PlaybackCheckpoint checkpoint)
+    {
+        var members = checkpoint.UncheckedAlbumMembers;
+        if (members.IsDefault || members.Any(member => member.LibraryId == Guid.Empty || member.AlbumId == Guid.Empty || member.MemberId == Guid.Empty) ||
+            members.Distinct().Count() != members.Length)
+            return false;
+        if (checkpoint.NativeAlbum is not { } album)
+            return true;
+        return checkpoint.PlaylistBacking is null && album.Catalog.LibraryId != Guid.Empty && album.Catalog.LocalCatalogId != Guid.Empty &&
+            album.AlbumId != Guid.Empty && !string.IsNullOrWhiteSpace(album.Title) &&
+            (album.DirectCatalog is not { } direct || direct.AgreementId != Guid.Empty && direct.LocalCatalogId == album.Catalog.LocalCatalogId) &&
+            checkpoint.Queue.All(entry => entry.AlbumContextId == album.AlbumId &&
+                entry.IsChecked != members.Contains(new(album.Catalog.LibraryId, album.AlbumId, entry.EntryId)));
+    }
+
+    /// <summary>Stores and restores the exact native album owner.</summary>
+    /// <remarks>2026-12-29: Keep the active catalog scope distinct from check ownership for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
+    private static BsonDocument WriteNativeAlbum(NativeAlbumQueueIdentity album) => new()
+    {
+        ["LibraryId"] = album.Catalog.LibraryId, ["CatalogId"] = album.Catalog.LocalCatalogId,
+        ["AlbumId"] = album.AlbumId, ["Title"] = album.Title,
+        ["AgreementId"] = album.DirectCatalog is { } direct ? direct.AgreementId : BsonValue.Null
+    };
+
+    /// <summary>Reads the active album identity without deriving catalog or album identifiers.</summary>
+    /// <remarks>2026-12-29: Restore explicit scope for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
+    private static NativeAlbumQueueIdentity ReadNativeAlbum(BsonDocument row) => new(
+        new(row["LibraryId"].AsGuid, row["CatalogId"].AsGuid), row["AlbumId"].AsGuid, row["Title"].AsString,
+        row["AgreementId"].IsGuid ? new(row["AgreementId"].AsGuid, row["CatalogId"].AsGuid) : null);
 
     private static PlaybackPlayOccurrence ReadActivePlay(BsonDocument row) => new(row["PlayId"].AsGuid, row["TrackId"].AsGuid, row["QueueEntryId"].AsGuid);
 

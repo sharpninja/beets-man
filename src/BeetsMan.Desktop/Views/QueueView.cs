@@ -34,7 +34,9 @@ internal sealed class QueueView : UserControl
     private readonly MusicGridControl<QueueRow> rows = new();
     private readonly Button remove;
     private readonly Button save;
+    private readonly Button manual;
     private ImmutableArray<QueueEntry> displayed;
+    private long displayedRevision;
     private CatalogGrouping displayedGrouping;
     private Cursor? wait;
     private bool replacingRows;
@@ -64,6 +66,8 @@ internal sealed class QueueView : UserControl
         AutomationProperties.SetAutomationId(autoSave, compact ? "Library.Queue.AutoSave" : "SCR13.C03");
         AutomationProperties.SetName(autoSave, "Auto-save playlist");
         autoSave.Command = model.SetAutoSaveCommand;
+        manual = new Button { Content = "Manual queue", Command = model.ReturnToManualCommand };
+        AutomationProperties.SetAutomationId(manual, "Queue.ReturnToManual");
         remove = LibraryView.IconButton("Remove from queue", compact ? "Library.Queue.Remove" : "SCR13.C02",
             "F0 M 3,1 H 9 V 3 H 12 V 4 H 0 V 3 H 3 Z M 2,5 H 10 L 9,12 H 3 Z", model.RemoveCommand);
         save = LibraryView.IconButton("Save as playlist", compact ? "Library.Queue.SaveAsPlaylist" : "Queue.SaveAsPlaylist", LibraryView.SaveGlyph, draft.CreateFromQueueCommand);
@@ -117,7 +121,7 @@ internal sealed class QueueView : UserControl
             title.Children.Add(CreateRatingRecovery(ratings));
         var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
             Children = { remove, save } }.WithSpacing(gap: 8);
-        var options = new WrapPanel { Children = { grouping, autoSave } }.WithSpacing(itemGap: 8, lineGap: 8);
+        var options = new WrapPanel { Children = { grouping, autoSave, manual } }.WithSpacing(itemGap: 8, lineGap: 8);
         Control[] controls = [title, options, rows, status, actions];
         for (var index = 0; index < controls.Length; index++)
         {
@@ -201,6 +205,7 @@ internal sealed class QueueView : UserControl
         var entries = queue?.Entries ?? [];
         caption.Text = queue?.BackingPlaylistName is { } name ? $"Playlist: {name} · {entries.Length} tracks" : $"{entries.Length} tracks";
         autoSave.IsVisible = queue?.BackingPlaylist is not null;
+        manual.IsVisible = queue?.BackingPlaylist is not null;
         autoSave.IsChecked = queue?.AutoSave == true;
         autoSave.CommandParameter = queue?.AutoSave != true;
         status.Text = model.Failure is { } failure ? failure.Issues.FirstOrDefault()?.Code ?? failure.Code ?? "The queue could not be changed." :
@@ -214,7 +219,7 @@ internal sealed class QueueView : UserControl
                 _ => string.Empty
             };
         grouping.Show(model.Grouping);
-        if (displayed != entries || displayedGrouping != model.Grouping)
+        if (displayed != entries || displayedGrouping != model.Grouping || displayedRevision != (queue?.QueueRevision ?? 0))
             ProjectRows(entries);
         SyncSelection();
         rows.IsEnabled = !model.IsWriting;
@@ -242,15 +247,15 @@ internal sealed class QueueView : UserControl
     private void ProjectRows(ImmutableArray<QueueEntry> entries)
     {
         displayed = entries;
+        displayedRevision = model.Queue?.QueueRevision ?? 0;
         var group = model.Grouping;
         var groupingChanged = displayedGrouping != group;
         displayedGrouping = group;
         replacingRows = true;
         try
         {
-            var revision = model.Queue?.QueueRevision ?? 0;
             var updated = entries.Select((entry, index) => new QueueRow(entry, index + 1, metadata(entry.TrackId),
-                CanDrag: group == CatalogGrouping.None, QueueRevision: revision)).ToArray();
+                CanDrag: group == CatalogGrouping.None, QueueRevision: displayedRevision)).ToArray();
             if (groupingChanged || !queueRows.SequenceEqual(updated))
             {
                 rows.RefreshOwnedRows(() =>

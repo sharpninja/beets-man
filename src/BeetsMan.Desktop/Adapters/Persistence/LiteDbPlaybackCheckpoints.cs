@@ -76,7 +76,8 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
         if (row is null)
             return false;
         var committed = ReadCheckpoint(row);
-        return committed == (checkpoint with { Queue = committed.Queue }) && committed.Queue.SequenceEqual(checkpoint.Queue);
+        return committed == (checkpoint with { Queue = committed.Queue, RetainedManualQueue = committed.RetainedManualQueue }) &&
+            committed.Queue.SequenceEqual(checkpoint.Queue) && committed.RetainedManualQueue.SequenceEqual(checkpoint.RetainedManualQueue);
     }
 
     private Outcome<PlaybackCheckpoint> SaveCheckpoint(PlaybackCheckpoint proposed, long expectedRevision)
@@ -85,6 +86,7 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
             proposed.CheckpointRevision != expectedRevision + 1 || proposed.QueueRevision < 0 ||
             proposed.Position < TimeSpan.Zero || (proposed.ActiveEntryId is null && proposed.Position != TimeSpan.Zero) ||
             !Enum.IsDefined(proposed.Repeat) || !ValidQueue(proposed.Queue, proposed.ActiveEntryId) || !ValidActivePlay(proposed) ||
+            !ValidQueue(proposed.RetainedManualQueue, null) ||
             !ValidQueueCatalog(proposed.PlaylistBacking))
             return new Outcome<PlaybackCheckpoint>.Invalid([new("invalid-playback-checkpoint")]);
 
@@ -94,7 +96,8 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
         if ((current?.CheckpointRevision ?? 0) != expectedRevision)
             return new Outcome<PlaybackCheckpoint>.Conflict("stale-playback-checkpoint", current?.CheckpointRevision ?? 0);
         if (current is not null && (proposed.QueueRevision < current.QueueRevision ||
-            (proposed.QueueRevision == current.QueueRevision && !current.Queue.SequenceEqual(proposed.Queue))))
+            (proposed.QueueRevision == current.QueueRevision && (!current.Queue.SequenceEqual(proposed.Queue) ||
+                !current.RetainedManualQueue.SequenceEqual(proposed.RetainedManualQueue)))))
             return new Outcome<PlaybackCheckpoint>.Conflict("stale-playback-queue", current.QueueRevision);
 
         sessions.Upsert(WriteCheckpoint(proposed));
@@ -125,7 +128,8 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
         ["ActivePlay"] = checkpoint.ActivePlay is { } play ? new BsonDocument { ["PlayId"] = play.PlayId, ["TrackId"] = play.TrackId,
             ["QueueEntryId"] = play.QueueEntryId!.Value } : BsonValue.Null,
         ["PlaylistBacking"] = checkpoint.PlaylistBacking is { } backing ? WriteQueueBinding(backing) : BsonValue.Null,
-        ["Queue"] = new BsonArray(checkpoint.Queue.Select(entry => (BsonValue)WritePlaybackQueueEntry(entry)))
+        ["Queue"] = new BsonArray(checkpoint.Queue.Select(entry => (BsonValue)WritePlaybackQueueEntry(entry))),
+        ["RetainedManualQueue"] = new BsonArray(checkpoint.RetainedManualQueue.Select(entry => (BsonValue)WritePlaybackQueueEntry(entry)))
     };
 
     private static BsonDocument WriteQueueBinding(PlaylistQueueBinding backing)
@@ -156,7 +160,10 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
         row["Repeat"].IsString ? Enum.Parse<RepeatMode>(row["Repeat"].AsString) : RepeatMode.Off,
         row["PlaylistBacking"].IsDocument ? ReadQueueBinding(row["PlaylistBacking"].AsDocument) : null,
         row["ActivePlay"].IsDocument ? ReadActivePlay(row["ActivePlay"].AsDocument) : null,
-        row["WasPlaying"].IsBoolean && row["WasPlaying"].AsBoolean);
+        row["WasPlaying"].IsBoolean && row["WasPlaying"].AsBoolean)
+    {
+        RetainedManualQueue = row["RetainedManualQueue"].IsArray ? [.. row["RetainedManualQueue"].AsArray.Select(ReadPlaybackQueueEntry)] : []
+    };
 
     /// <summary>Persists an occurrence's unchecked marker in the playback checkpoint only.</summary>
     /// <remarks>2026-12-29: Keep saved playlist records independent of playback checks for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>

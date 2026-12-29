@@ -99,6 +99,7 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
             .RegisterCommand<CueDeck, PlaybackState>(this).RegisterCommand<SetQueuePlaybackOptions, PlaybackState>(this)
             .RegisterCommand<SetQueueOccurrenceCheck, PlaybackState>(this)
             .RegisterCommand<LoadPlaylistQueue, PlaybackState>(this).RegisterCommand<EditQueue, PlaybackState>(this)
+            .RegisterCommand<ReturnToManualQueue, PlaybackState>(this)
             .RegisterCommand<SetQueueAutoSave, PlaybackState>(this)
             .RegisterCommand<InitializePlayback, PlaybackState>(this).RegisterCommand<SavePlaybackForRestart, PlaybackState>(this)
             .RegisterCommand<SetMix, PlaybackState>(this).RegisterCommand<SetEqualizer, PlaybackState>(this)
@@ -224,11 +225,11 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
         var replay = await ReplayKnownQueueSaveAsync(context, intent, token).ConfigureAwait(false);
         if (replay is not null && replay is not Outcome<PlaybackState>.Success)
             return replay;
-        if (replay is not null && !state.Queue.Entries.Contains(added[0]))
+        if (replay is not null && !state.Queue.Entries.Any(entry => entry.EntryId == added[0].EntryId))
             return replay;
         var byEntry = state.Queue.Entries.ToDictionary(entry => entry.EntryId);
         var existing = added.Count(entry => byEntry.ContainsKey(entry.EntryId));
-        if (existing != 0 && (existing != added.Length || added.Any(entry => byEntry[entry.EntryId] != entry)))
+        if (existing != 0 && (existing != added.Length || added.Any(entry => byEntry[entry.EntryId] with { IsChecked = true } != entry)))
             return new Outcome<PlaybackState>.Conflict("enqueue-operation-reused", state.Queue.QueueRevision);
         if (existing == 0)
         {
@@ -239,7 +240,8 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
         }
         if (command.Mode == EnqueueMode.Append || state.ActiveQueueEntryId == added[0].EntryId && state.Status == TransportStatus.Playing)
             return new Outcome<PlaybackState>.Success(state);
-        return await StartEntryAsync(added[0], TimeSpan.Zero, token).ConfigureAwait(false);
+        var first = existing == 0 ? added[0] : byEntry[added[0].EntryId];
+        return await StartEntryAsync(first, TimeSpan.Zero, token).ConfigureAwait(false);
     }
 
     private async Task<Outcome<PlaybackState>> CueAsync(CueDeck command, CancellationToken token)
@@ -521,6 +523,7 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
             if (read.Value is { } saved)
             {
                 checkpointRevision = saved.CheckpointRevision;
+                retainedManualQueue = saved.RetainedManualQueue;
                 restartCheckpoint = saved;
                 if (saved.ActivePlay is { } occurrence)
                     playingOccurrences[PrimaryDeck] = occurrence;

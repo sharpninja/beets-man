@@ -194,6 +194,10 @@ public sealed record SetQueueOccurrenceCheck(Guid SessionId, Guid EntryId, long 
 /// <summary>Loads a playlist into the session at the specified committed version.</summary>
 public sealed record LoadPlaylistQueue(Guid SessionId, Guid PlaylistId, long ExpectedPlaylistRevision) : ICommand<PlaybackState>;
 
+/// <summary>Returns to the retained manual queue at the observed queue revision.</summary>
+/// <remarks>2026-12-29: Separate saved playlist order from the manual queue for FR-PLAYQUEUE-001#ac-mode-order.</remarks>
+public sealed record ReturnToManualQueue(Guid SessionId, long ExpectedQueueRevision) : ICommand<PlaybackState>;
+
 /// <summary>Edits queue entries at the expected queue and backing playlist revisions.</summary>
 public sealed record EditQueue(Guid SessionId, QueueEdit Edit, long ExpectedQueueRevision, long? ExpectedPlaylistRevision) : ICommand<PlaybackState>;
 

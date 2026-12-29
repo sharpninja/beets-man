@@ -29,7 +29,7 @@ internal sealed class DirectPeerCatalogDispatcher(RequestDispatcher primary, Lit
             return primary.SendAsync(command, context, cancellationToken);
         return context.Request.DirectCatalog is { } target
             ? RouteAsync(target, context.Request, command.GetType(), command.GetType() != typeof(RevertLibraryBatch) &&
-                command is not (LoadPlaylistQueue or PlayQueueEntry or PlayRecordingVersion or DecideRecordingFallback or
+                command is not (LoadPlaylistQueue or ReturnToManualQueue or PlayQueueEntry or SetQueueOccurrenceCheck or PlayRecordingVersion or DecideRecordingFallback or
                     SetRecordingMode or Transport or Seek or RefreshNativeLibraryCatalog),
                 (dispatcher, destination) => dispatcher.SendAsync(command, context with { Request = destination }, cancellationToken), cancellationToken)
             : primary.SendAsync(command, context, cancellationToken);
@@ -102,6 +102,7 @@ internal sealed class DirectPeerCatalogDispatcher(RequestDispatcher primary, Lit
 
     private static bool UsesPlayer(Type request) => request == typeof(LoadPlaylistQueue) || request == typeof(EditQueue) ||
         request == typeof(EnqueueTracks) || request == typeof(SetQueueAutoSave) || request == typeof(PlayQueueEntry) ||
+        request == typeof(SetQueueOccurrenceCheck) || request == typeof(ReturnToManualQueue) ||
         request == typeof(Transport) || request == typeof(Seek) || request == typeof(PlayRecordingVersion) ||
         request == typeof(DecideRecordingFallback) || request == typeof(SetRecordingMode);
 

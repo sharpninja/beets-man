@@ -10,9 +10,11 @@ namespace BeetsMan.Desktop.Application.Playback;
 /// <remarks>2026-11-24: Implement FR-PLAYER-001#ac-queue-autosave and preserve retries under FR-RECORDS-001#ac-offline.</remarks>
 /// <remarks>2026-11-24: Present and recover local queue saves for FR-LIBRARY-002#ac-batch-local and ac-batch-revert.</remarks>
 public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadPlaylistQueue, PlaybackState>,
-    ICommandHandler<EditQueue, PlaybackState>, ICommandHandler<SetQueueAutoSave, PlaybackState>
+    ICommandHandler<EditQueue, PlaybackState>, ICommandHandler<SetQueueAutoSave, PlaybackState>,
+    ICommandHandler<ReturnToManualQueue, PlaybackState>
 {
     private PlaylistQueueBinding? playlistBinding;
+    private ImmutableArray<QueueEntry> retainedManualQueue = [];
 
     private QueuePlaylistPublication? QueuePublication(DirectPeerCatalogTarget? catalog) => catalog is { } shared
         ? sharedPlaylistPublication?.Invoke(shared) : playlistPublication;
@@ -28,6 +30,10 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadPlayli
     /// <inheritdoc />
     public Task<Outcome<PlaybackState>> HandleAsync(LoadPlaylistQueue command, CommandContext context, CancellationToken token) =>
         RunCommandAsync(command.SessionId, command, context, ct => LoadQueueAsync(command, context.Request.DirectCatalog, ct), token);
+
+    /// <inheritdoc />
+    public Task<Outcome<PlaybackState>> HandleAsync(ReturnToManualQueue command, CommandContext context, CancellationToken token) =>
+        RunCommandAsync(command.SessionId, command, context, ct => RestoreManualQueueAsync(command, context.Request, ct), token);
 
     /// <inheritdoc />
     public Task<Outcome<PlaybackState>> HandleAsync(EditQueue command, CommandContext context, CancellationToken token) =>
@@ -96,7 +102,7 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadPlayli
             if (save.Value?.Status == PendingPlaylistSaveStatus.Pending)
                 binding = binding with { LastSave = key };
         }
-        if (!sameCatalog)
+        if (playlistBinding is null || !sameCatalog)
         {
             var reset = await CancelAutomaticFadeAsync(token).ConfigureAwait(false);
             if (reset is not Outcome<PlaybackState>.Success)
@@ -111,14 +117,49 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadPlayli
             SaveStatus = QueueSaveStatus.NotRequested, SaveReceipt = null, BatchSave = null
         };
         var next = WithQueue(queue) with { Revision = checked(state.Revision + 1) };
-        var checkpoint = MakeCheckpoint(next, binding);
+        var manual = playlistBinding is null ? state.Queue.Entries : retainedManualQueue;
+        var checkpoint = MakeCheckpoint(next, binding) with { RetainedManualQueue = manual };
         var write = await publication.Store.SaveCheckpointAsync(checkpoint, checkpointRevision, token).ConfigureAwait(false);
         if (write is not Outcome<PlaybackCheckpoint>.Success saved)
             return CopyFailure(write);
         playlistBinding = binding;
+        retainedManualQueue = manual;
         checkpointRevision = saved.Value.CheckpointRevision;
         state = next;
         return new Outcome<PlaybackState>.Success(state);
+    }
+
+    /// <summary>Reopens the manual queue without altering any saved playlist or starting transport.</summary>
+    /// <remarks>2026-12-29: Persist an explicit mode transition with the exact manual occurrences for FR-PLAYQUEUE-001#ac-mode-order.</remarks>
+    private async Task<Outcome<PlaybackState>> RestoreManualQueueAsync(ReturnToManualQueue command, RequestContext request, CancellationToken token)
+    {
+        if (!MatchesQueueCatalog(request))
+            return await RejectedQueueScope().ConfigureAwait(false);
+        if (command.ExpectedQueueRevision != state.Queue.QueueRevision)
+            return Conflict("stale-playback-queue", state.Queue.QueueRevision);
+        if (playlistBinding is null)
+            return Success();
+        var reset = await CancelAutomaticFadeAsync(token).ConfigureAwait(false);
+        if (reset is not Outcome<PlaybackState>.Success)
+            return reset;
+        var queue = state.Queue with
+        {
+            QueueRevision = checked(state.Queue.QueueRevision + 1), Entries = retainedManualQueue, AutoSave = false,
+            BackingPlaylist = null, BackingPlaylistName = null, DirectCatalog = null,
+            SaveStatus = QueueSaveStatus.NotRequested, SaveReceipt = null, BatchSave = null
+        };
+        var next = WithQueue(queue) with { Revision = checked(state.Revision + 1) };
+        if (checkpointStore is not null)
+        {
+            var saved = await checkpointStore.SaveCheckpointAsync(MakeCheckpoint(next, null), checkpointRevision, token).ConfigureAwait(false);
+            if (saved is not Outcome<PlaybackCheckpoint>.Success accepted)
+                return CopyFailure(saved);
+            checkpointRevision = accepted.Value.CheckpointRevision;
+        }
+        retainedManualQueue = [];
+        playlistBinding = null;
+        state = next;
+        return Success();
     }
 
     private Outcome<PlaybackState> ToggleAutoSave(SetQueueAutoSave command)
@@ -330,7 +371,8 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadPlayli
         new(next.SessionId, checked(checkpointRevision + 1), next.Queue.QueueRevision,
             binding is null ? next.Queue.Entries : [.. next.Queue.Entries.Select(entry => entry with { IsChecked = true })], next.ActiveQueueEntryId,
             next.ActiveQueueEntryId.HasValue ? next.Position : TimeSpan.Zero, next.Queue.Shuffle, next.Queue.Repeat, binding, ActivePlaybackOccurrence(next),
-            next.ActiveQueueEntryId.HasValue && next.Status == TransportStatus.Playing);
+            next.ActiveQueueEntryId.HasValue && next.Status == TransportStatus.Playing)
+        { RetainedManualQueue = binding is null ? [] : retainedManualQueue };
 
     private static string HashIntent<T>(T intent) => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(intent)));
 

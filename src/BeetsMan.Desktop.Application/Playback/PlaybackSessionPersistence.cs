@@ -12,7 +12,12 @@ namespace BeetsMan.Desktop.Application.Playback;
 /// <remarks>2026-11-25: Reuse the active play on resumption for FR-RECORDS-001#ac-offline.</remarks>
 public sealed record PlaybackCheckpoint(Guid SessionId, long CheckpointRevision, long QueueRevision,
     ImmutableArray<QueueEntry> Queue, Guid? ActiveEntryId, TimeSpan Position, bool Shuffle, RepeatMode Repeat,
-    PlaylistQueueBinding? PlaylistBacking = null, PlaybackPlayOccurrence? ActivePlay = null, bool WasPlaying = false);
+    PlaylistQueueBinding? PlaylistBacking = null, PlaybackPlayOccurrence? ActivePlay = null, bool WasPlaying = false)
+{
+    /// <summary>Gets the manual occurrences retained while playing from another queue source.</summary>
+    /// <remarks>2026-12-29: Preserve manual order and checks across a playlist-backed restart for FR-PLAYQUEUE-001#ac-mode-order and ac-check-persistence.</remarks>
+    public ImmutableArray<QueueEntry> RetainedManualQueue { get; init; } = [];
+}
 
 /// <summary>Ties an already recorded play to the track and queue occurrence it started.</summary>
 public sealed record PlaybackPlayOccurrence(Guid PlayId, Guid TrackId, Guid? QueueEntryId);

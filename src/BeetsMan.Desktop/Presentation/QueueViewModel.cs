@@ -56,6 +56,12 @@ public sealed partial class QueueViewModel : PresentationViewModel
     private Task LoadPlaylistAsync(PlaylistVersion playlist, CancellationToken token) =>
         Send(new LoadPlaylistQueue(playback.SessionId, playlist.PlaylistId, playlist.Revision), token);
 
+    /// <summary>Returns to the exact manual queue without publishing a playlist edit.</summary>
+    /// <remarks>2026-12-29: Keep Queue mode available from a loaded Playlist for FR-PLAYQUEUE-001#ac-mode-order.</remarks>
+    [RelayCommand(CanExecute = nameof(CanReturnToManual))]
+    private Task ReturnToManualAsync(CancellationToken token) => Queue is { } queue && CanReturnToManual()
+        ? Send(new ReturnToManualQueue(playback.SessionId, queue.QueueRevision), token) : Task.CompletedTask;
+
     /// <summary>Starts playback of the selected queue occurrence in the shared session.</summary>
     [RelayCommand(CanExecute = nameof(CanPlayEntry))]
     private Task PlayEntryAsync(Guid entryId, CancellationToken token) => CanPlayEntry(entryId)
@@ -81,6 +87,7 @@ public sealed partial class QueueViewModel : PresentationViewModel
     protected override void OnWriteAvailabilityChanged()
     {
         LoadPlaylistCommand.NotifyCanExecuteChanged();
+        ReturnToManualCommand.NotifyCanExecuteChanged();
         PlayEntryCommand.NotifyCanExecuteChanged();
         ReorderCommand.NotifyCanExecuteChanged();
         RemoveCommand.NotifyCanExecuteChanged();
@@ -88,6 +95,7 @@ public sealed partial class QueueViewModel : PresentationViewModel
     }
 
     private bool CanLoad() => CanWrite;
+    private bool CanReturnToManual() => CanWrite && Queue?.BackingPlaylist is not null;
     private bool CanPlayEntry(Guid entryId) => CanWrite && playback.State is { } state &&
         state.Capabilities.HasFlag(PlaybackCapabilities.Transport) && state.Queue.Entries.Any(entry => entry.EntryId == entryId && entry.IsChecked);
     private bool CanEdit(ImmutableArray<Guid> ids) => CanWrite && Queue is not null && !ids.IsDefaultOrEmpty;

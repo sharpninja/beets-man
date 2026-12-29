@@ -109,7 +109,27 @@ public sealed partial class ReviewedDiscRipBindingTests
                     typeof(ReviewAudioDiscRip), typeof(RunReviewedMediaJob), typeof(GetMediaJob), typeof(PrepareMediaJobImport));
             }
         }
-        finally { root.Delete(recursive: true); }
+        finally { await DeleteBareDiscFixtureAsync(root); }
+    }
+
+    /// <summary>Removes the private test fixture after any transient Windows file-sharing denial clears.</summary>
+    /// <remarks>2026-12-29: Keep TEST-MEDIAWORKFLOW-001#ac-mock-then-bind strict on published effects and bounded on temporary capture teardown.</remarks>
+    private static async Task DeleteBareDiscFixtureAsync(DirectoryInfo root)
+    {
+        const int sharingRetryLimit = 30;
+        for (var retries = 0; ; retries++)
+        {
+            try
+            {
+                root.Delete(recursive: true);
+                return;
+            }
+            catch (IOException error) when (OperatingSystem.IsWindows() && retries < sharingRetryLimit &&
+                (uint)error.HResult is 0x80070020 or 0x80070021)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(100)).ConfigureAwait(false);
+            }
+        }
     }
 
     /// <summary>Drives manual review, runtime preparation, and the approved rip through the mounted dialog.</summary>
@@ -189,6 +209,7 @@ public sealed partial class ReviewedDiscRipBindingTests
                 Assert.True(heldAction.HasValue, "The Published projection must be observed while the write lease is held.");
                 var observedDuringWrite = heldAction.GetValueOrDefault();
                 ReviewedDiscRipAssertions.VerifyImportActionState(true, false, observedDuringWrite.Visible, observedDuringWrite.Enabled);
+                await Assert.IsAssignableFrom<Task>(model.RunJobCommand.ExecutionTask).WaitAsync(TimeSpan.FromMinutes(1), token);
                 await screen.AssertDescendantTextAsync("Media.Job.Outputs", [tags[0].Title, tags[1].Title, "Published and verified"]);
                 RemoteControlIntegrationTests.CaptureEvidence(window, $"media-cd-bare-{platform}-published.png");
 
@@ -200,6 +221,7 @@ public sealed partial class ReviewedDiscRipBindingTests
                 await screen.ClickAsync("Media.Job.PrepareImport");
                 await screen.WaitStateAsync("prepared CD handoff", () => model.PreparedImport is not null,
                     () => $"handoff ready={model.PreparedImport is not null}, {DescribeDiscJob(model)}");
+                await Assert.IsAssignableFrom<Task>(model.PrepareImportCommand.ExecutionTask).WaitAsync(TimeSpan.FromMinutes(1), token);
                 Assert.Same(unsupported, model.DiscMetadata);
                 RemoteControlIntegrationTests.CaptureEvidence(window, $"media-cd-bare-{platform}-handoff.png");
 

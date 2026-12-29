@@ -207,6 +207,7 @@ public sealed class PluginWorkerFactory(LocalPluginPackages packages) : IPluginW
                     "matches" when reply.Candidates.Length > 0 => VideoLookupStatus.Matches,
                     "no-matches" when reply.Candidates.IsEmpty => VideoLookupStatus.NoMatches,
                     "offline" when reply.Candidates.IsEmpty => VideoLookupStatus.Offline,
+                    "unconfigured" when reply.Candidates.IsEmpty => VideoLookupStatus.Unconfigured,
                     _ => throw new InvalidDataException()
                 };
                 var ids = new HashSet<string>(StringComparer.Ordinal);
@@ -219,13 +220,13 @@ public sealed class PluginWorkerFactory(LocalPluginPackages packages) : IPluginW
                     candidates.Add(new(candidate.VideoId, candidate.Title));
                 }
                 return new(source, subject, status, candidates.MoveToImmutable());
-            }, token);
+            }, token, exchangeTimeout: TimeSpan.FromSeconds(12));
         }
 
         /// <summary>Runs one worker exchange and records activity after validating the response.</summary>
         /// <remarks>2026-11-26: Exclude timed out and invalid replies from SCR24 activity for FR-PLUGINS-001#ac-recovery.</remarks>
         private async Task<Outcome<TResult>> ExchangeAsync<TResult>(object request, Func<string, TResult> decode, CancellationToken token,
-            bool skipWhenBusy = false)
+            bool skipWhenBusy = false, TimeSpan? exchangeTimeout = null)
         {
             try
             {
@@ -243,7 +244,7 @@ public sealed class PluginWorkerFactory(LocalPluginPackages packages) : IPluginW
                 if (Volatile.Read(ref disposed) != 0 || HasExited)
                     return new Outcome<TResult>.DependencyFailure("plugin-worker-exited", true);
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token, lifetime.Token);
-                timeout.CancelAfter(skipWhenBusy ? VisualizationTimeout : HandshakeTimeout);
+                timeout.CancelAfter(exchangeTimeout ?? (skipWhenBusy ? VisualizationTimeout : HandshakeTimeout));
                 var deadline = timeout.Token;
                 try
                 {

@@ -17,7 +17,7 @@ public sealed record VideoContributionReference(string PluginId, string Version,
 
 /// <summary>Describes the bounded outcome of a provider lookup.</summary>
 /// <remarks>2026-12-29: Surface unavailable results without changing playback for FR-MUSICVIDEO-001#ac-single-source-fallback.</remarks>
-public enum VideoLookupStatus { Matches, NoMatches, Offline }
+public enum VideoLookupStatus { Matches, NoMatches, Offline, Unconfigured }
 
 /// <summary>Identifies a candidate for the supported YouTube player.</summary>
 /// <remarks>2026-12-29: Use a provider ID rather than arbitrary embedded content for FR-MUSICVIDEO-001#ac-video-choice.</remarks>

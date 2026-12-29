@@ -1,0 +1,10 @@
+{
+  "pluginId": "beetsman.youtube",
+  "version": "1.0.0",
+  "minimumProtocol": 1,
+  "maximumProtocol": 1,
+  "entryPoint": "BeetsMan.Plugin.YouTube.dll",
+  "contributions": [
+    { "contributionId": "music-video", "kind": "video" }
+  ]
+}

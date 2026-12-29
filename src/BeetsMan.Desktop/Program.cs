@@ -179,7 +179,9 @@ internal sealed class DesktopApp(DesktopLifetimeFaults faults, BootstrapSettings
             replica: presentation.Replica, registry: presentation.Registry, directSync: directSync,
             maintenanceHost: presentation.HostLibrary, mediaJobs: presentation.MediaJobs, mediaImportTarget: presentation.CurrentMediaImportTarget,
             mediaLogger: presentation.Services.Logger, nativeLibraryModel: presentation.NativeLibrary, nativeIntakeModel: presentation.NativeIntake,
-            trackDetailsModel: presentation.TrackDetails, video: presentation.Video);
+            trackDetailsModel: presentation.TrackDetails, video: presentation.Video,
+            selectBundledVideo: pluginPackages is null || !File.Exists(Path.Combine(AppContext.BaseDirectory, "BeetsMan.YouTube.zip")) ? null :
+                () => pluginPackages.SelectPackage(Path.Combine(AppContext.BaseDirectory, "BeetsMan.YouTube.zip")));
         view.AttachedToVisualTree += (_, _) =>
         {
             ApplyWhitespace();

@@ -8,6 +8,7 @@
     <Project Path="src/BeetsMan.MediaSetup.Cli/BeetsMan.MediaSetup.Cli.csproj" />
     <Project Path="src/BeetsMan.Native/BeetsMan.Native.csproj" />
     <Project Path="src/BeetsMan.Plugin.Protocol/BeetsMan.Plugin.Protocol.csproj" />
+    <Project Path="src/BeetsMan.Plugin.YouTube/BeetsMan.Plugin.YouTube.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/BeetsMan.Desktop.IntegrationTests/BeetsMan.Desktop.IntegrationTests.csproj" />

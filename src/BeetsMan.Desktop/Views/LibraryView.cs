@@ -124,7 +124,7 @@ internal sealed partial class LibraryView : UserControl
         HostLibraryViewModel? maintenanceHost = null, MediaJobViewModel? mediaJobs = null,
         Func<MediaImportTarget?>? mediaImportTarget = null, ILogger? mediaLogger = null,
         NativeLibraryViewModel? nativeLibraryModel = null, NativeIntakeViewModel? nativeIntakeModel = null,
-        NativeTrackDetailsViewModel? trackDetailsModel = null, DesktopVideoServices? video = null)
+        NativeTrackDetailsViewModel? trackDetailsModel = null, DesktopVideoServices? video = null, Func<Guid>? selectBundledVideo = null)
     {
         this.library = library;
         this.directSync = directSync;
@@ -280,7 +280,7 @@ internal sealed partial class LibraryView : UserControl
         Grid.SetColumnSpan(page, 2);
         var listPane = WorkspaceChrome.Card(sync is null && compactQueue is null ? list : BuildListTabs(list, sync, compactQueue))
             .WithSpacing(margin: new Thickness(0, 10, 14, 10));
-        var plugins = extensions is null ? null : new PluginsView(extensions, pickPluginPackage);
+        var plugins = extensions is null ? null : new PluginsView(extensions, pickPluginPackage, selectBundledVideo);
         // 2026-11-26: Share SCR24 between the player and Settings for FR-PLUGINS-001#ac-recovery.
         var pluginDiagnostics = extensions is null ? null : new PluginDiagnosticsReview(extensions, player);
         var settingsPane = settings is not null && shell is not null

@@ -138,6 +138,7 @@ internal sealed partial class Build : NukeBuild
         var project = RootDirectory / "src" / "BeetsMan.Desktop" / "BeetsMan.Desktop.csproj";
         DotNetPublish(settings => settings.SetProject(project).SetConfiguration("Release").SetRuntime("linux-x64")
             .SetSelfContained(true).SetOutput(Path.GetFullPath(output)).SetProperty("PublishProfile", "Linux"));
+        StageYouTubePlugin(output);
     }
 
     /// <summary>Quotes one executable path for the freedesktop launcher format.</summary>
@@ -219,6 +220,7 @@ internal sealed partial class Build : NukeBuild
             .SetSelfContained(true).SetArtifactsPath(artifacts).SetOutput(Path.GetFullPath(output)).EnableNoBuild()
             .SetProperty("PublishReadyToRun", true).SetProperty("PublishTrimmed", false)
             .SetProperty("DebugType", "none").SetProperty("CopyOutputSymbolsToPublishDirectory", false));
+        StageYouTubePlugin(output);
     });
 
     private Target Test => _ => _.Executes(() =>

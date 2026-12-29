@@ -49,7 +49,7 @@ internal sealed class PluginsView : StackPanel
     /// <summary>Creates the Settings tab with the platform picker and the existing Toolkit commands.</summary>
     /// <remarks>2026-11-26: Add the exact-version SCR24 access for FR-PLUGINS-001#ac-recovery.</remarks>
     /// <remarks>2026-11-30: Keep both trust actions visible at compact sizes for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
-    internal PluginsView(ExtensionsViewModel model, Func<Control, Task<Guid?>>? pickPackage)
+    internal PluginsView(ExtensionsViewModel model, Func<Control, Task<Guid?>>? pickPackage, Func<Guid>? selectBundledVideo = null)
     {
         this.model = model;
         this.pickPackage = pickPackage;
@@ -58,7 +58,7 @@ internal sealed class PluginsView : StackPanel
         AutomationProperties.SetAutomationId(this, "Plugins.Workspace");
         install = LibraryView.IconButton("Install package", "SCR22.C01",
             "M 6,0 H 8 V 7 L 11,4 L 13,5 L 7,11 L 1,5 L 3,4 L 6,7 Z M 1,11 H 3 V 12 H 11 V 11 H 13 V 14 H 1 Z", null);
-        install.Click += async (_, _) => await PickAndInstallAsync();
+        install.Click += async (_, _) => await PickAndInstallAsync(pickPackage);
         review = LibraryView.IconButton("Review local trust", "Plugins.ReviewTrust", ShieldGlyph, model.ReviewTrustCommand);
         enable = LibraryView.IconButton("Enable selected version", "SCR22.C02", PowerGlyph, model.EnableCommand);
         diagnostics = LibraryView.IconButton("Open plugin diagnostics", "Plugins.Selected.Diagnostics", PluginDiagnosticsReview.Glyph,
@@ -66,7 +66,15 @@ internal sealed class PluginsView : StackPanel
         approve = LibraryView.IconButton("Trust locally", "SCR23.C01", ShieldGlyph, model.TrustLocallyCommand);
         cancel = LibraryView.IconButton("Cancel trust review", "SCR23.C02", CliPlaybackPanel.CloseGlyph, model.CancelTrustReviewCommand);
         Children.Add(PageTitle);
-        Children.Add(WorkspaceChrome.SettingCard("Installed packages", "Plugins.InstallCard", install));
+        if (selectBundledVideo is null)
+            Children.Add(WorkspaceChrome.SettingCard("Installed packages", "Plugins.InstallCard", install));
+        else
+        {
+            var bundled = Named(new Button { Content = "Install YouTube extension" }, "Plugins.InstallYouTube");
+            bundled.Click += async (_, _) => await PickAndInstallAsync(_ => Task.FromResult<Guid?>(selectBundledVideo()));
+            var installActions = new WrapPanel { Children = { install, bundled } }.WithSpacing(itemGap: 8, lineGap: 6);
+            Children.Add(WorkspaceChrome.SettingCard("Installed packages", "Plugins.InstallCard", installActions));
+        }
         Children.Add(Columns(Text("Package"), Text("Version"), Text("Trust"), Text("Worker"), Text("Contribution")));
         Children.Add(rows);
         var packageActions = new WrapPanel { Children = { review, enable, diagnostics } }.WithSpacing(itemGap: 8, lineGap: 6);
@@ -141,16 +149,16 @@ internal sealed class PluginsView : StackPanel
         }
     }
 
-    private async Task PickAndInstallAsync()
+    private async Task PickAndInstallAsync(Func<Control, Task<Guid?>>? choose)
     {
-        if (selecting || model.IsWriting || pickPackage is null)
+        if (selecting || model.IsWriting || choose is null)
             return;
         selecting = true;
         pickerIssue = null;
         Project();
         try
         {
-            if (await pickPackage(this) is not { } token || !IsEffectivelyVisible)
+            if (await choose(this) is not { } token || !IsEffectivelyVisible)
                 return;
             var before = model.State?.Plugins.Select(VersionOf).ToHashSet() ?? [];
             await model.InstallCommand.ExecuteAsync(token);

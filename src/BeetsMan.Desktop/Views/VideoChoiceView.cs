@@ -150,6 +150,7 @@ internal sealed class VideoChoiceView
             status.Text = lookup.Status switch
             {
                 VideoLookupStatus.Offline => "The video provider is offline.",
+                VideoLookupStatus.Unconfigured => "Set BEETSMAN_YOUTUBE_API_KEY before starting Beets Man.",
                 VideoLookupStatus.NoMatches => "No matching videos were found.",
                 _ => "Choose a video to play."
             };

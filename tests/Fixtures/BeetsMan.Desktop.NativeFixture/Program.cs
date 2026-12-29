@@ -36,6 +36,8 @@ public static partial class Program
     {
         if (args is [NativeLibraryProcessClient.WorkerArgument])
             return BeetsMan.Desktop.Program.Main(args);
+        if (args is ["--video-browser-probe"])
+            return RunVideoBrowserProbe();
 
         var profile = args[0];
         var controlDirectory = args[1];

@@ -37,6 +37,7 @@ internal sealed class NowPlayingView : UserControl
     private readonly PlaybackValueSlider volume;
     private readonly Button play;
     private readonly Button? trackDetailsButton;
+    private readonly Button? videoButton;
     private readonly Func<bool>? canOpenTrackDetails;
     private readonly ComboBox recordingMode = new() { IsVisible = false, MinWidth = 130 };
     private readonly TextBlock recordingFeedback = new() { IsVisible = false, TextWrapping = TextWrapping.Wrap };
@@ -56,7 +57,8 @@ internal sealed class NowPlayingView : UserControl
     /// <remarks>2026-12-29: Keep waveform interest and windowed navigation scoped to the visible presentation for FR-PLAYQUEUE-001#ac-fullscreen-queue.</remarks>
     internal NowPlayingView(PlaybackViewModel model, ShellViewModel shell, Func<Guid, CatalogRow?> findTrack,
         SettingsViewModel? settings = null, Func<IEnumerable<Guid>>? knownTracks = null, ExtensionsViewModel? extensions = null,
-        CliPlaybackViewModel? cliPlayback = null, Func<Guid, Task>? openTrackDetails = null, Func<bool>? canOpenTrackDetails = null)
+        CliPlaybackViewModel? cliPlayback = null, Func<Guid, Task>? openTrackDetails = null, Func<bool>? canOpenTrackDetails = null,
+        Func<Task>? openVideo = null)
     {
         this.model = model;
         this.findTrack = findTrack;
@@ -139,6 +141,13 @@ internal sealed class NowPlayingView : UserControl
                     await openTrackDetails(state.Recording?.SelectedTrackId ?? track);
             };
             header.Children.Add(trackDetailsButton);
+        }
+        if (openVideo is not null)
+        {
+            videoButton = new Button { Content = "Music video", IsEnabled = false };
+            AutomationProperties.SetAutomationId(videoButton, "Player.NowPlaying.Video");
+            videoButton.Click += async (_, _) => await openVideo();
+            header.Children.Add(videoButton);
         }
         var dashboard = new StackPanel { Children = { hero, upcoming } }.WithSpacing(gap: 18);
         var body = new StackPanel { Children = { header, dashboard, mixer } }.WithSpacing(gap: 18, margin: new Thickness(22));
@@ -242,6 +251,8 @@ internal sealed class NowPlayingView : UserControl
     {
         if (trackDetailsButton is not null)
             trackDetailsButton.IsEnabled = model.State?.ActiveTrackId is not null && canOpenTrackDetails?.Invoke() != false;
+        if (videoButton is not null)
+            videoButton.IsEnabled = model.State is { ActiveQueueEntryId: not null, Queue.OpticalAlbum: null };
         var state = model.State;
         var id = state?.Recording?.SelectedTrackId ?? state?.ActiveTrackId;
         var track = id.HasValue ? findTrack(id.Value) : null;

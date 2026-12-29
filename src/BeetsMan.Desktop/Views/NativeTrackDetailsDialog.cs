@@ -56,7 +56,8 @@ internal sealed class NativeTrackDetailsDialog
     private NativeTrackDetailsSnapshot? displayed;
 
     /// <summary>Builds the dialog in the workspace modal host with reachable compact actions.</summary>
-    internal NativeTrackDetailsDialog(NativeTrackDetailsViewModel model, Func<IEnumerable<CatalogRow>> knownTracks)
+    internal NativeTrackDetailsDialog(NativeTrackDetailsViewModel model, Func<IEnumerable<CatalogRow>> knownTracks,
+        Func<NativeTrackDetailsSnapshot, Task>? openVideo = null)
     {
         this.model = model;
         this.knownTracks = knownTracks;
@@ -93,6 +94,16 @@ internal sealed class NativeTrackDetailsDialog
             Children = { source, format, new WrapPanel
                 { Children = { lookup, suggestions, useSuggestion, tryMusicBrainz, readEmbedded } }.WithSpacing(itemGap: 8, lineGap: 6), lookupStatus, fields }
         }.WithSpacing(gap: 9);
+        if (openVideo is not null)
+        {
+            var video = Named(new Button { Content = "Music video" }, "TrackDetails.Video", "Music video");
+            video.Click += async (_, _) =>
+            {
+                if (model.Snapshot is { } recording)
+                    await openVideo(recording);
+            };
+            tagPanel.Children.Insert(0, video);
+        }
         var saveAlbum = Named(new Button { Content = "Save album profile" }, "TrackDetails.Playback.SaveAlbumProfile", "Save album EQ profile");
         saveAlbum.Click += async (_, _) =>
         {

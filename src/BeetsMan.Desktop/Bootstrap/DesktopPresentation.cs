@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using BeetsMan.Desktop.Application.Configuration;
 using BeetsMan.Desktop.Application.Dispatch;
+using BeetsMan.Desktop.Application.Extensions;
 using BeetsMan.Desktop.Application.MediaJobs;
 using BeetsMan.Desktop.Application.NativeManagement;
 using BeetsMan.Desktop.Application.Playback;
@@ -144,6 +145,10 @@ public sealed class DesktopPresentation
     /// <summary>Gets the shared exact-track dialog for Library and Now Playing.</summary>
     public NativeTrackDetailsViewModel TrackDetails { get; }
 
+    /// <summary>Gets the local video chooser's worker, preference and audio services.</summary>
+    /// <remarks>2026-12-29: Compose the opt-in video surface for FR-MUSICVIDEO-001#ac-video-choice.</remarks>
+    internal DesktopVideoServices? Video { get; private init; }
+
     /// <summary>Gets the redacted diagnostics and platform log-folder actions for the active desktop.</summary>
     public DiagnosticsViewModel Diagnostics { get; }
 
@@ -206,10 +211,10 @@ public sealed class DesktopPresentation
         PlaybackSessionHandlers? playbackSession = null, bool hasMediaHost = false, RegistryConnection? registry = null,
         Func<Guid?>? nativeSourceCatalog = null, Func<bool>? registeredNativeSelected = null,
         Func<(Guid AgreementId, Guid SnapshotId, Guid LocalCatalogId)?>? registeredRatingScope = null, Func<Guid, string?>? registeredRatingTrackTitle = null,
-        Guid nativeSetupProfileId = default)
+        Guid nativeSetupProfileId = default, DesktopVideoServices? video = null)
     {
         var presentation = new DesktopPresentation(services, shell, arrivals, library, origin, playbackSession, hasMediaHost, registry, nativeSourceCatalog,
-            registeredNativeSelected, registeredRatingScope, registeredRatingTrackTitle, nativeSetupProfileId);
+            registeredNativeSelected, registeredRatingScope, registeredRatingTrackTitle, nativeSetupProfileId) { Video = video };
         try
         {
             var loadBatch = Task.CompletedTask;

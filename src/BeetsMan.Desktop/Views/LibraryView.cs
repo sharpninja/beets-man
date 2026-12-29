@@ -17,6 +17,7 @@ using Avalonia.VisualTree;
 using BeetsMan.Desktop.Application.Configuration;
 using BeetsMan.Desktop.Application.Library;
 using BeetsMan.Desktop.Application.PresentationState;
+using BeetsMan.Desktop.Bootstrap;
 using BeetsMan.Desktop.Presentation;
 using CommunityToolkit.Mvvm.ComponentModel;
 
@@ -123,7 +124,7 @@ internal sealed partial class LibraryView : UserControl
         HostLibraryViewModel? maintenanceHost = null, MediaJobViewModel? mediaJobs = null,
         Func<MediaImportTarget?>? mediaImportTarget = null, ILogger? mediaLogger = null,
         NativeLibraryViewModel? nativeLibraryModel = null, NativeIntakeViewModel? nativeIntakeModel = null,
-        NativeTrackDetailsViewModel? trackDetailsModel = null)
+        NativeTrackDetailsViewModel? trackDetailsModel = null, DesktopVideoServices? video = null)
     {
         this.library = library;
         this.directSync = directSync;
@@ -168,7 +169,9 @@ internal sealed partial class LibraryView : UserControl
         tags = guidedImport is not null && tagEditor is not null && shell is not null ? new(tagEditor, shell, guidedImport.ShowTagJobAsync) : null;
         playbackBar = player is null ? null : new PlaybackBar(player, track => tracks.GetValueOrDefault(track));
         // 2026-12-27: Library and Now Playing share the same exact-track modal for FR-PLAYBACKPROFILE-001#ac-track-details.
-        var trackDetails = trackDetailsModel is null ? null : new NativeTrackDetailsDialog(trackDetailsModel, () => tracks.Values);
+        var videoChoice = video is null || player is null ? null : new VideoChoiceView(video, player);
+        var trackDetails = trackDetailsModel is null ? null : new NativeTrackDetailsDialog(trackDetailsModel, () => tracks.Values,
+            videoChoice is null ? null : videoChoice.OpenFromDetailsAsync);
         if (trackDetails is not null)
         {
             trackDetailsButton = IconButton("Track Details", "Library.TrackDetails",
@@ -182,7 +185,7 @@ internal sealed partial class LibraryView : UserControl
         }
         nowPlaying = player is not null && shell is not null ? new NowPlayingView(player, shell, track => tracks.GetValueOrDefault(track),
             settings, () => tracks.Keys, extensions, cliPlayback, trackDetails is null ? null : trackDetails.OpenFromPlaybackAsync,
-            trackDetails is null ? null : trackDetails.CanOpenFromPlayback)
+            trackDetails is null ? null : trackDetails.CanOpenFromPlayback, videoChoice is null ? null : videoChoice.OpenFromPlaybackAsync)
             { IsVisible = false } : null;
         batchControls = batch is null ? null : new LibraryBatchControls(batch, track => tracks.GetValueOrDefault(track));
         play = IconButton("Play selected", "Library.PlaySelection", PlaybackBar.PlayIcon, nowPlaying is null ? library.PlaySelectionCommand : null);
@@ -398,6 +401,8 @@ internal sealed partial class LibraryView : UserControl
             dialogs.Add(nativeMaintenance.Dialog);
         if (nativeIntake is not null)
             dialogs.Add(nativeIntake.Dialog);
+        if (videoChoice is not null)
+            dialogs.Add(videoChoice.Dialog);
         Content = dialogs.Count == 0 ? workspace : WorkspaceDialog.Attach(new Grid { Children = { workspace } }, [.. dialogs]);
         if (nativeLibraryModel is not null)
             BindNativeLibraryOwner(nativeLibraryModel, details);

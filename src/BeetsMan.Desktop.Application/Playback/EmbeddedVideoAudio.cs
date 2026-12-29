@@ -17,6 +17,17 @@ public interface IEmbeddedVideoAudio
     Task<Outcome<bool>> StopAsync(CancellationToken token);
 }
 
+/// <summary>Retains an attached player silently while a replacement is being verified.</summary>
+/// <remarks>2026-12-29: Transfer video audio without replaying the local deck for TEST-MUSICVIDEO-001#ac-silence-during-video-replacement.</remarks>
+public interface ISuspendableEmbeddedVideoAudio : IEmbeddedVideoAudio
+{
+    /// <summary>Confirms the attached player's audio is silent without discarding its identity.</summary>
+    Task<Outcome<bool>> SuspendAsync(CancellationToken token);
+
+    /// <summary>Confirms the same attached player resumed after its replacement failed.</summary>
+    Task<Outcome<bool>> ResumeAsync(CancellationToken token);
+}
+
 /// <summary>Serializes embedded audio ownership with the existing local transport.</summary>
 /// <remarks>2026-12-29: Fence stale attempts and restore paused decks for TR-MUSICVIDEO-ARCH-001#ac-contract.</remarks>
 public sealed partial class PlaybackSessionHandlers
@@ -64,6 +75,73 @@ public sealed partial class PlaybackSessionHandlers
         }
     }, token);
 
+    /// <summary>Replaces one exact embed while preserving the local decks and the recoverable prior player.</summary>
+    /// <remarks>2026-12-29: Confirm prior silence before preview and preserve the audio authority on failed replacement for TEST-MUSICVIDEO-001#ac-silence-during-video-replacement.</remarks>
+    public Task<Outcome<PlaybackState>> ReplaceVideoAudioAsync(VideoLookupSubject subject, long expectedRevision, Guid previousAttempt,
+        IEmbeddedVideoAudio replacement, Func<bool> isCurrent, CancellationToken token) => RunAsync(subject.SessionId, async ct =>
+    {
+        if (videoAudio is not { Player: ISuspendableEmbeddedVideoAudio previous, Released: false, Replacement: null } handoff ||
+            previous.AttemptId != previousAttempt || replacement.AttemptId == Guid.Empty || replacement.AttemptId == previousAttempt ||
+            expectedRevision != state.Revision || !MatchesVideoRecording(subject) || !handoff.IsCurrent() || !isCurrent())
+            return Conflict("stale-video-replacement", state.Revision);
+        var suspended = await previous.SuspendAsync(CancellationToken.None).ConfigureAwait(false);
+        if (suspended is not Outcome<bool>.Success { Value: true })
+            return VideoFailure(suspended, "video-suspend-unconfirmed");
+
+        handoff.Replacement = replacement;
+        try
+        {
+            if (ct.IsCancellationRequested || !isCurrent())
+                return await RecoverVideoReplacementAsync(handoff, previous, Conflict("stale-video-attempt", state.Revision)).ConfigureAwait(false);
+            var started = await replacement.StartAsync(ct).ConfigureAwait(false);
+            if (started is not Outcome<bool>.Success { Value: true })
+                return await RecoverVideoReplacementAsync(handoff, previous, VideoFailure(started, "video-start-unconfirmed")).ConfigureAwait(false);
+            if (ct.IsCancellationRequested || !isCurrent())
+                return await RecoverVideoReplacementAsync(handoff, previous, Conflict("stale-video-attempt", state.Revision)).ConfigureAwait(false);
+
+            var stopped = await previous.StopAsync(CancellationToken.None).ConfigureAwait(false);
+            if (stopped is not Outcome<bool>.Success { Value: true })
+                return await RecoverVideoReplacementAsync(handoff, previous, VideoFailure(stopped, "video-stop-unconfirmed")).ConfigureAwait(false);
+            var accepted = new VideoAudioHandoff(replacement, isCurrent);
+            accepted.Paused.AddRange(handoff.Paused);
+            videoAudio = accepted;
+            return Success();
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return await RecoverVideoReplacementAsync(handoff, previous, new Outcome<PlaybackState>.Cancelled()).ConfigureAwait(false);
+        }
+    }, token);
+
+    /// <summary>Stops the unaccepted replacement before restoring the retained embed or local audio.</summary>
+    private async Task<Outcome<PlaybackState>> RecoverVideoReplacementAsync(VideoAudioHandoff handoff, ISuspendableEmbeddedVideoAudio previous,
+        Outcome<PlaybackState> failure)
+    {
+        var stopped = await StopVideoReplacementAsync(handoff).ConfigureAwait(false);
+        if (stopped is not Outcome<PlaybackState>.Success)
+            return stopped;
+        if (handoff.IsCurrent() && await previous.ResumeAsync(CancellationToken.None).ConfigureAwait(false) is Outcome<bool>.Success { Value: true })
+            return failure;
+        var released = await ReleaseVideoAudioAsync(resume: true).ConfigureAwait(false);
+        return released is Outcome<PlaybackState>.Success ? failure : released;
+    }
+
+    /// <summary>Confirms that an unaccepted replacement can no longer produce audio.</summary>
+    private async Task<Outcome<PlaybackState>> StopVideoReplacementAsync(VideoAudioHandoff handoff)
+    {
+        if (handoff.Replacement is not { } replacement)
+            return Success();
+        var stopped = await replacement.StopAsync(CancellationToken.None).ConfigureAwait(false);
+        if (stopped is not Outcome<bool>.Success { Value: true })
+            return VideoFailure(stopped, "video-stop-unconfirmed");
+        handoff.Replacement = null;
+        return Success();
+    }
+
+    /// <summary>Preserves an embed failure code and rejects an unconfirmed acknowledgement.</summary>
+    private Outcome<PlaybackState> VideoFailure(Outcome<bool> outcome, string unconfirmed) =>
+        outcome is Outcome<bool>.Success ? Invalid(unconfirmed) : CopyFailure(outcome);
+
     /// <summary>Detaches the exact embedded player before resuming decks paused for that attempt.</summary>
     public Task<Outcome<PlaybackState>> EndVideoAudioAsync(Guid sessionId, Guid attemptId, CancellationToken token) => RunAsync(sessionId,
         _ => videoAudio?.Player.AttemptId == attemptId ? ReleaseVideoAudioAsync(resume: true) : Task.FromResult(Success()), token);
@@ -85,6 +163,9 @@ public sealed partial class PlaybackSessionHandlers
     {
         if (videoAudio is not { } handoff)
             return Success();
+        var pending = await StopVideoReplacementAsync(handoff).ConfigureAwait(false);
+        if (pending is not Outcome<PlaybackState>.Success)
+            return pending;
         if (!handoff.Released)
         {
             var stopped = await handoff.Player.StopAsync(CancellationToken.None).ConfigureAwait(false);
@@ -127,5 +208,6 @@ public sealed partial class PlaybackSessionHandlers
     {
         internal List<DeckState> Paused { get; } = [];
         internal bool Released { get; set; }
+        internal IEmbeddedVideoAudio? Replacement { get; set; }
     }
 }

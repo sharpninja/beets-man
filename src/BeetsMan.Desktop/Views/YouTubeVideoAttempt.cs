@@ -9,12 +9,13 @@ namespace BeetsMan.Desktop.Views;
 
 /// <summary>Hosts one supported YouTube player inside the opt-in video panel.</summary>
 /// <remarks>2026-12-29: Route this player through the single audio owner for FR-MUSICVIDEO-001#ac-video-choice and ac-single-source-fallback.</remarks>
-internal sealed class YouTubeVideoAttempt(Border host, string videoId, Action<Guid, string> finished) : IEmbeddedVideoAudio
+internal sealed class YouTubeVideoAttempt(Border host, string videoId, Action<Guid, string> finished) : ISuspendableEmbeddedVideoAudio
 {
     private static readonly Uri ClientOrigin = new("https://io.github.sharpninja.beetsman/");
     private readonly TaskCompletionSource<Outcome<bool>> started = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource detached = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private NativeWebView? browser;
+    private (string State, TaskCompletionSource<Outcome<bool>> Receipt)? transition;
     private bool adapterCreated;
     private bool stopping;
 
@@ -48,6 +49,47 @@ internal sealed class YouTubeVideoAttempt(Border host, string videoId, Action<Gu
             return new Outcome<bool>.Success(true);
         }
         catch (TimeoutException) { return Unavailable("video-stop-unconfirmed"); }
+    }
+
+    /// <inheritdoc />
+    public Task<Outcome<bool>> SuspendAsync(CancellationToken token) => ChangePlaybackAsync("beetsPause()", "paused", token);
+
+    /// <inheritdoc />
+    public Task<Outcome<bool>> ResumeAsync(CancellationToken token) => ChangePlaybackAsync("beetsResume()", "playing", token);
+
+    /// <summary>Requests a player-state change and waits for the attached document to acknowledge it.</summary>
+    /// <remarks>2026-12-29: Retain the original embed on failed replacement for TEST-MUSICVIDEO-001#ac-silence-during-video-replacement.</remarks>
+    private async Task<Outcome<bool>> ChangePlaybackAsync(string script, string expected, CancellationToken token)
+    {
+        var receipt = new TaskCompletionSource<Outcome<bool>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            var invoke = Dispatcher.UIThread.InvokeAsync(async () =>
+            {
+                if (stopping || browser is not { } current || transition is not null)
+                {
+                    receipt.TrySetResult(Unavailable("video-embed-unavailable"));
+                    return;
+                }
+                transition = (expected, receipt);
+                await current.InvokeScript(script);
+            }, DispatcherPriority.Normal, token);
+            await (await invoke).WaitAsync(TimeSpan.FromSeconds(5), token).ConfigureAwait(false);
+            return await receipt.Task.WaitAsync(TimeSpan.FromSeconds(5), token).ConfigureAwait(false);
+        }
+        catch (TimeoutException) { return Unavailable("video-state-unconfirmed"); }
+        catch (Exception error) when (error is InvalidOperationException or NotSupportedException or DllNotFoundException)
+        {
+            return Unavailable("video-embed-unavailable");
+        }
+        finally
+        {
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (transition?.Receipt == receipt)
+                    transition = null;
+            });
+        }
     }
 
     /// <summary>Mounts the document after the playback lane has yielded audio authority.</summary>
@@ -109,7 +151,10 @@ internal sealed class YouTubeVideoAttempt(Border host, string videoId, Action<Gu
     {
         if (stopping || message is null || !message.StartsWith(AttemptId.ToString("N") + "/", StringComparison.Ordinal))
             return;
-        switch (message[33..])
+        var observed = message[33..];
+        if (transition is { } requested && string.Equals(requested.State, observed, StringComparison.Ordinal))
+            requested.Receipt.TrySetResult(new Outcome<bool>.Success(true));
+        switch (observed)
         {
             case "playing":
                 started.TrySetResult(new Outcome<bool>.Success(true));
@@ -129,6 +174,7 @@ internal sealed class YouTubeVideoAttempt(Border host, string videoId, Action<Gu
     /// <summary>Completes failed starts or reports a terminal event for a live player.</summary>
     private void Finish(string reason)
     {
+        transition?.Receipt.TrySetResult(Unavailable(reason));
         if (!started.TrySetResult(Unavailable(reason)) && started.Task.Result is Outcome<bool>.Success { Value: true })
             finished(AttemptId, reason);
     }
@@ -153,7 +199,9 @@ internal sealed class YouTubeVideoAttempt(Border host, string videoId, Action<Gu
                     invokeCSharpAction('{{attempt:N}}/' + event);
             };
             window.onYouTubeIframeAPIReady = () => {
-                new YT.Player('player', {
+                let suspended = false;
+                let previouslyMuted = false;
+                const player = new YT.Player('player', {
                     videoId: '{{video}}',
                     width: '100%',
                     height: '100%',
@@ -171,13 +219,33 @@ internal sealed class YouTubeVideoAttempt(Border host, string videoId, Action<Gu
                             observer.observe(event.target.getIframe());
                         },
                         onStateChange: event => {
+                            if (event.data === YT.PlayerState.PLAYING && suspended) {
+                                event.target.pauseVideo();
+                                return;
+                            }
                             if (event.data === YT.PlayerState.PLAYING) report('playing');
+                            if (event.data === YT.PlayerState.PAUSED) report('paused');
                             if (event.data === YT.PlayerState.ENDED) report('ended');
                         },
                         onAutoplayBlocked: () => report('blocked'),
                         onError: () => report('error')
                     }
                 });
+                window.beetsPause = () => {
+                    if (!suspended) {
+                        previouslyMuted = player.isMuted();
+                        player.mute();
+                        suspended = true;
+                    }
+                    if (player.getPlayerState() === YT.PlayerState.PAUSED) report('paused');
+                    else player.pauseVideo();
+                };
+                window.beetsResume = () => {
+                    if (suspended && !previouslyMuted) player.unMute();
+                    suspended = false;
+                    if (player.getPlayerState() === YT.PlayerState.PLAYING) report('playing');
+                    else player.playVideo();
+                };
             };
             </script>
             <script src="https://www.youtube.com/iframe_api"></script>

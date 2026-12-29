@@ -8,6 +8,59 @@ namespace BeetsMan.Desktop.Tests;
 
 public sealed partial class PLAYERAcceptanceTests
 {
+    /// <summary>Verifies that a replacement cannot resume the local deck or accept a retired embed callback.</summary>
+    /// <remarks>2026-12-29: Bind TEST-MUSICVIDEO-001#ac-silence-during-video-replacement to the production audio owner.</remarks>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task VideoReplacementKeepsLocalAudioPaused(bool blocked)
+    {
+        var deck = new TransportTarget();
+        var handlers = new PlaybackSessionHandlers(new(Session, 0, new(0, [], false),
+            PlaybackCapabilities.Transport, TransportStatus.Stopped), DeckId.A, deck, new Checkpoints());
+        var dispatcher = handlers.Register(new RequestDispatcher.Builder()).Build();
+        var before = await Send(dispatcher, new EnqueueTracks(Session, [FirstTrack, SecondTrack], EnqueueMode.PlayNow));
+        var subject = new VideoLookupSubject(Session, before.ActiveQueueEntryId,
+            new(Guid.NewGuid(), Guid.NewGuid(), FirstTrack), "First recording", null);
+        var effects = new List<string>();
+        var original = new ReplaceableAttempt("original", effects, () =>
+            Assert.Equal(TransportStatus.Paused, deck.Calls.Last().Status));
+        var replacement = new ReplaceableAttempt("replacement", effects, () =>
+        {
+            Assert.False(original.Audible);
+            Assert.Equal(TransportStatus.Paused, deck.Calls.Last().Status);
+        }) { BlockStart = blocked };
+        var held = StateOf(await handlers.BeginVideoAudioAsync(subject, before.Revision, original, () => true, Token));
+        var result = await handlers.ReplaceVideoAudioAsync(subject, held.Revision, original.AttemptId, replacement, () => true, Token);
+        if (blocked)
+        {
+            Assert.Equal("video-embed-unavailable", Assert.IsType<Outcome<PlaybackState>.DependencyFailure>(result).Code);
+            Assert.True(original.Audible);
+            Assert.False(replacement.Audible);
+            Assert.Equal(["original:start", "original:suspend", "replacement:start", "replacement:stop", "original:resume"], effects);
+        }
+        else
+        {
+            var replaced = StateOf(result);
+            Assert.Equal(held, replaced);
+            Assert.False(original.Audible);
+            Assert.True(replacement.Audible);
+            Assert.Equal(["original:start", "original:suspend", "replacement:start", "original:stop"], effects);
+        }
+        Assert.Equal(2, deck.Calls.Count);
+        var active = blocked ? original : replacement;
+        var retired = blocked ? replacement : original;
+        await handlers.EndVideoAudioAsync(Session, retired.AttemptId, Token);
+        Assert.True(active.Audible);
+        Assert.Equal(2, deck.Calls.Count);
+        var restored = StateOf(await handlers.EndVideoAudioAsync(Session, active.AttemptId, Token));
+        Assert.False(active.Audible);
+        Assert.Equal(before.ActiveQueueEntryId, restored.ActiveQueueEntryId);
+        Assert.Equal(before.Position, restored.Position);
+        Assert.Equal(TransportStatus.Playing, restored.Status);
+        Assert.Equal(3, deck.Calls.Count);
+    }
+
     /// <summary>Verifies that the exact local occurrence pauses before the embed starts and resumes only after it stops.</summary>
     /// <remarks>2026-12-29: Bind the audio authority and stale-result assertions for TEST-MUSICVIDEO-001#ac-mock-then-bind.</remarks>
     [Theory]
@@ -113,6 +166,34 @@ public sealed partial class PLAYERAcceptanceTests
             Stops++;
             return Task.FromResult<Outcome<bool>>(BlockStop ? new Outcome<bool>.DependencyFailure("video-stop-unconfirmed", true) :
                 new Outcome<bool>.Success(true));
+        }
+    }
+
+    /// <summary>Records explicit silence and release acknowledgements for one attached native player.</summary>
+    private sealed class ReplaceableAttempt(string name, List<string> effects, Action onStart) : ISuspendableEmbeddedVideoAudio
+    {
+        public Guid AttemptId { get; } = Guid.NewGuid();
+        public bool BlockStart { get; init; }
+        public bool Audible { get; private set; }
+
+        public Task<Outcome<bool>> StartAsync(CancellationToken token)
+        {
+            effects.Add(name + ":start");
+            onStart();
+            Audible = !BlockStart;
+            return Task.FromResult<Outcome<bool>>(BlockStart ? new Outcome<bool>.DependencyFailure("video-embed-unavailable", true) :
+                new Outcome<bool>.Success(true));
+        }
+
+        public Task<Outcome<bool>> StopAsync(CancellationToken token) => Acknowledge("stop", false);
+        public Task<Outcome<bool>> SuspendAsync(CancellationToken token) => Acknowledge("suspend", false);
+        public Task<Outcome<bool>> ResumeAsync(CancellationToken token) => Acknowledge("resume", true);
+
+        private Task<Outcome<bool>> Acknowledge(string effect, bool audible)
+        {
+            effects.Add(name + ":" + effect);
+            Audible = audible;
+            return Task.FromResult<Outcome<bool>>(new Outcome<bool>.Success(true));
         }
     }
 }

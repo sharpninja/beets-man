@@ -20,6 +20,9 @@ public sealed class YouTubeEmbedDocumentTests
         Assert.Contains($"{attempt:N}/", document, StringComparison.Ordinal);
         Assert.Contains("onAutoplayBlocked", document, StringComparison.Ordinal);
         Assert.Contains("YT.PlayerState.ENDED", document, StringComparison.Ordinal);
+        Assert.Contains("window.beetsPause", document, StringComparison.Ordinal);
+        Assert.Contains("window.beetsResume", document, StringComparison.Ordinal);
+        Assert.Contains("YT.PlayerState.PAUSED", document, StringComparison.Ordinal);
         Assert.Contains("intersectionRatio > 0.5", document, StringComparison.Ordinal);
         Assert.Throws<ArgumentException>(() => YouTubeVideoAttempt.BuildDocument("https://example.invalid", attempt));
     }

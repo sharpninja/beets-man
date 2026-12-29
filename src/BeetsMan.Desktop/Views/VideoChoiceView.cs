@@ -19,7 +19,7 @@ internal sealed class VideoChoiceView
     private readonly PlaybackViewModel player;
     private readonly TextBlock status = new() { TextWrapping = Avalonia.Media.TextWrapping.Wrap };
     private readonly ComboBox candidates = new() { MinWidth = 240 };
-    private readonly Border playerHost = new() { MinHeight = 270, IsVisible = false };
+    private readonly Grid playerHost = new() { MinHeight = 270, IsVisible = false };
     private readonly Button reopen = new() { Content = "Open saved video" };
     private readonly Button search = new() { Content = "Choose a different video" };
     private readonly Button preview = new() { Content = "Play video", IsEnabled = false };
@@ -30,6 +30,9 @@ internal sealed class VideoChoiceView
     private PluginVideoMatches? lookup;
     private VideoPreference? preference;
     private YouTubeVideoAttempt? active;
+    private Border? activePanel;
+    private Guid? openingAttempt;
+    private string? openingFailure;
     private VideoCandidate? attached;
     private bool operationPending;
     private bool searchPending;
@@ -56,11 +59,6 @@ internal sealed class VideoChoiceView
         save.Click += async (_, _) => await SaveAsync(clearChoice: false);
         clear.Click += async (_, _) => await SaveAsync(clearChoice: true);
         close.Click += async (_, _) => await CloseAsync();
-        playerHost.PropertyChanged += (_, args) =>
-        {
-            if (args.Property == Decorator.ChildProperty && playerHost.Child is null)
-                ProjectCommands();
-        };
         AutomationProperties.SetAutomationId(candidates, "Video.Candidates");
         AutomationProperties.SetAutomationId(preview, "Video.Preview");
         AutomationProperties.SetAutomationId(reopen, "Video.Preferred.Open");
@@ -239,6 +237,7 @@ internal sealed class VideoChoiceView
     }
 
     /// <summary>Starts either the persisted exact match or a candidate admitted by the current lookup.</summary>
+    /// <remarks>2026-12-29: Keep the local deck paused and the prior player recoverable during replacement.</remarks>
     private async Task PreviewAsync(VideoCandidate selected)
     {
         if (operationPending || searchPending || request is not { } current || scope is not { } admitted ||
@@ -249,31 +248,61 @@ internal sealed class VideoChoiceView
         ProjectCommands();
         try
         {
-            if (!await ReleaseAsync())
-                return;
-            var attempt = new YouTubeVideoAttempt(playerHost, selected.VideoId, (id, reason) =>
+            var prior = active;
+            var priorPanel = activePanel;
+            var nextPanel = new Border();
+            nextPanel.PropertyChanged += (_, args) =>
+            {
+                if (args.Property == Decorator.ChildProperty && nextPanel.Child is null)
+                    ProjectCommands();
+            };
+            var attempt = new YouTubeVideoAttempt(nextPanel, selected.VideoId, (id, reason) =>
                 Dispatcher.UIThread.Post(async () => await FinishAsync(id, reason)));
-            active = attempt;
+            openingAttempt = attempt.AttemptId;
+            openingFailure = null;
+            if (prior is null)
+            {
+                active = attempt;
+                activePanel = nextPanel;
+            }
+            playerHost.Children.Add(nextPanel);
             playerHost.IsVisible = true;
             status.Text = "Opening the embedded player…";
-            var result = await services.Playback.BeginVideoAudioAsync(admitted.Subject, player.State?.Revision ?? state.Revision, attempt,
-                () => !token.IsCancellationRequested && services.Workers.IsCurrentVideoContribution(admitted.Source), token);
+            var result = prior is null
+                ? await services.Playback.BeginVideoAudioAsync(admitted.Subject, state.Revision, attempt, IsCurrent, token)
+                : await services.Playback.ReplaceVideoAudioAsync(admitted.Subject, state.Revision, prior.AttemptId, attempt, IsCurrent, token);
             if (result is Outcome<PlaybackState>.Success started)
             {
+                if (priorPanel is not null)
+                    playerHost.Children.Remove(priorPanel);
+                active = attempt;
+                activePanel = nextPanel;
                 attached = selected;
                 await player.ReceiveAsync(started.Value);
                 status.Text = "Playing embedded video";
             }
             else
             {
-                await ReleaseAsync();
-                status.Text = result is Outcome<PlaybackState>.DependencyFailure { Code: "video-autoplay-blocked" }
-                    ? "The embedded player blocked playback." : "The video could not be played.";
+                if (nextPanel.Child is null)
+                    playerHost.Children.Remove(nextPanel);
+                if ((priorPanel?.Child is null && !await ReleaseAsync()) || nextPanel.Child is not null)
+                    status.Text = "Waiting for the embedded player to stop.";
+                else
+                    status.Text = result is Outcome<PlaybackState>.DependencyFailure { Code: "video-autoplay-blocked" }
+                        ? "The embedded player blocked playback." : "The video could not be played.";
             }
+
+            bool IsCurrent() => !token.IsCancellationRequested && services.Workers.IsCurrentVideoContribution(admitted.Source);
         }
         finally
         {
+            var finished = openingAttempt;
+            var reason = openingFailure;
+            openingAttempt = null;
+            openingFailure = null;
             operationPending = false;
+            if (finished is { } id && reason is not null)
+                await FinishAsync(id, reason);
             ProjectCommands();
         }
     }
@@ -281,6 +310,11 @@ internal sealed class VideoChoiceView
     /// <summary>Reports a terminal callback only from the active player.</summary>
     private async Task FinishAsync(Guid id, string reason)
     {
+        if (openingAttempt == id)
+        {
+            openingFailure = reason;
+            return;
+        }
         if (active?.AttemptId != id)
             return;
         if (await ReleaseAsync())
@@ -293,7 +327,7 @@ internal sealed class VideoChoiceView
     {
         if (operationPending || searchPending || request is not { } current || preference is not { } saved || scope is not { } admitted ||
             !IsCurrentRequest(admitted.Subject, current.Token) ||
-            !clearChoice && (attached is null || active is null || playerHost.Child is null))
+            !clearChoice && (attached is null || active is null || activePanel?.Child is null || !Equals(attached, candidates.SelectedItem)))
             return;
         operationPending = true;
         ProjectCommands();
@@ -335,14 +369,18 @@ internal sealed class VideoChoiceView
     {
         if (active is not { } attempt)
             return true;
-        if (await services.Playback.EndVideoAudioAsync(player.State!.SessionId, attempt.AttemptId, CancellationToken.None)
+        if (await services.Playback.EndVideoAudioAsync(scope!.Value.Subject.SessionId, attempt.AttemptId, CancellationToken.None)
             is not Outcome<PlaybackState>.Success released)
         {
             status.Text = "Waiting for the embedded player to stop.";
             return false;
         }
+        if (!ReferenceEquals(active, attempt))
+            return true;
         active = null;
+        activePanel = null;
         attached = null;
+        playerHost.Children.Clear();
         playerHost.IsVisible = false;
         await player.ReceiveAsync(released.Value);
         return true;
@@ -361,7 +399,8 @@ internal sealed class VideoChoiceView
     /// <summary>Projects candidate and preference availability while operations are active.</summary>
     private void ProjectCommands()
     {
-        var ready = !operationPending && !searchPending && scope is not null;
+        var ready = !operationPending && !searchPending && scope is not null &&
+            !playerHost.Children.OfType<Border>().Any(panel => panel != activePanel && panel.Child is not null);
         reopen.IsVisible = preference?.VideoId is not null;
         reopen.IsEnabled = ready && reopen.IsVisible;
         search.IsVisible = scope is not null;
@@ -371,7 +410,7 @@ internal sealed class VideoChoiceView
         preview.IsVisible = candidates.IsVisible;
         preview.IsEnabled = ready && candidates.SelectedItem is VideoCandidate;
         save.IsEnabled = ready && attached is not null && Equals(attached, candidates.SelectedItem) &&
-            preference is not null && playerHost.Child is not null;
+            preference is not null && activePanel?.Child is not null;
         clear.IsEnabled = ready && preference?.VideoId is not null;
     }
 }

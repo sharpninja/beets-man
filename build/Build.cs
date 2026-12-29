@@ -41,6 +41,9 @@ internal sealed partial class Build : NukeBuild
     [Parameter("Approved SHA-256 of the complete Omarchy inventory", Name = "qualified-omarchy-manifest-sha256")]
     private readonly string? qualifiedOmarchyManifestSha256 = null;
 
+    [Parameter("Absolute storage directory for qualified Omarchy releases", Name = "qualified-omarchy-release-root")]
+    private readonly string? qualifiedOmarchyReleaseRoot = null;
+
     [Parameter("Path to the appimagetool executable", Name = "appimage-tool")]
     private readonly string appImageTool = "appimagetool";
 
@@ -121,6 +124,7 @@ internal sealed partial class Build : NukeBuild
 
     /// <summary>Publishes Beets Man for Linux and registers the versioned desktop executable for the current Omarchy user.</summary>
     /// <remarks>2026-11-26: Deploy the normal FR-CONFIG-001#ac-defaults and FR-SETTINGS-001#ac-shortcuts entry point without changing the desktop profile.</remarks>
+    /// <remarks>2026-12-29: Keep the qualified application and its extracted runtime on the selected volume for PLAN-BEETSMAN-001.</remarks>
     private Target DeployOmarchy => _ => _.Executes(() =>
     {
         if (!OperatingSystem.IsLinux())
@@ -130,13 +134,21 @@ internal sealed partial class Build : NukeBuild
         if (string.IsNullOrEmpty(dataHome) || !Path.IsPathFullyQualified(dataHome))
             dataHome = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share");
         var version = DateTime.Now.ToString("yyyyMMddTHHmmss", CultureInfo.InvariantCulture) + "-" + Path.GetRandomFileName();
-        var release = Path.Combine(dataHome, "beets-man-desktop", "releases", version);
+        var releaseRoot = Path.Combine(dataHome, "beets-man-desktop", "releases");
+        if (qualifiedOmarchyReleaseRoot is { } external)
+        {
+            if (!Path.IsPathFullyQualified(external) || qualifiedOmarchyManifest is null || qualifiedOmarchyManifestSha256 is null)
+                throw new InvalidOperationException("External release storage requires an absolute path and the qualified Omarchy payload.");
+            releaseRoot = Path.GetFullPath(external);
+        }
+        var release = Path.Combine(releaseRoot, version);
         var binaries = Path.Combine(release, "app");
         var executable = Path.Combine(binaries, "BeetsMan.Desktop");
         var launcher = Path.Combine(dataHome, "applications", desktopId);
         var project = RootDirectory / "src" / "BeetsMan.Desktop";
         var launcherSource = project / "Packaging" / desktopId;
-        var command = DesktopExec(executable);
+        var runtime = qualifiedOmarchyReleaseRoot is null ? null : Path.Combine(release, "runtime");
+        var command = DesktopExec(executable, runtime);
         if (qualifiedOmarchyManifest is null && qualifiedOmarchyManifestSha256 is null)
             PublishLinuxDesktop(binaries);
         else
@@ -144,6 +156,8 @@ internal sealed partial class Build : NukeBuild
                 Required(qualifiedOmarchyManifestSha256, "--qualified-omarchy-manifest-sha256"), binaries);
         if (!File.Exists(executable) || (File.GetUnixFileMode(executable) & UnixFileMode.UserExecute) == UnixFileMode.None)
             throw new InvalidOperationException($"The desktop executable was not published at '{executable}'.");
+        if (runtime is not null)
+            Directory.CreateDirectory(runtime, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
 
         var staging = Path.Combine(release, "launcher");
         Directory.CreateDirectory(staging);
@@ -177,20 +191,35 @@ internal sealed partial class Build : NukeBuild
     /// <summary>Quotes one executable path for the freedesktop launcher format.</summary>
     /// <remarks>2026-11-26: Keep an absolute, user-scoped desktop command for FR-SETTINGS-001#ac-shortcuts.</remarks>
     /// <remarks>2026-11-30: Retain the operator's fixed listener for FR-PEERSYNC-001#ac-discovery in the installed launcher.</remarks>
-    private static string DesktopExec(string path)
+    /// <remarks>2026-12-29: Locate the extracted runtime with releases activated on another volume for PLAN-BEETSMAN-001.</remarks>
+    private static string DesktopExec(string path, string? runtime)
     {
-        if (path.Any(character => char.IsControl(character) || character == '='))
-            throw new InvalidOperationException("The desktop executable path cannot contain control characters or an equals sign.");
-        var quoted = path.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal)
-            .Replace("$", "\\$", StringComparison.Ordinal).Replace("`", "\\`", StringComparison.Ordinal)
-            .Replace("%", "%%", StringComparison.Ordinal);
+        var executable = $"\"{EscapeDesktopPath(path)}\"";
         const string setting = "BEETSMAN_DIRECT_SYNC_TCP_PORT";
         var configured = Environment.GetEnvironmentVariable(setting);
-        if (string.IsNullOrEmpty(configured))
-            return $"\"{quoted}\"";
-        if (!int.TryParse(configured, NumberStyles.None, CultureInfo.InvariantCulture, out var port) || port is < 1024 or > 65535)
-            throw new InvalidOperationException($"{setting} must be a TCP port between 1024 and 65535.");
-        return $"\"/usr/bin/env\" \"{setting}={configured}\" \"{quoted}\"";
+        if (string.IsNullOrEmpty(configured) && runtime is null)
+            return executable;
+        var command = new List<string> { "\"/usr/bin/env\"" };
+        if (!string.IsNullOrEmpty(configured))
+        {
+            if (!int.TryParse(configured, NumberStyles.None, CultureInfo.InvariantCulture, out var port) || port is < 1024 or > 65535)
+                throw new InvalidOperationException($"{setting} must be a TCP port between 1024 and 65535.");
+            command.Add($"\"{setting}={configured}\"");
+        }
+        if (runtime is not null)
+            command.Add($"\"DOTNET_BUNDLE_EXTRACT_BASE_DIR={EscapeDesktopPath(runtime)}\"");
+        command.Add(executable);
+        return string.Join(' ', command);
+    }
+
+    /// <summary>Escapes a literal path inside a freedesktop quoted command argument.</summary>
+    private static string EscapeDesktopPath(string path)
+    {
+        if (path.Any(character => char.IsControl(character) || character == '='))
+            throw new InvalidOperationException("The desktop launch paths cannot contain control characters or an equals sign.");
+        return path.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal)
+            .Replace("$", "\\$", StringComparison.Ordinal).Replace("`", "\\`", StringComparison.Ordinal)
+            .Replace("%", "%%", StringComparison.Ordinal);
     }
 
     /// <summary>Runs a desktop packaging utility with literal arguments and requires a successful exit.</summary>

@@ -140,6 +140,10 @@
           "type": "string",
           "description": "Approved SHA-256 of the complete Omarchy inventory"
         },
+        "qualified-omarchy-release-root": {
+          "type": "string",
+          "description": "Absolute storage directory for qualified Omarchy releases"
+        },
         "test-binaries": {
           "type": "string",
           "description": "Directory containing each prebuilt test project output"

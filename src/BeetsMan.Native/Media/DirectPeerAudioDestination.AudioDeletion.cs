@@ -35,6 +35,7 @@ internal sealed partial class DirectPeerAudioDestination
 
     /// <summary>Moves only a same-volume directory entry and refuses to overwrite either a quarantined or restored file.</summary>
     /// <remarks>2026-12-05: FR-LIBRARYREPLICA-001#ac-local-review retains competing content if an external file replacement wins the race.</remarks>
+    /// <remarks>2026-12-29: Pass deep Windows quarantine paths to the no-replace move for FR-LIBRARYREPLICA-001#ac-native-pending-track.</remarks>
     internal bool TryMoveAudioEntryTo(DirectPeerAudioDestination destination)
     {
         if (OperatingSystem.IsLinux())
@@ -45,7 +46,7 @@ internal sealed partial class DirectPeerAudioDestination
                 throw NativeIo();
             return true;
         }
-        if (MoveFileWithoutReplace(LocalPath, destination.LocalPath, flags: 8))
+        if (MoveFileWithoutReplace(WindowsFileApiPath(LocalPath), WindowsFileApiPath(destination.LocalPath), flags: 8))
             return true;
         return Marshal.GetLastPInvokeError() is 2 or 3 or ConflictPath or ExistingWindowsPath ? false : throw NativeIo();
     }

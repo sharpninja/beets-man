@@ -91,7 +91,18 @@ public sealed partial class RegisteredNativeReplicaBaselineIntegrationTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task RegisteredRecipientInstallsOnlyTheCurrentApprovedFileGeneration(bool competing)
+    public Task RegisteredRecipientInstallsOnlyTheCurrentApprovedFileGeneration(bool competing) =>
+        VerifyRegisteredRecipientGenerationAsync(competing, useDeepReceiverRoot: false);
+
+    /// <summary>Publishes and verifies authorized replacement audio below a deeply nested replica root.</summary>
+    /// <remarks>2026-12-29: FR-LIBRARYREPLICA-001#ac-native-pending-track covers the Windows native path limit at the private quarantine file.</remarks>
+    [Fact]
+    public Task RegisteredRecipientInstallsCurrentGenerationAtLongNativePath() =>
+        VerifyRegisteredRecipientGenerationAsync(competing: false, useDeepReceiverRoot: true);
+
+    /// <summary>Verifies exact replacement and previous-file ownership in the selected receiver directory.</summary>
+    /// <remarks>2026-12-29: Reuse the original native readback assertions for the long Windows destination regression.</remarks>
+    private static async Task VerifyRegisteredRecipientGenerationAsync(bool competing, bool useDeepReceiverRoot)
     {
         var token = TestContext.Current.CancellationToken;
         var folder = Directory.CreateTempSubdirectory("beets-registered-edit-receiver-");
@@ -108,7 +119,10 @@ public sealed partial class RegisteredNativeReplicaBaselineIntegrationTests
             var baselineAudio = new HostRegisteredNativeReplicaAudio(Library, files.Locations.MusicRoot, baseline, host, spool);
             var author = await EditMediaAccessAsync(baseline, authorGrant, Caller, Snapshot, token);
             var worker = new RegisteredMetadataOwner(nativeKeyStart: 400);
-            var recipientFiles = RegisteredDesktopFiles.Create(folder.FullName, OtherDesktop);
+            var receiverRoot = useDeepReceiverRoot
+                ? Path.Combine(folder.FullName, "registered-receiver-with-a-nested-application-data-directory")
+                : folder.FullName;
+            var recipientFiles = RegisteredDesktopFiles.Create(receiverRoot, OtherDesktop);
             using var certificate = LoopbackHttpsFixture.CreateCertificate();
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = [] });
             builder.Logging.ClearProviders();
@@ -140,6 +154,12 @@ public sealed partial class RegisteredNativeReplicaBaselineIntegrationTests
             var incoming = Enumerable.Range(0, NativeReplicaMedia.RangeBytes + 23).Select(index => (byte)(index % 223)).ToArray();
             var approved = await ApproveEditWithMediaAsync(sender, recipient, author, authority.Access, native.Item,
                 new(path, incoming.Length, MediaDigest(incoming), MediaDigest(previous)), token);
+            if (useDeepReceiverRoot && OperatingSystem.IsWindows())
+            {
+                var quarantine = Path.Combine(recipientFiles.Music, ".beetsman-peer",
+                    $"delete-{Library:N}-{authority.Binding.LocalCatalogId:N}-{approved.Metadata.OperationId:N}.quarantine");
+                Assert.True(quarantine.Length >= 260, "The receiver must exercise the extended-length Windows quarantine path.");
+            }
             var reconciler = new RegisteredNativeMetadataReconciler(Library, OtherDesktop, desktop, recipient, worker);
             var before = DesktopAccepted(await desktop.ReadReplicaAsync(Library, OtherDesktop, token));
             var after = Assert.IsType<RegisteredNativeCatalogRefresh>(DesktopAccepted(await reconciler.RefreshAsync(before, token)));

@@ -1091,8 +1091,8 @@
     "symbol": "desktopAlbumSourceCheck",
     "role": "Desktop",
     "collection": "album_source_checks",
-    "documentShape": "_id: discriminated NativeAlbum { LibraryId, StableAlbumId } or AudioDisc { DiscLayoutDigest }. Native identifiers are Guid. DiscLayoutDigest uses SHA-256 of ordered track ordinals, start sectors and final lead-out. AudioDisc is library-independent in the owning desktop state store. Revision: Int64. Choices: nullable saved ordered entry checks keyed by StableTrackId for a native album or TrackNumber for a disc. A missing record starts enabled. Selection follows its source independently of the current drive, playlist load and, for optical, active native library.",
-    "status": "planned",
+    "documentShape": "_id: discriminated NativeAlbum { LibraryId, StableAlbumId } or AudioDisc { DiscLayoutDigest }, encoded as colon-delimited text. Native identifiers are Guid. DiscLayoutDigest uses SHA-256 of ordered track ordinals, start sectors and final lead-out. AudioDisc is library-independent in the owning desktop state store. Revision: Int64. Choices: ordered { Key: string, IsChecked: Boolean } entries. Native keys contain StableTrackId and the stable album member ID to distinguish repeated tracks. Disc keys contain TrackNumber. A missing choice falls back to compatible checkpoint state if present, or starts checked. Selection follows its source independently of the current drive, playlist load and, for optical, active native library.",
+    "status": "retained",
     "relationships": [
       {
         "to": "desktopNativeKey",

@@ -67,6 +67,7 @@ public sealed class FollowOnQueueMockTests
     [InlineData("disc-from-playlist", "keep-playlist-mode", "mode and source")]
     [InlineData("disc-from-manual", "catalog-substitute", "optical track")]
     [InlineData("disc-restart", "drive-scoped", "occurrence check states")]
+    [InlineData("disc-restart", "lose-disc-source-choices-on-reopen", "occurrence check states")]
     [InlineData("disc-unavailable", "attempt-transport", "Ordered external effects")]
     [InlineData("screen-playlist", "stale-surface", "occurrence check states")]
     [InlineData("screen-manual", "separate-session", "same live queue session")]

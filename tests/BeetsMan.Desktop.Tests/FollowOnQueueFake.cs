@@ -220,6 +220,8 @@ internal sealed class FollowOnQueueFake : IFollowOnQueueScenarioOwner
 
     public IFollowOnQueueScenarioOwner Reopen(Scope current)
     {
+        if (reopened && fault == "lose-disc-source-choices-on-reopen")
+            store.ForgetDiscChoices();
         var restarted = new FollowOnQueueFake(store, evidence, fault, reopened: true);
         restarted.OpenManual(current);
         return restarted;
@@ -383,7 +385,8 @@ internal sealed class FollowOnQueueFake : IFollowOnQueueScenarioOwner
             case "reverse-saved-playlist" or "rewrite-saved-playlist" or "resume-on-recheck" or "transport-on-recheck"
                 or "lookup-wrong-library" or "discard-wrong-library-checkpoint" or "discard-optical-on-native-restore" or "share-same-library-album-checks"
                 or "merge-album-occurrence-checks" or "alias-persisted-album-members"
-                or "lose-persisted-album-checks" or "couple-visibility" or "hide-play-control" or "hide-pause-control"
+                or "lose-persisted-album-checks" or "lose-disc-source-choices-on-reopen"
+                or "couple-visibility" or "hide-play-control" or "hide-pause-control"
                 or "stop-before-final-uncheck" or "partition-native-album-by-catalog" or "persist-native-choice-by-occurrence"
                 or "omit-native-album-library" or "stale-surface" or "stale-now-playing" or "disable-play-control"
                 or "disable-pause-control" or "play-on-initial-uncheck" or "play-on-active-recheck" or "separate-session"
@@ -538,6 +541,12 @@ internal sealed class FollowOnQueueFake : IFollowOnQueueScenarioOwner
 
         internal bool ReadCheck(AlbumKey album, string track) =>
             ReadChecks(album).GetValueOrDefault(track, defaultValue: true);
+
+        internal void ForgetDiscChoices()
+        {
+            foreach (var album in albumChecks.Keys.OfType<AudioDiscKey>().ToArray())
+                albumChecks.Remove(album);
+        }
 
         internal void SaveCheck(AlbumKey album, string track, bool isChecked)
         {

@@ -38,6 +38,7 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadNative
 
     /// <summary>Activates complete album order and reapplies only that album's durable checks.</summary>
     /// <remarks>2026-12-29: Leave the manual queue and saved playlist records intact for FR-PLAYQUEUE-001#ac-mode-order.</remarks>
+    /// <remarks>2026-12-29: Read choices from the source store with legacy checkpoint fallback for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
     private async Task<Outcome<PlaybackState>> LoadAlbumQueueAsync(LoadNativeAlbumQueue command, RequestContext request, CancellationToken token)
     {
         if (command.ExpectedQueueRevision != state.Queue.QueueRevision)
@@ -50,13 +51,26 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadNative
             members.IsDefaultOrEmpty || members.Any(member => member.MemberId == Guid.Empty || member.TrackId == Guid.Empty) ||
             members.Select(member => member.MemberId).Distinct().Count() != members.Length)
             return Invalid("invalid-queue-album-membership");
+        var saved = await ReadAlbumSourceChecksAsync(new AlbumSourceCheckScope.NativeAlbum(album.Catalog.LibraryId, album.AlbumId), token)
+            .ConfigureAwait(false);
+        if (saved is not Outcome<ImmutableDictionary<string, bool>>.Success choices)
+            return CopyFailure(saved);
         var reset = await CancelAutomaticFadeAsync(token).ConfigureAwait(false);
         if (reset is not Outcome<PlaybackState>.Success)
             return reset;
         var uncheckedMembers = state.Queue.UncheckedAlbumMembers;
+        foreach (var member in members)
+        {
+            if (!choices.Value.TryGetValue(AlbumSourceCheckEdit.NativeChoice(member.TrackId, member.MemberId), out var isChecked))
+                continue;
+            var key = new UncheckedAlbumMember(album.Catalog.LibraryId, album.AlbumId, member.MemberId);
+            if (uncheckedMembers.Contains(key) == isChecked)
+                uncheckedMembers = isChecked ? uncheckedMembers.Remove(key) : uncheckedMembers.Add(key);
+        }
         var queue = state.Queue with
         {
             QueueRevision = checked(state.Queue.QueueRevision + 1),
+            UncheckedAlbumMembers = uncheckedMembers,
             Entries = [.. members.OrderBy(member => member.DiscNumber).ThenBy(member => member.TrackNumber).ThenBy(member => member.MemberId)
                 .Select(member => new QueueEntry(member.MemberId, member.TrackId, album.AlbumId)
                 { IsChecked = !uncheckedMembers.Contains(new(album.Catalog.LibraryId, album.AlbumId, member.MemberId)) })],

@@ -28,6 +28,7 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<PlayAudioD
 
     /// <summary>Opens the captured drive and switches to its album only after the first eligible track is prepared.</summary>
     /// <remarks>2026-12-29: Preserve the current queue on an unavailable disc for FR-PLAYQUEUE-001#ac-cd-album-mode.</remarks>
+    /// <remarks>2026-12-29: Read the detected disc's saved track choices for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
     private async Task<Outcome<PlaybackState>> LoadOpticalQueueAsync(PlayAudioDisc command, CancellationToken token)
     {
         if (command.ExpectedQueueRevision != state.Queue.QueueRevision)
@@ -49,8 +50,19 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<PlayAudioD
         var identity = new Guid(Convert.FromHexString(layout.LayoutDigest).AsSpan(0,16));
         var optical = new OpticalAlbumQueue(command.DeviceId, layout.LayoutDigest,
             [.. layout.Tracks.Where(track => track.IsAudio).Select(track => new OpticalQueueTrack(QueueEntryId(identity, track.Number), track.Number))]);
+        var saved = await ReadAlbumSourceChecksAsync(new AlbumSourceCheckScope.AudioDisc(layout.LayoutDigest), token).ConfigureAwait(false);
+        if (saved is not Outcome<ImmutableDictionary<string, bool>>.Success choices)
+            return CopyFailure(saved);
+        var uncheckedEntries = state.Queue.UncheckedOpticalEntries;
+        foreach (var track in optical.Tracks)
+        {
+            if (!choices.Value.TryGetValue(AlbumSourceCheckEdit.DiscChoice(track.Number), out var isChecked))
+                continue;
+            if (uncheckedEntries.Contains(track.EntryId) == isChecked)
+                uncheckedEntries = isChecked ? uncheckedEntries.Remove(track.EntryId) : uncheckedEntries.Add(track.EntryId);
+        }
         var entries = optical.Tracks.Select(track => new QueueEntry(track.EntryId, track.EntryId)
-            { IsChecked = !state.Queue.UncheckedOpticalEntries.Contains(track.EntryId) }).ToImmutableArray();
+            { IsChecked = !uncheckedEntries.Contains(track.EntryId) }).ToImmutableArray();
         if (entries.IsEmpty)
             return Invalid("disc-unavailable");
         if (entries.FirstOrDefault(entry => entry.IsChecked) is not { } first)
@@ -69,6 +81,7 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<PlayAudioD
         var queue = state.Queue with
         {
             QueueRevision = checked(state.Queue.QueueRevision + 1), Entries = entries, OpticalAlbum = optical,
+            UncheckedOpticalEntries = uncheckedEntries,
             NativeAlbum = null, DirectCatalog = null, Shuffle = false, BackingPlaylist = null, BackingPlaylistName = null,
             AutoSave = false, SaveStatus = QueueSaveStatus.NotRequested, SaveReceipt = null, BatchSave = null
         };

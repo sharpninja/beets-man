@@ -77,7 +77,8 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
             return false;
         var committed = ReadCheckpoint(row);
         return committed == (checkpoint with { Queue = committed.Queue, RetainedManualQueue = committed.RetainedManualQueue,
-                UncheckedAlbumMembers = committed.UncheckedAlbumMembers, UncheckedOpticalEntries = committed.UncheckedOpticalEntries }) &&
+                UncheckedAlbumMembers = committed.UncheckedAlbumMembers, UncheckedOpticalEntries = committed.UncheckedOpticalEntries,
+                AlbumSourceCheckEdit = null }) &&
             committed.Queue.SequenceEqual(checkpoint.Queue) && committed.RetainedManualQueue.SequenceEqual(checkpoint.RetainedManualQueue) &&
             committed.UncheckedAlbumMembers.SequenceEqual(checkpoint.UncheckedAlbumMembers) &&
             committed.UncheckedOpticalEntries.SequenceEqual(checkpoint.UncheckedOpticalEntries);
@@ -90,14 +91,19 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
             proposed.Position < TimeSpan.Zero || (proposed.ActiveEntryId is null && proposed.Position != TimeSpan.Zero) ||
             !Enum.IsDefined(proposed.Repeat) || !ValidQueue(proposed.Queue, proposed.ActiveEntryId) || !ValidActivePlay(proposed) ||
             !ValidQueue(proposed.RetainedManualQueue, null) || !ValidAlbumQueue(proposed) || !ValidOpticalQueue(proposed) ||
-            !ValidQueueCatalog(proposed.PlaylistBacking))
+            !ValidQueueCatalog(proposed.PlaylistBacking) || !ValidAlbumSourceCheck(proposed))
             return new Outcome<PlaybackCheckpoint>.Invalid([new("invalid-playback-checkpoint")]);
 
         var sessions = database.GetCollection<BsonDocument>("playback_sessions");
         var existing = sessions.FindById(proposed.SessionId);
         var current = existing is null ? null : ReadCheckpoint(existing);
         if ((current?.CheckpointRevision ?? 0) != expectedRevision)
+        {
+            if (proposed.AlbumSourceCheckEdit is { } retry && IsCommittedPlaybackCheckpoint(proposed) &&
+                ReadAlbumSourceChoices(FindAlbumSourceChecks(retry.Source)).TryGetValue(retry.ChoiceKey, out var saved) && saved == retry.IsChecked)
+                return new Outcome<PlaybackCheckpoint>.Success(proposed);
             return new Outcome<PlaybackCheckpoint>.Conflict("stale-playback-checkpoint", current?.CheckpointRevision ?? 0);
+        }
         if (current is not null && (proposed.QueueRevision < current.QueueRevision ||
             (proposed.QueueRevision == current.QueueRevision && (!current.Queue.SequenceEqual(proposed.Queue) ||
                 !current.RetainedManualQueue.SequenceEqual(proposed.RetainedManualQueue) || current.NativeAlbum != proposed.NativeAlbum ||
@@ -106,6 +112,8 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
                 !current.UncheckedOpticalEntries.SequenceEqual(proposed.UncheckedOpticalEntries)))))
             return new Outcome<PlaybackCheckpoint>.Conflict("stale-playback-queue", current.QueueRevision);
 
+        if (proposed.AlbumSourceCheckEdit is { } edit)
+            SaveAlbumSourceCheck(edit);
         sessions.Upsert(WriteCheckpoint(proposed));
         return new Outcome<PlaybackCheckpoint>.Success(proposed);
     }

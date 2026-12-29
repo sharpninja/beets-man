@@ -88,7 +88,11 @@ public sealed class OpticalAlbumQueueIntegrationTests
                 var changed = Success(await Send(dispatcher, new PlayAudioDisc(session, advanced.Queue.QueueRevision, "drive-three", fixture.Changed.LayoutDigest)));
                 Assert.All(changed.Queue.Entries, entry => Assert.True(entry.IsChecked));
                 Assert.DoesNotContain(changed.Queue.Entries, entry => entry.EntryId == skipped);
+                _ = Success(await Send(dispatcher, new SetQueueOccurrenceCheck(session, changed.Queue.Entries[2].EntryId,
+                    changed.Queue.QueueRevision, false)));
             }
+
+            await VerifyIndependentSession(database, root.FullName, fixture, request, token);
         }
         finally
         {
@@ -97,6 +101,29 @@ public sealed class OpticalAlbumQueueIntegrationTests
 
         Task<Outcome<PlaybackState>> Send(IRequestDispatcher dispatcher, ICommand<PlaybackState> command) =>
             dispatcher.SendAsync(command, new(request, Guid.NewGuid()), token);
+    }
+
+    /// <summary>Reloads the two distinct disc choices without any playback checkpoint for the new session.</summary>
+    /// <remarks>2026-12-29: Bind the source-owned choices in the disc restart scenario for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
+    private static async Task VerifyIndependentSession(string database, string root, PortableAudioDisc fixture,
+        RequestContext request, CancellationToken token)
+    {
+        using var store = LiteDbDesktopPlaylistStore.Open(database, allowCreate: false);
+        using var engine = SoundFlowDecks.CreateEngine();
+        var format = AudioFormat.Dvd;
+        using var mixer = new Mixer(engine, format);
+        using var decks = new SoundFlowDecks(engine, mixer, format, () => { });
+        var output = new SoundFlowPlaybackTransport(new LiteDbCatalogReader(store, Guid.NewGuid(), root, () => false), decks);
+        var session = Guid.NewGuid();
+        Assert.Null(Success(await store.ReadCheckpointAsync(session, token)));
+        var state = new PlaybackState(session, 0, new(0, [], false), PlaybackCapabilities.Transport, TransportStatus.Stopped);
+        var dispatcher = new PlaybackSessionHandlers(state, DeckId.A, output, store, opticalReader: fixture).Register(new()).Build();
+        var original = Success(await dispatcher.SendAsync(new PlayAudioDisc(session, 0, "drive-two", fixture.Original.LayoutDigest),
+            new(request, Guid.NewGuid()), token));
+        Assert.Equal(new[] { true, false, true }, original.Queue.Entries.Select(entry => entry.IsChecked));
+        var changed = Success(await dispatcher.SendAsync(new PlayAudioDisc(session, original.Queue.QueueRevision, "drive-three",
+            fixture.Changed.LayoutDigest), new(request, Guid.NewGuid()), token));
+        Assert.Equal(new[] { true, true, false }, changed.Queue.Entries.Select(entry => entry.IsChecked));
     }
 
     /// <summary>Feeds the approved mounted CD-DA drive into the same dispatcher and native mixer.</summary>

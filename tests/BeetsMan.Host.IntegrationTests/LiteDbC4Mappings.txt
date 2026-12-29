@@ -11,6 +11,7 @@ key|desktopListening||||stable PlayId or derived library and track Guid for favo
 key|desktopSharedPreference||||Guid derived from library and preference key
 key|desktopDraft||||DraftId (Guid)
 key|desktopPlayback||||SessionId (Guid)
+key|desktopAlbumSourceCheck||||discriminated native library and stable album key or audio disc layout digest
 key|desktopOverride||||PreferenceKey (string)
 key|desktopShortcuts||||singleton 'local'
 key|desktopPluginRegistry||||singleton 'local'
@@ -110,6 +111,10 @@ map|desktopDraft|LiteDbRegisteredPlaylistScope|private static BsonDocument Write
 code|desktopDraft|LiteDbDesktopPlaylistStore|private static BsonDocument WriteDraft|private static PlaylistDraft ReadDraft|["PlaylistId"] = draft.BasePlaylist is { } saved ? saved.PlaylistId : BsonValue.Null
 code|desktopDraft|LiteDbDesktopPlaylistStore|private static BsonDocument WriteDraft|private static PlaylistDraft ReadDraft|["ExpectedHostRevision"] = draft.BasePlaylist is { } version ? version.Revision : BsonValue.Null
 map|desktopPlayback|LiteDbPlaybackCheckpoints|private static BsonDocument WriteCheckpoint|private static PlaybackCheckpoint ReadCheckpoint|_id CheckpointRevision QueueRevision PositionTicks ActiveEntryId Shuffle Repeat WasPlaying ActivePlay PlayId TrackId QueueEntryId PlaylistBacking Queue RetainedManualQueue NativeAlbum OpticalLayoutDigest UncheckedOpticalEntries UncheckedAlbumMembers LibraryId AlbumId MemberId PlaylistId Revision Name DirectCatalog AgreementId LocalCatalogId LastSave StagedSave OperationId BatchId Position RegisteredPlaylistScope
+map|desktopAlbumSourceCheck|LiteDbAlbumSourceChecks|private void SaveAlbumSourceCheck||_id Revision Choices Key IsChecked
+code|desktopAlbumSourceCheck|LiteDbAlbumSourceChecks|private void SaveAlbumSourceCheck||["_id"] = AlbumSourceKey(edit.Source)
+code|desktopAlbumSourceCheck|LiteDbAlbumSourceChecks|private static string AlbumSourceKey|private static ImmutableDictionary|native:{native.LibraryId:N}:{native.StableAlbumId:N}
+code|desktopAlbumSourceCheck|LiteDbAlbumSourceChecks|private static string AlbumSourceKey|private static ImmutableDictionary|disc:{disc.DiscLayoutDigest}
 code|desktopPlayback|LiteDbPlaybackCheckpoints|private static BsonDocument WriteCheckpoint|private static PlaybackCheckpoint ReadCheckpoint|["_id"] = checkpoint.SessionId
 code|desktopPlayback|LiteDbPlaybackCheckpoints|private static BsonDocument WriteCheckpoint|private static PlaybackCheckpoint ReadCheckpoint|["ActiveEntryId"] = checkpoint.ActiveEntryId is { } active ? active : BsonValue.Null
 rule|desktopPlayback||||An absent occurrence context is null for older checkpoints.

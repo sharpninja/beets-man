@@ -71,6 +71,7 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
     private readonly PlaybackOutputProcessing outputProcessing = new();
     private long checkpointRevision;
     private bool checkpointPending;
+    private AlbumSourceCheckEdit? pendingAlbumSourceCheck;
     /// <summary>Remembers operations that changed audio but failed to save their checkpoint in this session.</summary>
     /// <remarks>2026-11-25: Preserve retry identities across intervening commands for FR-PLAYER-001#ac-transport and TEST-PLAYER-001.</remarks>
     private readonly Dictionary<Guid, object> checkpointRetryIntents = [];
@@ -484,26 +485,34 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
         return new Outcome<PlaybackState>.Success(snapshot);
     }
 
-    private async Task<Outcome<PlaybackState>> CommitAsync(PlaybackState next, bool audioApplied, CancellationToken token)
+    /// <summary>Commits the updated state and retains its source choice when an applied transport change needs a checkpoint retry.</summary>
+    /// <remarks>2026-12-29: Retry the same album source edit for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
+    private async Task<Outcome<PlaybackState>> CommitAsync(PlaybackState next, bool audioApplied, CancellationToken token,
+        AlbumSourceCheckEdit? albumSourceCheck = null)
     {
         next = next with { Revision = checked(state.Revision + 1) };
+        pendingAlbumSourceCheck = albumSourceCheck;
         if (audioApplied)
             state = next;
         var write = await PersistAsync(next, token).ConfigureAwait(false);
         if (write is not Outcome<PlaybackState>.Success)
         {
             checkpointPending = audioApplied;
+            if (!audioApplied)
+                pendingAlbumSourceCheck = null;
             return write;
         }
         state = next;
         return write;
     }
 
+    /// <summary>Writes the playback checkpoint with any pending listening record and selection change.</summary>
+    /// <remarks>2026-12-29: Persist album choices with playback state for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
     private async Task<Outcome<PlaybackState>> PersistAsync(PlaybackState next, CancellationToken token)
     {
         if (checkpointStore is not null)
         {
-            var checkpoint = MakeCheckpoint(next, playlistBinding);
+            var checkpoint = MakeCheckpoint(next, playlistBinding) with { AlbumSourceCheckEdit = pendingAlbumSourceCheck };
             var write = pendingPlay switch
             {
                 { Catalog: { } catalog } shared => await PersistSharedPlayAsync(catalog, checkpoint, shared.Play, shared.Deck, token).ConfigureAwait(false),
@@ -516,6 +525,7 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
             checkpointRevision = saved.Value.CheckpointRevision;
             pendingPlay = null;
         }
+        pendingAlbumSourceCheck = null;
         checkpointPending = false;
         return new Outcome<PlaybackState>.Success(next);
     }

@@ -333,15 +333,24 @@ internal static class FollowOnQueueScenario
         fake.Observe();
         fake.PlayDisc(Disc("drive-2", changedLayout: true));
         fake.Observe();
+        fake.Toggle("cd-3", false);
+        fake = fake.Reopen(OtherCatalog);
+        fake.PlayDisc(Disc("drive-3"));
+        fake.Observe();
+        fake.PlayDisc(Disc("drive-3", changedLayout: true));
+        fake.Observe();
 
         var restored = new[] { DiscRows[0], DiscRows[1] with { IsChecked = false }, DiscRows[2] };
+        var changed = new[] { DiscRows[0], DiscRows[1], DiscRows[2] with { IsChecked = false } };
         var opticalCheckpoint = new Checkpoint(DiscDigest, null, [.. restored.Select(row => new StoredEntry(row.Entry, row.IsChecked))],
             Playing("cd-1"));
         var expected = Readbacks([
             Queue(OtherCatalog, Stopped), Optical(DiscDigest, Playing("cd-1"), restored), Optical(DiscDigest, Playing("cd-3"), restored),
-            Optical(ChangedDiscDigest, Playing("cd-1"), DiscRows)
+            Optical(ChangedDiscDigest, Playing("cd-1"), DiscRows), Optical(DiscDigest, Playing("cd-1"), restored),
+            Optical(ChangedDiscDigest, Playing("cd-1"), changed)
         ], [$"optical:drive-1/{DiscDigest}", "play:cd-1", $"optical:drive-2/{DiscDigest}", $"restore-disc:{DiscDigest}",
-            "play:cd-1", "play:cd-3", $"optical:drive-2/{ChangedDiscDigest}", "play:cd-1"]) with
+            "play:cd-1", "play:cd-3", $"optical:drive-2/{ChangedDiscDigest}", "play:cd-1", $"optical:drive-3/{DiscDigest}",
+            "play:cd-1", $"optical:drive-3/{ChangedDiscDigest}", "play:cd-1"]) with
         {
             CheckpointReads = [new(OtherCatalog, opticalCheckpoint)]
         };

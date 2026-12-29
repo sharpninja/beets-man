@@ -158,7 +158,7 @@ internal sealed partial class DirectPeerAudioDestination : IDisposable
                 }
                 else
                 {
-                    if (CreateHardLink(LocalPath, scratch, IntPtr.Zero))
+                    if (CreateHardLink(WindowsFileApiPath(LocalPath), WindowsFileApiPath(scratch), IntPtr.Zero))
                         return DirectPeerAudioStatus.Available;
                     if (Marshal.GetLastPInvokeError() is not (80 or 183))
                         throw NativeIo();
@@ -261,7 +261,7 @@ internal sealed partial class DirectPeerAudioDestination : IDisposable
     private static SafeFileHandle? OpenWindows(string path, uint access, FileShare share, uint flags, bool directory,
         uint disposition = OpenExistingDisposition)
     {
-        var handle = CreateFile(path, access, share, IntPtr.Zero, disposition, flags, IntPtr.Zero);
+        var handle = CreateFile(WindowsFileApiPath(path), access, share, IntPtr.Zero, disposition, flags, IntPtr.Zero);
         if (handle.IsInvalid)
         {
             var error = Marshal.GetLastPInvokeError();
@@ -273,6 +273,16 @@ internal sealed partial class DirectPeerAudioDestination : IDisposable
             return handle;
         handle.Dispose();
         throw new InvalidDataException("The approved audio path has a reparse point or the wrong file type.");
+    }
+
+    /// <summary>Passes a validated long local or UNC path to the Unicode Windows file APIs.</summary>
+    /// <remarks>2026-12-29: Keep deep registered audio staging and quarantine usable for FR-LIBRARYREPLICA-001#ac-native-pending-track without changing the validated paths or file flags.</remarks>
+    private static string WindowsFileApiPath(string path)
+    {
+        // Windows also reserves space for an 8.3 filename when it handles a directory path.
+        if (path.Length < 248 || path.StartsWith(@"\\?\", StringComparison.Ordinal) || path.StartsWith(@"\\.\", StringComparison.Ordinal))
+            return path;
+        return path.StartsWith(@"\\", StringComparison.Ordinal) ? @"\\?\UNC\" + path[2..] : @"\\?\" + path;
     }
 
     private static bool Matches(Stream file, DirectPeerAudioContent content)

@@ -27,10 +27,12 @@ internal sealed class DirectPeerCatalogDispatcher(RequestDispatcher primary, Lit
         ArgumentNullException.ThrowIfNull(command);
         if (command is KeepDirectNativePeerMetadata or KeepDirectNativeLocalMetadata or ResolveDirectNativeAppRecordConflict or ResolveDirectNativeRatingConflict)
             return primary.SendAsync(command, context, cancellationToken);
+        // 2026-12-29: Track Details admits the exact readable owner, then independently authorizes its nested native tag edit for FR-PLAYBACKPROFILE-001#ac-track-details.
         return context.Request.DirectCatalog is { } target
             ? RouteAsync(target, context.Request, command.GetType(), command.GetType() != typeof(RevertLibraryBatch) &&
-                command is not (LoadPlaylistQueue or LoadNativeAlbumQueue or ReturnToManualQueue or PlayQueueEntry or SetQueueOccurrenceCheck or PlayRecordingVersion or DecideRecordingFallback or
-                    SetRecordingMode or Transport or Seek or RefreshNativeLibraryCatalog),
+                command is not (LoadPlaylistQueue or LoadNativeAlbumQueue or ReturnToManualQueue or PlayQueueEntry or SetQueueOccurrenceCheck or
+                    PlayRecordingVersion or DecideRecordingFallback or
+                    SetRecordingMode or Transport or Seek or RefreshNativeLibraryCatalog or SaveNativeTrackDetails),
                 (dispatcher, destination) => dispatcher.SendAsync(command, context with { Request = destination }, cancellationToken), cancellationToken)
             : primary.SendAsync(command, context, cancellationToken);
     }

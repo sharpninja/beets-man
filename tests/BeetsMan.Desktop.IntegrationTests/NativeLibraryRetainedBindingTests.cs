@@ -461,7 +461,8 @@ public sealed partial class NativeLibraryRetainedBindingTests
 
         /// <summary>Seeds an admitted Direct baseline with optional exact-recording extended tag fixtures.</summary>
         /// <remarks>2026-12-27: Supply distinct catalog values for FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
-        internal async Task SeedDirectAsync(CancellationToken token, (int Entry, int Track)[]? occurrences = null, bool trackDetailsTags = false)
+        internal async Task SeedDirectAsync(CancellationToken token, (int Entry, int Track)[]? occurrences = null, bool trackDetailsTags = false,
+            bool revokeTagWrites = false)
         {
             using var targetSigning = ECDsa.Create(ECCurve.NamedCurves.nistP256);
             using var sourceSigning = ECDsa.Create(ECCurve.NamedCurves.nistP256);
@@ -507,6 +508,9 @@ public sealed partial class NativeLibraryRetainedBindingTests
                 directory = music, library = locations.CatalogPath, plugins = Array.Empty<string>()
             }), token);
             var records = PrimaryRecords();
+            var residentPath = revokeTagWrites ? "single.wav" : "single.flac";
+            if (revokeTagWrites)
+                records[2] = records[2] with { Record = records[2].Record with { RelativeAudioPath = residentPath, DurationSeconds = 2 } };
             var playlist = new CatalogSnapshotRecord(7, new(CatalogEntityKind.Playlist, CatalogEntityOperation.Upsert, Key(301),
                 new ReplicaPlaylist("Driving", 1, [.. (occurrences ?? DefaultOccurrences).Select(Occurrence)])));
             if (trackDetailsTags)
@@ -530,12 +534,28 @@ public sealed partial class NativeLibraryRetainedBindingTests
             Assert.True(Accepted(await store.ConfirmDirectNativeBaselineReceivedAsync(job, published, token)));
             bindings.Add(Primary, Assert.IsType<NativeLibraryBinding>(Accepted(await ((INativeLibraryBindingStore)store)
                 .ReadNativeLibraryBindingAsync(Primary.LocalCatalog, token))));
-            await MediaAsync(music, "single.flac", [1, 4, 7], token);
+            byte[] residentBytes;
+            if (revokeTagWrites)
+            {
+                var path = Path.Combine(music, residentPath);
+                SoundFlowSeekIntegrationTests.WriteWave(path, frequency: 720);
+                using (var tags = TagLib.File.Create(path))
+                {
+                    tags.Tag.Genres = ["Fixture embedded genre"];
+                    tags.Save();
+                }
+                residentBytes = await File.ReadAllBytesAsync(path, token);
+            }
+            else
+            {
+                residentBytes = [1, 4, 7];
+                await MediaAsync(music, residentPath, residentBytes, token);
+            }
 
             var mediaScope = new NativeReplicaMediaScope(key, Primary.LocalCatalog, intent.SourceManifestDigest, approval.ApprovedIntentDigest);
             var request = new DirectNativeMediaRequest(digest, mediaScope);
             var absent = Describe("album/first.flac", 31, [3, 6, 9]);
-            var resident = Describe("single.flac", 32, [1, 4, 7]);
+            var resident = Describe(residentPath, 32, residentBytes);
             var media = new NativeReplicaMediaManifest(1, mediaScope, [absent, resident]);
             var offered = new NativeApprovedReplicaMedia(media, NativeReplicaMedia.ComputeDigest(media));
             Accepted(await store.AdmitDirectNativeMediaManifestAsync(request, offered, local, source, token));
@@ -544,12 +564,18 @@ public sealed partial class NativeLibraryRetainedBindingTests
             var accepted = Accepted(await store.CommitDirectNativeMediaFileAsync(fileRequest, fileAdmission.Checkpoint, local, source,
                 destination => NativeReplicaMediaOwner.Preview(destination, fileRequest.Key, resident), token));
             Assert.Equal(NativeReplicaMediaStatus.Reused, accepted.Status);
+            if (revokeTagWrites)
+            {
+                var revoked = Accepted(await journal.RecordAsync(offer.ProposalId, local,
+                    Approve(local, targetSigning, DirectPeerProofKind.Revoke), consent.Revision, token));
+                Assert.False(revoked.IsActive);
+            }
             NativeWriteOperations.Clear();
             initialFiles = Fingerprints();
 
-            DirectPeerSignedProof Approve(DirectPeerPublicIdentity peer, ECDsa signer) =>
-                new(peer.InstanceId, DirectPeerProofKind.Approve, digest, [.. signer.SignData(
-                    DirectPeerAgreementProof.EncodeProof(digest, peer.InstanceId, DirectPeerProofKind.Approve),
+            DirectPeerSignedProof Approve(DirectPeerPublicIdentity peer, ECDsa signer, DirectPeerProofKind decision = DirectPeerProofKind.Approve) =>
+                new(peer.InstanceId, decision, digest, [.. signer.SignData(
+                    DirectPeerAgreementProof.EncodeProof(digest, peer.InstanceId, decision),
                     HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence)]);
 
             NativeReplicaMediaFile Describe(string path, int id, byte[] bytes) =>

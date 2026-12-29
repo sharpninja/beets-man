@@ -31,6 +31,7 @@
         "DeployOmarchy",
         "MigrationIntegrationTests",
         "NetworkIntegrationTests",
+        "PackageYouTubePlugin",
         "PublishAppImage",
         "PublishLinux",
         "PublishWindows",
@@ -144,6 +145,10 @@
         "testRunId": {
           "type": "string",
           "description": "Test evidence directory identifier"
+        },
+        "video-plugin-artifacts": {
+          "type": "string",
+          "description": "Directory for a staged YouTube plugin archive"
         },
         "windows-artifacts": {
           "type": "string",

@@ -581,6 +581,17 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
         }
         if (alreadyApplied)
             return new Outcome<PlaybackState>.Success(state);
+        // 2026-12-29: Detach video audio before local transport or source changes for FR-MUSICVIDEO-001#ac-single-source-fallback.
+        if (videoAudio is not null && intent is Seek or Transport or CueDeck or InitializePlayback or ChangePlaybackStrategy or
+            PlayAudioDisc or PlayQueueEntry or PlayRecordingVersion or DecideRecordingFallback or SetRecordingMode or
+            EnqueueTracks { Mode: EnqueueMode.PlayNow } or LoadPlaylistQueue or LoadNativeAlbumQueue or ReturnToManualQueue or SavePlaybackForRestart)
+        {
+            var resume = intent is Seek or CueDeck or SetRecordingMode or LoadPlaylistQueue or LoadNativeAlbumQueue or
+                ReturnToManualQueue or SavePlaybackForRestart;
+            var released = await ReleaseVideoAudioAsync(resume).ConfigureAwait(false);
+            if (released is not Outcome<PlaybackState>.Success)
+                return released;
+        }
         var before = state.Revision;
         var changesAudioContext = intent is Seek or Transport or CueDeck or InitializePlayback or ChangePlaybackStrategy or PlayAudioDisc or EnqueueTracks { Mode: EnqueueMode.PlayNow };
         if (changesAudioContext)

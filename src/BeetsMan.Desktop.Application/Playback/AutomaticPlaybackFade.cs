@@ -37,6 +37,9 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<AdvancePla
 
     private async Task<Outcome<PlaybackState>> AdvancePlaybackAsync(CancellationToken token)
     {
+        // 2026-12-29: Recover local audio after a worker exits or is disabled for FR-MUSICVIDEO-001#ac-single-source-fallback.
+        if (videoAudio is { } handoff)
+            return handoff.IsCurrent() ? Success() : await ReleaseVideoAudioAsync(resume: true).ConfigureAwait(false);
         if (checkpointPending)
         {
             var written = await PersistAsync(state, token).ConfigureAwait(false);

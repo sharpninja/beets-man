@@ -40,7 +40,8 @@ public sealed partial class NativeTrackDetailsBindingTests
                 var foreign = Assert.IsType<Outcome<VideoPreference>.Success>(await database.SaveVideoPreferenceAsync(
                     other, "fixture_001", 0, token, "Official music video")).Value;
 
-                var bus = new RequestDispatcher.Builder().RegisterQuery<GetPluginState, PluginState>(new EnabledVideoPlugin()).Build();
+                var plugin = new EnabledVideoPlugin();
+                var bus = new RequestDispatcher.Builder().RegisterQuery<GetPluginState, PluginState>(plugin).Build();
                 await using var workers = new PluginWorkerSupervisor(new NoWorkerStart());
                 var before = Assert.IsType<PlaybackState>(player.State);
                 var handlers = new PlaybackSessionHandlers(before, DeckId.A, new NoVideoSeek());
@@ -50,8 +51,10 @@ public sealed partial class NativeTrackDetailsBindingTests
                 var window = new Window { Width = 1140, Height = 710, Content = new Grid { Children = { details.Dialog, video.Dialog } } };
                 await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, deadline) =>
                 {
+                    plugin.Ready = false;
                     await details.OpenAsync(fixture.Track);
                     Assert.Equal("Preferred video: Studio performance", Text(details.Dialog, "TrackDetails.Video.Preference"));
+                    plugin.Ready = true;
                     details.ShowVideoPreference(foreign);
                     Assert.Equal("Preferred video: Studio performance", Text(details.Dialog, "TrackDetails.Video.Preference"));
                     await video.OpenFromDetailsAsync(Assert.IsType<NativeTrackDetailsSnapshot>(model.Snapshot));
@@ -86,11 +89,16 @@ public sealed partial class NativeTrackDetailsBindingTests
     /// <summary>Supplies the already-enabled choice affordance without negotiating a new worker or contacting a provider.</summary>
     private sealed class EnabledVideoPlugin : IQueryHandler<GetPluginState, PluginState>
     {
+        private static readonly PluginPackage Package = new("example.video", "1.0.0", 1, 1, "fixture.dll",
+            [new("music-video", PluginContributionKind.Video)], new string('a', 64));
+
+        internal bool Ready { get; set; }
+
         /// <inheritdoc />
         public Task<Outcome<PluginState>> HandleAsync(GetPluginState query, RequestContext context, CancellationToken token) =>
             Task.FromResult<Outcome<PluginState>>(new Outcome<PluginState>.Success(new(1,
-                [new("example.video", "1.0.0", PluginTrust.Local, true, PluginWorkerStatus.Ready,
-                    [new("music-video", PluginContributionKind.Video)], ActivationId: Guid.NewGuid())])));
+                [new(Package.PluginId, Package.Version, PluginTrust.Local, true, Ready ? PluginWorkerStatus.Ready : PluginWorkerStatus.Stopped,
+                    Ready ? Package.Contributions : [], ActivationId: Ready ? Guid.NewGuid() : null) { VerifiedPackage = Package }])));
     }
 
     /// <summary>Rejects a worker start during preference readback.</summary>

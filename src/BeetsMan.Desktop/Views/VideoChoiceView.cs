@@ -127,7 +127,8 @@ internal sealed class VideoChoiceView
         var extensions = await services.Dispatcher.QueryAsync(new GetPluginState(), new RequestContext(Guid.NewGuid(), services.Origin),
             CancellationToken.None);
         return extensions is Outcome<PluginState>.Success state && state.Value.Plugins.Any(item =>
-            item.Enabled && item.Trust == PluginTrust.Local && item.Contributions.Any(value => value.Kind == PluginContributionKind.Video)) &&
+            item.Enabled && item.Trust == PluginTrust.Local && item.Compatible &&
+            (item.VerifiedPackage?.Contributions ?? item.Contributions).Any(value => value.Kind == PluginContributionKind.Video)) &&
             await services.Preferences.ReadVideoPreferenceAsync(RecordingOf(details), CancellationToken.None) is Outcome<VideoPreference>.Success saved
             ? saved.Value : null;
     }

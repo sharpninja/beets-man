@@ -159,7 +159,8 @@ public sealed partial class NativeTrackDetailsBindingTests
                     }
 
                     static DateTime RequestDeadline() => DateTime.UtcNow.AddSeconds(15);
-                }, token, ["Text", "IsSelected", "SelectedIndex", "Value"]);
+                // 2026-12-29: Use the native-screen snapshot bound for the populated Track Details tree under TEST-PLAYBACKPROFILE-001.
+                }, token, ["Text", "IsSelected", "SelectedIndex", "Value"], maxSnapshotBytes: 16 * 1024 * 1024);
             }
             finally
             {

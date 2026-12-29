@@ -32,7 +32,12 @@ public enum QueueSaveStatus { NotRequested, Saved, Pending, Conflict, Failed, St
 
 /// <summary>Contains one occurrence of a track in the active queue.</summary>
 public sealed record QueueEntry(Guid EntryId, Guid TrackId,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? AlbumContextId = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? AlbumContextId = null)
+{
+    /// <summary>Gets whether this occurrence is eligible for queue transport.</summary>
+    /// <remarks>2026-12-29: Apply independent checks per occurrence for FR-PLAYQUEUE-001#ac-checked-occurrence.</remarks>
+    public bool IsChecked { get; init; } = true;
+}
 
 /// <summary>Captures queue order, revision, and its optional playlist backing.</summary>
 public sealed record QueueSnapshot(long QueueRevision, ImmutableArray<QueueEntry> Entries, bool AutoSave, PlaylistVersion? BackingPlaylist = null,
@@ -181,6 +186,10 @@ public sealed record SetEqualizer(Guid SessionId, EqualizerEdit Edit) : ICommand
 
 /// <summary>Applies a shuffle or repeat adjustment.</summary>
 public sealed record SetQueuePlaybackOptions(Guid SessionId, QueuePlaybackEdit Edit) : ICommand<PlaybackState>;
+
+/// <summary>Changes one occurrence's playback eligibility at the observed queue revision.</summary>
+/// <remarks>2026-12-29: Preserve order and scope the check to its exact occurrence for FR-PLAYQUEUE-001#ac-checked-occurrence.</remarks>
+public sealed record SetQueueOccurrenceCheck(Guid SessionId, Guid EntryId, long ExpectedQueueRevision, bool IsChecked) : ICommand<PlaybackState>;
 
 /// <summary>Loads a playlist into the session at the specified committed version.</summary>
 public sealed record LoadPlaylistQueue(Guid SessionId, Guid PlaylistId, long ExpectedPlaylistRevision) : ICommand<PlaybackState>;

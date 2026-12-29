@@ -97,6 +97,7 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
             .RegisterCommand<Transport, PlaybackState>(this).RegisterCommand<EnqueueTracks, PlaybackState>(this)
             .RegisterCommand<PlayQueueEntry, PlaybackState>(this)
             .RegisterCommand<CueDeck, PlaybackState>(this).RegisterCommand<SetQueuePlaybackOptions, PlaybackState>(this)
+            .RegisterCommand<SetQueueOccurrenceCheck, PlaybackState>(this)
             .RegisterCommand<LoadPlaylistQueue, PlaybackState>(this).RegisterCommand<EditQueue, PlaybackState>(this)
             .RegisterCommand<SetQueueAutoSave, PlaybackState>(this)
             .RegisterCommand<InitializePlayback, PlaybackState>(this).RegisterCommand<SavePlaybackForRestart, PlaybackState>(this)
@@ -269,6 +270,8 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
             : CommitAsync(state with { Queue = queue }, false, token);
     }
 
+    /// <summary>Applies explicit deck or queue transport, respecting queue eligibility.</summary>
+    /// <remarks>2026-12-29: Explicit Play can restart at a rechecked occurrence for FR-PLAYQUEUE-001#ac-checked-occurrence.</remarks>
     private async Task<Outcome<PlaybackState>> ApplyTransportAsync(Transport command, RequestContext request, CancellationToken token)
     {
         if (!CanTransport())
@@ -297,6 +300,16 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
                 ? TransportStatus.Paused : TransportStatus.Playing,
             _ => TransportStatus.Stopped
         };
+        if (!command.DeckId.HasValue && status == TransportStatus.Playing &&
+            state.Queue.Entries.FirstOrDefault(item => item.EntryId == state.ActiveQueueEntryId) is { IsChecked: false })
+        {
+            var next = AdjacentEntry(1) ?? state.Queue.Entries.FirstOrDefault(entry => entry.IsChecked);
+            return next is null ? Invalid("playback-queue-empty") :
+                await StartEntryAsync(next, TimeSpan.Zero, token, newOccurrence: true).ConfigureAwait(false);
+        }
+        if (!command.DeckId.HasValue && status == TransportStatus.Playing && !state.Queue.Entries.IsEmpty &&
+            !state.Queue.Entries.Any(entry => entry.IsChecked) && (state.ActiveQueueEntryId.HasValue || state.ActiveTrackId is null))
+            return Invalid("playback-queue-empty");
         if (automaticFade is { } fade && !command.DeckId.HasValue && status is TransportStatus.Playing or TransportStatus.Paused)
             return await ChangeFadeTransportAsync(fade, status, token).ConfigureAwait(false);
         if (status == TransportStatus.Stopped || command.DeckId.HasValue && automaticFade is not null)
@@ -334,6 +347,8 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
             await StartEntryAsync(first, selected is null ? TimeSpan.Zero : state.Position, token).ConfigureAwait(false);
     }
 
+    /// <summary>Finds the next checked occurrence without removing unchecked positions from queue order.</summary>
+    /// <remarks>2026-12-29: Continue from the exact active occurrence and handle bounded wrap for FR-PLAYQUEUE-001#ac-checked-occurrence.</remarks>
     private QueueEntry? AdjacentEntry(int direction)
     {
         var entries = state.Queue.Entries;
@@ -342,12 +357,21 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
         if (state.Queue.Shuffle)
             entries = [.. entries.OrderBy(entry => QueueEntryId(entry.EntryId, 0))];
         var current = entries.IndexOf(entries.FirstOrDefault(entry => entry.EntryId == state.ActiveQueueEntryId)!);
-        if (current < 0)
-            return direction > 0 ? entries[0] : null;
-        var target = current + direction;
-        if (target >= 0 && target < entries.Length)
-            return entries[target];
-        return state.Queue.Repeat == RepeatMode.All ? entries[target < 0 ? entries.Length - 1 : 0] : null;
+        if (current < 0 && direction < 0)
+            return null;
+        for (var offset = 1; offset <= entries.Length; offset++)
+        {
+            var target = current + offset * direction;
+            if (target < 0 || target >= entries.Length)
+            {
+                if (state.Queue.Repeat != RepeatMode.All)
+                    return null;
+                target = (target + entries.Length) % entries.Length;
+            }
+            if (entries[target].IsChecked)
+                return entries[target];
+        }
+        return null;
     }
 
     /// <summary>Starts the queue occurrence through the scoped recording policy.</summary>

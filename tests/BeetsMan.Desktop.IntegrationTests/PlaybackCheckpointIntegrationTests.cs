@@ -39,6 +39,27 @@ public sealed class PlaybackCheckpointIntegrationTests : IDisposable
         Verify(loaded.SessionId, loaded.CheckpointRevision, loaded.QueueRevision, loaded.Queue, loaded.ActiveEntryId, loaded.Position, loaded.Shuffle, loaded.Repeat);
     }
 
+    /// <summary>Reopens two occurrences of one track without losing their distinct playback checks.</summary>
+    /// <remarks>2026-12-29: Bind the durable occurrence observations for FR-PLAYQUEUE-001#ac-check-persistence and TEST-PLAYQUEUE-001#ac-mock-then-bind.</remarks>
+    [Fact]
+    public async Task CheckpointRetainsUncheckedRepeatAndLegacyCheckedDefault()
+    {
+        var path = Path.Combine(root, "queue-checks.db");
+        var first = new QueueEntry(Guid.NewGuid(), Entries[0].TrackId);
+        var repeat = new QueueEntry(Guid.NewGuid(), first.TrackId) { IsChecked = false };
+        var checkpoint = new PlaybackCheckpoint(Session, 1, 1, [first, repeat], null, TimeSpan.Zero, false, RepeatMode.Off);
+
+        using (var store = LiteDbDesktopPlaylistStore.Open(path, allowCreate: true))
+            Assert.IsType<Outcome<PlaybackCheckpoint>.Success>(await store.SaveCheckpointAsync(checkpoint, 0, Token));
+
+        using var reopened = LiteDbDesktopPlaylistStore.Open(path, allowCreate: false);
+        var loaded = Assert.IsType<Outcome<PlaybackCheckpoint?>.Success>(await reopened.ReadCheckpointAsync(Session, Token)).Value;
+        Assert.NotNull(loaded);
+        Assert.Collection(loaded.Queue,
+            entry => Assert.Equal(first, entry),
+            entry => Assert.Equal(repeat, entry));
+    }
+
     /// <inheritdoc />
     public void Dispose()
     {

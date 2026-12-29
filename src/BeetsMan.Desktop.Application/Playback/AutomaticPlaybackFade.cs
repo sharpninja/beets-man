@@ -253,7 +253,8 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<AdvancePla
     }
 
     private QueueEntry? NextForAutomaticPlayback() => state.ActiveQueueEntryId is not { } entry ? null :
-        state.Queue.Repeat == RepeatMode.One ? state.Queue.Entries.FirstOrDefault(item => item.EntryId == entry) : AdjacentEntry(1);
+        state.Queue.Repeat == RepeatMode.One && state.Queue.Entries.FirstOrDefault(item => item.EntryId == entry) is { IsChecked: true } repeat
+            ? repeat : AdjacentEntry(1);
 
     private void ObservePrimaryClock(DeckState deck)
     {

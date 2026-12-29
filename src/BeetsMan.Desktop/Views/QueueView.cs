@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Collections;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -76,6 +77,16 @@ internal sealed class QueueView : UserControl
                 revealDraft();
         };
         AddColumn("Move", nameof(QueueRow.Position), row => row.Position, 80, fixedWidth: true, sortPath: nameof(QueueRow.Index));
+        const double checkWidth = 55;
+        var checkColumn = new DataGridTemplateColumn
+        {
+            Header = "Play",
+            Width = new(checkWidth),
+            CanUserSort = false,
+            CellTemplate = new FuncDataTemplate<QueueRow>((row, _) => row is null ? null : OccurrenceCheck(row))
+        };
+        rows.Columns.Add(checkColumn);
+        rows.ColumnLayout.Add(checkColumn, templateWidth: checkWidth);
         AddColumn("Track", nameof(QueueRow.Title), row => row.Title, compact ? 165 : 2, fixedWidth: compact, textEms: 9.5);
         if (!compact)
         {
@@ -94,7 +105,7 @@ internal sealed class QueueView : UserControl
             model.SelectedEntryIds = [.. displayed.Where(entry => selected.Contains(entry.EntryId)).Select(entry => entry.EntryId)];
         };
         rows.BindActivation(row => model.PlayEntryCommand.CanExecute(row.Entry.EntryId)
-            ? model.PlayEntryCommand.ExecuteAsync(row.Entry.EntryId) : Task.CompletedTask, LibraryView.IsRatingInput);
+            ? model.PlayEntryCommand.ExecuteAsync(row.Entry.EntryId) : Task.CompletedTask, IsQueueInput);
         BindReorder();
 
         var panel = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto,Auto") }.WithSpacing(rowGap: 8);
@@ -237,8 +248,9 @@ internal sealed class QueueView : UserControl
         replacingRows = true;
         try
         {
+            var revision = model.Queue?.QueueRevision ?? 0;
             var updated = entries.Select((entry, index) => new QueueRow(entry, index + 1, metadata(entry.TrackId),
-                CanDrag: group == CatalogGrouping.None)).ToArray();
+                CanDrag: group == CatalogGrouping.None, QueueRevision: revision)).ToArray();
             if (groupingChanged || !queueRows.SequenceEqual(updated))
             {
                 rows.RefreshOwnedRows(() =>
@@ -267,6 +279,26 @@ internal sealed class QueueView : UserControl
 
     private static MusicGridRow DescribeQueueRow(QueueRow row) => new(new(row.Entry.TrackId, row.Entry.EntryId),
         row.Metadata ?? new CatalogRow(row.Entry.TrackId, row.Title, [row.Entry.TrackId]));
+
+    /// <summary>Projects the checked state of one occurrence without activating its row.</summary>
+    /// <remarks>2026-12-29: Restores the accepted check after a rejected write for FR-PLAYQUEUE-001#ac-checked-occurrence.</remarks>
+    private CheckBox OccurrenceCheck(QueueRow row)
+    {
+        var check = new CheckBox { IsChecked = row.Entry.IsChecked, HorizontalAlignment = HorizontalAlignment.Center };
+        AutomationProperties.SetAutomationId(check, $"Queue.Occurrence.{row.Entry.EntryId}.Checked");
+        AutomationProperties.SetName(check, $"Include {row.Title} in playback");
+        check.Click += async (_, _) =>
+        {
+            await model.SetOccurrenceCheckAsync(row.Entry.EntryId, row.QueueRevision, check.IsChecked == true);
+            check.IsChecked = model.Queue?.Entries.FirstOrDefault(entry => entry.EntryId == row.Entry.EntryId)?.IsChecked ?? row.Entry.IsChecked;
+        };
+        return check;
+    }
+
+    /// <summary>Distinguishes inline playback and rating controls from a queue row gesture.</summary>
+    /// <remarks>2026-12-29: A check gesture cannot start playback or move the row for FR-PLAYQUEUE-001#ac-checked-occurrence.</remarks>
+    private static bool IsQueueInput(Visual visual) =>
+        LibraryView.IsRatingInput(visual) || visual.FindAncestorOfType<CheckBox>(includeSelf: true) is not null;
 
     private void SyncSelection()
     {
@@ -320,7 +352,7 @@ internal sealed class QueueView : UserControl
     /// <summary>Moves queue occurrences only while the captured queue and playlist revisions remain current.</summary>
     private void BindReorder()
     {
-        NativeDrag.Attach(rows, args => IsInQueueOrder() && (args.Source is not Visual visual || !LibraryView.IsRatingInput(visual)) &&
+        NativeDrag.Attach(rows, args => IsInQueueOrder() && (args.Source is not Visual visual || !IsQueueInput(visual)) &&
             FindRow(args.Source)?.DataContext is QueueRow row
             ? CaptureEntry(row) : null, DragDropEffects.Move);
         DragDrop.SetAllowDrop(rows, true);
@@ -357,7 +389,7 @@ internal sealed class QueueView : UserControl
 
     /// <summary>Preserves occurrence identity while formatting queue metadata.</summary>
     /// <remarks>2026-11-27: Retain original position and hide drag handles while grouping for FR-LIBRARY-003#ac-music-grouping.</remarks>
-    internal sealed record QueueRow(QueueEntry Entry, int Index, CatalogRow? Metadata, bool CanDrag = true)
+    internal sealed record QueueRow(QueueEntry Entry, int Index, CatalogRow? Metadata, bool CanDrag = true, long QueueRevision = 0)
     {
         public string Position => CanDrag ? $"⋮⋮ {Index}" : $"{Index}";
         public string Title => Metadata?.Title ?? "Track";

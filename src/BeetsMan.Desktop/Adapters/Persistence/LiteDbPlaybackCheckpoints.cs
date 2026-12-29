@@ -125,8 +125,7 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
         ["ActivePlay"] = checkpoint.ActivePlay is { } play ? new BsonDocument { ["PlayId"] = play.PlayId, ["TrackId"] = play.TrackId,
             ["QueueEntryId"] = play.QueueEntryId!.Value } : BsonValue.Null,
         ["PlaylistBacking"] = checkpoint.PlaylistBacking is { } backing ? WriteQueueBinding(backing) : BsonValue.Null,
-        ["Queue"] = new BsonArray(checkpoint.Queue.Select(entry =>
-            (BsonValue)WritePlaylistOccurrence(entry.EntryId, entry.TrackId, entry.AlbumContextId)))
+        ["Queue"] = new BsonArray(checkpoint.Queue.Select(entry => (BsonValue)WritePlaybackQueueEntry(entry)))
     };
 
     private static BsonDocument WriteQueueBinding(PlaylistQueueBinding backing)
@@ -151,13 +150,32 @@ public sealed partial class LiteDbDesktopPlaylistStore : IPlaybackHistoryCheckpo
     private static PlaybackCheckpoint ReadCheckpoint(BsonDocument row) => new(
         row["_id"].AsGuid, row["CheckpointRevision"].IsNumber ? row["CheckpointRevision"].AsInt64 : 0,
         row["QueueRevision"].AsInt64,
-        [.. ReadEntries(row["Queue"].AsArray).Select(entry => new QueueEntry(entry.EntryId, entry.TrackId, entry.AlbumContextId))],
+        [.. row["Queue"].AsArray.Select(ReadPlaybackQueueEntry)],
         row["ActiveEntryId"].IsGuid ? row["ActiveEntryId"].AsGuid : null, TimeSpan.FromTicks(row["PositionTicks"].AsInt64),
         row["Shuffle"].IsBoolean && row["Shuffle"].AsBoolean,
         row["Repeat"].IsString ? Enum.Parse<RepeatMode>(row["Repeat"].AsString) : RepeatMode.Off,
         row["PlaylistBacking"].IsDocument ? ReadQueueBinding(row["PlaylistBacking"].AsDocument) : null,
         row["ActivePlay"].IsDocument ? ReadActivePlay(row["ActivePlay"].AsDocument) : null,
         row["WasPlaying"].IsBoolean && row["WasPlaying"].AsBoolean);
+
+    /// <summary>Persists an occurrence's unchecked marker in the playback checkpoint only.</summary>
+    /// <remarks>2026-12-29: Keep saved playlist records independent of playback checks for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
+    private static BsonDocument WritePlaybackQueueEntry(QueueEntry entry)
+    {
+        var row = WritePlaylistOccurrence(entry.EntryId, entry.TrackId, entry.AlbumContextId);
+        if (!entry.IsChecked)
+            row["IsChecked"] = false;
+        return row;
+    }
+
+    /// <summary>Reads an exact checkpoint occurrence, treating legacy entries as checked.</summary>
+    /// <remarks>2026-12-29: Reopen old checkpoints and retain explicit unchecked entries for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
+    private static QueueEntry ReadPlaybackQueueEntry(BsonValue row)
+    {
+        var entry = ReadPlaylistOccurrence(row);
+        var marker = row.AsDocument["IsChecked"];
+        return new(entry.EntryId, entry.TrackId, entry.AlbumContextId) { IsChecked = !marker.IsBoolean || marker.AsBoolean };
+    }
 
     private static PlaybackPlayOccurrence ReadActivePlay(BsonDocument row) => new(row["PlayId"].AsGuid, row["TrackId"].AsGuid, row["QueueEntryId"].AsGuid);
 

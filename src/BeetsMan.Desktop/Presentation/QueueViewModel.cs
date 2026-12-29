@@ -61,6 +61,11 @@ public sealed partial class QueueViewModel : PresentationViewModel
     private Task PlayEntryAsync(Guid entryId, CancellationToken token) => CanPlayEntry(entryId)
         ? Send(new PlayQueueEntry(playback.SessionId, entryId), token) : Task.CompletedTask;
 
+    /// <summary>Changes the selected occurrence's eligibility through the shared playback owner.</summary>
+    /// <remarks>2026-12-29: Use the displayed queue revision for FR-PLAYQUEUE-001#ac-checked-occurrence.</remarks>
+    internal Task SetOccurrenceCheckAsync(Guid entryId, long queueRevision, bool isChecked) =>
+        CanWrite ? Send(new SetQueueOccurrenceCheck(playback.SessionId, entryId, queueRevision, isChecked), CancellationToken.None) : Task.CompletedTask;
+
     [RelayCommand(CanExecute = nameof(CanEdit))]
     private Task ReorderAsync(ImmutableArray<Guid> ids, CancellationToken token) => EditAsync(new QueueEdit.Reorder(ids), token);
 
@@ -84,7 +89,7 @@ public sealed partial class QueueViewModel : PresentationViewModel
 
     private bool CanLoad() => CanWrite;
     private bool CanPlayEntry(Guid entryId) => CanWrite && playback.State is { } state &&
-        state.Capabilities.HasFlag(PlaybackCapabilities.Transport) && state.Queue.Entries.Any(entry => entry.EntryId == entryId);
+        state.Capabilities.HasFlag(PlaybackCapabilities.Transport) && state.Queue.Entries.Any(entry => entry.EntryId == entryId && entry.IsChecked);
     private bool CanEdit(ImmutableArray<Guid> ids) => CanWrite && Queue is not null && !ids.IsDefaultOrEmpty;
     private bool CanSetAutoSave() => CanWrite && Queue?.BackingPlaylist is not null;
 

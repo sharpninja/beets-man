@@ -87,6 +87,8 @@ public sealed partial class PlaybackSessionHandlers :
     private async Task<Outcome<PlaybackState>> StartRecordingEntryAsync(QueueEntry entry, TimeSpan position, bool newOccurrence,
         Guid? explicitTrack, CancellationToken token)
     {
+        if (!entry.IsChecked)
+            return Invalid("queue-entry-unchecked");
         recordingOffer = null;
         var lookup = await ResolveRecordingAsync(entry, recordingMode, explicitTrack, token).ConfigureAwait(false);
         if (lookup is not Outcome<RecordingVersionDecision?>.Success { Value: var decision })

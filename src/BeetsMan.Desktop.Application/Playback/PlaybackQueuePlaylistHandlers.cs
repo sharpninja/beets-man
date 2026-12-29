@@ -324,8 +324,11 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<LoadPlayli
             ? state.ActiveQueueEntryId : null
     };
 
+    /// <summary>Captures queue order and durable eligibility without keeping transient playlist checks.</summary>
+    /// <remarks>2026-12-29: A reopened playlist starts checked for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
     private PlaybackCheckpoint MakeCheckpoint(PlaybackState next, PlaylistQueueBinding? binding) =>
-        new(next.SessionId, checked(checkpointRevision + 1), next.Queue.QueueRevision, next.Queue.Entries, next.ActiveQueueEntryId,
+        new(next.SessionId, checked(checkpointRevision + 1), next.Queue.QueueRevision,
+            binding is null ? next.Queue.Entries : [.. next.Queue.Entries.Select(entry => entry with { IsChecked = true })], next.ActiveQueueEntryId,
             next.ActiveQueueEntryId.HasValue ? next.Position : TimeSpan.Zero, next.Queue.Shuffle, next.Queue.Repeat, binding, ActivePlaybackOccurrence(next),
             next.ActiveQueueEntryId.HasValue && next.Status == TransportStatus.Playing);
 

@@ -309,11 +309,15 @@ public sealed partial class NativeLibraryRetainedBindingTests
     {
         private DeckState? current;
         internal List<PlayerDispatch> Dispatches { get; } = [];
+        /// <summary>Counts calls that could change the actual deck, including rejected transport attempts.</summary>
+        /// <remarks>2026-12-29: Witness transport isolation for TEST-PLAYBACKPROFILE-001#ac-mounted-direct-write-denial and ac-mounted-playback-reload-save.</remarks>
+        internal int TransportCalls { get; private set; }
         internal List<(string Path, ResolvedNativePlaybackPolicy Policy)> PreparedPolicies { get; } = [];
         internal Dictionary<Guid, string> LocalPaths { get; } = [];
 
         public async Task<Outcome<DeckState>> ChangeAsync(DeckId deck, Guid track, TimeSpan? position, TransportStatus status, CancellationToken token)
         {
+            TransportCalls++;
             if (position is { } playFrom)
             {
                 if (await resolve(track, token) is not { } path)
@@ -328,6 +332,7 @@ public sealed partial class NativeLibraryRetainedBindingTests
         public Task<Outcome<DeckState>> PrepareFileAsync(DeckId deck, Guid track, string path, TimeSpan position,
             TransportStatus status, CancellationToken token)
         {
+            TransportCalls++;
             token.ThrowIfCancellationRequested();
             LocalPaths[track] = path;
             Dispatches.Add(new(catalog, Number(track), path));
@@ -344,8 +349,11 @@ public sealed partial class NativeLibraryRetainedBindingTests
             return PrepareFileAsync(deck, track, path, position, status, token);
         }
 
-        public Task<Outcome<DeckState>> SeekAsync(DeckId deck, Guid track, TimeSpan position, CancellationToken token) =>
-            Task.FromResult<Outcome<DeckState>>(new Outcome<DeckState>.Invalid([new("seek-outside-fixture")]));
+        public Task<Outcome<DeckState>> SeekAsync(DeckId deck, Guid track, TimeSpan position, CancellationToken token)
+        {
+            TransportCalls++;
+            return Task.FromResult<Outcome<DeckState>>(new Outcome<DeckState>.Invalid([new("seek-outside-fixture")]));
+        }
 
         public Task<Outcome<DeckState>> ReadAsync(DeckId deck, Guid track, CancellationToken token) =>
             Task.FromResult<Outcome<DeckState>>(current is { } state ? new Outcome<DeckState>.Success(state) :
@@ -461,8 +469,9 @@ public sealed partial class NativeLibraryRetainedBindingTests
 
         /// <summary>Seeds an admitted Direct baseline with optional exact-recording extended tag fixtures.</summary>
         /// <remarks>2026-12-27: Supply distinct catalog values for FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
+        /// <remarks>2026-12-29: Supply writable native audio for TEST-PLAYBACKPROFILE-001#ac-mounted-playback-reload-save.</remarks>
         internal async Task SeedDirectAsync(CancellationToken token, (int Entry, int Track)[]? occurrences = null, bool trackDetailsTags = false,
-            bool revokeTagWrites = false)
+            bool revokeTagWrites = false, bool useWritableAudio = false)
         {
             using var targetSigning = ECDsa.Create(ECCurve.NamedCurves.nistP256);
             using var sourceSigning = ECDsa.Create(ECCurve.NamedCurves.nistP256);
@@ -508,8 +517,9 @@ public sealed partial class NativeLibraryRetainedBindingTests
                 directory = music, library = locations.CatalogPath, plugins = Array.Empty<string>()
             }), token);
             var records = PrimaryRecords();
-            var residentPath = revokeTagWrites ? "single.wav" : "single.flac";
-            if (revokeTagWrites)
+            var realAudio = revokeTagWrites || useWritableAudio;
+            var residentPath = realAudio ? "single.wav" : "single.flac";
+            if (realAudio)
                 records[2] = records[2] with { Record = records[2].Record with { RelativeAudioPath = residentPath, DurationSeconds = 2 } };
             var playlist = new CatalogSnapshotRecord(7, new(CatalogEntityKind.Playlist, CatalogEntityOperation.Upsert, Key(301),
                 new ReplicaPlaylist("Driving", 1, [.. (occurrences ?? DefaultOccurrences).Select(Occurrence)])));
@@ -535,7 +545,7 @@ public sealed partial class NativeLibraryRetainedBindingTests
             bindings.Add(Primary, Assert.IsType<NativeLibraryBinding>(Accepted(await ((INativeLibraryBindingStore)store)
                 .ReadNativeLibraryBindingAsync(Primary.LocalCatalog, token))));
             byte[] residentBytes;
-            if (revokeTagWrites)
+            if (realAudio)
             {
                 var path = Path.Combine(music, residentPath);
                 SoundFlowSeekIntegrationTests.WriteWave(path, frequency: 720);

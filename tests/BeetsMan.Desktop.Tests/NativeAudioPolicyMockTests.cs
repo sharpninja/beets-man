@@ -82,6 +82,23 @@ public sealed partial class NativeAudioPolicyMockTests
         await VerifyFault(() => NativeAudioBehaviorScenario.CrossfadeOffsetStartsAtExpectedPosition(owner), expected);
     }
 
+    /// <summary>Verifies independent stored offsets for two outgoing tracks in the same album.</summary>
+    /// <remarks>2026-12-24: FR-PLAYBACKPROFILE-001#ac-crossfade-offset and TEST-PLAYBACKPROFILE-001.</remarks>
+    [Fact]
+    public Task CrossfadeOffsetsStayWithOutgoingTrack() =>
+        NativeAudioBehaviorScenario.CrossfadeOffsetsStayWithOutgoingTrack(new NativeAudioPolicyMockOwner());
+
+    /// <summary>Requires the same scenario to reject cross-track scope and clearing failures.</summary>
+    /// <remarks>2026-12-24: FR-PLAYBACKPROFILE-001#ac-crossfade-offset and TEST-PLAYBACKPROFILE-001.</remarks>
+    [Theory]
+    [InlineData(nameof(NativeAudioDefect.SharesAlbumFadeOffset), "the unsaved track must not inherit another track offset")]
+    [InlineData(nameof(NativeAudioDefect.ClearsAllFadeOffsets), "clearing one outgoing track preserves the other track offset")]
+    public async Task CrossfadeAssertionRejectsWrongTrackScope(string defect, string expected)
+    {
+        var owner = new NativeAudioPolicyMockOwner(Enum.Parse<NativeAudioDefect>(defect));
+        await VerifyFault(() => NativeAudioBehaviorScenario.CrossfadeOffsetsStayWithOutgoingTrack(owner), expected);
+    }
+
     [Theory]
     [InlineData(nameof(NativeAudioDefect.ClaimsUnverifiedBypass))]
     [InlineData(nameof(NativeAudioDefect.AcceptsForeignBypass))]

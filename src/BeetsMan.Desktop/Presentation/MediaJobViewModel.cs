@@ -52,12 +52,14 @@ public sealed partial class MediaJobViewModel(PresentationServices services, Gui
     }
 
     /// <summary>Obtains metadata for the selected exact layout and optional one-time provider.</summary>
+    /// <remarks>2026-12-31: Bind the metadata listener to the desktop request origin under FR-MEDIAWORKFLOW-001#ac-explicit-provider and TEST-MEDIAWORKFLOW-001#ac-disc-desktop-metadata-listener.</remarks>
     [RelayCommand]
     private Task IdentifyDiscAsync(string? alternateProviderId, CancellationToken token)
     {
         if (SelectedDrive is not { } drive || Disc is not { } disc)
             return Task.CompletedTask;
-        return ReadAsync(new IdentifyAudioDisc(drive.DeviceId, disc.LayoutDigest, Scope.OwnerId, alternateProviderId),
+        var listener = Services.OriginInstanceId ?? Scope.OwnerId;
+        return ReadAsync(new IdentifyAudioDisc(drive.DeviceId, disc.LayoutDigest, listener, alternateProviderId),
             "media-disc-metadata", result => DiscMetadata = result, token, _ => SelectedDrive == drive && Disc == disc);
     }
 

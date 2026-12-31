@@ -31,6 +31,10 @@ public sealed class PresentationServices(IRequestDispatcher dispatcher, IUiSched
     /// <summary>Gets the scheduler for bound state.</summary>
     public IUiScheduler Scheduler { get; } = scheduler;
 
+    /// <summary>Gets the configured desktop identity sent with application requests.</summary>
+    /// <remarks>2026-12-31: Use the request origin for the disc metadata listener under FR-MEDIAWORKFLOW-001#ac-explicit-provider and TEST-MEDIAWORKFLOW-001#ac-disc-desktop-metadata-listener.</remarks>
+    internal Guid? OriginInstanceId => originInstanceId;
+
     /// <summary>Gets the active desktop diagnostics logger for presentation failures.</summary>
     /// <remarks>2026-11-26: Preserve scoped exceptions for FR-CONFIG-001#ac-logs.</remarks>
     internal ILogger Logger { get; } = logger ?? NullLogger.Instance;
@@ -48,7 +52,7 @@ public sealed class PresentationServices(IRequestDispatcher dispatcher, IUiSched
     /// <remarks>2026-11-25: Enable current review immediately after a local stage for FR-LIBRARY-002#ac-batch-review.</remarks>
     internal void PresentBatchStage(LibraryBatchStageReceipt stage) => BatchStageAccepted?.Invoke(stage);
 
-    internal RequestContext NewRequest() => new(Guid.NewGuid(), originInstanceId);
+    internal RequestContext NewRequest() => new(Guid.NewGuid(), OriginInstanceId);
     internal bool HasWrite(Guid owner) => writes.Contains(owner);
 
     internal bool TryEnterWrite(Guid owner)

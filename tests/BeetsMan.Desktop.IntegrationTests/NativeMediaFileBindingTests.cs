@@ -84,6 +84,7 @@ public sealed partial class NativeMediaFileBindingTests
     }
 
     /// <summary>Copies only the selected video audio stream and verifies both separate import choices.</summary>
+    /// <remarks>2026-12-31: FR-MEDIAWORKFLOW-001#ac-convert-extract and TEST-MEDIAWORKFLOW-001#ac-mock-then-bind verify both native M4A tags and an additional reviewed field after extraction.</remarks>
     [Theory]
     [InlineData(null)]
     [InlineData(false)]
@@ -98,7 +99,8 @@ public sealed partial class NativeMediaFileBindingTests
             "-f", "lavfi", "-i", "sine=frequency=500:sample_rate=44100",
             "-f", "lavfi", "-i", "sine=frequency=900:sample_rate=44100",
             "-map", "0:v:0", "-map", "1:a:0", "-map", "2:a:0", "-t", "0.3", "-c:v", "mpeg4", "-c:a", "aac",
-            "-metadata", "title=Open Water", "-metadata:s:a:0", "language=fra", "-metadata:s:a:1", "language=eng", input],
+            "-metadata", "title=Open Water", "-metadata", "fixture_note=Reviewed extraction note",
+            "-metadata:s:a:0", "language=fra", "-metadata:s:a:1", "language=eng", input],
             token).ConfigureAwait(true);
         var original = await File.ReadAllBytesAsync(input, token).ConfigureAwait(true);
 
@@ -116,6 +118,9 @@ public sealed partial class NativeMediaFileBindingTests
         var selected = Assert.Single(actual.Streams);
         Assert.Equal(("aac", "eng"), (selected.Codec, selected.Language));
         Assert.Equal("Open Water", actual.Tags.Title);
+        Assert.Equal("Reviewed extraction note", actual.Tags.Additional?["fixture_note"]);
+        using (var taggedFile = TagLib.File.Create(output, TagLib.ReadStyle.None))
+            Assert.Equal("Open Water", taggedFile.Tag.Title);
         Assert.Equal(original, await File.ReadAllBytesAsync(input, token).ConfigureAwait(true));
         var expected = Accepted(await fixture.Worker.ReadAudioDigestAsync(tool, input, 2, false, token).ConfigureAwait(true));
         var alternate = Accepted(await fixture.Worker.ReadAudioDigestAsync(tool, input, 1, false, token).ConfigureAwait(true));
@@ -130,7 +135,12 @@ public sealed partial class NativeMediaFileBindingTests
         {
             var draft = Accepted(handoff);
             Assert.Equal(library, draft.Target);
-            Assert.Equal(Assert.Single(done.Published), Assert.Single(draft.Files));
+            var reviewedFile = Assert.Single(done.Published);
+            var offeredFile = Assert.Single(draft.Files);
+            Assert.Equal((reviewedFile.Path, reviewedFile.Sha256), (offeredFile.Path, offeredFile.Sha256));
+            Assert.Equal(reviewedFile.Tags with { Additional = null }, offeredFile.Tags with { Additional = null });
+            Assert.Equal(reviewedFile.Tags.Additional!.OrderBy(pair => pair.Key, StringComparer.Ordinal),
+                offeredFile.Tags.Additional!.OrderBy(pair => pair.Key, StringComparer.Ordinal));
         }
     }
 

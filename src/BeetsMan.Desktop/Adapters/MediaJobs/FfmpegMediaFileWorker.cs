@@ -109,6 +109,7 @@ internal sealed class FfmpegMediaFileWorker(FfmpegRuntimeDiscovery discovery, IE
 
     /// <summary>Runs a reviewed operation and reads its actual stream mapping and progress from FFmpeg.</summary>
     /// <remarks>2026-12-13: FR-MEDIAWORKFLOW-001#ac-convert-extract and TR-MEDIAWORKFLOW-ARCH-001#ac-contract observe the executed mapping and bounded worker lifetime.</remarks>
+    /// <remarks>2026-12-31: FR-MEDIAWORKFLOW-001#ac-convert-extract and FR-NATIVELIBRARY-001#ac-import-retag preserve stock beets-compatible M4A tags and reviewed additional fields before independent verification.</remarks>
     private async Task<Outcome<MediaWorkerWriteResult>> WriteMediaAsync(MediaRuntime runtime, MediaWorkerRequest request,
         IProgress<MediaWorkerProgress> progress, CancellationToken cancellationToken)
     {
@@ -131,26 +132,39 @@ internal sealed class FfmpegMediaFileWorker(FfmpegRuntimeDiscovery discovery, IE
             AddTags(arguments, request.Tags);
             if (!string.IsNullOrWhiteSpace(request.Language))
                 arguments.AddRange(["-metadata:s:a:0", $"language={request.Language}"]);
-            if (string.Equals(encoding.Container, "m4a", StringComparison.Ordinal))
-                arguments.AddRange(["-movflags", "use_metadata_tags"]);
             arguments.AddRange(["-f", Muxer(encoding.Container), request.StagedPath]);
             progress.Report(new(request.DurationSeconds is > 0 ? 0 : null));
             var result = await MediaToolProcess.RunAsync(runtime.Executable, arguments,
                 (stream, token) => ReadProgressAsync(stream, request.DurationSeconds, progress, token), cancellationToken).ConfigureAwait(false);
             if (result.ExitCode != 0)
                 return ReportProcessFailure<MediaWorkerWriteResult>("media-worker-failed", result.Diagnostic);
-            return ReadMappedInputStream(result.Diagnostic) is { } mapped
-                ? new Outcome<MediaWorkerWriteResult>.Success(new(mapped))
-                : ReportProcessFailure<MediaWorkerWriteResult>("media-worker-map-unavailable", result.Diagnostic);
+            if (ReadMappedInputStream(result.Diagnostic) is not { } mapped)
+                return ReportProcessFailure<MediaWorkerWriteResult>("media-worker-map-unavailable", result.Diagnostic);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (string.Equals(encoding.Container, "m4a", StringComparison.Ordinal) && request.Tags.Additional is { Count: > 0 } additional)
+                WriteM4aAdditionalTags(request.StagedPath, additional);
+            return new Outcome<MediaWorkerWriteResult>.Success(new(mapped));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             return new Outcome<MediaWorkerWriteResult>.Cancelled();
         }
-        catch (Exception error) when (IsWorkerError(error))
+        catch (Exception error) when (IsWorkerError(error) || error is TagLib.CorruptFileException or TagLib.UnsupportedFormatException)
         {
             return ReportFailure<MediaWorkerWriteResult>(error, "media-worker-failed");
         }
+    }
+
+    /// <summary>Stores reviewed additional fields in the staged M4A alongside its conventional MP4 tags.</summary>
+    /// <remarks>2026-12-31: FR-MEDIAWORKFLOW-001#ac-convert-extract and FR-NATIVELIBRARY-001#ac-import-retag keep fields unsupported by FFmpeg's conventional MP4 writer available to independent readback.</remarks>
+    private static void WriteM4aAdditionalTags(string path, ImmutableDictionary<string, string> additional)
+    {
+        using var media = TagLib.File.Create(path, "taglib/m4a", TagLib.ReadStyle.None);
+        if (media.GetTag(TagLib.TagTypes.Apple, create: true) is not TagLib.Mpeg4.AppleTag tag)
+            throw new InvalidDataException("The staged M4A could not open its Apple metadata.");
+        foreach (var pair in additional)
+            tag.SetDashBox("com.apple.iTunes", pair.Key, pair.Value);
+        media.Save();
     }
 
     /// <summary>Decodes FFmpeg's progress records and leaves the verified completion to the coordinator.</summary>

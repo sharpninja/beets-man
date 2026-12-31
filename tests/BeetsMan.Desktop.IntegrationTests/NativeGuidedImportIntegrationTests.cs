@@ -685,6 +685,8 @@ public sealed partial class NativeGuidedImportIntegrationTests
             }
         }
 
+        /// <summary>Reads the stock catalog and hashes the supported files in both owned test directories.</summary>
+        /// <remarks>2026-12-31: FR-MEDIAWORKFLOW-001#ac-convert-extract and FR-NATIVELIBRARY-001#ac-import-retag include M4A in the exact imported-file readback.</remarks>
         internal async Task<Oracle.State> ObserveAsync(CancellationToken token)
         {
             var native = await InspectAsync(token);
@@ -693,9 +695,10 @@ public sealed partial class NativeGuidedImportIntegrationTests
             {
                 foreach (var path in Directory.EnumerateFiles(At(parent), "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
                 {
-                    if (Path.GetExtension(path) is not (".flac" or ".zip")) continue;
+                    var extension = Path.GetExtension(path);
+                    if (extension is not (".flac" or ".m4a" or ".zip")) continue;
                     var bytes = await File.ReadAllBytesAsync(path, token);
-                    var title = Path.GetExtension(path) == ".flac" ? Accepted(await tags.ReadAsync(path, token)).Title : "";
+                    var title = extension == ".zip" ? "" : Accepted(await tags.ReadAsync(path, token)).Title;
                     media.Add(new(Path.GetRelativePath(temporary.FullName, path).Replace(Path.DirectorySeparatorChar, '/'),
                         title, Convert.ToHexString(SHA256.HashData(bytes))));
                 }

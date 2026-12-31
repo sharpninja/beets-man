@@ -14,8 +14,12 @@ public sealed partial class NativeMediaFileBindingTests
 {
     /// <summary>Imports a real published transcode into stock beets through a separately approved native review.</summary>
     /// <remarks>2026-12-24: FR-MEDIAWORKFLOW-001#ac-convert-extract and FR-NATIVELIBRARY-001#ac-import-retag bind the producer revision, target catalog, and exact copied bytes across both repositories.</remarks>
-    [Fact]
-    public async Task PublishedTranscodeUsesTheVerifiedRevisionForSeparateStockImport()
+    /// <remarks>2026-12-31: FR-MEDIAWORKFLOW-001#ac-convert-extract and FR-NATIVELIBRARY-001#ac-import-retag also verify that stock beets reads the reviewed M4A tags from the exact published bytes.</remarks>
+    [Theory]
+    [InlineData("flac", "flac", "compression", 5)]
+    [InlineData("m4a", "aac", "bitrate-kbps", 96)]
+    public async Task PublishedTranscodeUsesTheVerifiedRevisionForSeparateStockImport(
+        string container, string encoder, string quality, int qualityValue)
     {
         var token = TestContext.Current.CancellationToken;
         using var native = new NativeGuidedImportIntegrationTests.IntakeFixture();
@@ -23,7 +27,7 @@ public sealed partial class NativeMediaFileBindingTests
         await native.PrepareAsync(token);
         await native.AddMediaAsync("intake/handoff-source.flac", "Harbor Return", "Harbor Sessions", "Cedar Array", token);
         var source = native.At("intake/handoff-source.flac");
-        var output = native.At("intake/handoff-transcoded.flac");
+        var output = native.At($"intake/handoff-transcoded.{container}");
         var original = await File.ReadAllBytesAsync(source, token);
         var baseline = await native.ObserveAsync(token);
 
@@ -41,7 +45,7 @@ public sealed partial class NativeMediaFileBindingTests
             var routes = media.Routes(store);
             var context = native.Command();
             var reviewed = Accepted(await routes.SendAsync(new ReviewMediaConversion(MediaConversionMode.AudioTranscode,
-                source, 0, output, new("flac", false, "flac", "compression", 5), target, true), context, token));
+                source, 0, output, new(container, false, encoder, quality, qualityValue), target, true), context, token));
             Assert.False(File.Exists(output));
             Assert.IsType<Outcome<MediaImportDraft>.Invalid>(await routes.SendAsync(
                 new PrepareMediaJobImport(reviewed.JobId, reviewed.Revision), context, token));
@@ -79,7 +83,9 @@ public sealed partial class NativeMediaFileBindingTests
             operationId = receipt.OperationId;
             var imported = Assert.Single(receipt.Sources);
             Assert.Equal(NativeImportDisposition.Imported, imported.Disposition);
-            Assert.Equal("Harbor Return", Assert.Single(imported.Items).Title);
+            var importedItem = Assert.Single(imported.Items);
+            Assert.Equal(("Harbor Return", "Cedar Array", "Harbor Sessions"),
+                (importedItem.Title, importedItem.Artist, importedItem.Album));
             var file = Assert.Single(imported.Files);
             Assert.Equal(produced.Sha256, file.Sha256);
             importedHash = file.Sha256;

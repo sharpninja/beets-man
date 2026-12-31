@@ -11,6 +11,10 @@ namespace BeetsMan.Desktop.Tests;
 /// <summary>Drives the approved Playback card changes using test-owned persisted values and supplied readback.</summary>
 public sealed partial class PlaybackSettingsAdaptiveMockTests
 {
+    private const string RockGenre = "ALTERNATIVE ROCK";
+    private const string DanceGenre = "DANCE";
+    private const string NightDriveProfile = "Night Drive";
+
     public static IEnumerable<object[]> Contexts()
     {
         foreach (var size in Sizes)
@@ -103,10 +107,22 @@ public sealed partial class PlaybackSettingsAdaptiveMockTests
             StringComparison.Ordinal);
     }
 
+    /// <summary>Rejects a saved priority change that never reaches the playback owner.</summary>
+    /// <remarks>2026-12-31: Verify effective profile and source for FR-PLAYBACKPROFILE-001#ac-genre-eq and TEST-PLAYBACKPROFILE-001.</remarks>
+    [Fact]
+    public async Task AdaptiveGenreRejectsSavedOnlyPriorityChanges()
+    {
+        var observed = await Exercise(Sizes[0], true, false, AppearancePreferences.Normal, "Paused", "save-genre-order-without-live-apply");
+        Assert.Contains("Apply changes effective genre EQ at the playback owner",
+            Assert.ThrowsAny<XunitException>(() => Verify(observed, true, false, AppearancePreferences.Normal)).Message,
+            StringComparison.Ordinal);
+    }
+
     private static async Task<Journey> Exercise(Size size, bool dark, bool connected, string density, string state, string fault)
     {
         var composition = new Composition(density, dark);
         await composition.InitializeOutputAsync();
+        await composition.InitializeGenreAsync();
         var ownersBefore = composition.ReadBack();
         var policyBefore = composition.ReadPolicy();
         var reopens = new List<StoreAccess>();
@@ -160,19 +176,19 @@ public sealed partial class PlaybackSettingsAdaptiveMockTests
         var levelOff = reopenLevel.ReadLeveling();
         var disabledGain = await ReadEffectiveLevelingAsync(composition.Playback, transport.State);
 
-        var genreInitial = view.ReadGenre();
-        view.MoveDance();
-        var genreMoved = view.ReadGenre();
-        view.TurnOffGenre();
-        var genreOff = view.ReadGenre();
+        var genreInitial = await view.ReadGenreAsync();
+        await view.MoveDanceAsync();
+        var genreMoved = await view.ReadGenreAsync();
+        await view.SetGenreEnabledAsync(false);
+        var genreOff = await view.ReadGenreAsync();
         var reopenGenre = composition.Open(transport, opposite, connected, fault, reopened: true);
         var beforeGenreReopen = composition.PolicyAccesses.Count;
-        var genreReopened = reopenGenre.ReadGenre();
+        var genreReopened = await reopenGenre.ReadGenreAsync();
         policyReopens.AddRange(composition.PolicyAccesses.Skip(beforeGenreReopen));
         reopens.Add(composition.Accesses[^1]);
-        reopenGenre.TurnOnGenre();
-        reopenGenre.ClearDance();
-        var genreCleared = reopenGenre.ReadGenre();
+        await reopenGenre.SetGenreEnabledAsync(true);
+        await reopenGenre.ClearDanceAsync();
+        var genreCleared = await reopenGenre.ReadGenreAsync();
         return new(audioInitial, audioRequested, audioAccepted, audioReopened, audioUnavailable, levelInitial, levelDraft, levelResized,
             levelCancelled, levelSaved, levelReopened, levelOff, genreInitial, genreMoved, genreOff, genreReopened,
             genreCleared, before, transport.State, transport.Calls.ToArray(),
@@ -224,6 +240,17 @@ public sealed partial class PlaybackSettingsAdaptiveMockTests
             await Playback.SelectOutputAsync(Studio, supportsBypass: true);
             await DecoyPlayback.SaveGainPolicyAsync(leveling, -16);
             await DecoyPlayback.MeasureAsync(NativeAudioPolicyScenario.Loud, -19.3);
+        }
+
+        /// <summary>Seeds a track override and two independently resolved genre profiles.</summary>
+        /// <remarks>2026-12-31: Supply playback-owner inputs for FR-PLAYBACKPROFILE-001#ac-genre-eq.</remarks>
+        internal async Task InitializeGenreAsync()
+        {
+            await Playback.SaveProfileAsync(NativeAudioPolicyScenario.TrackProfile with { Key = NightDriveProfile });
+            await Playback.AssignTrackAsync(NativeAudioPolicyScenario.Quiet, NightDriveProfile);
+            await Playback.SetGenreMapAsync(RockGenre, "Rock");
+            await Playback.SetGenreMapAsync(DanceGenre, "Dance");
+            await Playback.SetGenreOrderAsync([RockGenre, DanceGenre], automatic: true);
         }
 
         internal async Task RestartPlaybackAsync() => Playback = await Playback.ReopenAsync();
@@ -487,10 +514,36 @@ public sealed partial class PlaybackSettingsAdaptiveMockTests
             settings.Audio = prior with { Endpoint = FriendlyName(Usb), Revision = prior.Revision + 1 };
             await Playback.SelectAsync(Usb, supportsBypass: false);
         }
-        internal void MoveDance() => settings.Genre = settings.Genre with { Priority = settings.Genre.Priority.Reverse().ToArray(), Revision = settings.Genre.Revision + 1 };
-        internal void TurnOffGenre() => settings.Genre = settings.Genre with { Enabled = false, Revision = settings.Genre.Revision + 1 };
-        internal void TurnOnGenre() => settings.Genre = settings.Genre with { Enabled = true, Revision = settings.Genre.Revision + 1 };
-        internal void ClearDance() => settings.Genre = settings.Genre with { Priority = [settings.Genre.Priority[1]], Revision = settings.Genre.Revision + 1 };
+        /// <summary>Applies a saved genre priority to the audible playback owner.</summary>
+        /// <remarks>2026-12-31: Keep persistence and dispatch independently observable for FR-PLAYBACKPROFILE-001#ac-genre-eq.</remarks>
+        internal async Task MoveDanceAsync()
+        {
+            var current = settings.Genre;
+            settings.Genre = current with { Priority = current.Priority.Reverse().ToArray(), Revision = current.Revision + 1 };
+            if (fault != "save-genre-order-without-live-apply")
+                await audioPolicy.SetGenreOrderAsync([DanceGenre, RockGenre], current.Enabled);
+            if (fault == "changes-explicit-override")
+                await audioPolicy.AssignTrackAsync(NativeAudioPolicyScenario.Quiet, null);
+        }
+
+        /// <summary>Changes automatic genre EQ without discarding the accepted order.</summary>
+        /// <remarks>2026-12-31: Verify automatic bypass at the playback owner for FR-PLAYBACKPROFILE-001#ac-genre-eq.</remarks>
+        internal async Task SetGenreEnabledAsync(bool enabled)
+        {
+            var current = settings.Genre;
+            settings.Genre = current with { Enabled = enabled, Revision = current.Revision + 1 };
+            await audioPolicy.SetGenreOrderAsync(await audioPolicy.ReadGenreOrderAsync(), enabled);
+        }
+
+        /// <summary>Clears only the accepted Dance mapping and priority.</summary>
+        /// <remarks>2026-12-31: Observe fallback after clearing a mapping for FR-PLAYBACKPROFILE-001#ac-genre-eq.</remarks>
+        internal async Task ClearDanceAsync()
+        {
+            var current = settings.Genre;
+            settings.Genre = current with { Priority = [current.Priority[1]], Revision = current.Revision + 1 };
+            await audioPolicy.SetGenreMapAsync(DanceGenre, null);
+            await audioPolicy.SetGenreOrderAsync([RockGenre], current.Enabled);
+        }
 
         internal async Task TurnOffLevelingAsync()
         {
@@ -609,20 +662,26 @@ public sealed partial class PlaybackSettingsAdaptiveMockTests
                     ["Open track playback options", "Turn off leveling"], "Loudness leveling", owner.Revision);
         }
 
-        internal Page ReadGenre()
+        /// <summary>Reports saved genre controls and reads effective selection from the separate playback owner.</summary>
+        /// <remarks>2026-12-31: Check resolved source and profile for FR-PLAYBACKPROFILE-001#ac-genre-eq.</remarks>
+        internal async Task<Page> ReadGenreAsync()
         {
             var state = settings.Genre;
             var mapping = state.Priority;
             if (!state.Enabled && reopened && fault == "drops-disabled-mappings") mapping = [];
-            var source = fault == "changes-explicit-override" ? "Genre override" : "Night Drive · Still active";
+            var assigned = await audioPolicy.ResolveProfileAsync(NativeAudioPolicyScenario.Quiet, [RockGenre, DanceGenre]);
+            var fallback = await audioPolicy.ResolveProfileAsync(NativeAudioPolicyScenario.Loud, [RockGenre, DanceGenre]);
+            var source = assigned.Source == AudioProfileSource.Track ? $"{assigned.Key} · Still active" : assigned.Key;
+            var effective = fallback.Source == AudioProfileSource.PlayerDefault ? "Player default EQ" : fallback.Key;
+            var readback = new GenreProjection(assigned, fallback);
             if (!state.Enabled)
-                return Page(Card.Genre, ["Off", .. mapping, source, "Player default EQ"], ["Turn automatic EQ on"], "Automatic genre EQ", state.Revision);
+                return Page(Card.Genre, ["Off", .. mapping, source, effective], ["Turn automatic EQ on"], "Automatic genre EQ", state.Revision) with { Genre = readback };
             if (mapping.Length == 1)
-                return Page(Card.Genre, ["On", mapping[0], "Dance mapping: None", source, "Rock"], ["Reopen mapping"], "Automatic genre EQ", state.Revision);
+                return Page(Card.Genre, ["On", mapping[0], "Dance mapping: None", source, effective], ["Reopen mapping"], "Automatic genre EQ", state.Revision) with { Genre = readback };
             var danceFirst = mapping[0].StartsWith("Dance", StringComparison.Ordinal);
-            return Page(Card.Genre, ["On", .. mapping, source, danceFirst ? "Dance" : "Rock"],
+            return Page(Card.Genre, ["On", .. mapping, source, effective],
                 danceFirst ? ["Reopen mapping", "Clear Dance mapping", "Turn off automatic EQ"] : ["Move Dance up and save", "Back"],
-                "Automatic genre EQ", state.Revision);
+                "Automatic genre EQ", state.Revision) with { Genre = readback };
         }
 
         private Page Page(Card card, string[] values, string[] actions, string focus, long revision)

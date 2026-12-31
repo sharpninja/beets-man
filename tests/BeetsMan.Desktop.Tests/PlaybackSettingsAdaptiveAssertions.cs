@@ -25,9 +25,13 @@ internal static class PlaybackSettingsAdaptiveAssertions
     internal sealed record ActionTarget(string Caption, Card Owner, double Width, double VisibleWidth, bool Enabled,
         FluentSettingsLayoutAssertions.VerticalAccess Vertical);
     internal sealed record Page(Card Card, Size Size, FluentSettingsLayoutAssertions.Observation Shell, string[] Values,
-        ActionTarget[] Actions, string Focus, double Padding, double Gap, long Revision, OutputProjection? Processing = null);
+        ActionTarget[] Actions, string Focus, double Padding, double Gap, long Revision, OutputProjection? Processing = null,
+        GenreProjection? Genre = null);
     internal sealed record OutputProjection(AudioEndpoint Endpoint, OutputProcessingState Status, bool VerificationFailed,
         bool AppEqualizer, bool AppLeveling, bool RequestedPreference, bool EqualizerPreference, bool LevelingPreference);
+    /// <summary>Captures the effective track assignment and the separate genre fallback.</summary>
+    /// <remarks>2026-12-31: Verify playback-owner selection for FR-PLAYBACKPROFILE-001#ac-genre-eq and TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
+    internal sealed record GenreProjection(AudioProfileReadback Assigned, AudioProfileReadback Fallback);
     internal const string EffectiveAppProcessingProof = "Render the app processing label from the effective live EQ and leveling values.";
     internal sealed record Transport(Guid Recording, Guid Occurrence, string State, int Seconds, AudioTrack? NativeRecording = null);
     /// <summary>Captures effective audio-owner gain independently from the persisted Leveling card.</summary>
@@ -202,9 +206,21 @@ internal static class PlaybackSettingsAdaptiveAssertions
             ["Off", "−14 LUFS", "Night Drive · Open Water · FLAC", "0 dB · Leveling bypassed"], ["Turn leveling on"]);
     }
 
+    /// <summary>Verifies the visible genre controls and actual playback-owner selections.</summary>
+    /// <remarks>2026-12-31: Reject persisted-only settings changes for FR-PLAYBACKPROFILE-001#ac-genre-eq.</remarks>
     private static void VerifyGenre(Journey o, bool dark, bool connected, string density)
     {
         const string Override = "Night Drive · Still active";
+        var explicitProfile = new AudioProfileReadback("Night Drive", AudioProfileSource.Track);
+        var rock = new AudioProfileReadback("Rock", AudioProfileSource.Genre);
+        var dance = new AudioProfileReadback("Dance", AudioProfileSource.Genre);
+        var playerDefault = new AudioProfileReadback("Flat", AudioProfileSource.PlayerDefault);
+        Assert.Equal(new GenreProjection(explicitProfile, rock), o.GenreInitial.Genre);
+        Assert.True(o.GenreMoved.Genre == new GenreProjection(explicitProfile, dance),
+            "Apply changes effective genre EQ at the playback owner and preserves the explicit track assignment.");
+        Assert.Equal(new GenreProjection(explicitProfile, playerDefault), o.GenreOff.Genre);
+        Assert.Equal(new GenreProjection(explicitProfile, playerDefault), o.GenreReopened.Genre);
+        Assert.Equal(new GenreProjection(explicitProfile, rock), o.GenreCleared.Genre);
         Check(o.GenreInitial, Card.Genre, dark, connected, density, 14, "Automatic genre EQ",
             ["On", "Alternative Rock → Rock", "Dance → Dance", Override, "Rock"], ["Move Dance up and save", "Back"]);
         Check(o.GenreMoved, Card.Genre, dark, connected, density, 15, "Automatic genre EQ",

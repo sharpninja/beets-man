@@ -7,14 +7,23 @@ namespace BeetsMan.Desktop.Adapters.Persistence;
 public sealed partial class LiteDbCatalogReader : IQueryHandler<GetRecordingVersionDecision, RecordingVersionDecision>, IRecordingPlaybackSource
 {
     /// <inheritdoc />
-    public async Task<Outcome<RecordingVersionDecision?>> ResolveOccurrenceAsync(QueueEntry occurrence, RecordingSelectionMode mode,
+    public RecordingCatalogScope? ActiveCatalog => Volatile.Read(ref nativeCatalog)?.Rows.Binding is { } binding
+        ? new(binding.LibraryId, binding.LocalCatalogId) : null;
+
+    /// <inheritdoc />
+    public Task<Outcome<RecordingVersionDecision?>> ResolveOccurrenceAsync(QueueEntry occurrence, RecordingSelectionMode mode,
         Guid? explicitTrack, CancellationToken token)
     {
-        var active = Volatile.Read(ref nativeCatalog);
-        if (active is null)
-            return new Outcome<RecordingVersionDecision?>.Success(null);
-        var binding = active.Rows.Binding;
-        var request = new GetRecordingVersionDecision(new(binding.LibraryId, binding.LocalCatalogId), occurrence, mode, explicitTrack);
+        return ActiveCatalog is { } expected
+            ? ResolveBoundOccurrenceAsync(expected, occurrence, mode, explicitTrack, token)
+            : Task.FromResult<Outcome<RecordingVersionDecision?>>(new Outcome<RecordingVersionDecision?>.Success(null));
+    }
+
+    /// <inheritdoc />
+    public async Task<Outcome<RecordingVersionDecision?>> ResolveBoundOccurrenceAsync(RecordingCatalogScope expected, QueueEntry occurrence,
+        RecordingSelectionMode mode, Guid? explicitTrack, CancellationToken token)
+    {
+        var request = new GetRecordingVersionDecision(expected, occurrence, mode, explicitTrack);
         var decision = await HandleAsync(request, new RequestContext(Guid.NewGuid(), batchScope?.OriginInstanceId), token).ConfigureAwait(false);
         return decision is Outcome<RecordingVersionDecision>.Success { Value: var value }
             ? new Outcome<RecordingVersionDecision?>.Success(value)

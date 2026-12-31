@@ -24,8 +24,8 @@ internal sealed class DiagnosticsView : UserControl
     private const string FolderGlyph = "M 1,2 H 6 L 8,4 H 13 V 6 H 3 L 1,12 Z M 4,7 H 15 L 13,13 H 2 Z";
     private const string OlderGlyph = "M 2,4 L 7,9 L 12,4 L 14,6 L 7,13 L 0,6 Z";
     private readonly DiagnosticsViewModel model;
-    private readonly ComboBox category = Named(new ComboBox { MinWidth = 145 }, "Diagnostics.Category");
-    private readonly TextBox correlation = Named(new TextBox { PlaceholderText = "Search by correlation ID", Width = 225 }, "Diagnostics.Correlation");
+    private readonly ComboBox category = Named(new ComboBox { MinWidth = 145, MaxWidth = 190 }, "Diagnostics.Category");
+    private readonly TextBox correlation = Named(new TextBox { PlaceholderText = "Search by correlation ID" }, "Diagnostics.Correlation");
     private readonly DataGrid events = Named(new DataGrid { AutoGenerateColumns = false, IsReadOnly = true, Height = 320,
         CanUserSortColumns = true, CanUserResizeColumns = true,
         GridLinesVisibility = DataGridGridLinesVisibility.Horizontal, SelectionMode = DataGridSelectionMode.Single }, "Diagnostics.Events");
@@ -42,6 +42,7 @@ internal sealed class DiagnosticsView : UserControl
     private bool displayed;
 
     /// <summary>Creates the diagnostics surface and its scope-local command bindings.</summary>
+    /// <remarks>2026-12-29: Allocate remaining width to the filter and align the actions for TR-SETTINGS-ARCH-001#ac-settings-right-control-layout.</remarks>
     internal DiagnosticsView(DiagnosticsViewModel model)
     {
         this.model = model;
@@ -78,7 +79,14 @@ internal sealed class DiagnosticsView : UserControl
             }
         };
 
-        var tools = new WrapPanel { Children = { category, correlation, clear, open } }.WithSpacing(itemGap: 8, lineGap: 6);
+        var tools = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"),
+            Children = { category, correlation, clear, open }
+        }.WithSpacing(columnGap: 8);
+        Grid.SetColumn(correlation, 1);
+        Grid.SetColumn(clear, 2);
+        Grid.SetColumn(open, 3);
         var eventCard = Named(WorkspaceChrome.Card(new StackPanel { Children =
             {
                 Heading("Events", 16), tools, feedback, events, older, detail

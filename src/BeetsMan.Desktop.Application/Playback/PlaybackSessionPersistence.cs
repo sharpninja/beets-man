@@ -14,6 +14,14 @@ public sealed record PlaybackCheckpoint(Guid SessionId, long CheckpointRevision,
     ImmutableArray<QueueEntry> Queue, Guid? ActiveEntryId, TimeSpan Position, bool Shuffle, RepeatMode Repeat,
     PlaylistQueueBinding? PlaylistBacking = null, PlaybackPlayOccurrence? ActivePlay = null, bool WasPlaying = false)
 {
+    /// <summary>Gets the owner of the active or retained Manual occurrences.</summary>
+    /// <remarks>2026-12-29: Preserve the exact native binding through restarts and source switches for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
+    public RecordingCatalogScope? ManualCatalog { get; init; }
+
+    /// <summary>Indicates that a legacy Manual queue could not be associated with its original native binding.</summary>
+    /// <remarks>2026-12-29: Keep unresolved rows intact for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
+    public bool ManualCatalogUnresolved { get; init; }
+
     /// <summary>Gets the manual occurrences retained while playing from another queue source.</summary>
     /// <remarks>2026-12-29: Preserve manual order and checks across a playlist-backed restart for FR-PLAYQUEUE-001#ac-mode-order and ac-check-persistence.</remarks>
     public ImmutableArray<QueueEntry> RetainedManualQueue { get; init; } = [];
@@ -30,9 +38,17 @@ public sealed record PlaybackCheckpoint(Guid SessionId, long CheckpointRevision,
     /// <remarks>2026-12-29: Require explicit disc selection on reopen for FR-PLAYQUEUE-001#ac-cd-album-mode.</remarks>
     public string? OpticalLayoutDigest { get; init; }
 
+    /// <summary>Gets the physical track numbers for the optical checkpoint's ordered occurrences.</summary>
+    /// <remarks>2026-12-29: Persist optical reference identity for TR-RECORDS-ARCH-001#ac-litedb-c4-entities.</remarks>
+    public ImmutableArray<OpticalQueueTrack> OpticalTracks { get; init; } = [];
+
     /// <summary>Gets the durable optical checks for all observed discs.</summary>
     /// <remarks>2026-12-29: Rebind checks to the same media layout after reopening for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
     public ImmutableArray<Guid> UncheckedOpticalEntries { get; init; } = [];
+
+    /// <summary>Gets the source choice to commit atomically with the checkpoint, if the command made one.</summary>
+    /// <remarks>2026-12-29: Carry the write intent without storing it in the checkpoint document for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
+    public AlbumSourceCheckEdit? AlbumSourceCheckEdit { get; init; }
 }
 
 /// <summary>Ties an already recorded play to the track and queue occurrence it started.</summary>
@@ -44,6 +60,10 @@ public sealed record PlaybackPlayOccurrence(Guid PlayId, Guid TrackId, Guid? Que
 /// <remarks>2026-11-24: The stage receipt also links to the settled batch result after publication for FR-LIBRARY-002#ac-batch-commit.</remarks>
 public sealed record PlaylistQueueBinding(PlaylistVersion Version, string Name, OperationKey? LastSave = null, LibraryBatchStageReceipt? StagedSave = null)
 {
+    /// <summary>Gets the native source's library and local catalog pair, when the playlist has an admitted native owner.</summary>
+    /// <remarks>2026-12-29: Preserve the chosen catalog in TR-RECORDS-ARCH-001#ac-litedb-c4-entities.</remarks>
+    public RecordingCatalogScope? NativeCatalog { get; init; }
+
     /// <summary>Gets the verified shared catalog that owns the exact saved playlist.</summary>
     /// <remarks>2026-11-30: Restore shared queue ownership for FR-PLAYER-001#ac-queue-autosave and TR-PEERSYNC-ARCH-001#ac-scoped-effects.</remarks>
     public DirectPeerCatalogTarget? DirectCatalog { get; init; }

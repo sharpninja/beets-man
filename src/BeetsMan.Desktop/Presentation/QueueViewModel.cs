@@ -67,6 +67,12 @@ public sealed partial class QueueViewModel : PresentationViewModel
     private Task PlayEntryAsync(Guid entryId, CancellationToken token) => CanPlayEntry(entryId)
         ? Send(new PlayQueueEntry(playback.SessionId, entryId), token) : Task.CompletedTask;
 
+    /// <summary>Starts the stopped Manual queue through the shared transport using its current checks.</summary>
+    /// <remarks>2026-12-29: Bind the explicit Play checked action for FR-PLAYQUEUE-001#ac-checked-occurrence and ac-mode-order.</remarks>
+    [RelayCommand(CanExecute = nameof(CanPlayChecked))]
+    private Task PlayCheckedAsync(CancellationToken token) => CanPlayChecked()
+        ? Send(new Transport(playback.SessionId, TransportAction.Play), token) : Task.CompletedTask;
+
     /// <summary>Changes the selected occurrence's eligibility through the shared playback owner.</summary>
     /// <remarks>2026-12-29: Use the displayed queue revision for FR-PLAYQUEUE-001#ac-checked-occurrence.</remarks>
     internal Task SetOccurrenceCheckAsync(Guid entryId, long queueRevision, bool isChecked) =>
@@ -89,6 +95,7 @@ public sealed partial class QueueViewModel : PresentationViewModel
         LoadPlaylistCommand.NotifyCanExecuteChanged();
         ReturnToManualCommand.NotifyCanExecuteChanged();
         PlayEntryCommand.NotifyCanExecuteChanged();
+        PlayCheckedCommand.NotifyCanExecuteChanged();
         ReorderCommand.NotifyCanExecuteChanged();
         RemoveCommand.NotifyCanExecuteChanged();
         SetAutoSaveCommand.NotifyCanExecuteChanged();
@@ -98,6 +105,11 @@ public sealed partial class QueueViewModel : PresentationViewModel
     private bool CanReturnToManual() => CanWrite && Queue is { } queue && (queue.BackingPlaylist is not null || queue.IsAlbum);
     private bool CanPlayEntry(Guid entryId) => CanWrite && playback.State is { } state &&
         state.Capabilities.HasFlag(PlaybackCapabilities.Transport) && state.Queue.Entries.Any(entry => entry.EntryId == entryId && entry.IsChecked);
+    /// <summary>Offers the explicit start when the stopped Manual queue contains a checked occurrence.</summary>
+    /// <remarks>2026-12-29: Keep a checked occurrence eligible without starting it for FR-PLAYQUEUE-001#ac-checked-occurrence.</remarks>
+    private bool CanPlayChecked() => CanWrite && playback.State is { Status: TransportStatus.Stopped } state &&
+        state.Queue is { IsAlbum: false, BackingPlaylist: null } && state.Capabilities.HasFlag(PlaybackCapabilities.Transport) &&
+        state.Queue.Entries.Any(entry => entry.IsChecked);
     private bool CanEdit(ImmutableArray<Guid> ids) => CanWrite && Queue is { IsAlbum: false } && !ids.IsDefaultOrEmpty;
     private bool CanSetAutoSave() => CanWrite && Queue?.BackingPlaylist is not null;
 

@@ -13,6 +13,10 @@ internal sealed partial class SoundFlowPlaybackOutput
     private Timer? routeMonitor;
     private (string? Endpoint, PlaybackOutputProcessingPreference Preference)? fallbackRoute;
 
+    /// <inheritdoc />
+    /// <remarks>2026-12-30: Publish a native output observation outside the render lock for TEST-PLAYBACKPROFILE-001#ac-live-output-proof-publication.</remarks>
+    public event Action? OutputProcessingChanged;
+
     /// <summary>Accepts the newest persisted app-local request without opening an idle playback graph.</summary>
     /// <remarks>2026-12-27: Change only the application's render stream for FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
     internal void ApplyOutputPreference(PlaybackOutputProcessingPreference preference)
@@ -24,22 +28,19 @@ internal sealed partial class SoundFlowPlaybackOutput
             outputPreference = preference;
             if (graph?.Windows is not null)
                 RefreshWindowsRoute(graph);
+            else
+                return;
         }
+        OutputProcessingChanged?.Invoke();
     }
 
     /// <inheritdoc />
     /// <remarks>2026-12-27: Read only proof emitted by the running stream at the proper durable revision under FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
+    /// <remarks>2026-12-30: Read the initialized RAW client's failure against its running fallback for TEST-PLAYBACKPROFILE-001#ac-native-raw-failure-fallback.</remarks>
     public PlaybackOutputProcessingProof? ReadOutputProcessingProof(PlaybackOutputVerification attempt)
     {
         lock (renderLane)
-        {
-            if (graph?.Windows?.Read() is not { } actual || actual.VerifiedRevision != attempt.PreferenceRevision ||
-                actual.Endpoint.StreamId != attempt.Endpoint.StreamId ||
-                !string.Equals(actual.Endpoint.EndpointId, attempt.Endpoint.EndpointId, StringComparison.Ordinal) ||
-                !string.Equals(actual.Endpoint.BackendId, attempt.Endpoint.BackendId, StringComparison.Ordinal))
-                return null;
-            return new(attempt, true);
-        }
+            return graph?.Windows?.ReadProof(attempt);
     }
 
     /// <summary>Creates the Windows route over the existing mixer's sample format and starts the route watcher.</summary>
@@ -47,15 +48,26 @@ internal sealed partial class SoundFlowPlaybackOutput
     [SupportedOSPlatform("windows")]
     private WindowsPlaybackRenderRoute CreateWindowsRoute(AudioPlaybackDevice device)
     {
-        routeMonitor ??= new Timer(_ =>
-        {
-            lock (renderLane)
-            {
-                if (!disposed && graph?.Windows is not null)
-                    RefreshWindowsRoute(graph);
-            }
-        }, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+        routeMonitor ??= new Timer(_ => ObserveWindowsRoute(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
         return new((endpoint, raw) => WasapiPlaybackRenderStream.Open(endpoint, raw, device.MasterMixer, device.Format));
+    }
+
+    /// <summary>Signals when the active endpoint, app stream, or route proof has changed.</summary>
+    /// <remarks>2026-12-30: Hand native route updates to the desktop control loop for TEST-PLAYBACKPROFILE-001#ac-live-output-proof-publication.</remarks>
+    private void ObserveWindowsRoute()
+    {
+        bool changed;
+        lock (renderLane)
+        {
+            if (disposed || graph?.Windows is not { } windows)
+                return;
+            var before = windows.Read();
+            var previousFallback = fallbackRoute;
+            RefreshWindowsRoute(graph);
+            changed = before != windows.Read() || previousFallback != fallbackRoute;
+        }
+        if (changed)
+            OutputProcessingChanged?.Invoke();
     }
 
     /// <summary>Transfers exclusive ownership of the mixer, with conventional output as a fallback.</summary>

@@ -26,6 +26,7 @@
     <text x="454" y="308" font-size="12" fill="#4c5953" text-anchor="start" font-weight="700">Event</text>
     <text x="664" y="308" font-size="12" fill="#4c5953" text-anchor="start" font-weight="700">Correlation</text>
     <text x="906" y="308" font-size="12" fill="#4c5953" text-anchor="start" font-weight="700">Plugin</text>
+    <rect x="37" y="320" width="1046" height="42" fill="#fafbfe" data-row-surface="normal" />
     <line x1="37" y1="320" x2="1083" y2="320" stroke="#d4dbd5" stroke-width="1" />
     <text x="48" y="345.5" font-size="13" fill="#202724" text-anchor="start">11:07:14</text>
     <rect x="165" y="329.5" width="80" height="24" rx="4" fill="#e9eeea" />
@@ -34,7 +35,7 @@
     <text x="454" y="345.5" font-size="13" fill="#202724" text-anchor="start">Settings resolved</text>
     <text x="664" y="345.5" font-size="13" fill="#202724" text-anchor="start">cfg-28b7</text>
     <text x="906" y="345.5" font-size="13" fill="#202724" text-anchor="start">—</text>
-    <rect x="37" y="363" width="1046" height="42" rx="0" fill="#fafbf9" />
+    <rect x="37" y="363" width="1046" height="42" rx="0" fill="#eef2f9" data-row-surface="alternate" />
     <line x1="37" y1="363" x2="1083" y2="363" stroke="#d4dbd5" stroke-width="1" />
     <text x="48" y="388.5" font-size="13" fill="#202724" text-anchor="start">11:07:15</text>
     <rect x="165" y="372.5" width="80" height="24" rx="4" fill="#e9eeea" />
@@ -53,7 +54,7 @@
     <text x="454" y="431.5" font-size="13" fill="#202724" text-anchor="start">Frame timed out</text>
     <text x="664" y="431.5" font-size="13" fill="#202724" text-anchor="start">viz-93cd</text>
     <text x="906" y="431.5" font-size="13" fill="#202724" text-anchor="start">example.scope 2.0</text>
-    <rect x="37" y="449" width="1046" height="42" rx="0" fill="#fafbf9" />
+    <rect x="37" y="449" width="1046" height="42" rx="0" fill="#eef2f9" data-row-surface="alternate" />
     <line x1="37" y1="449" x2="1083" y2="449" stroke="#d4dbd5" stroke-width="1" />
     <text x="48" y="474.5" font-size="13" fill="#202724" text-anchor="start">11:08:04</text>
     <rect x="165" y="458.5" width="80" height="24" rx="4" fill="#e9eeea" />

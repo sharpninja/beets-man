@@ -22,7 +22,7 @@ internal sealed class PluginsView : StackPanel
     private const string PowerGlyph = "M 6,0 H 8 V 7 H 6 Z M 4,2 L 5,4 A 4.5,4.5 0 1 0 9,4 L 10,2 A 6.5,6.5 0 1 1 4,2 Z";
     private readonly ExtensionsViewModel model;
     private readonly Func<Control, Task<Guid?>>? pickPackage;
-    private readonly StackPanel rows = new StackPanel().WithSpacing(gap: 3);
+    private readonly StackPanel rows = DesktopTheme.StyleDataList(new StackPanel()).WithSpacing(gap: 3);
     internal TextBlock PageTitle { get; } = Text("Plugins", 24);
     private readonly Dictionary<PluginVersion, (Button Button, TextBlock Name, TextBlock Trust, TextBlock Worker, TextBlock Declarations)> versions = [];
     private readonly TextBlock identity = Named(Text(null, 19), "Plugins.Selected.Identity");
@@ -49,6 +49,7 @@ internal sealed class PluginsView : StackPanel
     /// <summary>Creates the Settings tab with the platform picker and the existing Toolkit commands.</summary>
     /// <remarks>2026-11-26: Add the exact-version SCR24 access for FR-PLUGINS-001#ac-recovery.</remarks>
     /// <remarks>2026-11-30: Keep both trust actions visible at compact sizes for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
+    /// <remarks>2026-12-29: Keep package actions aligned on the right for TR-SETTINGS-ARCH-001#ac-settings-right-control-layout.</remarks>
     internal PluginsView(ExtensionsViewModel model, Func<Control, Task<Guid?>>? pickPackage, Func<Guid>? selectBundledVideo = null)
     {
         this.model = model;
@@ -67,18 +68,18 @@ internal sealed class PluginsView : StackPanel
         cancel = LibraryView.IconButton("Cancel trust review", "SCR23.C02", CliPlaybackPanel.CloseGlyph, model.CancelTrustReviewCommand);
         Children.Add(PageTitle);
         if (selectBundledVideo is null)
-            Children.Add(WorkspaceChrome.SettingCard("Installed packages", "Plugins.InstallCard", install));
+            Children.Add(WorkspaceChrome.SettingsPageCard("Installed packages", "Plugins.InstallCard", install));
         else
         {
             var bundled = Named(new Button { Content = "Install YouTube extension" }, "Plugins.InstallYouTube");
             bundled.Click += async (_, _) => await PickAndInstallAsync(_ => Task.FromResult<Guid?>(selectBundledVideo()));
             var installActions = new WrapPanel { Children = { install, bundled } }.WithSpacing(itemGap: 8, lineGap: 6);
-            Children.Add(WorkspaceChrome.SettingCard("Installed packages", "Plugins.InstallCard", installActions));
+            Children.Add(WorkspaceChrome.SettingsPageCard("Installed packages", "Plugins.InstallCard", installActions));
         }
         Children.Add(Columns(Text("Package"), Text("Version"), Text("Trust"), Text("Worker"), Text("Contribution")));
         Children.Add(rows);
         var packageActions = new WrapPanel { Children = { review, enable, diagnostics } }.WithSpacing(itemGap: 8, lineGap: 6);
-        Children.Add(WorkspaceChrome.SettingCard("Selected package", "Plugins.Selected.Card", packageActions, identity, trust, worker));
+        Children.Add(WorkspaceChrome.SettingsPageCard("Selected package", "Plugins.Selected.Card", packageActions, identity, trust, worker));
         Children.Add(feedback);
         var reviewActions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
             Children = { cancel, approve } }.WithSpacing(gap: 8);

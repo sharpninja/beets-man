@@ -16,8 +16,8 @@ internal sealed class NativePlaybackSettingsPanel
     private readonly SettingsViewModel model;
     private readonly ToggleSwitch leveling = Named(new ToggleSwitch(), "Settings.Playback.LevelingEnabled", "Loudness leveling");
     private readonly ToggleSwitch genreEq = Named(new ToggleSwitch(), "Settings.Playback.GenreEqEnabled", "Automatic genre EQ");
-    private readonly TextBox target = Named(new TextBox { PlaceholderText = "LUFS", Width = 112 }, "Settings.Playback.LoudnessTarget", "Loudness target in LUFS");
-    private readonly TextBox genre = Named(new TextBox { PlaceholderText = "Genre", MinWidth = 120 }, "Settings.Playback.Genre", "Genre");
+    private readonly TextBox target = Named(new TextBox { PlaceholderText = "LUFS" }, "Settings.Playback.LoudnessTarget", "Loudness target in LUFS");
+    private readonly TextBox genre = Named(new TextBox { PlaceholderText = "Genre" }, "Settings.Playback.Genre", "Genre");
     private readonly ComboBox profiles = Named(new ComboBox { MinWidth = 140 }, "Settings.Playback.GenreProfile", "EQ profile");
     private readonly ListBox priorities = Named(new ListBox { MaxHeight = 170 }, "Settings.Playback.GenrePriorities", "Genre priorities");
     private readonly Button apply;
@@ -28,6 +28,8 @@ internal sealed class NativePlaybackSettingsPanel
     private bool visible;
 
     /// <summary>Uses the existing Settings command owner and contained, keyboard-accessible cards.</summary>
+    /// <remarks>2026-12-29: Stretch the loudness and genre editors for FR-SETTINGS-001#ac-settings-text-input-width.</remarks>
+    /// <remarks>2026-12-29: Keep setting toggles and editing action rows on the right for FR-SETTINGS-001#ac-settings-right-control-alignment.</remarks>
     internal NativePlaybackSettingsPanel(SettingsViewModel model)
     {
         this.model = model;
@@ -41,19 +43,27 @@ internal sealed class NativePlaybackSettingsPanel
         reload = Named(new Button { Content = "Reload" }, "Settings.Playback.ReloadPolicy", "Reload playback settings");
         reload.Click += async (_, _) => await model.OpenNativePlaybackSettingsCommand.ExecuteAsync(null);
 
-        var mappingEntry = new WrapPanel { Children = { genre, profiles, assign } }.WithSpacing(itemGap: 8, lineGap: 6);
+        var mappingEntry = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"),
+            Children = { genre, profiles, assign }
+        }.WithSpacing(columnGap: 8);
+        Grid.SetColumn(profiles, 1);
+        Grid.SetColumn(assign, 2);
         var ordering = new StackPanel
         {
-            Children = { mappingEntry, priorities, new WrapPanel { Children = { up, down, clear } }.WithSpacing(itemGap: 8, lineGap: 6) }
+            Children = { mappingEntry, priorities, new WrapPanel
+                { ItemsAlignment = WrapPanelItemsAlignment.End, Children = { up, down, clear } }.WithSpacing(itemGap: 8, lineGap: 6) }
         }.WithSpacing(gap: 8);
         Pane = new StackPanel
         {
             Children =
             {
-                WorkspaceChrome.SettingCard("Loudness leveling", "Settings.Playback.LevelingCard", leveling),
-                WorkspaceChrome.SettingCard("Loudness target (LUFS)", "Settings.Playback.TargetCard", target),
-                WorkspaceChrome.SettingCard("Automatic genre EQ", "Settings.Playback.GenreEqCard", genreEq, ordering),
-                new WrapPanel { Children = { apply, cancel, reload } }.WithSpacing(itemGap: 8, lineGap: 6),
+                WorkspaceChrome.SettingsPageCard("Loudness leveling", "Settings.Playback.LevelingCard", leveling),
+                WorkspaceChrome.SettingsPageCard("Loudness target (LUFS)", "Settings.Playback.TargetCard", target),
+                WorkspaceChrome.SettingsPageCard("Automatic genre EQ", "Settings.Playback.GenreEqCard", genreEq, ordering),
+                new WrapPanel { ItemsAlignment = WrapPanelItemsAlignment.End, Children = { apply, cancel, reload } }
+                    .WithSpacing(itemGap: 8, lineGap: 6, margin: WorkspaceChrome.SettingsFooterMargin),
                 status
             }
         }.WithSpacing(gap: 8);

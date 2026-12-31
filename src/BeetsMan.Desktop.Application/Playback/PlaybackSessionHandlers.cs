@@ -70,7 +70,13 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
     private readonly IPlaybackFadePreference? automaticFadePreference = fadePreference;
     private readonly PlaybackOutputProcessing outputProcessing = new();
     private long checkpointRevision;
+    /// <summary>Holds the native owner captured when the trusted initial or persisted Manual queue was admitted.</summary>
+    /// <remarks>2026-12-29: Capture a supplied live queue independently of legacy checkpoint restoration for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
+    private RecordingCatalogScope? manualCatalog = initialState.Queue is { IsAlbum: false, BackingPlaylist: null } queue &&
+        !queue.Entries.IsDefaultOrEmpty ? recordingSources?.ActiveCatalog : null;
+    private bool manualCatalogUnresolved;
     private bool checkpointPending;
+    private AlbumSourceCheckEdit? pendingAlbumSourceCheck;
     /// <summary>Remembers operations that changed audio but failed to save their checkpoint in this session.</summary>
     /// <remarks>2026-11-25: Preserve retry identities across intervening commands for FR-PLAYER-001#ac-transport and TEST-PLAYER-001.</remarks>
     private readonly Dictionary<Guid, object> checkpointRetryIntents = [];
@@ -282,6 +288,7 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
 
     /// <summary>Applies explicit deck or queue transport, respecting queue eligibility.</summary>
     /// <remarks>2026-12-29: Explicit Play can restart at a rechecked occurrence for FR-PLAYQUEUE-001#ac-checked-occurrence.</remarks>
+    /// <remarks>2026-12-30: Stop on the queue's primary deck suppresses deferred fade continuation for FR-PLAYER-001#ac-stop-after-fade-checkpoint-retry and TR-PLAYBACKPROFILE-ARCH-001#ac-crossfade-stop-clears-retry-continuation.</remarks>
     private async Task<Outcome<PlaybackState>> ApplyTransportAsync(Transport command, RequestContext request, CancellationToken token)
     {
         if (!CanTransport())
@@ -327,6 +334,8 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
             var reset = await CancelAutomaticFadeAsync(token).ConfigureAwait(false);
             if (reset is not Outcome<PlaybackState>.Success)
                 return reset;
+            if (status == TransportStatus.Stopped && deckId == PrimaryDeck)
+                completedFadeEntry = null;
         }
         var deck = state.Decks.FirstOrDefault(item => item.DeckId == deckId);
         // 2026-11-30: Shared transport must use the selected queue, even when a private deck is already ready.
@@ -337,10 +346,14 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
             return entry is null ? SharedMediaUnavailable<PlaybackState>() :
                 await StartEntryAsync(entry, state.ActiveQueueEntryId == entry.EntryId ? state.Position : TimeSpan.Zero, token).ConfigureAwait(false);
         }
+        // 2026-12-29: A stopped queue without an active recording must start from its own checked rows for FR-PLAYQUEUE-001#ac-checked-occurrence.
         if (!command.DeckId.HasValue && status == TransportStatus.Playing && state.ActiveQueueEntryId is null &&
-            (playlistBinding is not null || state.Queue.IsAlbum) &&
-            AdjacentEntry(1) is { } fromPlaylist)
-            return await StartEntryAsync(fromPlaylist, TimeSpan.Zero, token).ConfigureAwait(false);
+            (state.ActiveTrackId is null || playlistBinding is not null || state.Queue.IsAlbum))
+        {
+            var fromQueue = AdjacentEntry(1);
+            return fromQueue is null ? Invalid("playback-queue-empty") :
+                await StartEntryAsync(fromQueue, TimeSpan.Zero, token).ConfigureAwait(false);
+        }
         if (!command.DeckId.HasValue && status == TransportStatus.Playing && playlistBinding is { DirectCatalog: null } && sharedDecks.ContainsKey(deckId))
             return Invalid("playback-queue-empty");
         if (deck is { Ready: true, TrackId: { } track })
@@ -484,26 +497,35 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
         return new Outcome<PlaybackState>.Success(snapshot);
     }
 
-    private async Task<Outcome<PlaybackState>> CommitAsync(PlaybackState next, bool audioApplied, CancellationToken token)
+    /// <summary>Commits the updated state and retains its source choice when an applied transport change needs a checkpoint retry.</summary>
+    /// <remarks>2026-12-29: Retry the same album source edit for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
+    private async Task<Outcome<PlaybackState>> CommitAsync(PlaybackState next, bool audioApplied, CancellationToken token,
+        AlbumSourceCheckEdit? albumSourceCheck = null)
     {
         next = next with { Revision = checked(state.Revision + 1) };
+        pendingAlbumSourceCheck = albumSourceCheck;
         if (audioApplied)
             state = next;
         var write = await PersistAsync(next, token).ConfigureAwait(false);
         if (write is not Outcome<PlaybackState>.Success)
         {
             checkpointPending = audioApplied;
+            if (!audioApplied)
+                pendingAlbumSourceCheck = null;
             return write;
         }
         state = next;
         return write;
     }
 
+    /// <summary>Writes the playback checkpoint with any pending listening record and selection change.</summary>
+    /// <remarks>2026-12-29: Persist album choices with playback state for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
+    /// <remarks>2026-12-30: Bind a newly written Manual queue to its active native catalog after an optical restore for TR-PLAYQUEUE-ARCH-001#ac-optical-checkpoint-independent-restore.</remarks>
     private async Task<Outcome<PlaybackState>> PersistAsync(PlaybackState next, CancellationToken token)
     {
         if (checkpointStore is not null)
         {
-            var checkpoint = MakeCheckpoint(next, playlistBinding);
+            var checkpoint = MakeCheckpoint(next, playlistBinding) with { AlbumSourceCheckEdit = pendingAlbumSourceCheck };
             var write = pendingPlay switch
             {
                 { Catalog: { } catalog } shared => await PersistSharedPlayAsync(catalog, checkpoint, shared.Play, shared.Deck, token).ConfigureAwait(false),
@@ -516,12 +538,19 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
             checkpointRevision = saved.Value.CheckpointRevision;
             pendingPlay = null;
         }
+        if (!next.Queue.IsAlbum && playlistBinding is null)
+        {
+            manualCatalog = next.Queue.Entries.IsEmpty ? null : recordingSources?.ActiveCatalog;
+            manualCatalogUnresolved = false;
+        }
+        pendingAlbumSourceCheck = null;
         checkpointPending = false;
         return new Outcome<PlaybackState>.Success(next);
     }
 
     /// <summary>Restores the locally checkpointed queue, playlist binding, and playback position.</summary>
     /// <remarks>2026-11-25: Restore the name from the durable playlist binding for FR-PLAYER-001#ac-queue-autosave.</remarks>
+    /// <remarks>2026-12-30: Restore the disc independently and retain foreign Manual rows outside the active projection for FR-PLAYQUEUE-001#ac-optical-reopen-same-session.</remarks>
     private async Task<Outcome<PlaybackState>> RestoreAsync(CancellationToken token)
     {
         if (!restored && checkpointStore is not null)
@@ -535,7 +564,15 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
                 var lastWasOptical = saved.OpticalLayoutDigest is not null;
                 var restoredQueue = lastWasOptical ? saved.RetainedManualQueue : saved.Queue;
                 var restoredEntry = lastWasOptical ? null : saved.ActiveEntryId;
-                retainedManualQueue = lastWasOptical ? [] : saved.RetainedManualQueue;
+                var restoresManual = lastWasOptical || saved.NativeAlbum is null && saved.PlaylistBacking is null;
+                var manualUnavailable = restoresManual && !restoredQueue.IsEmpty && !MatchesManualCatalog(saved.ManualCatalog, saved.ManualCatalogUnresolved);
+                if (manualUnavailable && !lastWasOptical)
+                    return Conflict("playback-manual-catalog-unresolved", saved.QueueRevision);
+                if (manualUnavailable)
+                    restoredQueue = [];
+                manualCatalog = saved.ManualCatalog;
+                manualCatalogUnresolved = saved.ManualCatalogUnresolved;
+                retainedManualQueue = lastWasOptical && !manualUnavailable ? [] : saved.RetainedManualQueue;
                 restartCheckpoint = lastWasOptical ? null : saved;
                 if (saved.ActivePlay is { } occurrence)
                     playingOccurrences[PrimaryDeck] = occurrence;
@@ -637,6 +674,9 @@ public sealed partial class PlaybackSessionHandlers(PlaybackState initialState, 
                 var ready = await RestoreAsync(token).ConfigureAwait(false);
                 if (ready is not Outcome<PlaybackState>.Success)
                     return ready;
+                if (playlistBinding is null && !state.Queue.IsAlbum && !state.Queue.Entries.IsEmpty &&
+                    !MatchesManualCatalog(manualCatalog, manualCatalogUnresolved))
+                    return Conflict("playback-manual-catalog-unresolved", state.Queue.QueueRevision);
                 var result = await operation(token).ConfigureAwait(false);
                 // 2026-12-27: Attach changed native readbacks for FR-PLAYBACKPROFILE-001#ac-eq-profiles and ac-loudness.
                 // Preserve the acknowledged snapshot when neither receipt changed for FR-PLAYER-001#ac-fade.

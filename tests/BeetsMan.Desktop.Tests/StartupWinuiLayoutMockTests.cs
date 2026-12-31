@@ -50,4 +50,33 @@ public sealed class StartupWinuiLayoutMockTests
         static void Reject(Contract.RepairState state) =>
             Assert.ThrowsAny<XunitException>(() => Contract.VerifyRepair(state));
     }
+
+    /// <summary>Rejects missing, disabled, crowded or misaligned first-run folder pickers.</summary>
+    /// <remarks>2026-12-29: Exercise the independent layout assertions for TEST-CONFIG-002#ac-initial-storage-folder-picker-regression.</remarks>
+    [Theory]
+    [InlineData(440, 280)]
+    [InlineData(700, 540)]
+    public void StartupPathRowsRequireAccessibleFolderPickers(int rowWidth, int inputWidth)
+    {
+        Contract.VerifyStorageRow(true, true, inputWidth, inputWidth, inputWidth + 8, rowWidth, rowWidth, 16);
+        Assert.ThrowsAny<XunitException>(() => Contract.VerifyStorageRow(false, true, inputWidth, inputWidth, inputWidth + 8, rowWidth, rowWidth, 16));
+        Assert.ThrowsAny<XunitException>(() => Contract.VerifyStorageRow(true, false, inputWidth, inputWidth, inputWidth + 8, rowWidth, rowWidth, 16));
+        Assert.ThrowsAny<XunitException>(() => Contract.VerifyStorageRow(true, true, 40, inputWidth, inputWidth + 8, rowWidth, rowWidth, 16));
+        Assert.ThrowsAny<XunitException>(() => Contract.VerifyStorageRow(true, true, inputWidth, inputWidth, inputWidth + 40, rowWidth, rowWidth, 16));
+        Assert.ThrowsAny<XunitException>(() => Contract.VerifyStorageRow(true, true, inputWidth, inputWidth, inputWidth + 8, rowWidth - 20, rowWidth, 16));
+        Assert.ThrowsAny<XunitException>(() => Contract.VerifyStorageRow(true, true, inputWidth, inputWidth, inputWidth + 8, rowWidth, rowWidth, 0));
+    }
+
+    /// <summary>Rejects picker interactions that change the wrong fields, edit after dismissal or save immediately.</summary>
+    /// <remarks>2026-12-29: Exercise the independent draft assertions for TEST-CONFIG-002#ac-initial-storage-folder-picker-regression.</remarks>
+    [Fact]
+    public void StartupPathSelectionIsADraftAndDismissalKeepsDefaults()
+    {
+        Contract.VerifyStorageSelection("Selected/library.db", "Music", "Selected/library.db", "Music", true, true, false);
+        Contract.VerifyStorageSelection("library.db", "Music", "library.db", "Music", false, false, false);
+        Assert.ThrowsAny<XunitException>(() => Contract.VerifyStorageSelection("Selected/library.db", "Music", "library.db", "Music", true, true, false));
+        Assert.ThrowsAny<XunitException>(() => Contract.VerifyStorageSelection("library.db", "Music", "library.db", "Selected", false, false, false));
+        Assert.ThrowsAny<XunitException>(() => Contract.VerifyStorageSelection("library.db", "Music", "library.db", "Music", false, true, false));
+        Assert.ThrowsAny<XunitException>(() => Contract.VerifyStorageSelection("Selected/library.db", "Music", "Selected/library.db", "Music", true, true, true));
+    }
 }

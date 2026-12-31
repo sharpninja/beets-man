@@ -52,11 +52,14 @@ internal sealed class NativeCatalogSetupPanel
     private bool active;
     private Cursor? wait;
 
+    /// <summary>Creates the native library setup card and its review surfaces.</summary>
+    /// <remarks>2026-12-29: Use the Settings page card and trailing browse actions for TR-SETTINGS-ARCH-001#ac-settings-right-control-layout.</remarks>
     internal NativeCatalogSetupPanel(SettingsViewModel model, string musicRoot)
     {
         this.model = model;
         music.Text = musicRoot;
         preview = Action("Review locations", "Selection.Preview", model.PreviewNativeCatalogSelectionCommand);
+        preview.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right;
         confirm = Action("Open selected library", "Selection.Confirm", model.ConfirmNativeCatalogSelectionCommand);
         reload = Action("Retry setup read", "Reload", model.LoadNativeCatalogSetupCommand);
         retry = Action("Check native library", "Retry", model.CheckNativeCatalogSetupCommand);
@@ -79,7 +82,7 @@ internal sealed class NativeCatalogSetupPanel
         foreach (var input in new[] { configuration, catalog, music })
             input.TextChanged += (_, _) => UpdateLocations();
         var fields = Panel(explanation, inputPanel, failure, Row(reload, retry, browseRepair, browseConfigurationRepair, previewMigration, open));
-        Card = WorkspaceChrome.SettingCard("Native library setup", "Settings.Library.NativeSetup", new Border(), fields);
+        Card = WorkspaceChrome.SettingsPageCard("Native library setup", "Settings.Library.NativeSetup", actions: null, fields);
 
         selectionPanel = Panel(Heading("Review native library locations"), reviewedPaths, Row(cancelSelection, confirm));
         repairPanel = Panel(repairHeading, repairPaths, Row(cancelRepair, browseRepairAgain, confirmRepair));
@@ -217,9 +220,12 @@ internal sealed class NativeCatalogSetupPanel
         return WorkspaceChrome.WithDarkPressedContrast(button);
     }
 
+    /// <summary>Creates a compact file-picker action with a field-specific accessible name.</summary>
+    /// <remarks>2026-12-29: Preserve room for the path at compact widths for FR-SETTINGS-001#ac-settings-path-browse.</remarks>
     private Button BrowseFile(string label, string id, TextBox input)
     {
-        var button = Named(new Button { Content = label }, id);
+        var button = Named(new Button { Content = "Browse…" }, id);
+        AutomationProperties.SetName(button, label);
         button.Click += async (_, _) =>
         {
             var selected = await ChooseFileAsync(label);
@@ -240,9 +246,12 @@ internal sealed class NativeCatalogSetupPanel
         return files.Count == 1 ? files[0].TryGetLocalPath() : null;
     }
 
+    /// <summary>Creates a compact folder-picker action for the music root.</summary>
+    /// <remarks>2026-12-29: Preserve room for the path at compact widths for FR-SETTINGS-001#ac-settings-path-browse.</remarks>
     private Button BrowseFolder()
     {
-        var button = Named(new Button { Content = "Choose folder" }, "ChooseMusic");
+        var button = Named(new Button { Content = "Browse…" }, "ChooseMusic");
+        AutomationProperties.SetName(button, "Choose music root");
         button.Click += async (_, _) =>
         {
             if (TopLevel.GetTopLevel(Card)?.StorageProvider is not { CanPickFolder: true } picker)
@@ -334,7 +343,18 @@ internal sealed class NativeCatalogSetupPanel
         return box;
     }
 
-    private static StackPanel Field(string label, TextBox box, Button button) => Panel(new TextBlock { Text = label }, box, button);
+    /// <summary>Places a stretching path editor and its browse action beneath the field label.</summary>
+    /// <remarks>2026-12-29: Keep the picker beside the path for TR-SETTINGS-ARCH-001#ac-settings-field-controls.</remarks>
+    private static StackPanel Field(string label, TextBox box, Button button)
+    {
+        var row = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+            Children = { box, button }
+        }.WithSpacing(columnGap: 8);
+        Grid.SetColumn(button, 1);
+        return Panel(new TextBlock { Text = label }, row);
+    }
     private static StackPanel Panel(params Control[] children)
     {
         var panel = new StackPanel().WithSpacing(gap: 7);
@@ -342,9 +362,11 @@ internal sealed class NativeCatalogSetupPanel
         return panel;
     }
 
+    /// <summary>Groups the setup and review actions at the right edge of each line.</summary>
+    /// <remarks>2026-12-29: Align actions for TR-SETTINGS-ARCH-001#ac-settings-right-control-layout.</remarks>
     private static WrapPanel Row(params Control[] controls)
     {
-        var panel = new WrapPanel().WithSpacing(itemGap: 8, lineGap: 6);
+        var panel = new WrapPanel { ItemsAlignment = WrapPanelItemsAlignment.End }.WithSpacing(itemGap: 8, lineGap: 6);
         panel.Children.AddRange(controls);
         return panel;
     }

@@ -30,7 +30,7 @@ internal sealed class LibraryMaintenancePanel
     private readonly TextBlock effect = Named(Text(), "Library.Maintenance.Effect");
     private readonly TextBlock shares = Named(Text(), "Library.Maintenance.Shares");
     private readonly TextBlock feedback = Named(Text(), "Library.Maintenance.Feedback");
-    private readonly StackPanel paths = Named(new StackPanel().WithSpacing(gap: 8), "Library.Maintenance.Paths");
+    private readonly StackPanel paths = Named(DesktopTheme.StyleDataList(new StackPanel()).WithSpacing(gap: 8), "Library.Maintenance.Paths");
     private readonly Grid pathHeader = PathRow("Current path", "Proposed path", true);
     private readonly RadioButton catalogOnly = Named(new RadioButton { Content = "Catalog records only", GroupName = "MaintenanceRemovalMode" }, "Library.Maintenance.CatalogOnly");
     private readonly RadioButton catalogAndAudio = Named(new RadioButton { Content = "Delete audio and catalog records", GroupName = "MaintenanceRemovalMode" }, "Library.Maintenance.CatalogAndAudio");

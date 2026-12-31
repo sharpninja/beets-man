@@ -8,7 +8,7 @@ namespace BeetsMan.Desktop.Views;
 
 internal sealed partial class DirectPeerSyncView
 {
-    private readonly StackPanel nativeConflictValues = new StackPanel().WithSpacing(gap: 12);
+    private readonly StackPanel nativeConflictValues = DesktopTheme.StyleDataList(new StackPanel()).WithSpacing(gap: 12);
     private StackPanel nativeConflictDetails = null!;
     private Button keepNativeLocal = null!;
     private Button keepNativePeer = null!;
@@ -77,7 +77,7 @@ internal sealed partial class DirectPeerSyncView
         {
             case DirectNativeConflictReview.Metadata metadata:
                 var conflict = metadata.Conflict;
-                nativeConflictValues.Children.Add(Text(NativeConflictLabel(review)));
+                nativeConflictValues.Children.Add(DesktopTheme.StyleDataListHeading(Text(NativeConflictLabel(review))));
                 nativeConflictValues.Children.Add(NativeMetadataValues("Local version", conflict.Local));
                 nativeConflictValues.Children.Add(NativeMetadataValues("Peer version", conflict.Peer, "Removed from library"));
                 if (conflict.AuthorCompetition?.CompetingValue is { } competing)
@@ -90,7 +90,7 @@ internal sealed partial class DirectPeerSyncView
                     nativeConflictValues.Children.Add(NativeAppValues("Newer peer version", records.Conflict.AuthorCompetition));
                 break;
             case DirectNativeConflictReview.Rating rating:
-                nativeConflictValues.Children.Add(Text(NativeConflictLabel(review)));
+                nativeConflictValues.Children.Add(DesktopTheme.StyleDataListHeading(Text(NativeConflictLabel(review))));
                 nativeConflictValues.Children.Add(NativeRatingValues("Local rating", rating.Conflict.Token.Local.Accepted));
                 nativeConflictValues.Children.Add(NativeRatingValues("Peer rating", rating.Conflict.Incoming));
                 if (rating.Conflict.AuthorCompetition is { } author)

@@ -85,6 +85,27 @@ public sealed partial class ReviewedDiscRipBindingTests
             store?.Dispose();
             Directory.Delete(root, recursive: true);
         }
+
+        /// <summary>Disposes the screen fixture and lets a transient Windows file handle drain.</summary>
+        /// <remarks>2026-12-30: Verify cleanup after the joined CD job for TEST-MEDIAWORKFLOW-001#ac-mounted-disc-job-lifetime.</remarks>
+        internal async Task DisposeScreenAsync()
+        {
+            store?.Dispose();
+            var elapsed = System.Diagnostics.Stopwatch.StartNew();
+            while (true)
+            {
+                try
+                {
+                    Directory.Delete(root, recursive: true);
+                    return;
+                }
+                catch (IOException error) when (OperatingSystem.IsWindows() &&
+                    (error.HResult & 0xffff) is 32 or 33 && elapsed.Elapsed < TimeSpan.FromSeconds(5))
+                {
+                    await Task.Delay(100).ConfigureAwait(false);
+                }
+            }
+        }
     }
 
     private static async Task VerifyReviewedDiscFileAsync(IMediaFileWorker worker, MediaJob review, MediaPublishedFile file, ReviewedDiscRipAssertions.Tag tags,

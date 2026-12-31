@@ -26,7 +26,7 @@ internal sealed class NotificationSettingsPanel
     private readonly SettingsViewModel model;
     private readonly Dictionary<string, PreferenceValue> pending = new(StringComparer.Ordinal);
     private readonly FlagControls[] flags;
-    private readonly StackPanel resetRows = new StackPanel().WithSpacing(gap: 12);
+    private readonly StackPanel resetRows = DesktopTheme.StyleDataList(new StackPanel()).WithSpacing(gap: 12);
     internal TextBlock PageTitle { get; } = Heading("Notifications", 22);
     private readonly TextBlock resetTitle = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock resetStatus = new() { TextWrapping = TextWrapping.Wrap };
@@ -39,6 +39,7 @@ internal sealed class NotificationSettingsPanel
 
     /// <summary>Creates the Notifications pane and its scoped, explicitly confirmed reset dialog.</summary>
     /// <remarks>2026-11-27: Use the approved SCR34 review columns and compact modal for FR-SETTINGS-001#ac-precedence.</remarks>
+    /// <remarks>2026-12-29: Keep notification toggles on the right for TR-SETTINGS-ARCH-001#ac-settings-right-control-layout.</remarks>
     internal NotificationSettingsPanel(SettingsViewModel model)
     {
         this.model = model;
@@ -53,7 +54,7 @@ internal sealed class NotificationSettingsPanel
         var table = new StackPanel().WithSpacing(gap: 12);
         flags = Definitions.Select(definition => AddFlag(table, definition)).ToArray();
         var toolbar = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
-            Children = { reset, apply } }.WithSpacing(gap: 8);
+            Children = { reset, apply } }.WithSpacing(gap: 8, margin: WorkspaceChrome.SettingsFooterMargin);
         Pane = new StackPanel { Children = { PageTitle, table, toolbar } }.WithSpacing(gap: 14);
         AutomationProperties.SetAutomationId(Pane, "Settings.Notifications.Pane");
 
@@ -142,7 +143,7 @@ internal sealed class NotificationSettingsPanel
         AutomationProperties.SetName(toggle, item.Name);
         AutomationProperties.SetAutomationId(source, id + ".Source");
         toggle.Click += (_, _) => Stage(item.Key);
-        panel.Children.Add(WorkspaceChrome.SettingCard(item.Name, id + ".Card", toggle,
+        panel.Children.Add(WorkspaceChrome.SettingsPageCard(item.Name, id + ".Card", toggle,
             new TextBlock { Text = item.Description, TextWrapping = TextWrapping.Wrap }, source));
         return new(item, toggle, source);
     }

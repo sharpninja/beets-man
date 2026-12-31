@@ -30,16 +30,19 @@ internal sealed class NativeImportSettingsPanel
     private Cursor? wait;
     private bool active;
 
+    /// <summary>Creates the native import settings and their review with right-aligned actions.</summary>
+    /// <remarks>2026-12-29: Align the import review and its footer for TR-SETTINGS-ARCH-001#ac-settings-right-control-layout.</remarks>
     internal NativeImportSettingsPanel(SettingsViewModel model)
     {
         this.model = model;
         review = Action("Review an override", "Review", model.ReviewNativeImportDefaultCommand);
         cancel = Action("Cancel", "Cancel", model.CancelNativeImportDefaultCommand);
         var apply = Action("Apply reviewed default", "Apply", model.ApplyNativeImportDefaultCommand);
-        var actions = new WrapPanel { Children = { cancel, apply } }.WithSpacing(itemGap: 8, lineGap: 6);
+        var actions = new WrapPanel { ItemsAlignment = WrapPanelItemsAlignment.End, Children = { cancel, apply } }
+            .WithSpacing(itemGap: 8, lineGap: 6);
         var details = new StackPanel { Children = { configuration, catalog, music, includes, imports, rules, provider, applied } }
             .WithSpacing(gap: 6);
-        Card = WorkspaceChrome.SettingCard("Effective beets configuration", "Settings.Library.Native", review, details);
+        Card = WorkspaceChrome.SettingsPageCard("Effective beets configuration", "Settings.Library.Native", review, details);
         Review = Named(WorkspaceDialog.Frame(new ScrollViewer { Content = new StackPanel
         {
             Children =

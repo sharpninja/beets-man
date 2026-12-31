@@ -25,6 +25,7 @@ public sealed partial class NativeLibraryRetainedBindingTests
 {
     /// <summary>Operates the mounted dialog against a writable Direct native catalog, local options, and a live paused player.</summary>
     /// <remarks>2026-12-29: Verify TEST-PLAYBACKPROFILE-001#ac-mounted-playback-reload-save from each authoritative owner.</remarks>
+    /// <remarks>2026-12-30: Bound each RemoteControl call independently of the native save and verification work between calls.</remarks>
     internal static async Task VerifyMountedRetryAgainstNativeOwnerAsync(CancellationToken token)
     {
         var ui = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(RemoteControlTestApp).Assembly);
@@ -49,7 +50,7 @@ public sealed partial class NativeLibraryRetainedBindingTests
                 var options = (INativePlaybackPolicyStore)database;
                 var dialog = new NativeTrackDetailsDialog(model, () => []);
                 var window = new Window { Width = 1140, Height = 710, Content = new Grid { Children = { dialog.Dialog } } };
-                await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, deadline) =>
+                await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, _) =>
                 {
                     await dialog.OpenAsync(track);
                     var opened = Assert.IsType<NativeTrackDetailsSnapshot>(model.Snapshot);
@@ -108,7 +109,8 @@ public sealed partial class NativeLibraryRetainedBindingTests
                     async Task ClickAsync(string id, Func<Task?> completion)
                     {
                         var node = await FindAsync(id);
-                        var result = await client.InvokeClickAsync(new InvokeClickRequest { NodeId = node.Id }, headers, deadline, token);
+                        var result = await client.InvokeClickAsync(new InvokeClickRequest { NodeId = node.Id }, headers,
+                            DateTime.UtcNow.AddSeconds(15), token);
                         Assert.True(result.Succeeded, result.Message);
                         await Assert.IsAssignableFrom<Task>(completion()).WaitAsync(token);
                     }
@@ -117,14 +119,14 @@ public sealed partial class NativeLibraryRetainedBindingTests
                     {
                         var node = await FindAsync(id);
                         var result = await client.SetPropertyAsync(new SetPropertyRequest { NodeId = node.Id, PropertyName = property, Value = value },
-                            headers, deadline, token);
+                            headers, DateTime.UtcNow.AddSeconds(15), token);
                         Assert.True(result.Succeeded, result.Message);
                     }
 
                     async Task<TreeNode> FindAsync(string id)
                     {
                         window.UpdateLayout();
-                        var snapshot = await client.GetSnapshotAsync(new GetSnapshotRequest(), headers, deadline, token);
+                        var snapshot = await client.GetSnapshotAsync(new GetSnapshotRequest(), headers, DateTime.UtcNow.AddSeconds(15), token);
                         return Assert.Single(snapshot.Nodes, node => node.AutomationId == id && node.IsVisible && node.IsEnabled);
                     }
                 }, token, ["Text", "IsSelected"]);

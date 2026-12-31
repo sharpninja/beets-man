@@ -11,16 +11,17 @@ using Xunit;
 
 namespace BeetsMan.Desktop.IntegrationTests;
 
-/// <summary>Runs plugin worker timing checks without competing test collections.</summary>
-[CollectionDefinition(PluginWorkerTimingCollection.Name, DisableParallelization = true)]
-public sealed class PluginWorkerTimingCollection
+/// <summary>Runs external worker timing checks without competing test collections.</summary>
+/// <remarks>2026-12-30: Share the existing nonparallel worker fixture with TEST-CLI-002#ac-cli-fixture-worker-timing-isolation.</remarks>
+[CollectionDefinition(ChildProcessTimingCollection.Name, DisableParallelization = true)]
+public sealed class ChildProcessTimingCollection
 {
-    internal const string Name = "Plugin worker timing";
+    internal const string Name = "Child process timing";
 }
 
 /// <summary>Exercises actual package admission and local registry persistence through desktop startup and CQRS.</summary>
 /// <remarks>2026-11-25: Bind TEST-PLUGINS-001 and FR-PLUGINS-001#ac-manage to local ZIP and LiteDB adapters.</remarks>
-[Collection(PluginWorkerTimingCollection.Name)]
+[Collection(ChildProcessTimingCollection.Name)]
 public sealed class PLUGINSAcceptanceTests : IDisposable
 {
     private const string Plugin = "example.visualizer";

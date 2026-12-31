@@ -22,8 +22,10 @@ internal sealed partial class LibraryBatchControls
     private readonly ToggleSwitch toggle = new() { OnContent = "Batch mode", OffContent = "Batch mode" };
     private readonly TextBlock summary = new() { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock guidance = new() { TextWrapping = TextWrapping.Wrap };
-    private readonly StackPanel changes = new StackPanel().WithSpacing(gap: 12);
-    private readonly StackPanel importRows = new StackPanel() { IsVisible = false }.WithSpacing(gap: 12);
+    /// <summary>Shows alternating rows for the retained batch operations.</summary>
+    /// <remarks>2026-12-29: Use the shared row surfaces for TR-DESKTOPSTYLE-ARCH-001#ac-visible-row-order.</remarks>
+    private readonly StackPanel changes = DesktopTheme.StyleDataList(new StackPanel()).WithSpacing(gap: 12);
+    private readonly StackPanel importRows = DesktopTheme.StyleDataList(new StackPanel { IsVisible = false }).WithSpacing(gap: 12);
     private readonly Button review;
     private readonly Button cancel;
     private readonly Button commit;
@@ -294,10 +296,10 @@ internal sealed partial class LibraryBatchControls
     {
         displayedImports = reviews;
         importRows.Children.Clear();
-        importRows.Children.Add(new TextBlock { Text = "Import choices", FontWeight = FontWeight.SemiBold, FontSize = 19 });
+        importRows.Children.Add(DesktopTheme.StyleDataListHeading(new TextBlock { Text = "Import choices", FontWeight = FontWeight.SemiBold, FontSize = 19 }));
         if (reviews is null || reviews.Entries.IsDefaultOrEmpty)
         {
-            importRows.Children.Add(Text("No import choices are available yet."));
+            importRows.Children.Add(DesktopTheme.StyleDataListHeading(Text("No import choices are available yet.")));
             return;
         }
 

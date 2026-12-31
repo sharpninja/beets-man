@@ -10,6 +10,8 @@ namespace BeetsMan.Desktop.IntegrationTests;
 
 /// <summary>Runs the actual CLI output against a controlled child process in both invocation modes.</summary>
 /// <remarks>2026-11-25: Bind TEST-CLI-002 and FR-CLI-001#ac-switch for exact arguments, status, and process failures.</remarks>
+/// <remarks>2026-12-30: Isolate the real child fixture's timeout controls for TEST-CLI-002#ac-cli-fixture-worker-timing-isolation.</remarks>
+[Collection(ChildProcessTimingCollection.Name)]
 public sealed class CliRuntimeIntegrationTests
 {
     private readonly CancellationToken token = TestContext.Current.CancellationToken;

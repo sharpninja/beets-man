@@ -81,6 +81,7 @@ internal sealed class SettingsView : UserControl
     /// <remarks>2026-11-26: Host the engine catalog and review in the same Playback category for FR-CLI-001#ac-profiles and ac-switch.</remarks>
     /// <remarks>2026-11-26: Host SCR32 and the shell-owned SCR33 overlay for FR-SETTINGS-001#ac-shortcuts.</remarks>
     /// <remarks>2026-11-26: Compose SCR29 and its SCR35 overlay for FR-BEETS-001#ac-open.</remarks>
+    /// <remarks>2026-12-29: Keep the Playback card controls aligned at compact widths for TR-SETTINGS-ARCH-001#ac-settings-right-control-layout.</remarks>
     internal SettingsView(SettingsViewModel model, ShellViewModel shell, CliPlaybackViewModel? cli = null, PlaybackViewModel? player = null,
         Func<Guid, CatalogRow?>? findTrack = null, DiagnosticsViewModel? diagnostics = null, PluginsView? plugins = null,
         ShortcutsViewModel? shortcuts = null, BootstrapSettings? storage = null, bool hasHost = false, bool sharedNavigation = false,
@@ -155,12 +156,12 @@ internal sealed class SettingsView : UserControl
             categoryList = list;
             CategoryNavigation = navigation;
         }
-        var resumeCard = WorkspaceChrome.SettingCard("Resume playback after restart", "Settings.Playback.ResumeCard",
+        var resumeCard = WorkspaceChrome.SettingsPageCard("Resume playback after restart", "Settings.Playback.ResumeCard",
             resume, playbackDescription, resumeSource);
         var refreshOutput = new Button { Content = "Check audio output" };
         AutomationProperties.SetAutomationId(refreshOutput, "Settings.Playback.OutputProcessing.Refresh");
         refreshOutput.Click += async (_, _) => await model.ReadOutputProcessingCommand.ExecuteAsync(null);
-        var processingCard = WorkspaceChrome.SettingCard("System audio processing", "Settings.Playback.OutputProcessing",
+        var processingCard = WorkspaceChrome.SettingsPageCard("System audio processing", "Settings.Playback.OutputProcessing",
             processingBypass, processingStatus, refreshOutput);
         nativePlayback = new(model);
         playbackPane = new StackPanel { Children = { resumeCard, processingCard, nativePlayback.Pane } }.WithSpacing(gap: 10);
@@ -322,21 +323,23 @@ internal sealed class SettingsView : UserControl
         return preview;
     }
 
+    /// <summary>Creates the Appearance cards and wraps their right-aligned actions when necessary.</summary>
+    /// <remarks>2026-12-29: Keep theme and spacing actions trailing for TR-SETTINGS-ARCH-001#ac-settings-right-control-layout.</remarks>
     private StackPanel Appearance()
     {
         var applied = new StackPanel { Orientation = Orientation.Horizontal,
             Children = { new TextBlock { Text = "Applied theme" }, appliedTheme } }.WithSpacing(gap: 6);
-        var themeActions = new StackPanel { Orientation = Orientation.Horizontal, Children = { theme, applyTheme, inheritTheme } }
-            .WithSpacing(gap: 6);
+        var themeActions = new WrapPanel { Children = { theme, applyTheme, inheritTheme } }
+            .WithSpacing(itemGap: 6, lineGap: 6);
         var whitespaceActions = new WrapPanel { Children = { whitespace, applyWhitespace } }
             .WithSpacing(itemGap: 8, lineGap: 6);
         return new StackPanel { Children =
             {
                 Heading("Personalization", 15),
-                WorkspaceChrome.SettingCard("Theme", "Settings.Appearance.ThemeCard", themeActions, themeSource, applied),
-                WorkspaceChrome.SettingCard("UI whitespace", "Settings.Appearance.WhitespaceCard", whitespaceActions, whitespaceStatus),
-                WorkspaceChrome.SettingCard("Theme preview", "Settings.Appearance.PreviewCard", AppearancePreview()),
-                WorkspaceChrome.SettingCard("Review Appearance reset", "Settings.Appearance.ResetCard", reviewAppearanceReset)
+                WorkspaceChrome.SettingsPageCard("Theme", "Settings.Appearance.ThemeCard", themeActions, themeSource, applied),
+                WorkspaceChrome.SettingsPageCard("UI whitespace", "Settings.Appearance.WhitespaceCard", whitespaceActions, whitespaceStatus),
+                WorkspaceChrome.SettingsPageCard("Theme preview", "Settings.Appearance.PreviewCard", AppearancePreview()),
+                WorkspaceChrome.SettingsPageCard("Review Appearance reset", "Settings.Appearance.ResetCard", reviewAppearanceReset)
             } }.WithSpacing(gap: 10);
     }
 

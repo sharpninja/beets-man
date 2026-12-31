@@ -11,9 +11,10 @@ using BeetsMan.Desktop.Presentation;
 
 namespace BeetsMan.Desktop.Views;
 
-/// <summary>Shows local storage, the acknowledged host import defaults, and host setup.</summary>
+/// <summary>Shows editable native library options, the acknowledged host import defaults, and host setup.</summary>
 /// <remarks>2026-11-26: Bind SCR29 and SCR35 for FR-CONFIG-001#ac-defaults and FR-BEETS-001#ac-open.</remarks>
 /// <remarks>2026-11-27: Bind app-owned spacing to the accepted layout for TR-SETTINGS-ARCH-001#ac-ui-whitespace-layout.</remarks>
+/// <remarks>2026-12-29: Remove display-only storage entries from Settings for FR-SETTINGS-001#ac-settings-editable-entries.</remarks>
 internal sealed class LibrarySettingsPanel
 {
     private const string BehaviorKey = "behavior";
@@ -55,22 +56,13 @@ internal sealed class LibrarySettingsPanel
     private Cursor? wait;
 
     /// <summary>Creates the panel using the active workspace's effective paths and optional host owner.</summary>
+    /// <remarks>2026-12-29: Keep Library settings actions on the right for TR-SETTINGS-ARCH-001#ac-settings-right-control-layout.</remarks>
     internal LibrarySettingsPanel(SettingsViewModel settings, ShellViewModel shell, BootstrapSettings storage, bool hasHost,
         Action? openDiscLookup = null, Action? openGuidedImport = null, Action? openTrackLookup = null, Action? backToMediaSources = null)
     {
         this.settings = settings;
         this.shell = shell;
         host = hasHost ? settings.ImportDefaultsEditor : null;
-        var local = new StackPanel
-        {
-            Children =
-            {
-                Heading("Storage on this desktop", 15),
-                PathCard("Local Music Root", "Settings.Library.MusicRoot", storage.MusicRoot),
-                PathCard("Catalog cache", "Settings.Library.Catalog", storage.DatabasePath),
-                new TextBlock { Text = "Path changes apply after restart.", TextWrapping = TextWrapping.Wrap }
-            }
-        }.WithSpacing(gap: 8);
         view = Action("View configuration", "SCR29.C01", "F0 M 2,1 H 11 L 15,5 V 16 H 2 Z M 4,5 H 9 V 7 H 4 Z M 4,9 H 13 V 11 H 4 Z M 4,12 H 11 V 14 H 4 Z", ShowSetupAsync);
         edit = Action("Edit import defaults", "SCR29.C02", "M 2,10 L 11,1 L 15,5 L 6,14 L 1,15 Z", EditAsync);
         save = Action("Save import defaults", "Settings.Library.SaveImportDefaults", SettingsView.CheckGlyph, SaveAsync);
@@ -83,16 +75,16 @@ internal sealed class LibrarySettingsPanel
         AutomationProperties.SetName(behavior, "Import behavior");
         var editorActions = new WrapPanel { Children = { behavior, cancelEdit, save } }.WithSpacing(itemGap: 8, lineGap: 6);
         behavior.SelectionChanged += (_, _) => Project();
-        editor = WorkspaceChrome.SettingCard("Edit import behavior", "Settings.Library.ImportDefaultsEditor", editorActions);
+        editor = WorkspaceChrome.SettingsPageCard("Edit import behavior", "Settings.Library.ImportDefaultsEditor", editorActions);
         var hostImport = new StackPanel
         {
             Children =
             {
                 Heading("Host import", 15),
                 status,
-                WorkspaceChrome.SettingCard("Import behavior", "Settings.Library.ImportBehaviorCard", edit, import),
+                WorkspaceChrome.SettingsPageCard("Import behavior", "Settings.Library.ImportBehaviorCard", edit, import),
                 editor,
-                WorkspaceChrome.SettingCard("Host beets configuration", "Settings.Library.HostConfigurationCard", view, hostConfiguration)
+                WorkspaceChrome.SettingsPageCard("Host beets configuration", "Settings.Library.HostConfigurationCard", view, hostConfiguration)
             }
         }.WithSpacing(gap: 8);
         nativeImports = new NativeImportSettingsPanel(settings);
@@ -101,7 +93,7 @@ internal sealed class LibrarySettingsPanel
         Pane = Named(new StackPanel
         {
             IsVisible = false,
-            Children = { PageTitle, metadataSources.Card, local, nativeSetup.Card, nativeImports.Card, hostImport }
+            Children = { PageTitle, metadataSources.Card, nativeSetup.Card, nativeImports.Card, hostImport }
         }.WithSpacing(gap: 14),
             "Settings.Library.Pane");
 
@@ -325,15 +317,6 @@ internal sealed class LibrarySettingsPanel
     private static TextBlock Heading(string title, int size) => new() { Text = title, FontSize = size, FontWeight = FontWeight.SemiBold };
     private static TextBox ReadOnly(string id, string? text = null) => Named(new TextBox { Text = text, IsReadOnly = true }, id);
     private static StackPanel Field(string label, Control control) => new StackPanel() { Children = { Heading(label, 14), control } }.WithSpacing(gap: 4);
-    private static Border PathCard(string title, string id, string path)
-    {
-        var field = ReadOnly(id, path);
-        field.Width = 320;
-        field.TextWrapping = TextWrapping.Wrap;
-        AutomationProperties.SetName(field, title);
-        return WorkspaceChrome.SettingCard(title, id + "Card", field);
-    }
-
     private static StackPanel Actions(params Control[] controls)
     {
         var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right }.WithSpacing(gap: 8);

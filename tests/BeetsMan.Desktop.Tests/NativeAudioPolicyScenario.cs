@@ -21,28 +21,40 @@ internal sealed record AudioActivityReadback(AudioActivity Activity, bool During
 internal sealed record AudioSignal(ImmutableArray<double> Outgoing, ImmutableArray<double> Incoming);
 internal sealed record AudioRenderPlan(double RequestedOutgoingDb, double RequestedIncomingDb, double AppliedOutgoingDb,
     double AppliedIncomingDb, double EqAmplitude, double FadeOutgoing, double FadeIncoming, double Ceiling, bool Limited);
-internal sealed record AudioFadeClock(TimeSpan Duration, TimeSpan Position, bool Automatic, bool Playing, Guid? Successor, bool Playable);
+/// <summary>Describes the current outgoing position and the queued successor available to the fade.</summary>
+/// <remarks>2026-12-30: Supply the shorter successor duration for FR-PLAYBACKPROFILE-001#ac-crossfade-offset.</remarks>
+internal sealed record AudioFadeClock(TimeSpan Duration, TimeSpan Position, bool Automatic, bool Playing, Guid? Successor,
+    bool Playable, TimeSpan? SuccessorDuration = null);
 internal sealed record AudioFadeReadback(TimeSpan? StartedAt, Guid? StartedEntry);
 internal sealed record AudioEndpoint(string Backend, string Device, Guid Stream);
 internal sealed record AudioProcessingReadback(AudioEndpoint Endpoint, bool Requested, OutputProcessingState Effective, bool AppEqualizerEnabled,
     bool VerificationFailed = false, bool AppLevelingEnabled = false);
 internal sealed record AudioGenreTags(ImmutableArray<string> Native, ImmutableArray<string> Embedded);
 
-/// <summary>Exposes the same observations for a test-owned playback fixture and the later native owners.</summary>
-/// <remarks>2026-12-12: Task 5 FR-PLAYBACKPROFILE-001 audio criteria and TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
-internal interface INativeAudioPolicyScenario
+/// <summary>Exposes the persistence and media observations needed by the shared named EQ assignment fixture.</summary>
+/// <remarks>2026-12-30: Bind TEST-PLAYBACKPROFILE-001#ac-eq-shared-assignment-production-reopen to the real desktop owner.</remarks>
+internal interface ISharedEqAssignmentScenario
 {
-    Task<AudioGainPolicy> SaveGainPolicyAsync(bool enabled, double target);
-    Task<AudioGainPolicy> ReadGainPolicyAsync();
-    Task MeasureAsync(AudioTrack track, double integratedLufs);
-    Task<AudioGainReadback> ResolveGainAsync(AudioTrack track);
-    Task<INativeAudioPolicyScenario> ReopenAsync();
+    Task<ISharedEqAssignmentScenario> ReopenEqAsync();
     Task<ImmutableDictionary<string, string>> ReadMediaDigestsAsync();
     Task SaveProfileAsync(AudioProfile profile);
     Task AssignTrackAsync(AudioTrack track, string? profile);
     Task AssignAlbumAsync(AudioTrack track, string? profile);
     Task<AudioProfile?> ReadProfileAsync(string profile);
     Task<AudioProfileReadback> ResolveProfileAsync(AudioTrack track, ImmutableArray<string> genres);
+}
+
+/// <summary>Exposes the same observations for a test-owned playback fixture and the later native owners.</summary>
+/// <remarks>2026-12-12: Task 5 FR-PLAYBACKPROFILE-001 audio criteria and TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
+internal interface INativeAudioPolicyScenario : ISharedEqAssignmentScenario
+{
+    Task<AudioGainPolicy> SaveGainPolicyAsync(bool enabled, double target);
+    Task<AudioGainPolicy> ReadGainPolicyAsync();
+    Task MeasureAsync(AudioTrack track, double integratedLufs);
+    Task<AudioGainReadback> ResolveGainAsync(AudioTrack track);
+    Task<INativeAudioPolicyScenario> ReopenAsync();
+    async Task<ISharedEqAssignmentScenario> ISharedEqAssignmentScenario.ReopenEqAsync() =>
+        await ReopenAsync().ConfigureAwait(false);
     Task<AudioPresetReadback> ReadPresetsAsync();
     Task SetGenreMapAsync(string genre, string? profile);
     Task SetGenreOrderAsync(ImmutableArray<string> genres, bool automatic);
@@ -142,7 +154,7 @@ internal static class NativeAudioPolicyScenario
 
     /// <summary>Reuses one named EQ profile for two track assignments and clears them independently.</summary>
     /// <remarks>2026-12-24: FR-PLAYBACKPROFILE-001#ac-eq-profiles and TEST-PLAYBACKPROFILE-001 verify reuse, restart, album inheritance and unchanged media.</remarks>
-    internal static async Task SavedEqProfileSupportsIndependentTrackAssignments(INativeAudioPolicyScenario owner)
+    internal static async Task SavedEqProfileSupportsIndependentTrackAssignments(ISharedEqAssignmentScenario owner)
     {
         var originalMedia = await owner.ReadMediaDigestsAsync();
         VerifyEqMediaReadback(originalMedia);
@@ -152,7 +164,7 @@ internal static class NativeAudioPolicyScenario
         await owner.AssignTrackAsync(Quiet, TrackProfile.Key);
         await owner.AssignTrackAsync(Loud, TrackProfile.Key);
 
-        owner = await owner.ReopenAsync();
+        owner = await owner.ReopenEqAsync();
         var trackProfile = new AudioProfileReadback(TrackProfile.Key, AudioProfileSource.Track);
         Assert.True(await owner.ResolveProfileAsync(Quiet, []) == trackProfile,
             "reusing one saved EQ on a second track preserves the first track assignment");
@@ -160,7 +172,7 @@ internal static class NativeAudioPolicyScenario
         VerifyProfile(TrackProfile, Assert.IsType<AudioProfile>(await owner.ReadProfileAsync(TrackProfile.Key)));
 
         await owner.AssignTrackAsync(Quiet, null);
-        owner = await owner.ReopenAsync();
+        owner = await owner.ReopenEqAsync();
         Assert.Equal(new AudioProfileReadback(AlbumProfile.Key, AudioProfileSource.Album), await owner.ResolveProfileAsync(Quiet, []));
         Assert.True(await owner.ResolveProfileAsync(Loud, []) == trackProfile,
             "clearing one EQ assignment preserves the other track using the same saved profile");

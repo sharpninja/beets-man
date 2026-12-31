@@ -1,5 +1,6 @@
 using Xunit;
 using Xunit.Sdk;
+using BeetsMan.Testing;
 using static BeetsMan.Desktop.Tests.FollowOnQueueAssertions;
 
 namespace BeetsMan.Desktop.Tests;
@@ -9,9 +10,57 @@ namespace BeetsMan.Desktop.Tests;
 /// Planned cases QueueModesPreserveOccurrenceAndChecks, DiscPlaybackSelectsAlbumMode and FullScreenQueueTogglePreservesPlayback.</remarks>
 public sealed class FollowOnQueueMockTests
 {
+    /// <summary>Proves the Manual label, explicit action and checked-only start assertions before mounting the real controls.</summary>
+    /// <remarks>2026-12-29: Establish the negative controls for FR-PLAYQUEUE-001#ac-checked-occurrence and ac-mode-order.</remarks>
+    [Fact]
+    public void ManualQueueShowsModeAndExplicitPlayChecked()
+    {
+        var owner = new FollowOnQueueFake();
+        owner.OpenManual(null, new("first", "repeat"), new("second", "repeat"));
+        owner.Toggle("first", false);
+        owner.Toggle("second", false);
+        owner.Observe();
+        var exhausted = owner.Result();
+        owner.Toggle("second", true);
+        owner.Observe();
+        var rechecked = owner.Result();
+        owner.Start();
+        owner.Observe();
+        var started = owner.Result();
+        var visible = new ManualQueueScreenAssertions.Observation("Manual queue · 2 tracks", "Play checked", true,
+            exhausted.States[^1].Entries.Any(entry => entry.IsChecked), rechecked.States[^1].Entries.Any(entry => entry.IsChecked),
+            rechecked.Effects.Count(effect => effect.StartsWith("play:", StringComparison.Ordinal)),
+            started.Effects.Count(effect => effect.StartsWith("play:", StringComparison.Ordinal)),
+            started.States[^1].Transport.ActiveEntry);
+        ManualQueueScreenAssertions.Verify(visible, "second");
+
+        Assert.ThrowsAny<XunitException>(() => ManualQueueScreenAssertions.Verify(visible with { ModeLabel = "2 tracks" }, "second"));
+        Assert.ThrowsAny<XunitException>(() => ManualQueueScreenAssertions.Verify(visible with { ActionVisible = false }, "second"));
+        Assert.ThrowsAny<XunitException>(() => ManualQueueScreenAssertions.Verify(visible with { EnabledBeforeRecheck = true }, "second"));
+        Assert.ThrowsAny<XunitException>(() => ManualQueueScreenAssertions.Verify(visible with { StartsBeforeClick = 1 }, "second"));
+        Assert.ThrowsAny<XunitException>(() => ManualQueueScreenAssertions.Verify(visible with { ActiveOccurrence = "first" }, "second"));
+    }
+
+    /// <summary>Rejects a foreign native lookup even if the wrong catalog contains the same Item and Album IDs.</summary>
+    /// <remarks>2026-12-29: Prove the native Album owner witness before binding the real playback entry for TEST-PLAYQUEUE-001#ac-mock-then-bind.</remarks>
+    [Fact]
+    public void AlbumPlaybackRejectsChangedOwnerBeforeRecordingLookup()
+    {
+        (string Code, int RecordingLookups, int AudioStarts) StaleAlbumMock(bool consultsForeignOwner) =>
+            ("album-playback-owner-changed", consultsForeignOwner ? 1 : 0, 0);
+
+        var expected = StaleAlbumMock(consultsForeignOwner: false);
+        NativeAlbumPlaybackAssertions.VerifyStaleOwner(expected.Code, expected.RecordingLookups, expected.AudioStarts);
+        var wrong = StaleAlbumMock(consultsForeignOwner: true);
+        Assert.ThrowsAny<XunitException>(() => NativeAlbumPlaybackAssertions.VerifyStaleOwner(wrong.Code, wrong.RecordingLookups, wrong.AudioStarts));
+        Assert.ThrowsAny<XunitException>(() => NativeAlbumPlaybackAssertions.VerifyStaleOwner(expected.Code, 0, 1));
+    }
+
     /// <summary>Checks source order, distinct repeats and durable scoped restart.</summary>
     [Theory]
     [InlineData("mode-order")]
+    [InlineData("manual-return-eligible")]
+    [InlineData("manual-return-exhausted")]
     [InlineData("eligibility")]
     [InlineData("manual-restart")]
     [InlineData("legacy-unique")]
@@ -30,6 +79,7 @@ public sealed class FollowOnQueueMockTests
     [InlineData("disc-from-playlist")]
     [InlineData("disc-from-manual")]
     [InlineData("disc-restart")]
+    [InlineData("disc-all-unchecked-reopen")]
     [InlineData("disc-unavailable")]
     public void DiscPlaybackSelectsAlbumMode(string scenario)
     {
@@ -53,6 +103,8 @@ public sealed class FollowOnQueueMockTests
     /// <remarks>2026-12-24: FR-PLAYQUEUE-001#ac-fullscreen-queue and TEST-PLAYQUEUE-001 reject a visualizer queue that fails to reopen for every source.</remarks>
     [Theory]
     [InlineData("mode-order", "order", "occurrence order")]
+    [InlineData("manual-return-eligible", "retain-stale-album-transport", "playback occurrence")]
+    [InlineData("manual-return-exhausted", "retain-stale-album-transport", "playback occurrence")]
     [InlineData("manual-restart", "collapse-repeat-checks", "occurrence check states")]
     [InlineData("manual-restart", "erase-album", "album contexts")]
     [InlineData("legacy-unique", "invent-album", "album contexts")]
@@ -65,8 +117,12 @@ public sealed class FollowOnQueueMockTests
     [InlineData("playlist-reload", "retain-previous-load", "occurrence check states")]
     [InlineData("album-isolation", "leak-other-album-check", "occurrence check states")]
     [InlineData("disc-from-playlist", "keep-playlist-mode", "mode and source")]
+    [InlineData("disc-from-playlist", "write-playlist-on-disc-switch", "zero saved-playlist writes")]
     [InlineData("disc-from-manual", "catalog-substitute", "optical track")]
     [InlineData("disc-restart", "drive-scoped", "occurrence check states")]
+    [InlineData("disc-restart", "lose-disc-source-choices-on-reopen", "occurrence check states")]
+    [InlineData("disc-all-unchecked-reopen", "discard-all-unchecked-disc-choices", "occurrence check states")]
+    [InlineData("disc-all-unchecked-reopen", "resume-on-recheck", "playback occurrence")]
     [InlineData("disc-unavailable", "attempt-transport", "Ordered external effects")]
     [InlineData("screen-playlist", "stale-surface", "occurrence check states")]
     [InlineData("screen-manual", "separate-session", "same live queue session")]

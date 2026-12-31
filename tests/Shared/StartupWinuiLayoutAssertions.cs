@@ -12,6 +12,29 @@ internal static class StartupWinuiLayoutAssertions
     internal sealed record RepairState(bool LocationInsideDialog, bool SetupEnabled, bool RetryFocused,
         bool VisibleAfterInvalidRetry, bool OpenedWorkspaceAfterInvalidRetry);
 
+    /// <summary>Checks the visible picker and usable path editor in a first-run storage row.</summary>
+    /// <remarks>2026-12-29: Check the first-run location controls for TEST-CONFIG-002#ac-initial-storage-folder-picker-regression.</remarks>
+    internal static void VerifyStorageRow(bool pickerVisible, bool pickerEnabled, double inputWidth,
+        double inputRight, double pickerLeft, double lastActionRight, double rowWidth, double scrollClearance)
+    {
+        Assert.True(pickerVisible && pickerEnabled, "The first-run folder picker must be available.");
+        Assert.True(inputWidth >= 120, $"The storage path needs a usable editor. Actual width {inputWidth}.");
+        Assert.InRange(pickerLeft - inputRight, 0, 18);
+        Assert.InRange(rowWidth - lastActionRight, -2, 2);
+        Assert.True(scrollClearance >= 15, $"The picker must clear the scrollbar. Actual clearance {scrollClearance}.");
+    }
+
+    /// <summary>Requires selection to affect only the draft, with explicit approval for a missing database.</summary>
+    /// <remarks>2026-12-29: Observe accepted and canceled picks for TEST-CONFIG-002#ac-initial-storage-folder-picker-regression.</remarks>
+    internal static void VerifyStorageSelection(string expectedDatabase, string expectedMusic, string actualDatabase,
+        string actualMusic, bool expectEditing, bool editing, bool configurationSaved)
+    {
+        Assert.Equal(expectedDatabase, actualDatabase);
+        Assert.Equal(expectedMusic, actualMusic);
+        Assert.Equal(expectEditing, editing);
+        Assert.False(configurationSaved, "A picker cannot save the configuration.");
+    }
+
     /// <summary>Requires the documented action name and a readable action inside the client area.</summary>
     /// <remarks>2026-11-28: Match SCR01 and SCR02 action IDs to their accessible names for TEST-STARTUP-001 and TEST-CONFIG-002.</remarks>
     internal static void VerifyAction(Action action)

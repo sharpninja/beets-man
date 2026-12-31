@@ -100,8 +100,16 @@ public sealed partial class NativeAudioPolicyMockTests
         VerifyFault(() => NativeAudioPolicyScenario.SavedEqProfileSupportsIndependentTrackAssignments(
             new NativeAudioPolicyMockOwner(Enum.Parse<NativeAudioDefect>(defect))), expected);
 
+    /// <summary>Rejects wrong timing, dropped prepared offsets, strict bounds, and ignored Auto Fade disablement.</summary>
+    /// <remarks>2026-12-29: Add discriminating controls for TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
+    /// <remarks>2026-12-30: Reject deferring a stored offset because a playable successor is shorter.</remarks>
     [Theory]
     [InlineData(nameof(NativeAudioDefect.FadeFromStart), "fade starts at the exact expected outgoing position")]
+    [InlineData(nameof(NativeAudioDefect.DropsPreparedFadeOffset), "fade starts at the exact expected outgoing position")]
+    [InlineData(nameof(NativeAudioDefect.DefersForShorterSuccessor), "fade starts at the exact expected outgoing position")]
+    [InlineData(nameof(NativeAudioDefect.RejectsZeroFadeOffset), "saving the inclusive zero offset succeeds")]
+    [InlineData(nameof(NativeAudioDefect.RejectsFullDurationFadeOffset), "saving the inclusive full-duration offset succeeds")]
+    [InlineData(nameof(NativeAudioDefect.IgnoresAutoFadeOff), "fade requires automatic mode, a playing track, the expected position and a playable successor")]
     [InlineData(nameof(NativeAudioDefect.FadesWithoutPlayableSuccessor), "fade requires automatic mode, a playing track, the expected position and a playable successor")]
     [InlineData(nameof(NativeAudioDefect.KeepsClearedFade), "fade requires automatic mode, a playing track, the expected position and a playable successor")]
     public async Task CrossfadeAssertionRejectsWrongTiming(string defect, string expected)

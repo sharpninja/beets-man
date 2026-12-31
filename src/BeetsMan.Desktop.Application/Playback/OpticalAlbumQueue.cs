@@ -26,8 +26,10 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<PlayAudioD
     public Task<Outcome<PlaybackState>> HandleAsync(PlayAudioDisc command, CommandContext context, CancellationToken token) =>
         RunCommandAsync(command.SessionId, command, context, ct => LoadOpticalQueueAsync(command, ct), token);
 
-    /// <summary>Opens the captured drive and switches to its album only after the first eligible track is prepared.</summary>
+    /// <summary>Opens the captured drive and prepares the first eligible track when the disc has a checked occurrence.</summary>
     /// <remarks>2026-12-29: Preserve the current queue on an unavailable disc for FR-PLAYQUEUE-001#ac-cd-album-mode.</remarks>
+    /// <remarks>2026-12-29: Read the detected disc's saved track choices for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
+    /// <remarks>2026-12-29: Reopen an all-unchecked disc stopped for FR-PLAYQUEUE-001#ac-checked-occurrence.</remarks>
     private async Task<Outcome<PlaybackState>> LoadOpticalQueueAsync(PlayAudioDisc command, CancellationToken token)
     {
         if (command.ExpectedQueueRevision != state.Queue.QueueRevision)
@@ -49,31 +51,92 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<PlayAudioD
         var identity = new Guid(Convert.FromHexString(layout.LayoutDigest).AsSpan(0,16));
         var optical = new OpticalAlbumQueue(command.DeviceId, layout.LayoutDigest,
             [.. layout.Tracks.Where(track => track.IsAudio).Select(track => new OpticalQueueTrack(QueueEntryId(identity, track.Number), track.Number))]);
+        var saved = await ReadAlbumSourceChecksAsync(new AlbumSourceCheckScope.AudioDisc(layout.LayoutDigest), token).ConfigureAwait(false);
+        if (saved is not Outcome<ImmutableDictionary<string, bool>>.Success choices)
+            return CopyFailure(saved);
+        var uncheckedEntries = state.Queue.UncheckedOpticalEntries;
+        foreach (var track in optical.Tracks)
+        {
+            if (!choices.Value.TryGetValue(AlbumSourceCheckEdit.DiscChoice(track.Number), out var isChecked))
+                continue;
+            if (uncheckedEntries.Contains(track.EntryId) == isChecked)
+                uncheckedEntries = isChecked ? uncheckedEntries.Remove(track.EntryId) : uncheckedEntries.Add(track.EntryId);
+        }
         var entries = optical.Tracks.Select(track => new QueueEntry(track.EntryId, track.EntryId)
-            { IsChecked = !state.Queue.UncheckedOpticalEntries.Contains(track.EntryId) }).ToImmutableArray();
+            { IsChecked = !uncheckedEntries.Contains(track.EntryId) }).ToImmutableArray();
         if (entries.IsEmpty)
             return Invalid("disc-unavailable");
+        var queue = state.Queue with
+        {
+            QueueRevision = checked(state.Queue.QueueRevision + 1), Entries = entries, OpticalAlbum = optical,
+            UncheckedOpticalEntries = uncheckedEntries,
+            NativeAlbum = null, DirectCatalog = null, Shuffle = false, BackingPlaylist = null, BackingPlaylistName = null,
+            AutoSave = false, SaveStatus = QueueSaveStatus.NotRequested, SaveReceipt = null, BatchSave = null
+        };
+        // 2026-12-30: Keep any fenced Manual rows during disc reopen for FR-PLAYQUEUE-001#ac-optical-reopen-same-session.
+        var manual = playlistBinding is null && !state.Queue.IsAlbum && !state.Queue.Entries.IsEmpty
+            ? state.Queue.Entries : retainedManualQueue;
         if (entries.FirstOrDefault(entry => entry.IsChecked) is not { } first)
-            return Invalid("playback-queue-empty");
+            return await OpenStoppedQueueAsync(queue, manual, token).ConfigureAwait(false);
         var ready = await PrepareOpticalDeckAsync(optical, first, TimeSpan.Zero, token).ConfigureAwait(false);
         if (ready is not Outcome<DeckState>.Success prepared)
             return CopyFailure(ready);
         if (!MatchesDeck(prepared.Value, PrimaryDeck, first.TrackId) || prepared.Value.Status != TransportStatus.Playing)
             return InvalidDeckReceipt();
 
-        if (playlistBinding is null && !state.Queue.IsAlbum)
-            retainedManualQueue = state.Queue.Entries;
+        retainedManualQueue = manual;
         playlistBinding = null;
         recordingOffer = null;
         playingOccurrences.Remove(PrimaryDeck);
-        var queue = state.Queue with
-        {
-            QueueRevision = checked(state.Queue.QueueRevision + 1), Entries = entries, OpticalAlbum = optical,
-            NativeAlbum = null, DirectCatalog = null, Shuffle = false, BackingPlaylist = null, BackingPlaylistName = null,
-            AutoSave = false, SaveStatus = QueueSaveStatus.NotRequested, SaveReceipt = null, BatchSave = null
-        };
         state = state with { Queue = queue, Recording = null };
         return await ApplyDeckResultAsync(ready, PrimaryDeck, first.TrackId, first.EntryId, true).ConfigureAwait(false);
+    }
+
+    /// <summary>Installs a stopped queue and releases the outgoing source's primary playback.</summary>
+    /// <remarks>2026-12-29: Retain the stopped source and retry its checkpoint after applied audio changes for FR-PLAYQUEUE-001#ac-checked-occurrence and ac-mode-order.</remarks>
+    private async Task<Outcome<PlaybackState>> OpenStoppedQueueAsync(QueueSnapshot queue, ImmutableArray<QueueEntry> manual, CancellationToken token)
+    {
+        var reset = await CancelAutomaticFadeAsync(token).ConfigureAwait(false);
+        if (reset is not Outcome<PlaybackState>.Success)
+            return reset;
+
+        var next = state;
+        var audioApplied = state.Status != TransportStatus.Stopped;
+        if (audioApplied)
+        {
+            var primary = state.Decks.FirstOrDefault(candidate => candidate.DeckId == PrimaryDeck);
+            if (TransportBackend is not { } target || primary?.TrackId is not Guid track)
+                return Invalid("deck-not-prepared");
+            var stopped = await target.ChangeAsync(PrimaryDeck, track, null, TransportStatus.Stopped, token).ConfigureAwait(false);
+            if (stopped is not Outcome<DeckState>.Success { Value: var deck })
+                return CopyFailure(stopped);
+            if (!MatchesDeck(deck, PrimaryDeck, track) || deck.Status != TransportStatus.Stopped)
+                return InvalidDeckReceipt();
+            if (track != opticalDeckTrack)
+                ObservePlaybackOccurrence(deck, track, state.ActiveQueueEntryId, TransportStatus.Stopped, false);
+            next = WithDeck(next, deck);
+        }
+
+        var previousPlaylist = playlistBinding;
+        var previousManual = retainedManualQueue;
+        retainedManualQueue = manual;
+        playlistBinding = null;
+        var applied = await CommitAsync(next with
+        {
+            Queue = queue, Recording = null, ActiveTrackId = null, ActiveQueueEntryId = null,
+            Position = TimeSpan.Zero, Duration = null, Status = TransportStatus.Stopped
+        }, audioApplied, audioApplied ? CancellationToken.None : token).ConfigureAwait(false);
+        if (audioApplied || applied is Outcome<PlaybackState>.Success)
+        {
+            recordingOffer = null;
+            playingOccurrences.Remove(PrimaryDeck);
+        }
+        else
+        {
+            playlistBinding = previousPlaylist;
+            retainedManualQueue = previousManual;
+        }
+        return applied;
     }
 
     /// <summary>Plays the exact checked disc occurrence without consulting a catalog or creating local listening history.</summary>

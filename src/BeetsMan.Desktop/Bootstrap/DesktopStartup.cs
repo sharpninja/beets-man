@@ -464,7 +464,7 @@ public sealed partial class DesktopStartup : IAsyncDisposable
                     nativeStartup is Outcome<NativeLibraryActivation>.Success { Value.Binding: null }
             };
             var pump = audio is IPlaybackMixTarget ? new DesktopPlaybackPump(dispatcher, playback.SessionId, origin, presentation?.Player,
-                diagnostics.CreateLogger("Desktop.Playback")) : null;
+                diagnostics.CreateLogger("Desktop.Playback"), presentation?.Settings, audio as IPlaybackOutputChangeSource) : null;
             var replica = host is null ? null : new DesktopReplicaRefresh(dispatcher, library, origin, presentation?.Replica, ReplayPlaylistsAsync,
                 ObserveCatalogRefreshAsync, diagnostics.CreateLogger("Desktop.Replication"));
             var shortcutDispatch = shortcutPlatform is null ? null :

@@ -35,8 +35,9 @@ public sealed partial class NativeWhitespaceScreenTests
     private const string Picker = "Settings.Appearance.Whitespace";
     private const string Apply = "Settings.Appearance.ApplyWhitespace";
 
-    /// <summary>Checks layout before and after each accepted command and after closing and restarting.</summary>
+    /// <summary>Checks layout before and after each accepted command and after reopening Settings in the same native session.</summary>
     /// <remarks>2026-11-28: Check usable native Settings and confirmation bounds at every transition for TEST-SETTINGS-002#ac-ui-whitespace-desktop.</remarks>
+    /// <remarks>2026-12-30: Share the native window with the reopen and Reset checks. WhitespaceLayout_MatchesContract owns the restart check.</remarks>
     [Fact]
     public async Task NativeWhitespaceRestoresAndResets()
     {
@@ -53,8 +54,9 @@ public sealed partial class NativeWhitespaceScreenTests
         var spacious = 0d;
         var reopened = 0d;
         var reset = 0d;
-        var applyAfterRestart = true;
+        var applyAfterReopen = true;
         var applyAfterReset = true;
+        var nativeProcessId = 0;
         var targets = new List<WhitespaceAssertions.AppearanceTargets>();
         var viewports = new List<SettingsViewport>();
         IReadOnlyList<NativeSettingsPage> settingsPages = [];
@@ -64,6 +66,7 @@ public sealed partial class NativeWhitespaceScreenTests
         {
             await RunDesktopAsync(root, profile, "first", async remote =>
             {
+                nativeProcessId = remote.ProcessId;
                 await remote.Click("SCR01.C01");
                 await remote.OpenAppearance();
                 settingsPages = await remote.VerifySettingsRoutes(evidence);
@@ -72,7 +75,7 @@ public sealed partial class NativeWhitespaceScreenTests
                 await remote.Capture(evidence, "settings-categories-700");
                 await remote.Click("Settings.Playback");
                 await remote.Find("Settings.Heading", observed: heading => heading.IsFocused);
-                foreach (var (width, height) in new[] { (700, 480), (1007, 680), (1008, 680), (1280, 800) })
+                foreach (var (width, height) in new[] { (700, 480), (1280, 800) })
                 {
                     await remote.Resize(width, height);
                     var compact = width < 1008;
@@ -104,14 +107,12 @@ public sealed partial class NativeWhitespaceScreenTests
                 await remote.Find(Apply, enabled: false);
                 targets.Add(await remote.AppearanceTargets("Spacious"));
                 await remote.Capture(evidence, "spacious");
-            }, token);
-            await RunDesktopAsync(root, profile, "restart", async remote =>
-            {
+                await remote.Click("Settings.Back");
                 await remote.OpenAppearance();
-                applyAfterRestart = RemoteWindow.IsEnabled(await remote.Find(Apply));
+                applyAfterReopen = RemoteWindow.IsEnabled(await remote.Find(Apply));
                 reopened = await remote.Margin();
                 targets.Add(await remote.AppearanceTargets("Reopened"));
-                await remote.Capture(evidence, "restart");
+                await remote.Capture(evidence, "reopened");
                 await remote.Click("Settings.Appearance.ReviewReset");
                 resetConfirm = await remote.Geometry("Settings.Appearance.ConfirmReset");
                 resetCancel = await remote.Geometry("Settings.Appearance.CancelReset", requireFocus: true);
@@ -125,7 +126,7 @@ public sealed partial class NativeWhitespaceScreenTests
             }, token);
 
             var result = new WhitespaceAssertions.NativeLayout(normal, draft, minimal, spacious, reopened, reset,
-                applyAfterRestart, applyAfterReset);
+                applyAfterReopen, applyAfterReset);
             WhitespaceAssertions.VerifyNativeLayout(result);
             WhitespaceAssertions.VerifyAppearanceTargets([.. targets]);
             if (evidence is not null)
@@ -138,6 +139,7 @@ public sealed partial class NativeWhitespaceScreenTests
                     Controls = targets,
                     SettingsViewports = viewports,
                     SettingsPages = settingsPages,
+                    NativeProcessId = nativeProcessId,
                     ResetDialog = new { Confirm = resetConfirm, Cancel = resetCancel },
                     Platform = OperatingSystem.IsWindows() ? "win32" : "x11",
                     Display = Environment.GetEnvironmentVariable("DISPLAY"),
@@ -150,30 +152,10 @@ public sealed partial class NativeWhitespaceScreenTests
         finally { await DeleteFixtureAsync(root); }
     }
 
-    /// <summary>Verifies the responsive interactions through a standalone native Beets Man window.</summary>
-    /// <remarks>2026-11-28: Reuse the mounted interaction assertions for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
-    [Fact]
-    public async Task NativeStandaloneFluentSettingsInteractionsMatchContract()
-    {
-        var token = TestContext.Current.CancellationToken;
-        var root = Directory.CreateTempSubdirectory("beets-native-settings-interactions-");
-        try
-        {
-            var profile = root.CreateSubdirectory("profile");
-            profile.CreateSubdirectory("Music");
-            var evidence = Environment.GetEnvironmentVariable(RemoteControlTestApp.FramesDirectoryVariable);
-            await RunDesktopAsync(root, profile, "standalone", async remote =>
-            {
-                await remote.Click("SCR01.C01");
-                await remote.VerifySettingsInteractions(evidence, connectedOperator: false);
-            }, token);
-        }
-        finally { await DeleteFixtureAsync(root); }
-    }
-
-    /// <summary>Observes the complete native Settings layout through a registered operator's authenticated host.</summary>
+    /// <summary>Observes compact and wide native Settings through a registered operator's authenticated host.</summary>
     /// <remarks>2026-11-28: Exercise every route and permission-sensitive Library actions for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
     /// <remarks>2026-11-28: Exercise the mounted interactions in the authorized host workspace for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
+    /// <remarks>2026-12-29: Reuse one native operator process for representative sizes. The headless integration tests own the full interaction matrix.</remarks>
     [Fact]
     public async Task NativeConnectedFluentSettingsLayoutMatchesContract()
     {
@@ -219,8 +201,6 @@ public sealed partial class NativeWhitespaceScreenTests
                 await remote.Click("SCR01.C01");
                 await remote.OpenAppearance();
                 var pages = await remote.VerifySettingsRoutes(evidence, connectedOperator: true);
-                await remote.Click("Settings.Back");
-                await remote.VerifySettingsInteractions(evidence, connectedOperator: true);
                 if (evidence is not null)
                 {
                     using var fixture = File.OpenRead(typeof(NativeFixture.Program).Assembly.Location);
@@ -305,7 +285,7 @@ public sealed partial class NativeWhitespaceScreenTests
                 throw new InvalidDataException("The ready native fixture published an invalid Remote Control port.");
             using (var channel = GrpcChannel.ForAddress(new UriBuilder("http", "127.0.0.1", port).Uri,
                 new GrpcChannelOptions { MaxReceiveMessageSize = 16 * 1024 * 1024 }))
-                await run(new(new RemoteControl.RemoteControlClient(channel), new Metadata { { "authorization", $"Bearer {auth}" } }, control, token));
+                await run(new(new RemoteControl.RemoteControlClient(channel), new Metadata { { "authorization", $"Bearer {auth}" } }, control, token, process.Id));
             await File.WriteAllTextAsync(Path.Combine(control, "close"), "", token);
             await process.WaitForExitAsync(token).WaitAsync(TimeSpan.FromSeconds(15), token);
             Assert.True(process.ExitCode == 0, $"Native fixture exit {process.ExitCode}: {await errors}");
@@ -342,8 +322,11 @@ public sealed partial class NativeWhitespaceScreenTests
     }
 
     /// <summary>Drives visible, enabled native controls and observes their layout through RemoteControl.</summary>
-    private sealed class RemoteWindow(RemoteControl.RemoteControlClient client, Metadata headers, string control, CancellationToken token)
+    private sealed class RemoteWindow(RemoteControl.RemoteControlClient client, Metadata headers, string control, CancellationToken token, int processId)
     {
+        /// <summary>Identifies the shared native process for TEST-SETTINGS-002#ac-headless-layout-matrix evidence.</summary>
+        internal int ProcessId { get; } = processId;
+
         /// <summary>Allows an ordinary control to settle after the fixture connects.</summary>
         private static readonly TimeSpan ControlDeadline = TimeSpan.FromSeconds(15);
         /// <summary>Allows the launch and provisioning surfaces to finish within the native startup budget.</summary>
@@ -429,42 +412,44 @@ public sealed partial class NativeWhitespaceScreenTests
             await Find(Picker, enabled: true);
         }
 
-        /// <summary>Runs the shared layout observations in the native standalone window using RemoteControl actions.</summary>
-        /// <remarks>2026-11-28: Verify every category and both themes for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
+        /// <summary>Samples the Settings routes at both native layout widths through RemoteControl.</summary>
+        /// <remarks>2026-11-28: Verify every category for TEST-SETTINGS-002#ac-fluent-settings-desktop.
+        /// 2026-12-29: Sample the two native widths in Light and leave the full theme and breakpoint matrix to the
+        /// headless drivers. The Apply button stays disabled when Light is already active.</remarks>
         internal async Task<IReadOnlyList<NativeSettingsPage>> VerifySettingsRoutes(string? evidence, bool connectedOperator = false)
         {
             var pages = new List<NativeSettingsPage>();
-            foreach (var dark in new[] { true, false })
+            const string theme = "Light";
+            await Resize(1280, 800);
+            var window = await Find("NativeFixture.Window");
+            if (!string.Equals(window.AutomationName, theme, StringComparison.Ordinal))
             {
-                await Resize(1280, 800);
                 await Click("Settings.Appearance");
-                await SetSelection("Settings.Appearance.Theme", dark ? 1 : 0);
+                await SetSelection("Settings.Appearance.Theme", 0);
                 await Click("SCR28.C01");
-                var theme = dark ? "Dark" : "Light";
-                await Find("NativeFixture.Window", observed: node => string.Equals(node.AutomationName, theme, StringComparison.Ordinal));
-                foreach (var (width, height) in new[] { (700, 480), (1007, 680), (1008, 680), (1280, 800) })
+            }
+            await Find("NativeFixture.Window", observed: node => string.Equals(node.AutomationName, theme, StringComparison.Ordinal));
+            foreach (var (width, height) in new[] { (700, 480), (1280, 800) })
+            {
+                await Resize(width, height);
+                foreach (var route in SettingsContract.Routes)
                 {
-                    await Resize(width, height);
-                    foreach (var route in SettingsContract.Routes)
-                    {
-                        var before = await Snapshot();
-                        var toggle = before.Nodes.Any(node => node.AutomationId is "Settings.Categories" && IsVisible(node));
-                        if (toggle && MenuOrder(before).Length == 0)
-                            await Click("Settings.Categories");
-                        var order = MenuOrder(await Snapshot());
-                        await Click(route.AutomationId);
-                        var after = await ObserveCategory(route, width, connectedOperator);
-                        var focused = Assert.Single(after.Nodes, node => node.IsFocused);
-                        var control = Assert.Single(after.Nodes, node => node.AutomationId == route.PrimaryControl && IsVisible(node));
-                        var window = Assert.Single(after.Nodes, node => node.AutomationId is "NativeFixture.Window");
-                        var observed = new SettingsContract.Observation(order, toggle, MenuOrder(after).Length > 0,
-                            Heading(focused), focused.IsFocused, window.AutomationName is "Dark", IsEnabled(control),
-                            control.Bounds.Width, VisibleBounds(after, control, horizontalOnly: true).Width);
-                        SettingsContract.Verify(width, route, dark, connectedOperator, observed);
-                        pages.Add(new(width, height, route.Category, observed));
-                        if (width is 700 or 1280)
-                            await Capture(evidence, $"fluent-{(connectedOperator ? "operator-" : "")}{route.Category.ToLowerInvariant()}-{theme.ToLowerInvariant()}-{width}");
-                    }
+                    var before = await Snapshot();
+                    var toggle = before.Nodes.Any(node => node.AutomationId is "Settings.Categories" && IsVisible(node));
+                    if (toggle && MenuOrder(before).Length == 0)
+                        await Click("Settings.Categories");
+                    var order = MenuOrder(await Snapshot());
+                    await Click(route.AutomationId);
+                    var after = await ObserveCategory(route, width, connectedOperator);
+                    var focused = Assert.Single(after.Nodes, node => node.IsFocused);
+                    var control = Assert.Single(after.Nodes, node => node.AutomationId == route.PrimaryControl && IsVisible(node));
+                    var pageWindow = Assert.Single(after.Nodes, node => node.AutomationId is "NativeFixture.Window");
+                    var observed = new SettingsContract.Observation(order, toggle, MenuOrder(after).Length > 0,
+                        Heading(focused), focused.IsFocused, pageWindow.AutomationName is "Dark", IsEnabled(control),
+                        control.Bounds.Width, VisibleBounds(after, control, horizontalOnly: true).Width);
+                    SettingsContract.Verify(width, route, dark: false, connectedOperator, observed);
+                    pages.Add(new(width, height, route.Category, observed));
+                    await Capture(evidence, $"fluent-{(connectedOperator ? "operator-" : "")}{route.Category.ToLowerInvariant()}-light-{width}");
                 }
             }
             return pages;
@@ -488,74 +473,6 @@ public sealed partial class NativeWhitespaceScreenTests
             throw new InvalidOperationException($"The native {route.Category} Settings page did not settle at {width} logical pixels.");
         }
 
-        /// <summary>Runs the shared test inside the native process and verifies that every responsive state was observed.</summary>
-        /// <remarks>2026-11-28: Preserve actual minimum-sized states and the native binary identity for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
-        /// <remarks>2026-11-28: Include the actionable last native observations when the contract rejects a state.</remarks>
-        /// <remarks>2026-11-28: Write the mode before publishing the start marker so the Windows fixture reads a closed file.</remarks>
-        internal async Task VerifySettingsInteractions(string? evidence, bool connectedOperator)
-        {
-            await Find("Workspace.Settings", enabled: true);
-            FluentSettingsLayoutScreenTests.CreateArchives(new DirectoryInfo(control));
-            await File.WriteAllTextAsync(Path.Combine(control, "settings-mode.txt"), connectedOperator.ToString(), token);
-            await File.WriteAllTextAsync(Path.Combine(control, "verify-settings"), string.Empty, token);
-            using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
-            limit.CancelAfter(TimeSpan.FromMinutes(8));
-            while (!File.Exists(Path.Combine(control, "settings-verified")))
-                await Task.Delay(100, limit.Token);
-            var observationsPath = Path.Combine(control, "settings-observations.txt");
-            var rows = await File.ReadAllLinesAsync(observationsPath, token);
-            var scope = connectedOperator ? "operator" : "standalone";
-            if (evidence is not null)
-            {
-                Directory.CreateDirectory(evidence);
-                File.Copy(observationsPath, Path.Combine(evidence, $"settings-interactions-{scope}-observations.txt"));
-            }
-            var error = Path.Combine(control, "settings-error.txt");
-            if (File.Exists(error))
-                Assert.Fail((await File.ReadAllTextAsync(error, token)) + Environment.NewLine +
-                    string.Join(Environment.NewLine, rows.TakeLast(8)));
-            Assert.Equal(56, rows.Count(line => line.Contains("expected dark=", StringComparison.Ordinal)));
-            Assert.Equal(8, rows.Count(line => line.StartsWith("Appearance interactions at ", StringComparison.Ordinal)));
-            Assert.Equal(24, rows.Count(line => line.StartsWith("Table interactions for ", StringComparison.Ordinal)));
-            foreach (var (width, height) in new[] { (700, 480), (1007, 680), (1008, 680), (1280, 800) })
-            {
-                foreach (var theme in new[] { "Light", "Dark" })
-                {
-                    var appearancePrefix = $"Appearance interactions at {width} × {height}, theme {theme}:";
-                    if (rows.Count(line => line.StartsWith(appearancePrefix, StringComparison.Ordinal)) != 1)
-                        Assert.Fail($"Expected one observation matching '{appearancePrefix}'.{Environment.NewLine}" +
-                            string.Join(Environment.NewLine, rows.Where(line => line.StartsWith("Appearance interactions at ", StringComparison.Ordinal))));
-                    foreach (var category in new[] { "Shortcuts", "Plugins", "Diagnostics" })
-                        Assert.Contains($"Table interactions for {category} at {width} × {height}, theme {theme}.", rows);
-                }
-            }
-            var frames = Directory.GetFiles(control, "interaction-*.png");
-            Assert.Equal(10, frames.Length);
-            Assert.All(frames, path => Assert.True(new FileInfo(path).Length > 0));
-            if (evidence is null)
-                return;
-
-            var captured = frames.Order(StringComparer.Ordinal).Select(path =>
-            {
-                var name = $"settings-interactions-{scope}-{Path.GetFileName(path)}";
-                File.Copy(path, Path.Combine(evidence, name));
-                using var sample = File.OpenRead(path);
-                return new { File = name, Sha256 = Convert.ToHexString(SHA256.HashData(sample)) };
-            }).ToArray();
-            using var fixture = File.OpenRead(typeof(NativeFixture.Program).Assembly.Location);
-            using var desktop = File.OpenRead(typeof(DesktopStartup).Assembly.Location);
-            var result = new
-            {
-                Scope = scope,
-                Platform = OperatingSystem.IsWindows() ? "win32" : "x11",
-                Display = Environment.GetEnvironmentVariable("DISPLAY"),
-                FixtureSha256 = Convert.ToHexString(SHA256.HashData(fixture)),
-                DesktopSha256 = Convert.ToHexString(SHA256.HashData(desktop)),
-                Observations = rows,
-                Captures = captured
-            };
-            await File.WriteAllTextAsync(Path.Combine(evidence, $"settings-interactions-{scope}.json"), JsonSerializer.Serialize(result), token);
-        }
 
         /// <summary>Reads the current native visual tree with one bounded retry after an RPC deadline.</summary>
         /// <remarks>2026-12-03: Allow a second read when a resize delays the native snapshot for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>

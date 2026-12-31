@@ -61,7 +61,7 @@ internal sealed partial class LibraryView : UserControl
     private readonly TextBlock heading = Heading("Library", 29);
     private readonly TextBlock catalogStatus = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock draftStatus = new() { TextWrapping = TextWrapping.Wrap };
-    private readonly StackPanel savedNamesPanel = new StackPanel().WithSpacing(gap: 3);
+    private readonly StackPanel savedNamesPanel = DesktopTheme.StyleDataList(new StackPanel()).WithSpacing(gap: 3);
     private readonly TextBox search = new() { PlaceholderText = "Search the library", MinWidth = 160 };
     private readonly TextBox playlistName = new() { PlaceholderText = "Playlist name" };
     private readonly MusicGridControl<PlaylistLine> draftRows = new() { MinHeight = 100 };

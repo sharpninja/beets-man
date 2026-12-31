@@ -38,13 +38,24 @@ using Xunit.Sdk;
 
 namespace BeetsMan.Desktop.IntegrationTests;
 
+/// <summary>Exercises the full Settings layout matrix in an authenticated operator workspace.</summary>
+/// <remarks>2026-12-29: Give TEST-SETTINGS-002#ac-fluent-settings-desktop a standalone headless gate without replaying Queue workflows.</remarks>
+[Collection(RemoteControlTestApp.CollectionName)]
+public sealed class ConnectedOperatorSettingsLayoutTests
+{
+    /// <summary>Verifies the operator-only Settings states across both themes and layout breakpoints.</summary>
+    [Fact]
+    [Trait("Category", "Integration")]
+    public Task ConnectedOperatorSettingsLayoutMatchesContract() => ConnectedQueueScreenTests.VerifyOperatorSettingsLayoutAsync();
+}
+
 /// <summary>Exercises the queue-to-playlist flow through the actual desktop and authenticated HTTPS host.</summary>
 /// <remarks>2026-11-27: Verify STB03-12 through STB03-14 and the backed queue changes in STB04 for FR-PLAYER-001#ac-queue-autosave, ac-transport and TEST-PLAYER-002.</remarks>
 [Collection(RemoteControlTestApp.CollectionName)]
 public sealed class ConnectedQueueScreenTests
 {
     private const string ManualPlaylistName = "Harbor Set";
-    private enum Workflow { Queue, ManualDraft, Batch, Appearance, SettingsLayout }
+    private enum Workflow { Queue, ManualDraft, Batch, Appearance, SettingsLayout, OperatorSettingsLayout }
 
     /// <summary>Rejects changed occurrence identities between a reordered draft, the host, and the reopened catalog.</summary>
     /// <remarks>2026-11-27: Rehearse the STB03 inline save and reopen checks for FR-LIBRARY-001#ac-browse.</remarks>
@@ -186,6 +197,10 @@ public sealed class ConnectedQueueScreenTests
     [Trait("Category", "Integration")]
     public Task ConnectedSettingsLayoutMatchesContract() => WithConnectedWindowAsync(Workflow.SettingsLayout);
 
+    /// <summary>Checks the full headless matrix with an authenticated operator.</summary>
+    /// <remarks>2026-12-29: Preserve the operator-only Settings states in TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
+    internal static Task VerifyOperatorSettingsLayoutAsync() => WithConnectedWindowAsync(Workflow.OperatorSettingsLayout);
+
     /// <summary>Runs one workflow in its own headless window, authenticated host, and temporary data stores.</summary>
     /// <remarks>2026-11-27: Isolate the two STB03 save entry points without copying their connected workspace setup.</remarks>
     private static async Task WithConnectedWindowAsync(Workflow workflow)
@@ -198,7 +213,7 @@ public sealed class ConnectedQueueScreenTests
             try { await VerifyAsync(root, workflow, token); }
             finally
             {
-                if (workflow is Workflow.Appearance or Workflow.SettingsLayout)
+                if (workflow is Workflow.Appearance or Workflow.SettingsLayout or Workflow.OperatorSettingsLayout)
                     DesktopSpacing.Apply(null);
                 root.Delete(recursive: true);
             }
@@ -233,12 +248,16 @@ public sealed class ConnectedQueueScreenTests
         }
 
         using var certificate = LoopbackHttpsFixture.CreateCertificate();
-        var credentials = new Credentials(libraryId, instance, peer);
+        var settingsOperator = workflow == Workflow.OperatorSettingsLayout;
+        var verifySettings = workflow is Workflow.SettingsLayout or Workflow.OperatorSettingsLayout;
+        var credentials = new Credentials(libraryId, instance, peer, settingsOperator);
         var host = WebApplication.CreateBuilder(new WebApplicationOptions { Args = [] });
         host.Logging.ClearProviders();
         host.WebHost.ConfigureKestrel(listener => listener.Listen(IPAddress.Loopback, 0, endpoint => endpoint.UseHttps(certificate)));
+        var beets = settingsOperator ? new BeetsImportOptions(Path.Combine(root.FullName, "fixture-beet"),
+            Path.Combine(root.FullName, "beets.db"), ConfigurationPath: Path.Combine(root.FullName, "beets.yaml")) : null;
         await using var application = LibraryHostStartup.Build(host, new(libraryId, hostData, music,
-            Path.Combine(root.FullName, "private"), Path.Combine(root.FullName, "work"), []), credentials, credentials, credentials);
+            Path.Combine(root.FullName, "private"), Path.Combine(root.FullName, "work"), [], Beets: beets), credentials, credentials, credentials);
         await application.StartAsync(token);
         var address = new Uri(application.Urls.Single());
         var feed = new HeldCatalogFeed(libraryId, LoopbackHttpsFixture.CreateClientHandler(certificate));
@@ -253,13 +272,16 @@ public sealed class ConnectedQueueScreenTests
             SeedCatalog(database);
         var ready = Success(await desktop.StartAsync(token));
         var models = Assert.IsType<DesktopPresentation>(ready.Presentation);
-        if (workflow == Workflow.SettingsLayout)
+        if (verifySettings)
             await FluentSettingsLayoutScreenTests.SeedTablesAsync(desktop, ready, root, token);
         var store = application.Services.GetRequiredService<LiteDbHostPlaylistStore>();
-        var view = workflow == Workflow.SettingsLayout
+        var view = verifySettings
             ? DesktopApp.CreateWorkspace(models, ready.PluginPackages, ready.Bootstrap.Effective, address.Host)
             : DesktopApp.CreateWorkspace(models);
         var window = new Window { Content = view, Width = 1120, Height = 690 };
+        // 2026-12-29: Permit only theme index staging in these fixtures for TEST-SETTINGS-002#ac-fluent-settings-desktop.
+        string[]? mutableProperties = workflow is Workflow.Appearance or Workflow.SettingsLayout or Workflow.OperatorSettingsLayout
+            ? ["SelectedIndex"] : null;
         await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (remote, headers, deadline) =>
         {
             T Find<T>(string id) where T : Control => Assert.Single(view.GetVisualDescendants().OfType<T>(),
@@ -308,11 +330,11 @@ public sealed class ConnectedQueueScreenTests
                 await WhitespaceLayoutTests.VerifyNarrowResetDialogs(window, models, "connected", remote, headers, deadline, token);
                 return;
             }
-            if (workflow == Workflow.SettingsLayout)
+            if (verifySettings)
             {
                 Assert.True(models.HasMediaHost);
                 feed.Release();
-                await FluentSettingsLayoutScreenTests.VerifyRoutes(window, models, connectedOperator: false, remote, headers, token);
+                await FluentSettingsLayoutScreenTests.VerifyRoutes(window, models, settingsOperator, remote, headers, token);
                 return;
             }
 
@@ -670,7 +692,7 @@ public sealed class ConnectedQueueScreenTests
                 target.RaiseEvent(drop);
                 Assert.Equal(expected, drop.DragEffects);
             }
-        }, token, workflow is Workflow.Appearance or Workflow.SettingsLayout ? ["SelectedIndex"] : null,
+        }, token, mutableProperties,
             maxSnapshotBytes: 16 * 1024 * 1024);
 
         void SeedCatalog(LiteDatabase database)
@@ -738,14 +760,16 @@ public sealed class ConnectedQueueScreenTests
     /// <summary>Issues an isolated desktop token and leaves all Syncthing credentials unavailable.</summary>
     /// <remarks>2026-11-27: Exercise the registered HTTPS playlist write boundary for TEST-PLAYER-002.</remarks>
     /// <remarks>2026-11-27: Authenticate the independent batch observer separately for FR-LIBRARY-002#ac-batch-commit and TEST-LIBRARY-004.</remarks>
-    private sealed class Credentials(Guid library, Guid instance, Guid? peer) : IHostAccessTokenVerifier, IRegisteredHostTokenProvider,
+    /// <summary>Authorizes the headless Settings operator with the same permission as the native session.</summary>
+    /// <remarks>2026-12-29: Run the full Settings interaction matrix headlessly for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
+    private sealed class Credentials(Guid library, Guid instance, Guid? peer, bool settingsOperator) : IHostAccessTokenVerifier, IRegisteredHostTokenProvider,
         IRegisteredSyncthingTokenProvider, IHostSenderTokenProvider
     {
         private readonly string secret = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
         private readonly string peerSecret = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
 
         public ValueTask<AuthenticatedHostInstance?> VerifyAsync(string bearerToken, CancellationToken cancellationToken) =>
-            ValueTask.FromResult<AuthenticatedHostInstance?>(bearerToken == secret ? new(library, instance) :
+            ValueTask.FromResult<AuthenticatedHostInstance?>(bearerToken == secret ? new(library, instance, CanManageRegistrations: settingsOperator) :
                 peer is Guid other && bearerToken == peerSecret ? new(library, other) : null);
 
         ValueTask<string?> IRegisteredHostTokenProvider.GetTokenAsync(Guid libraryId, Guid instanceId, CancellationToken cancellationToken) =>

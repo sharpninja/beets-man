@@ -242,6 +242,16 @@ public sealed partial class SettingsViewModel(PresentationServices services, Gui
                 _ => Category is { CategoryId: PlaybackPreferences.Category }, preserveFailure: true)
             : Task.CompletedTask;
 
+    /// <summary>Updates an open Playback Settings card after an app-stream observation.</summary>
+    /// <remarks>2026-12-30: Apply exact scoped proof without a caller refresh for TEST-PLAYBACKPROFILE-001#ac-live-output-proof-publication.</remarks>
+    internal async Task ReceiveOutputProcessingChangeAsync(CancellationToken token)
+    {
+        Task? refresh = null;
+        await PostAsync(Scope, () => refresh = ReadOutputProcessingAsync(token)).ConfigureAwait(false);
+        if (refresh is not null)
+            await refresh.ConfigureAwait(false);
+    }
+
     /// <summary>Publishes the single accepted preference and updates the cached category revision.</summary>
     /// <remarks>2026-11-28: Only a result for the whitespace key advances its applied value. A theme-only result can rebase the cached category without promoting a cached whitespace value for FR-SETTINGS-001#ac-ui-whitespace.</remarks>
     private void ApplyPreference(EffectivePreference incoming)

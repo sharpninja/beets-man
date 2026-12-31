@@ -9,7 +9,7 @@ namespace BeetsMan.Desktop.IntegrationTests;
 
 /// <summary>Verifies the saved intent and verified backend proof as separate output observations.</summary>
 /// <remarks>2026-12-27: Cover FR-PLAYBACKPROFILE-001#ac-system-processing and TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
-public sealed class PlaybackOutputProofContractTests
+public sealed partial class PlaybackOutputProofContractTests
 {
     /// <summary>Proves the expected observation sequence using scripted backend responses.</summary>
     [Fact]
@@ -140,11 +140,18 @@ public sealed class PlaybackOutputProofContractTests
     /// <remarks>2026-12-28: Surface the mounted Settings test's real mixer readback for TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
     internal sealed class ProofBackend(PlaybackOutputEndpoint endpoint, IPlaybackLevelingReadback? leveling = null,
         Func<DeckId, Guid, CancellationToken, Task<Outcome<DeckState>>>? readDeck = null) :
-        IPlaybackTransportTarget, IPlaybackOutputProcessingProofSource, IPlaybackLevelingReadback
+        IPlaybackTransportTarget, IPlaybackOutputProcessingProofSource, IPlaybackLevelingReadback, IPlaybackOutputChangeSource
     {
         internal PlaybackOutputEndpoint Endpoint { get; set; } = endpoint;
         internal Func<PlaybackOutputVerification, PlaybackOutputProcessingProof?>? Proof { get; set; }
         internal PlaybackOutputVerification? LastAttempt { get; private set; }
+
+        /// <inheritdoc />
+        public event Action? OutputProcessingChanged;
+
+        /// <summary>Completes a controlled proof and signals the production desktop loop.</summary>
+        /// <remarks>2026-12-30: Drive the live Settings publication for TEST-PLAYBACKPROFILE-001#ac-live-output-proof-publication.</remarks>
+        internal void NotifyOutputChange() => OutputProcessingChanged?.Invoke();
 
         /// <summary>Gets the transport mutations dispatched by the mounted settings test.</summary>
         internal List<string> TransportCalls { get; } = [];

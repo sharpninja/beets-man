@@ -32,20 +32,26 @@
     <text x="388" y="97" fill="#202724" font-size="29" font-weight="700">Choose storage locations</text>
     <text x="388" y="125" fill="#4c5953" font-size="14" font-weight="400">Review the paths before creating the local configuration.</text>
     <text x="388" y="158" fill="#4c5953" font-size="12" font-weight="700">Configuration file</text>
-    <rect x="388" y="168" width="529" height="36" fill="#ffffff" stroke="#d4dbd5" rx="4" />
+    <rect x="388" y="168" width="657" height="36" fill="#ffffff" stroke="#d4dbd5" rx="4" />
     <text x="399" y="191" fill="#202724" font-size="13" font-weight="400">~/.config/beets-man/appsettings.json</text>
-    <rect x="934" y="168" width="111" height="37" fill="#ffffff" stroke="#d4dbd5" rx="5" />
-    <text x="989.5" y="192" fill="#202724" font-size="13" font-weight="700" text-anchor="middle">Browse…</text>
     <text x="388" y="238" fill="#4c5953" font-size="12" font-weight="700">Local database</text>
-    <rect x="388" y="248" width="529" height="36" fill="#ffffff" stroke="#d4dbd5" rx="4" />
+    <rect x="388" y="248" width="491" height="36" fill="#ffffff" stroke="#d4dbd5" rx="4" />
     <text x="399" y="271" fill="#202724" font-size="13" font-weight="400">~/.local/share/beets-man/catalog/library.db</text>
-    <rect x="934" y="248" width="111" height="37" fill="#ffffff" stroke="#d4dbd5" rx="5" />
-    <text x="989.5" y="272" fill="#202724" font-size="13" font-weight="700" text-anchor="middle">Browse…</text>
+    <g role="button" aria-label="Choose local database folder" data-control-id="Startup.BrowseDatabaseFolder">
+      <rect x="887" y="248" width="82" height="36" rx="5" fill="#ffffff" stroke="#d4dbd5" />
+      <text x="928" y="271" font-size="13" fill="#202724" text-anchor="middle">Folder…</text>
+    </g>
+    <g role="button" aria-label="Choose an existing local database file" data-control-id="Startup.BrowseDatabase">
+      <rect x="977" y="248" width="68" height="36" rx="5" fill="#ffffff" stroke="#d4dbd5" />
+      <text x="1011" y="271" font-size="13" fill="#202724" text-anchor="middle">File…</text>
+    </g>
     <text x="388" y="318" fill="#4c5953" font-size="12" font-weight="700">Music folder</text>
-    <rect x="388" y="328" width="529" height="36" fill="#ffffff" stroke="#d4dbd5" rx="4" />
+    <rect x="388" y="328" width="567" height="36" fill="#ffffff" stroke="#d4dbd5" rx="4" />
     <text x="399" y="351" fill="#202724" font-size="13" font-weight="400">~/Music/Records</text>
-    <rect x="934" y="328" width="111" height="37" fill="#ffffff" stroke="#d4dbd5" rx="5" />
-    <text x="989.5" y="352" fill="#202724" font-size="13" font-weight="700" text-anchor="middle">Browse…</text>
+    <g role="button" aria-label="Choose music folder" data-control-id="Startup.BrowseMusic">
+      <rect x="963" y="328" width="82" height="36" rx="5" fill="#ffffff" stroke="#d4dbd5" />
+      <text x="1004" y="351" font-size="13" fill="#202724" text-anchor="middle">Folder…</text>
+    </g>
     <rect x="388" y="398" width="657" height="93" fill="#fbeddc" stroke="none" rx="5" />
     <text x="401" y="420" fill="#704621" font-size="13" font-weight="700">A catalog does not exist at the selected path</text>
     <rect x="401" y="433" width="16" height="16" fill="#235943" stroke="#235943" rx="3" />

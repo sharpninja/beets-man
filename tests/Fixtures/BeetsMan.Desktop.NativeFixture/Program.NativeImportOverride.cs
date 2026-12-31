@@ -41,7 +41,7 @@ public static partial class Program
             var client = new RemoteControl.RemoteControlClient(channel);
             var headers = new Metadata { { "authorization", $"Bearer {token}" } };
             var observed = await Dispatcher.UIThread.InvokeAsync(() =>
-                ObserveNativeImportOverrideAsync((DesktopWindow)window, scenario, client, headers, cancellation));
+                ObserveNativeImportOverrideAsync(window, scenario, client, headers, cancellation));
             await File.WriteAllTextAsync(Path.Combine(directory, "native-import-override-result.json"),
                 JsonSerializer.Serialize(observed), cancellation).ConfigureAwait(false);
         }
@@ -55,10 +55,11 @@ public static partial class Program
     /// <summary>Exercises the mounted Library import review against the selected native owner.</summary>
     /// <remarks>2026-12-12: Observe the open modal before resolving its controls for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
     /// <remarks>2026-12-12: Report the mounted controls and active review when initial Cancel focus does not settle.</remarks>
-    private static async Task<NativeImportOverrideState> ObserveNativeImportOverrideAsync(DesktopWindow window, NativeImportOverrideScenario scenario,
+    /// <remarks>2026-12-29: Share the workflow with the headless layout matrix for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
+    public static async Task<NativeImportOverrideState> ObserveNativeImportOverrideAsync(Window window, NativeImportOverrideScenario scenario,
         RemoteControl.RemoteControlClient client, Metadata headers, CancellationToken token)
     {
-        var workspace = Assert.IsType<Bootstrap.DesktopStartupState>(window.Startup.ActiveWorkspace);
+        var workspace = Assert.IsType<Bootstrap.DesktopStartupState>(Assert.IsType<DesktopWindow>(window).Startup.ActiveWorkspace);
         var models = Assert.IsType<Bootstrap.DesktopPresentation>(workspace.Presentation);
         var model = models.Settings;
         Assert.Equal(scenario.Connected, models.HasMediaHost);

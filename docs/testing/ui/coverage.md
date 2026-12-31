@@ -288,16 +288,23 @@ Use case `UC-SETTINGS-001` · `FR-SETTINGS-001#ac-precedence`, `FR-SETTINGS-001#
 **Override a shared preference and inherit it again**
 
 - [STB07-1 · SCR27](../../design/frames/STB07/01-settings-categories.svg) — Open Settings. The categories show examples of effective value sources.
-- [STB07-2 · SCR28](../../design/frames/STB07/02-theme-inherited.svg) — Open Appearance. Theme follows the system from the shared default.
-- [STB07-3 · SCR28](../../design/frames/STB07/03-theme-draft.svg) — Choose Dark. The field and preview update while the saved source remains visible.
-- [STB07-4 · SCR28](../../design/frames/STB07/04-theme-local-override.svg) — Choose Apply. Dark is the effective local override; the shared value is still Follow system.
-- [STB07-5 · SCR28](../../design/frames/STB07/05-theme-inherited-again.svg) — Choose Inherit. Follow system is effective again and the source returns to Shared default.
+- [STB07-2 · SCR28](../../design/winui/frames/STB07/02-theme-inherited.svg) — Open Appearance. Theme follows the system from the shared default.
+- [STB07-3 · SCR28](../../design/winui/frames/STB07/03-theme-draft.svg) — Choose Dark. The field and preview update while the saved source remains visible.
+- [STB07-4 · SCR28](../../design/winui/frames/STB07/04-theme-local-override.svg) — Choose Apply. Dark is the effective local override; the shared value is still Follow system.
+- [STB07-5 · SCR28](../../design/winui/frames/STB07/05-theme-inherited-again.svg) — Choose Inherit. Follow system is effective again and the source returns to Shared default.
 
 **Reset local notification preferences**
 
-- [STB07-6 · SCR31](../../design/frames/STB07/06-notifications-settings.svg) — Open Notifications. Toggle states and their effective sources are visible.
+- [STB07-6 · SCR31](../../design/winui/frames/STB07/06-notifications-settings.svg) — Open Notifications. Toggle states and their effective sources are visible.
 - [STB07-7 · SCR34](../../design/frames/STB07/07-reset-preview.svg) — Choose Reset. The confirmation lists the overrides and their inherited values.
-- [STB07-8 · SCR31](../../design/frames/STB07/08-notification-defaults-restored.svg) — Confirm Reset. Both alerts turn on and their shared and built-in sources appear.
+- [STB07-8 · SCR31](../../design/winui/frames/STB07/08-notification-defaults-restored.svg) — Confirm Reset. Both alerts turn on and their shared and built-in sources appear.
+
+**Use Settings at minimum width**
+
+- [STB07-9 · SCR28](../../design/winui/frames/STB07/09-compact-appearance.svg) shows the Appearance controls stacked below their labels and aligned to the right edge.
+- [STB07-10 · SCR28](../../design/winui/frames/STB07/10-compact-categories-open.svg) opens the compact category list.
+- [STB07-11 · SCR19](../../design/winui/frames/STB07/11-compact-playback-selected.svg) shows the right-aligned Playback controls and the loudness editor spanning its row.
+- [STB07-12 · SCR29](../../design/winui/frames/STB07/12-compact-library-paths.svg) shows stretching editable paths with file or folder Browse actions at the right edge.
 
 ### STB08 Manage the host music library
 
@@ -305,7 +312,7 @@ Use case `UC-BEETS-001` · `FR-BEETS-001#ac-open`, `FR-BEETS-001#ac-import`, `FR
 
 **Open the host and import an album**
 
-- [STB08-1 · SCR29](../../design/frames/STB08/01-host-settings.svg) — Open Library settings. The desktop shows its local Music Root and the host import defaults.
+- [STB08-1 · SCR29](../../design/winui/frames/STB08/01-host-settings.svg) — Open Library settings to see the host import defaults and view the host configuration.
 - [STB08-2 · SCR35](../../design/frames/STB08/02-existing-library.svg) — Choose View configuration and select Open existing library. The existing host configuration is selected.
 - [STB08-3 · SCR36](../../design/frames/STB08/03-select-import-files.svg) — Open the library and select the three FLAC files. The file list and staged upload destination are visible.
 - [STB08-4 · SCR36](../../design/frames/STB08/04-upload-copies.svg) — Choose Upload copies. Two of three source copies have arrived in staging.
@@ -327,7 +334,7 @@ Use case `UC-BEETS-001` · `FR-BEETS-001#ac-open`, `FR-BEETS-001#ac-import`, `FR
 
 **Import using the original tags**
 
-- [STB08-1 · SCR29](../../design/frames/STB08/01-host-settings.svg) — Open Library settings. The desktop shows its local Music Root and the host import defaults.
+- [STB08-1 · SCR29](../../design/winui/frames/STB08/01-host-settings.svg) — Open Library settings to see the host import defaults and view the host configuration.
 - [STB08-2 · SCR35](../../design/frames/STB08/02-existing-library.svg) — Choose View configuration and select Open existing library. The existing host configuration is selected.
 - [STB08-3 · SCR36](../../design/frames/STB08/03-select-import-files.svg) — Open the library and select the three FLAC files. The file list and staged upload destination are visible.
 - [STB08-4 · SCR36](../../design/frames/STB08/04-upload-copies.svg) — Choose Upload copies. Two of three source copies have arrived in staging.
@@ -336,7 +343,7 @@ Use case `UC-BEETS-001` · `FR-BEETS-001#ac-open`, `FR-BEETS-001#ac-import`, `FR
 
 **Skip the album import**
 
-- [STB08-1 · SCR29](../../design/frames/STB08/01-host-settings.svg) — Open Library settings. The desktop shows its local Music Root and the host import defaults.
+- [STB08-1 · SCR29](../../design/winui/frames/STB08/01-host-settings.svg) — Open Library settings to see the host import defaults and view the host configuration.
 - [STB08-2 · SCR35](../../design/frames/STB08/02-existing-library.svg) — Choose View configuration and select Open existing library. The existing host configuration is selected.
 - [STB08-3 · SCR36](../../design/frames/STB08/03-select-import-files.svg) — Open the library and select the three FLAC files. The file list and staged upload destination are visible.
 - [STB08-4 · SCR36](../../design/frames/STB08/04-upload-copies.svg) — Choose Upload copies. Two of three source copies have arrived in staging.

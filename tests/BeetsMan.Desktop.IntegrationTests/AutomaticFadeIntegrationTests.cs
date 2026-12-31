@@ -170,6 +170,9 @@ public sealed partial class PLAYERAcceptanceTests : IDisposable
         internal QueueEntry? Incoming { get; set; }
 
         /// <inheritdoc />
+        public RecordingCatalogScope? ActiveCatalog => recording.Scope;
+
+        /// <inheritdoc />
         public Task<Outcome<RecordingVersionDecision?>> ResolveOccurrenceAsync(QueueEntry occurrence,
             RecordingSelectionMode mode, Guid? explicitTrack, CancellationToken token) =>
             Task.FromResult<Outcome<RecordingVersionDecision?>>(new Outcome<RecordingVersionDecision?>.Success(
@@ -179,8 +182,10 @@ public sealed partial class PLAYERAcceptanceTests : IDisposable
                     : null));
     }
 
+    /// <summary>Creates a fade fixture with an optional fault boundary at the playback checkpoint store.</summary>
+    /// <remarks>2026-12-30: Inject one persistence failure for TEST-PLAYBACKPROFILE-001#ac-crossfade-stop-checkpoint-retry-binding.</remarks>
     private async Task<FadeFixture> OpenAsync(IRecordingPlaybackSource? recording = null, AudioClock? deckClock = null,
-        Guid? outgoing = null, TimeSpan? defaultFade = null)
+        Guid? outgoing = null, TimeSpan? defaultFade = null, Func<IPlaybackCheckpointStore, IPlaybackCheckpointStore>? checkpointStore = null)
     {
         var library = Guid.NewGuid();
         var session = Guid.NewGuid();
@@ -191,7 +196,8 @@ public sealed partial class PLAYERAcceptanceTests : IDisposable
             var preferences = new PlaybackPreferenceHandlers(library, store);
             var initial = new PlaybackState(session, 0, new(0, [], false), PlaybackCapabilities.Transport | PlaybackCapabilities.Seek |
                 PlaybackCapabilities.Mixer, TransportStatus.Stopped);
-            var dispatcher = preferences.Register(new PlaybackSessionHandlers(initial, DeckId.A, audio, store, fadePreference: preferences, recordingSources: recording)
+            var dispatcher = preferences.Register(new PlaybackSessionHandlers(initial, DeckId.A, audio, checkpointStore?.Invoke(store) ?? store,
+                    fadePreference: preferences, recordingSources: recording)
                 .Register(new())).Build();
             var request = new RequestContext(Guid.NewGuid(), null);
             Value(await dispatcher.SendAsync(new SetLocalOverride(PlaybackPreferences.AutomaticFadeDuration,
@@ -235,13 +241,20 @@ public sealed partial class PLAYERAcceptanceTests : IDisposable
         }
     }
 
-    private sealed class AudioClock(TimeSpan? duration = null, IReadOnlyDictionary<Guid, TimeSpan?>? offsets = null) :
+    /// <summary>Records starts and positions at the audio target, independently of the playback dispatcher.</summary>
+    /// <remarks>2026-12-29: Reuse the transport witness for the Manual queue screen in TEST-PLAYQUEUE-001#ac-mock-then-bind.</remarks>
+    /// <remarks>2026-12-30: Model the shorter successor for FR-PLAYBACKPROFILE-001#ac-crossfade-offset.</remarks>
+    internal sealed class AudioClock(TimeSpan? duration = null, IReadOnlyDictionary<Guid, TimeSpan?>? offsets = null,
+        TimeSpan? successorDuration = null) :
         IDesktopPlaybackOutput, IPlaybackMixTarget, IPlaybackFileTarget, IPlaybackOccurrenceTarget
     {
         private readonly object gate = new();
         private readonly Dictionary<DeckId, DeckState> native = [];
         private int reads;
         internal List<string> Events { get; } = [];
+        /// <summary>Records the track identity of each play command for the delayed successor witness.</summary>
+        /// <remarks>2026-12-30: Detect duplicate starts for FR-PLAYBACKPROFILE-001#ac-crossfade-offset.</remarks>
+        internal List<Guid> StartedTracks { get; } = [];
         internal List<(DeckId Deck, Guid Track, string Path)> Files { get; } = [];
         internal Guid? Missing { get; set; }
         internal int AttemptsForMissing { get; private set; }
@@ -249,6 +262,14 @@ public sealed partial class PLAYERAcceptanceTests : IDisposable
         internal bool HasDeck(DeckId deck) => native.ContainsKey(deck);
         internal TransportStatus Status(DeckId deck) => native[deck].Status;
         internal void SetPosition(DeckId deck, double seconds) => SetPosition(deck, TimeSpan.FromSeconds(seconds));
+
+        /// <summary>Emits a stop observation without issuing a playback command.</summary>
+        /// <remarks>2026-12-30: Distinguish an exhausted successor from a premature stop for FR-PLAYBACKPROFILE-001#ac-crossfade-offset.</remarks>
+        internal void ObserveStop(DeckId deck, double seconds)
+        {
+            lock (gate)
+                native[deck] = native[deck] with { Position = TimeSpan.FromSeconds(seconds), Status = TransportStatus.Stopped };
+        }
 
         /// <summary>Exposes the exact device clock, including the sample immediately preceding a task boundary.</summary>
         /// <remarks>2026-12-27: FR-PLAYBACKPROFILE-001#ac-crossfade-offset checks the boundary at one tick before the configured start.</remarks>
@@ -287,7 +308,10 @@ public sealed partial class PLAYERAcceptanceTests : IDisposable
                     return Task.FromResult<Outcome<DeckState>>(new Outcome<DeckState>.Invalid([new("track-not-available")]));
                 }
                 Events.Add($"{deck}:{status}");
-                native[deck] = new(deck, trackId, startPosition ?? native[deck].Position, duration ?? TimeSpan.FromSeconds(10), status, true, 1);
+                if (status == TransportStatus.Playing)
+                    StartedTracks.Add(trackId);
+                var trackDuration = (deck == DeckId.B ? successorDuration : null) ?? duration ?? TimeSpan.FromSeconds(10);
+                native[deck] = new(deck, trackId, startPosition ?? native[deck].Position, trackDuration, status, true, 1);
                 return ReadAsync(deck, trackId, token);
             }
         }

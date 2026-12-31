@@ -398,7 +398,9 @@ public sealed partial class PLAYERAcceptanceTests
         static T Get<T>(Outcome<T> result) => Assert.IsType<Outcome<T>.Success>(result).Value;
     }
 
-    private static HostFixture Fixture()
+    /// <summary>Creates a saved playlist with two occurrences of the same recording.</summary>
+    /// <remarks>2026-12-29: Share the ordered fixture with the mounted repeat case for TEST-PLAYQUEUE-001#ac-mock-then-bind.</remarks>
+    internal static HostFixture Fixture()
     {
         var sameTrack = Guid.NewGuid();
         return new(new(Guid.NewGuid(), 7), [new(Guid.NewGuid(), sameTrack), new(Guid.NewGuid(), sameTrack), new(Guid.NewGuid(), Guid.NewGuid())]);
@@ -422,7 +424,9 @@ public sealed partial class PLAYERAcceptanceTests
         }
     }
 
-    private sealed class HostFixture(PlaylistVersion version, ImmutableArray<PlaylistEntry> entries) : IPublishedPlaylistReader, IPlaylistPublicationHost,
+    /// <summary>Supplies saved occurrences and records any attempted writes to the fixture's playlist.</summary>
+    /// <remarks>2026-12-29: Observe the saved-list boundary for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
+    internal sealed class HostFixture(PlaylistVersion version, ImmutableArray<PlaylistEntry> entries) : IPublishedPlaylistReader, IPlaylistPublicationHost,
         IApprovedLibraryBatchPublisher
     {
         private readonly Dictionary<OperationKey, PlaylistSavedReceipt> receipts = [];

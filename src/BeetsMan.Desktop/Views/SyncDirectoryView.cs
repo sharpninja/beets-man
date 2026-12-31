@@ -33,7 +33,7 @@ internal sealed class SyncDirectoryView : UserControl
     private ExportReviewScope? exportReview;
     private Func<bool>? selectPublishedAndroid;
     private long selectionVersion;
-    private readonly StackPanel peers = new StackPanel().WithSpacing(gap: 10);
+    private readonly StackPanel peers = DesktopTheme.StyleDataList(new StackPanel()).WithSpacing(gap: 10);
     private readonly Dictionary<Guid, Button> peerRows = [];
     private readonly StackPanel overviewActions;
     private readonly Button pairPeer;

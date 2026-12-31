@@ -16,11 +16,12 @@ namespace BeetsMan.Desktop.Views;
 /// <summary>Renders negotiated worker forms without executing any extension-supplied UI.</summary>
 /// <remarks>2026-11-26: Bind SCR26 for FR-PLUGINS-001#ac-visualize and FR-DISPATCH-001#ac-wait-pointer.</remarks>
 /// <remarks>2026-11-27: Bind app-owned spacing to the accepted layout for TR-SETTINGS-ARCH-001#ac-ui-whitespace-layout.</remarks>
+/// <remarks>2026-12-29: Render installed extension choices as theme-aware rows for TR-DESKTOPSTYLE-ARCH-001#ac-visible-row-order.</remarks>
 internal sealed class ExtensionPanelsView : StackPanel
 {
     private readonly ExtensionsViewModel model;
     private readonly Func<Guid, CatalogRow?> findTrack;
-    private readonly StackPanel choices = new StackPanel().WithSpacing(gap: 8);
+    private readonly StackPanel choices = DesktopTheme.StyleDataList(new StackPanel()).WithSpacing(gap: 8);
     private readonly Dictionary<PluginPanelSelection, Button> buttons = [];
     private readonly TextBlock empty = Text("No extension panels available.");
     private readonly TextBlock failure = Text(null);

@@ -160,6 +160,13 @@ function Format-FramePalette([Xml.XmlElement]$Element,[bool]$UseDarkPalette) {
             if ($UseDarkPalette -and $dark.ContainsKey($color)) { $node.SetAttribute($attribute,$dark[$color]) }
             elseif ($light.ContainsKey($color)) { $node.SetAttribute($attribute,$light[$color]) }
         }
+        # 2026-12-29: Render the same data row surfaces as the desktop theme for TR-DESKTOPSTYLE-ARCH-001#ac-theme-row-surfaces.
+        if ($UseDarkPalette) {
+            switch -CaseSensitive ($node.GetAttribute('data-row-surface')) {
+                'normal' { $node.SetAttribute('fill','#272d3b') }
+                'alternate' { $node.SetAttribute('fill','#31394a') }
+            }
+        }
         if ($node.LocalName -ceq 'rect' -and $node.GetAttribute('rx') -in '4','5','6') { $node.SetAttribute('rx','6') }
         if ($node.LocalName -ceq 'rect' -and $originalFill -in '#e0ede4','#fae8e3','#fff3d9') {
             $node.SetAttribute('data-fluent-pattern','InfoBar')
@@ -281,8 +288,8 @@ function ConvertTo-WinUIFrame([string]$Path,[string]$Relative,[hashtable]$Librar
                 @{label=$item.InnerText;heading=$item.InnerText -cmatch '^[A-Z][A-Z ]{3,}$';selected=$item.GetAttribute('fill') -ceq '#235943'}
             }
         )
-        if ($screen -cin @('SCR19','SCR29','SCR31')) {
-            $category = @{SCR19='Playback';SCR29='Library';SCR31='Notifications'}[$screen]
+        if ($screen -cin @('SCR03','SCR19','SCR29','SCR31')) {
+            $category = @{SCR03='Diagnostics';SCR19='Playback';SCR29='Library';SCR31='Notifications'}[$screen]
             $navigationItems = @(
                 foreach ($label in 'Library','Playback','Appearance','Notifications','Shortcuts','Plugins','Diagnostics') {
                     @{label=$label;heading=$false;selected=$label -ceq $category}
@@ -293,6 +300,7 @@ function ConvertTo-WinUIFrame([string]$Path,[string]$Relative,[hashtable]$Librar
         $navigation = ConvertTo-FluentNavigation $active @($navigationItems | Select-Object -First 13)
         $height = if ($layout.hasPlayer) { 644 } else { 690 }
         $navigation += '<rect x="198" y="50" width="988" height="{0}" rx="10" class="chrome-surface" data-fluent-pattern="Page"/>' -f $height
+        if ($screen -ceq 'SCR03') { Format-WinUIDiagnosticsToolbar -Artwork $art }
         $body = Select-FrameRegion $art 'body' $layout
         if ($layout.hasRail) {
             $layout.translateX = 18; $layout.translateY = 4; $layout.scaleX = 1.04; $layout.scaleY = 1.04
@@ -308,7 +316,7 @@ function ConvertTo-WinUIFrame([string]$Path,[string]$Relative,[hashtable]$Librar
             $bodyMarkup = ConvertTo-WinUIPlayback -State $state
         }
         elseif ($screen -ceq 'SCR29') {
-            $bodyMarkup = ConvertTo-WinUILibrarySettings -State $state -Labels $textElements
+            $bodyMarkup = ConvertTo-WinUILibrarySettings -State $state
         }
         elseif ($screen -ceq 'SCR31') {
             $bodyMarkup = ConvertTo-WinUINotifications -State $state
@@ -415,6 +423,7 @@ $compactSettingsSteps = @{
     'frames/STB07/09-compact-appearance.svg' = @{Step=9}
     'frames/STB07/10-compact-categories-open.svg' = @{Step=10;MenuOpen=$true}
     'frames/STB07/11-compact-playback-selected.svg' = @{Step=11;Playback=$true}
+    'frames/STB07/12-compact-library-paths.svg' = @{Step=12;Library=$true}
 }
 $generated = [ordered]@{}
 foreach ($page in $entries) {

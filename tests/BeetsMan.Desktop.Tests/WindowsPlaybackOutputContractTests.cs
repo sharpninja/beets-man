@@ -28,7 +28,7 @@ public sealed partial class WindowsPlaybackOutputContractTests
         {
             "raw-accepted" => new(verified, before, ["open raw", "stop old", "start raw", "release old"], 1),
             "raw-initialize-rejected" => new(new("endpoint-a", first, false, null, false), before, ["open raw", "reject initialization"], 1),
-            "raw-start-rejected" => new(new("endpoint-a", first, false, null, false), before,
+            "raw-start-rejected" => new(new("endpoint-a", first, false, null, true), before,
                 ["open raw", "stop old", "start raw", "reject start", "release candidate", "restart old"], 1),
             "off" => new(new("endpoint-a", replacement, false, null, true), before, ["open ordinary", "stop old", "start ordinary", "release old"], 1),
             "new-endpoint" => new(verified with { Endpoint = "endpoint-b" }, before, ["open raw", "stop old", "start raw", "release old"], 1),
@@ -57,6 +57,7 @@ public sealed partial class WindowsPlaybackOutputContractTests
 
     /// <summary>Asserts exclusive render ownership, preserved playback, and proof tied to the stream that started.</summary>
     /// <remarks>2026-12-27: Use the same assertions with controlled native results when binding TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
+    /// <remarks>2026-12-30: Preserve known RAW capability when an initialized client fails to start for TEST-PLAYBACKPROFILE-001#ac-native-raw-failure-fallback.</remarks>
     private static void Verify(string journey, Guid oldId, PlaybackBookmark before, OutputObservation observed)
     {
         Assert.Equal(1, observed.MaximumRenderers);
@@ -93,7 +94,7 @@ public sealed partial class WindowsPlaybackOutputContractTests
         var raw = journey is "raw-accepted" or "new-endpoint" or "older-revision";
         Assert.Equal(raw, observed.Stream.Raw);
         Assert.Equal(raw ? 12L : (long?)null, observed.Stream.VerifiedRevision);
-        Assert.Equal(journey is not ("raw-initialize-rejected" or "raw-start-rejected"), observed.Stream.Capable);
+        Assert.Equal(journey is not "raw-initialize-rejected", observed.Stream.Capable);
     }
 
     /// <summary>Captures application state whose continuity must survive a stream handoff.</summary>

@@ -42,7 +42,8 @@ public static partial class Program
             var client = new RemoteControl.RemoteControlClient(channel);
             var headers = new Metadata { { "authorization", $"Bearer {token}" } };
             var result = await Dispatcher.UIThread.InvokeAsync(() =>
-                new MetadataSettingsDriver((DesktopWindow)window, client, headers, cancel).ObserveAsync(scenario, directory));
+                ObserveMetadataSettingsAsync(window, scenario, client, headers, cancel,
+                    name => Capture(window, Path.Combine(directory, name))));
             await File.WriteAllTextAsync(Path.Combine(directory, "metadata-sources-result.json"), JsonSerializer.Serialize(result), cancel).ConfigureAwait(false);
         }
         catch (Exception error)
@@ -51,6 +52,16 @@ public static partial class Program
         }
         await File.WriteAllTextAsync(Path.Combine(directory, "metadata-sources-verified"), "").ConfigureAwait(false);
     }
+
+    /// <summary>Creates the local-only provider used by the Settings ownership fixtures.</summary>
+    /// <remarks>2026-12-29: Keep provider behavior identical for native and headless TEST-SETTINGS-002#ac-fluent-settings-desktop runs.</remarks>
+    public static IMetadataNetworkProvider CreateSettingsMetadataProvider() => new SettingsMetadataProvider();
+
+    /// <summary>Exercises the same configuration, draft, focus and geometry checks on either Avalonia backend.</summary>
+    /// <remarks>2026-12-29: Share TEST-SETTINGS-002#ac-fluent-settings-desktop with the headless layout matrix.</remarks>
+    public static Task<MetadataSettingsResult> ObserveMetadataSettingsAsync(Window window, MetadataSettingsScenario scenario,
+        RemoteControl.RemoteControlClient client, Metadata headers, CancellationToken token, Action<string>? capture = null) =>
+        new MetadataSettingsDriver(Assert.IsType<DesktopWindow>(window), client, headers, token, capture).ObserveAsync(scenario);
 
     private sealed class SettingsMetadataProvider : IMetadataNetworkProvider
     {
@@ -61,11 +72,12 @@ public static partial class Program
     }
 
 #pragma warning disable MA0004 // Native controls and layout must be read on the Avalonia dispatcher after each awaited action.
-    private sealed class MetadataSettingsDriver(DesktopWindow window, RemoteControl.RemoteControlClient client, Metadata headers, CancellationToken token)
+    private sealed class MetadataSettingsDriver(DesktopWindow window, RemoteControl.RemoteControlClient client, Metadata headers,
+        CancellationToken token, Action<string>? capture)
     {
         private const string Prefix = MetadataSourcesSettingsPanel.AutomationPrefix;
 
-        internal async Task<MetadataSettingsResult> ObserveAsync(MetadataSettingsScenario scenario, string directory)
+        internal async Task<MetadataSettingsResult> ObserveAsync(MetadataSettingsScenario scenario)
         {
             var startup = Assert.IsType<Bootstrap.DesktopStartupState>(window.Startup.ActiveWorkspace);
             var workspace = Assert.IsAssignableFrom<IRequestDispatcher>(startup.Workspace);
@@ -89,12 +101,12 @@ public static partial class Program
                 await OpenLibraryAsync(settings);
                 await ResizeAsync(scenario.Width, scenario.Height);
                 var existing = await ReadAsync(workspace, request);
-                var reopened = await ObserveSavedAsync(scenario, existing, directory, "reopened");
+                var reopened = await ObserveSavedAsync(scenario, existing, "reopened");
                 Assert.Equal(scenario.Expected, reopened);
                 return reopened;
             }
 
-            await CheckDensityAndDraftAsync(scenario, settings, directory);
+            await CheckDensityAndDraftAsync(scenario, settings);
             var before = await ReadAsync(workspace, request);
             Assert.Equal(new PreferenceValue.Text(MetadataProviderPreferences.MusicBrainz), before.Value);
             Assert.Equal(PreferenceSource.BuiltIn, before.Source);
@@ -104,13 +116,13 @@ public static partial class Program
             Assert.Equal("Off for metadata workflows", Find<TextBlock>(Prefix + ".Review.Capabilities").Text);
             await ClickAsync(Prefix + ".Cancel");
             Assert.Equal(before, await ReadAsync(workspace, request));
-            await VerifyRetryAsync(workspace, request, settings, before, directory);
+            await VerifyRetryAsync(workspace, request, settings, before);
             var current = await ReadAsync(workspace, request);
             Assert.Equal(before.Revision + 2, current.Revision);
-            return await ObserveSavedAsync(scenario, current, directory, "saved");
+            return await ObserveSavedAsync(scenario, current, "saved");
         }
 
-        private async Task CheckDensityAndDraftAsync(MetadataSettingsScenario scenario, SettingsViewModel settings, string directory)
+        private async Task CheckDensityAndDraftAsync(MetadataSettingsScenario scenario, SettingsViewModel settings)
         {
             var densities = new[]
             {
@@ -136,7 +148,7 @@ public static partial class Program
                 Assert.Equal("Configured provider", Find<TextBlock>(Prefix + ".Review.Proposed").Text);
                 Assert.Equal("Album and track", Find<TextBlock>(Prefix + ".Review.Capabilities").Text);
                 Assert.Equal("Unavailable", Find<TextBlock>(Prefix + ".Review.Disc").Text);
-                Capture(window, Path.Combine(directory, $"metadata-review-{density}.png"));
+                capture?.Invoke($"metadata-review-{density}.png");
                 var otherWidth = scenario.Width < 1008 ? 1280 : 700;
                 var otherHeight = scenario.Width < 1008 ? 800 : 480;
                 await ResizeAsync(otherWidth, otherHeight);
@@ -151,7 +163,7 @@ public static partial class Program
         }
 
         private async Task VerifyRetryAsync(IRequestDispatcher workspace, RequestContext request, SettingsViewModel settings,
-            EffectivePreference original, string directory)
+            EffectivePreference original)
         {
             await ClickAsync(Prefix + ".Choose");
             await SettleAsync(() => IsFocused(Prefix + ".Apply"));
@@ -175,7 +187,7 @@ public static partial class Program
             Assert.Equal(independentlySaved.Revision, settings.MetadataSourceDraft?.Revision);
             await CheckActionBoundsAsync(Prefix + ".Apply");
             Assert.Contains("changed", Find<TextBlock>(Prefix + ".Feedback").Text ?? string.Empty, StringComparison.Ordinal);
-            Capture(window, Path.Combine(directory, "metadata-retry.png"));
+            capture?.Invoke("metadata-retry.png");
 
             var card = Find<Border>(Prefix);
             var busy = false;
@@ -203,7 +215,7 @@ public static partial class Program
         }
 
         private async Task<MetadataSettingsResult> ObserveSavedAsync(MetadataSettingsScenario scenario, EffectivePreference current,
-            string directory, string phase)
+            string phase)
         {
             Assert.Equal(new PreferenceValue.Text(FixtureProvider), current.Value);
             Assert.Equal(PreferenceSource.LocalOverride, current.Source);
@@ -215,7 +227,7 @@ public static partial class Program
             await CheckActionBoundsAsync(Prefix + ".Import");
             await CheckActionBoundsAsync(Prefix + ".Track");
             await CheckCardAsync(scenario.Width, 1.25);
-            Capture(window, Path.Combine(directory, $"metadata-{phase}.png"));
+            capture?.Invoke($"metadata-{phase}.png");
             return new(FixtureProvider, current.Revision, window.ActualThemeVariant.ToString(), scenario.Connected, scenario.Width,
                 scenario.Height, Find<Border>(Prefix).Padding.Left);
         }

@@ -155,6 +155,10 @@ internal sealed class MixerAudioProvider : ISoundDataProvider
     /// <summary>Reports whether the producer has finished the current source generation.</summary>
     internal bool SourceCompleted => Volatile.Read(ref window).Completed;
 
+    /// <summary>Indicates that the render path has consumed the completed source.</summary>
+    /// <remarks>2026-12-30: Distinguish media exhaustion from queued decoded frames for FR-PLAYBACKPROFILE-001#ac-crossfade-offset.</remarks>
+    internal bool SourceDrained => Volatile.Read(ref window).Drained;
+
     /// <summary>Refills prepared frames without involving the callback in decoding or source synchronization.</summary>
     private async Task ProduceAsync()
     {
@@ -222,6 +226,9 @@ internal sealed class MixerAudioProvider : ISoundDataProvider
         internal int Space => capacity - (int)(written - Volatile.Read(ref consumed));
         internal bool Completed => Volatile.Read(ref completion) != 0;
         internal bool Failed => Volatile.Read(ref completion) == 2;
+        /// <summary>Checks producer completion and the render position in this buffer generation.</summary>
+        /// <remarks>2026-12-30: Keep EOF evidence tied to the prepared seek position for FR-PLAYBACKPROFILE-001#ac-crossfade-offset.</remarks>
+        internal bool Drained => Volatile.Read(ref completion) == 1 && Volatile.Read(ref written) == Volatile.Read(ref consumed);
         internal void Complete(bool failed) => Volatile.Write(ref completion, failed ? 2 : 1);
         internal bool TrySignalEnd() => Interlocked.Exchange(ref signaled, 1) == 0;
 

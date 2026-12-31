@@ -3,35 +3,14 @@ using BeetsMan.Desktop.Adapters.Configuration;
 using BeetsMan.Desktop.NativeFixture;
 using BeetsMan.Host.Contracts.V1;
 using Xunit;
+using SettingsFixture = BeetsMan.Desktop.NativeFixture.Program;
 
 namespace BeetsMan.Desktop.IntegrationTests;
 
-[Trait("Category", "NativeDesktop")]
-public sealed class NativeMetadataSourcesScreenTests
-{
-    [Theory]
-    [InlineData(false, false, 700, 480)]
-    [InlineData(false, false, 1007, 680)]
-    [InlineData(false, false, 1008, 680)]
-    [InlineData(false, false, 1280, 800)]
-    [InlineData(false, true, 700, 480)]
-    [InlineData(false, true, 1007, 680)]
-    [InlineData(false, true, 1008, 680)]
-    [InlineData(false, true, 1280, 800)]
-    [InlineData(true, false, 700, 480)]
-    [InlineData(true, false, 1007, 680)]
-    [InlineData(true, false, 1008, 680)]
-    [InlineData(true, false, 1280, 800)]
-    [InlineData(true, true, 700, 480)]
-    [InlineData(true, true, 1007, 680)]
-    [InlineData(true, true, 1008, 680)]
-    [InlineData(true, true, 1280, 800)]
-    public Task MetadataSourcesRetainsDraftAndLocalOwnerAcrossNativeLayout(bool connected, bool dark, int width, int height) =>
-        NativeWhitespaceScreenTests.VerifyMetadataSourcesAsync(new(connected, dark, width, height), TestContext.Current.CancellationToken);
-}
-
 public sealed partial class NativeWhitespaceScreenTests
 {
+    /// <summary>Checks Settings ownership and saved state across fresh workspace startups in the shared headless application.</summary>
+    /// <remarks>2026-12-30: Keep the Metadata Sources restart check headless for TEST-SETTINGS-002#ac-headless-layout-matrix.</remarks>
     internal static async Task VerifyMetadataSourcesAsync(MetadataSettingsScenario scenario, CancellationToken token)
     {
         var root = Directory.CreateTempSubdirectory("beets-native-metadata-settings-");
@@ -54,25 +33,14 @@ public sealed partial class NativeWhitespaceScreenTests
             await using var host = scenario.Connected
                 ? await StartImportOverrideHostAsync(root, storage, library, instance, locations, token) : null;
 
-            var saved = await RunAsync("initial", scenario);
-            Assert.Equal(saved, await RunAsync("reopened", scenario with { Expected = saved }));
+            var saved = await RunAsync(scenario);
+            Assert.Equal(saved, await RunAsync(scenario with { Expected = saved }));
             host?.VerifyRegisteredOwner(library, instance);
 
-            async Task<MetadataSettingsResult> RunAsync(string phase, MetadataSettingsScenario input)
-            {
-                MetadataSettingsResult? result = null;
-                await RunDesktopAsync(root, profile, phase, async remote =>
-                {
-                    if (input.Expected is null)
-                        await remote.Click("SCR01.C01");
-                    await remote.OpenAppearance();
-                    var control = Path.Combine(root.FullName, phase);
-                    var resultPath = await SendMetadataSourcesRequestAsync(control, input, token);
-                    result = JsonSerializer.Deserialize<MetadataSettingsResult>(await File.ReadAllTextAsync(resultPath, token));
-                    PreserveMetadataSourceResults(control, input, phase, resultPath);
-                }, token, host?.Connection, withMetadataSources: true);
-                return Assert.IsType<MetadataSettingsResult>(result);
-            }
+            Task<MetadataSettingsResult> RunAsync(MetadataSettingsScenario input) =>
+                RunSettingsHeadlessAsync(storage, host, library, instance,
+                    (window, client, headers) => SettingsFixture.ObserveMetadataSettingsAsync(window, input, client, headers, token),
+                    token, [SettingsFixture.CreateSettingsMetadataProvider()]);
         }
         finally { await DeleteFixtureAsync(root); }
     }

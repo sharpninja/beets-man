@@ -35,6 +35,7 @@ internal sealed class QueueView : UserControl
     private readonly Button remove;
     private readonly Button save;
     private readonly Button manual;
+    private readonly Button playChecked;
     private ImmutableArray<QueueEntry> displayed;
     private long displayedRevision;
     private CatalogGrouping displayedGrouping;
@@ -45,6 +46,7 @@ internal sealed class QueueView : UserControl
     /// <remarks>2026-11-27: Keep the Move and Length headings readable with resizable columns for FR-PLAYER-001#ac-transport.</remarks>
     /// <remarks>2026-11-27: Share the local Group by choice between both queue layouts for FR-LIBRARY-003#ac-music-grouping.</remarks>
     /// <remarks>2026-11-27: Fit and wrap columns in both Queue layouts for FR-LIBRARY-003#ac-fit-and-wrap.</remarks>
+    /// <remarks>2026-12-29: Show the Manual queue action for FR-PLAYQUEUE-001#ac-checked-occurrence.</remarks>
     internal QueueView(QueueViewModel model, PlaylistDraftViewModel draft, Func<Guid, CatalogRow?> metadata, bool compact,
         Action revealDraft, LibraryViewModel? ratings = null)
     {
@@ -68,6 +70,8 @@ internal sealed class QueueView : UserControl
         autoSave.Command = model.SetAutoSaveCommand;
         manual = new Button { Content = "Manual queue", Command = model.ReturnToManualCommand };
         AutomationProperties.SetAutomationId(manual, "Queue.ReturnToManual");
+        playChecked = new Button { Content = "Play checked", Command = model.PlayCheckedCommand };
+        AutomationProperties.SetAutomationId(playChecked, "Queue.PlayChecked");
         remove = LibraryView.IconButton("Remove from queue", compact ? "Library.Queue.Remove" : "SCR13.C02",
             "F0 M 3,1 H 9 V 3 H 12 V 4 H 0 V 3 H 3 Z M 2,5 H 10 L 9,12 H 3 Z", model.RemoveCommand);
         save = LibraryView.IconButton("Save as playlist", compact ? "Library.Queue.SaveAsPlaylist" : "Queue.SaveAsPlaylist", LibraryView.SaveGlyph, draft.CreateFromQueueCommand);
@@ -121,7 +125,7 @@ internal sealed class QueueView : UserControl
             title.Children.Add(CreateRatingRecovery(ratings));
         var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
             Children = { remove, save } }.WithSpacing(gap: 8);
-        var options = new WrapPanel { Children = { grouping, autoSave, manual } }.WithSpacing(itemGap: 8, lineGap: 8);
+        var options = new WrapPanel { Children = { grouping, autoSave, manual, playChecked } }.WithSpacing(itemGap: 8, lineGap: 8);
         Control[] controls = [title, options, rows, status, actions];
         for (var index = 0; index < controls.Length; index++)
         {
@@ -199,15 +203,18 @@ internal sealed class QueueView : UserControl
 
     /// <summary>Projects the accepted queue state, including the effective auto-save value and host outcome.</summary>
     /// <remarks>2026-11-27: Reapply the local grouping after navigation or data refresh for FR-LIBRARY-003#ac-music-grouping.</remarks>
+    /// <remarks>2026-12-29: Identify the current Manual mode and its explicit start for FR-PLAYQUEUE-001#ac-mode-order.</remarks>
     private void Project()
     {
         var queue = model.Queue;
         var entries = queue?.Entries ?? [];
         caption.Text = queue?.NativeAlbum is { } album ? $"Album: {album.Title} · {entries.Length} tracks" :
             queue?.OpticalAlbum is not null ? $"Album: Audio CD · {entries.Length} tracks" :
-            queue?.BackingPlaylistName is { } name ? $"Playlist: {name} · {entries.Length} tracks" : $"{entries.Length} tracks";
+            queue?.BackingPlaylistName is { } name ? $"Playlist: {name} · {entries.Length} tracks" :
+            queue?.BackingPlaylist is not null ? $"Playlist · {entries.Length} tracks" : $"Manual queue · {entries.Length} tracks";
         autoSave.IsVisible = queue?.BackingPlaylist is not null;
         manual.IsVisible = queue?.BackingPlaylist is not null || queue?.IsAlbum == true;
+        playChecked.IsVisible = queue is { IsAlbum: false, BackingPlaylist: null };
         autoSave.IsChecked = queue?.AutoSave == true;
         autoSave.CommandParameter = queue?.AutoSave != true;
         status.Text = model.Failure is { } failure ? failure.Issues.FirstOrDefault()?.Code ?? failure.Code ?? "The queue could not be changed." :

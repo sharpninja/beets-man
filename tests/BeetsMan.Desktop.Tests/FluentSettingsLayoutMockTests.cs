@@ -8,6 +8,75 @@ namespace BeetsMan.Desktop.Tests;
 /// <remarks>2026-11-28: Prove the layout assertions for TEST-SETTINGS-002#ac-fluent-settings-desktop before binding new screen observations.</remarks>
 public sealed class FluentSettingsLayoutMockTests
 {
+    /// <summary>Rejects absent alternation, stale theme colors and parity that ignores the viewport offset.</summary>
+    /// <remarks>2026-12-29: Prove the independent controls for TEST-DESKTOPSTYLE-001#ac-native-row-coverage.</remarks>
+    [Fact]
+    public void AlternatingRowsRejectTheWrongThemeOrVisibleOrder()
+    {
+        Contract.VerifyAlternatingRows(["white", "blue", "white"], "white", "blue");
+        Contract.VerifyAlternatingRows(["slate", "black", "slate"], "black", "slate", firstIndex: 7);
+        Assert.ThrowsAny<XunitException>(() => Contract.VerifyAlternatingRows(["white", "white"], "white", "blue"));
+        Assert.ThrowsAny<XunitException>(() => Contract.VerifyAlternatingRows(["white", "blue"], "black", "slate"));
+        Assert.ThrowsAny<XunitException>(() => Contract.VerifyAlternatingRows(["black", "slate"], "black", "slate", firstIndex: 7));
+    }
+
+    /// <summary>Rejects surfaces left at their old positions when a custom list hides or reorders an entry.</summary>
+    /// <remarks>2026-12-29: Exercise visibility and reordering for TEST-DESKTOPSTYLE-001#ac-layout-and-recycling.</remarks>
+    [Fact]
+    public void CustomRowsRejectStaleParityAfterVisibilityAndOrderChanges()
+    {
+        Contract.VerifyAlternatingRows(["normal", "alternate", "normal"], "normal", "alternate");
+        Assert.ThrowsAny<XunitException>(() =>
+            Contract.VerifyAlternatingRows(["normal", "normal", "alternate"], "normal", "alternate"));
+
+        Contract.VerifyAlternatingRows(["normal", "alternate", "normal", "alternate"], "normal", "alternate");
+        Assert.ThrowsAny<XunitException>(() =>
+            Contract.VerifyAlternatingRows(["alternate", "normal", "alternate", "normal"], "normal", "alternate"));
+    }
+
+    /// <summary>Rejects offset and clipped right-side controls in both card layouts.</summary>
+    /// <remarks>2026-12-29: Prove the assertion for TEST-SETTINGS-002#ac-settings-right-control-alignment-regression.</remarks>
+    [Theory]
+    [InlineData(406)]
+    [InlineData(1024)]
+    public void RightSideControlsRejectOffsetOrClippedBounds(double rowWidth)
+    {
+        const double actionWidth = 84;
+        const string control = "Playback toggle";
+        Contract.VerifyRightAligned(rowWidth, rowWidth - actionWidth, rowWidth, control);
+        Assert.ThrowsAny<XunitException>(() => Contract.VerifyRightAligned(rowWidth, 0, actionWidth, control));
+        Assert.ThrowsAny<XunitException>(() => Contract.VerifyRightAligned(rowWidth, rowWidth - actionWidth, rowWidth + 10, control));
+        Assert.ThrowsAny<XunitException>(() => Contract.VerifyRightAligned(rowWidth, -10, rowWidth, control));
+    }
+
+    /// <summary>Rejects fixed-width inputs, clipped fields, missing browse actions, and read-only storage cards.</summary>
+    /// <remarks>2026-12-29: Verify that the Settings layout checks discriminate the reported defects before binding them to Avalonia.</remarks>
+    [Fact]
+    public void TextAndPathInputsRejectWastedSpaceAndDisplayOnlyEntries()
+    {
+        Contract.VerifyInputRow(512, 512, pathInput: false, browseVisible: false);
+        Contract.VerifyInputRow(608, 608, pathInput: true, browseVisible: true);
+        Contract.VerifyReadOnlyStorageIsAbsent(["Settings.Library.NativeSetup.Music", "Settings.Library.NativeSetup.ChooseMusic"]);
+        Assert.ThrowsAny<XunitException>(() => Contract.VerifyInputRow(512, 112, pathInput: false, browseVisible: false));
+        Assert.ThrowsAny<XunitException>(() => Contract.VerifyInputRow(608, 640, pathInput: true, browseVisible: true));
+        Assert.ThrowsAny<XunitException>(() => Contract.VerifyInputRow(608, 608, pathInput: true, browseVisible: false));
+        Assert.ThrowsAny<XunitException>(() => Contract.VerifyReadOnlyStorageIsAbsent(["Settings.Library.MusicRootCard"]));
+        Assert.ThrowsAny<XunitException>(() => Contract.VerifyReadOnlyStorageIsAbsent(["Settings.Library.Catalog"]));
+    }
+
+    /// <summary>Rejects extra label space, overlap and trailing gaps at wide and compact widths.</summary>
+    /// <remarks>2026-12-29: Prove the editor sizing assertions for TEST-SETTINGS-002#ac-settings-field-layout-regression.</remarks>
+    [Fact]
+    public void TextEditorRejectsUnusedSpaceBetweenLabelAndField()
+    {
+        Contract.VerifyEditorBetweenEdges(800, 135, 147, 800, stacked: false);
+        Contract.VerifyEditorBetweenEdges(400, 135, 0, 400, stacked: true);
+        Assert.ThrowsAny<XunitException>(() => Contract.VerifyEditorBetweenEdges(800, 135, 270, 800, stacked: false));
+        Assert.ThrowsAny<XunitException>(() => Contract.VerifyEditorBetweenEdges(800, 135, 130, 800, stacked: false));
+        Assert.ThrowsAny<XunitException>(() => Contract.VerifyEditorBetweenEdges(800, 135, 147, 725, stacked: false));
+        Assert.ThrowsAny<XunitException>(() => Contract.VerifyEditorBetweenEdges(400, 135, 132, 400, stacked: true));
+    }
+
     /// <summary>Proves the new review owns initial keyboard focus once its Cancel action can receive it.</summary>
     /// <remarks>2026-12-12: TEST-SETTINGS-002#ac-fluent-settings-desktop rejects a dismissed review, a blocked action, missing focus and focus left on the previous surface.</remarks>
     [Fact]

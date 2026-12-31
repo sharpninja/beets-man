@@ -10,6 +10,8 @@ namespace BeetsMan.Desktop.IntegrationTests;
 
 /// <summary>Exercises CLI editing through the desktop dispatcher and a disposable local YAML store.</summary>
 /// <remarks>2026-11-25: Bind TEST-CLI-001 and FR-CLI-001#ac-profiles to both documented invocation modes.</remarks>
+/// <remarks>2026-12-30: Isolate the CLI startup deadlines from concurrent integration workloads for TEST-CLI-002#ac-cli-fixture-worker-timing-isolation.</remarks>
+[Collection(ChildProcessTimingCollection.Name)]
 public sealed partial class CLIAcceptanceTests : IDisposable
 {
     private readonly DirectoryInfo directory = Directory.CreateTempSubdirectory("beets-cli-profiles-");

@@ -48,7 +48,7 @@
           <rect x="8" y="144" width="142" height="30" rx="5" class="settings-control"/>
           <text x="17" y="164" class="chrome-text" font-size="13">Settings categories</text>
         </g>
-        
+
         <rect x="8" y="367" width="142" height="40" rx="5" class="nav-selected"/><rect x="8" y="367" width="3" height="40" rx="1.5" class="nav-indicator"/>
         <use href="#fluent-glyph-settings" x="19" y="377"/><text x="48" y="392" class="chrome-text" font-size="13" font-weight="600">Settings</text>
       </g>
@@ -62,27 +62,32 @@
   <text x="197" y="163" class="chrome-muted" font-size="13">This desktop only</text>
   <text x="197" y="184" class="chrome-muted" font-size="13">Built-in default</text>
   <g role="switch" aria-label="Resume playback after restart" aria-checked="false" data-control-id="Settings.Playback.Resume">
-    <use href="#fluent-setting-switch-off" x="197" y="195"/>
-    <text x="250" y="210" class="chrome-text" font-size="13">Off</text>
+    <use href="#fluent-setting-switch-off" x="591" y="195"/>
+    <text x="659" y="210" text-anchor="end" class="chrome-text" font-size="13">Off</text>
   </g>
 </g>
 <g data-fluent-pattern="SettingsCard">
-  <rect x="180" y="243" width="496" height="96" rx="8" class="settings-card"/>
-  <text x="197" y="271" class="chrome-text" font-size="15" font-weight="600">Playback engine</text>
-  <text x="197" y="292" class="chrome-muted" font-size="13">SoundFlow</text>
+  <rect x="180" y="243" width="496" height="79" rx="8" class="settings-card"/>
+  <text x="197" y="267" class="chrome-text" font-size="15" font-weight="600">Loudness target (LUFS)</text>
+  <rect x="197" y="276" width="462" height="34" rx="5" class="settings-control" role="textbox" aria-label="Loudness target in LUFS" data-control-id="Settings.Playback.LoudnessTarget"/>
+  <text x="209" y="298" class="chrome-text" font-size="13">-20</text>
+</g>
+<g data-fluent-pattern="SettingsCard">
+  <rect x="180" y="331" width="496" height="72" rx="8" class="settings-card"/>
+  <text x="197" y="353" class="chrome-text" font-size="15" font-weight="600">Playback engine</text>
   <g role="combobox" aria-label="Playback engine" data-control-id="Cli.EngineChoice">
-    <use href="#fluent-setting-combo" x="197" y="298"/>
-    <text x="208" y="320" class="chrome-text" font-size="13">SoundFlow · Built-in audio</text>
+    <use href="#fluent-setting-wide-combo" x="353" y="357"/>
+    <text x="365" y="379" class="chrome-text" font-size="13">SoundFlow · Built-in audio</text>
   </g>
-  <g transform="translate(431 298)" role="button" aria-label="Choose engine" data-control-id="SCR19.C01">
+  <g transform="translate(625 357)" role="button" aria-label="Choose engine" data-control-id="SCR19.C01">
     <use href="#fluent-setting-action"/>
     <use href="#fluent-glyph-settings" x="7" y="7"/>
   </g>
 </g>
 <g role="button" aria-expanded="false" aria-label="Engine details and CLI profiles" data-control-id="Cli.EngineDetails">
-  <rect x="180" y="349" width="496" height="43" rx="6" class="settings-control"/>
-  <text x="197" y="375" class="chrome-text" font-size="13">Engine details and CLI profiles</text>
-  <use href="#fluent-glyph-rule" x="644" y="359"/>
+  <rect x="180" y="413" width="496" height="43" rx="6" class="settings-control"/>
+  <text x="197" y="439" class="chrome-text" font-size="13">Engine details and CLI profiles</text>
+  <use href="#fluent-glyph-rule" x="639" y="423"/>
 </g>
         <path d="M674 82v208" class="chrome-stroke" fill="none" opacity=".65"/>
       </g>

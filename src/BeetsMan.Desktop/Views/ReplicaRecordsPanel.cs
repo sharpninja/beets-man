@@ -36,8 +36,8 @@ internal sealed partial class ReplicaRecordsPanel : StackPanel
     private readonly TextBlock hostRevision = Named(Text(), "Records.Conflict.HostRevision");
     private readonly TextBlock baseRevision = Named(Text(), "Records.Conflict.BaseRevision");
     private readonly TextBlock conflictFeedback = Named(Text(), "Records.Conflict.Feedback");
-    private readonly StackPanel hostOrder = Named(Panel(), "Records.Conflict.HostOrder");
-    private readonly StackPanel localOrder = Named(Panel(), "Records.Conflict.LocalOrder");
+    private readonly StackPanel hostOrder = Named(DesktopTheme.StyleDataList(Panel()), "Records.Conflict.HostOrder");
+    private readonly StackPanel localOrder = Named(DesktopTheme.StyleDataList(Panel()), "Records.Conflict.LocalOrder");
     private readonly TextBlock expired = Named(Heading(null, 16), "Records.Snapshot.Expired");
     private readonly TextBlock preserved = Named(Heading(null, 16), "Records.Snapshot.Pending");
     private readonly TextBlock preservedDetails = Text();
@@ -374,6 +374,7 @@ internal sealed partial class ReplicaRecordsPanel : StackPanel
 
     /// <summary>Shows which record types share the committed window and which still have local edits.</summary>
     /// <remarks>2026-11-27: Present the authoritative feed scope in SCR45 for FR-RECORDS-001#ac-notify and ac-offline.</remarks>
+    /// <remarks>2026-12-29: Use shared data row surfaces under TR-DESKTOPSTYLE-ARCH-001#ac-theme-row-surfaces.</remarks>
     private void PresentDeliveryRows(ReplicationState? state)
     {
         deliveryRows.Children.Clear();
@@ -396,6 +397,8 @@ internal sealed partial class ReplicaRecordsPanel : StackPanel
 
         void AddRow(int row, params string[] contents)
         {
+            if (row > 0)
+                DesktopTheme.AddGridRowSurface(deliveryRows, row, visibleIndex: row - 1);
             for (var column = 0; column < contents.Length; column++)
             {
                 var cell = row == 0 ? Heading(contents[column], 14) : Text(contents[column]);

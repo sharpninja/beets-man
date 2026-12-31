@@ -39,10 +39,11 @@
   <text x="20" y="47" class="chrome-muted" font-size="13">This desktop only</text>
   <text x="20" y="67" class="chrome-muted" font-size="13">Built-in default</text>
   <g role="switch" aria-label="Resume playback after restart" aria-checked="false" data-control-id="Settings.Playback.Resume">
-    <use href="#fluent-setting-switch-off" x="835" y="32" />
-    <text x="888" y="47" class="chrome-text" font-size="13">Off</text>
+    <use href="#fluent-setting-switch-off" x="844" y="32" />
+    <text x="912" y="47" text-anchor="end" class="chrome-text" font-size="13">Off</text>
   </g>
 </g>
+
   <g transform="translate(224 229)" data-fluent-pattern="SettingsCard">
   <use href="#fluent-setting-card" />
   <text x="20" y="28" class="chrome-text" font-size="15" font-weight="600">Playback engine</text>
@@ -51,13 +52,10 @@
     <use href="#fluent-setting-wide-combo" x="606" y="19" />
     <text x="621" y="40" class="settings-control-text" font-size="14">Studio CLI · Stdin/stdout session</text>
   </g>
-  
-  
+
+
+<g transform="translate(878 19)" data-control-id="SCR19.C01" role="button" aria-label="Choose engine"><use href="#fluent-setting-action" /><use href="#fluent-glyph-settings" x="7" y="7" /></g>
 </g>
-  <g transform="translate(1110 248)" data-control-id="SCR19.C01" role="button" aria-label="Choose engine">
-    <use href="#fluent-setting-action" />
-    <use href="#fluent-glyph-settings" x="7" y="7" />
-  </g>
   <g transform="translate(224 313)" data-fluent-pattern="SettingsExpander">
     <g role="button" aria-expanded="false" aria-label="Engine details and CLI profiles" data-control-id="Cli.EngineDetails">
       <use href="#fluent-setting-card" transform="scale(1 .74)" />

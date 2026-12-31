@@ -38,6 +38,8 @@ public static partial class Program
             return BeetsMan.Desktop.Program.Main(args);
         if (args is ["--video-browser-probe"])
             return RunVideoBrowserProbe();
+        if (args is ["--row-style-preview", var previewProfile])
+            return RunRowStylePreview(previewProfile);
 
         var profile = args[0];
         var controlDirectory = args[1];
@@ -128,19 +130,12 @@ public static partial class Program
     {
         var sequence = 1;
         var close = Path.Combine(directory, "close");
-        var settingsRequest = Path.Combine(directory, "verify-settings");
-        var settingsRun = false;
         var importOverrideRequest = Path.Combine(directory, "verify-native-import-override");
         var importOverrideRun = false;
         var metadataSourcesRequest = Path.Combine(directory, "verify-metadata-sources");
         var metadataSourcesRun = false;
         while (!File.Exists(close))
         {
-            if (!settingsRun && File.Exists(settingsRequest))
-            {
-                settingsRun = true;
-                await VerifySettingsAsync(window, directory, address, token).ConfigureAwait(false);
-            }
             if (!importOverrideRun && File.Exists(importOverrideRequest))
             {
                 importOverrideRun = true;
@@ -162,41 +157,6 @@ public static partial class Program
         }
     }
 
-    /// <summary>Uses the fixture's authenticated RemoteControl server to drive the shared Settings interactions in the real window.</summary>
-    /// <remarks>2026-11-28: Capture independently checked native states for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
-    private static async Task VerifySettingsAsync(Window window, string directory, Uri address, string token)
-    {
-        var observations = new List<string>();
-        using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(7));
-        var cancellationToken = limit.Token;
-        try
-        {
-            var settingsMode = Path.Combine(directory, "settings-mode.txt");
-            var connectedOperator = bool.Parse(await File.ReadAllTextAsync(settingsMode, cancellationToken).ConfigureAwait(false));
-            using var channel = GrpcChannel.ForAddress(address, new GrpcChannelOptions { MaxReceiveMessageSize = 16 * 1024 * 1024 });
-            var client = new RemoteControl.RemoteControlClient(channel);
-            var headers = new Metadata { { "authorization", $"Bearer {token}" } };
-            await Dispatcher.UIThread.InvokeAsync(async () =>
-            {
-                var startup = ((DesktopWindow)window).Startup;
-                var ready = startup.ActiveWorkspace ?? throw new InvalidOperationException("The desktop has no activated workspace.");
-                var models = ready.Presentation ?? throw new InvalidOperationException("The workspace has no active presentation.");
-                if (connectedOperator != models.HasMediaHost)
-                    throw new InvalidOperationException("The fixture's requested host mode differs from its active workspace.");
-                var archives = FluentSettingsInteractionDriver.FixtureVersions.Select(version =>
-                    Path.Combine(directory, $"settings-plugin-{version}", "selected.zip")).ToArray();
-                await FluentSettingsInteractionDriver.SeedTablesAsync(startup, ready, archives, cancellationToken);
-                await FluentSettingsInteractionDriver.VerifyRoutes(window, models, connectedOperator, client, headers,
-                    cancellationToken, observations.Add, name => Capture(window, Path.Combine(directory, "interaction-" + name + ".png")));
-            });
-        }
-        catch (Exception error)
-        {
-            await File.WriteAllTextAsync(Path.Combine(directory, "settings-error.txt"), error.ToString(), CancellationToken.None).ConfigureAwait(false);
-        }
-        await File.WriteAllLinesAsync(Path.Combine(directory, "settings-observations.txt"), observations, CancellationToken.None).ConfigureAwait(false);
-        await File.WriteAllTextAsync(Path.Combine(directory, "settings-verified"), "", CancellationToken.None).ConfigureAwait(false);
-    }
 
     /// <summary>Renders the fixture window after a RemoteControl state assertion.</summary>
     /// <remarks>2026-11-27: Save the native window frame for TEST-SETTINGS-002#ac-ui-whitespace-desktop.</remarks>

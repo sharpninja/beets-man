@@ -10,7 +10,7 @@ namespace BeetsMan.Desktop.Views;
 
 internal sealed partial class DirectPeerSyncView
 {
-    private readonly StackPanel agreements = new StackPanel().WithSpacing(gap: 6);
+    private readonly StackPanel agreements = DesktopTheme.StyleDataList(new StackPanel()).WithSpacing(gap: 6);
     private readonly StackPanel agreementDetails = new StackPanel().WithSpacing(gap: 8);
     private readonly StackPanel destination = new StackPanel().WithSpacing(gap: 6);
     private readonly StackPanel audioFolders = new StackPanel().WithSpacing(gap: 6);
@@ -77,6 +77,8 @@ internal sealed partial class DirectPeerSyncView
         return agreementCard;
     }
 
+    /// <summary>Projects agreements with striped data rows beneath the heading.</summary>
+    /// <remarks>2026-12-29: Exclude the heading from the row count for TR-DESKTOPSTYLE-ARCH-001#ac-visible-row-order.</remarks>
     private void ProjectAgreements(ImmutableArray<DirectPeerAgreementProjection> items)
     {
         var rows = items.Select(item => (item.AgreementId, Label: $"{ShortIdentity(item.Peer.InstanceId)} · {AgreementLabel(item)}")).ToImmutableArray();
@@ -85,7 +87,7 @@ internal sealed partial class DirectPeerSyncView
             renderedAgreements = rows;
             agreements.Children.Clear();
             if (!rows.IsEmpty)
-                agreements.Children.Add(Heading("Agreements"));
+                agreements.Children.Add(DesktopTheme.StyleDataListHeading(Heading("Agreements")));
             foreach (var item in rows)
                 agreements.Children.Add(Action(item.Label, $"Agreement.{item.AgreementId:N}", model.SelectAgreementCommand, item.AgreementId));
         }

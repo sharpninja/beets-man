@@ -55,6 +55,7 @@ internal sealed class CliPlaybackPanel : UserControl
     private bool requested;
 
     /// <summary>Binds the approved engine panel and its two dialogs to the shared player and CLI commands.</summary>
+    /// <remarks>2026-12-29: Keep the engine selector aligned with the right edge for TR-SETTINGS-ARCH-001#ac-settings-right-control-layout.</remarks>
     internal CliPlaybackPanel(CliPlaybackViewModel model, PlaybackViewModel player, Func<Guid, CatalogRow?> findTrack)
     {
         this.model = model;
@@ -73,7 +74,7 @@ internal sealed class CliPlaybackPanel : UserControl
         AutomationProperties.SetName(engines, "Playback engine or saved CLI profile");
 
         var selection = new WrapPanel { Children = { engines, choose } }.WithSpacing(itemGap: 8, lineGap: 6);
-        var engine = WorkspaceChrome.SettingCard("Playback engine", "Settings.Playback.EngineCard", selection, active);
+        var engine = WorkspaceChrome.SettingsPageCard("Playback engine", "Settings.Playback.EngineCard", selection, active);
         var details = Named(new Expander
         {
             Header = "Engine details and CLI profiles",

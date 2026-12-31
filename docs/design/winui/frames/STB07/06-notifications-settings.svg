@@ -39,8 +39,8 @@
   <text x="20" y="47" class="chrome-muted" font-size="13">Notify when a transfer finishes</text>
   <text x="20" y="67" class="chrome-muted" font-size="13">Local override</text>
   <g role="switch" aria-label="Sync completed" aria-checked="false" data-control-id="Settings.Notifications.SyncCompleted">
-    <use href="#fluent-setting-switch-off" x="835" y="32" />
-    <text x="888" y="47" class="chrome-text" font-size="13">Off</text>
+    <use href="#fluent-setting-switch-off" x="844" y="32" />
+    <text x="912" y="47" text-anchor="end" class="chrome-text" font-size="13">Off</text>
   </g>
 </g>
   <g transform="translate(224 229)" data-fluent-pattern="SettingsCard">
@@ -49,8 +49,8 @@
   <text x="20" y="47" class="chrome-muted" font-size="13">Notify when a share or folder fails</text>
   <text x="20" y="67" class="chrome-muted" font-size="13">Built-in default</text>
   <g role="switch" aria-label="Peer needs attention" aria-checked="true" data-control-id="Settings.Notifications.PeerNeedsAttention">
-    <use href="#fluent-setting-switch-on" x="835" y="32" />
-    <text x="888" y="47" class="chrome-text" font-size="13">On</text>
+    <use href="#fluent-setting-switch-on" x="844" y="32" />
+    <text x="912" y="47" text-anchor="end" class="chrome-text" font-size="13">On</text>
   </g>
 </g>
   <g transform="translate(224 325)" data-fluent-pattern="SettingsCard">
@@ -59,12 +59,12 @@
   <text x="20" y="47" class="chrome-muted" font-size="13">Notify when an engine cannot play a track</text>
   <text x="20" y="67" class="chrome-muted" font-size="13">Local override</text>
   <g role="switch" aria-label="Playback errors" aria-checked="false" data-control-id="Settings.Notifications.PlaybackErrors">
-    <use href="#fluent-setting-switch-off" x="835" y="32" />
-    <text x="888" y="47" class="chrome-text" font-size="13">Off</text>
+    <use href="#fluent-setting-switch-off" x="844" y="32" />
+    <text x="912" y="47" text-anchor="end" class="chrome-text" font-size="13">Off</text>
   </g>
 </g>
-  <use href="#fluent-setting-restore" x="1078" y="422" data-control-id="SCR31.C02" aria-label="Review reset of notification overrides" aria-disabled="false" />
-  <use href="#fluent-setting-apply" x="1122" y="422" data-control-id="SCR31.C01" aria-label="Apply notification settings" aria-disabled="true" opacity=".45" />
+  <use href="#fluent-setting-restore" x="1060" y="422" data-control-id="SCR31.C02" aria-label="Review reset of notification overrides" aria-disabled="false" />
+  <use href="#fluent-setting-apply" x="1102" y="422" data-control-id="SCR31.C01" aria-label="Apply notification settings" aria-disabled="true" opacity=".45" />
 </g>
 <g data-fluent-pattern="TitleBar">
   <use href="#fluent-glyph-pane" x="13" y="13" aria-label="Toggle navigation pane" /><g transform="translate(0 0)"><g id="winui-title-identity" font-family="Segoe UI Variable Text,Segoe UI,Inter,Liberation Sans,sans-serif"><rect x="48" y="11" width="24" height="24" rx="6" fill="#4159ba" /><path d="M56.5 24.5a2.6 2.6 0 1 0 2.5 2.6V18l7-1.7v7.2a2.6 2.6 0 1 0 1.6 2.4V14.4l-10.2 2.3v7.9z" fill="#fff" /><text x="83" y="28" class="chrome-text" font-size="13.5" font-weight="600">Beets Man</text></g></g>

@@ -9,17 +9,37 @@ namespace BeetsMan.Desktop.IntegrationTests;
 
 public sealed partial class NativeTrackDetailsBindingTests
 {
-    /// <summary>Rejects both invalid offsets without changing the accepted recording options or scheduler handoff.</summary>
+    /// <summary>Rejects out-of-range drafts without changing the accepted handoff.</summary>
     /// <remarks>2026-12-28: Bind the approved one-tick controls and 112-second successor to FR-PLAYBACKPROFILE-001#ac-crossfade-offset and TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
     [Fact]
-    public async Task OutOfRangeOffsetsPreserveAcceptedRevisionAndScheduledSuccessor()
+    public Task OutOfRangeOffsetsPreserveAcceptedRevisionAndScheduledSuccessor() =>
+        VerifyTrackDetailsOffsetAsync(savedSeconds: 8, expectedStartSeconds: 112);
+
+    /// <summary>Saves inclusive offsets and verifies their exact playback handoffs.</summary>
+    /// <remarks>2026-12-29: Use the same Track Details Save command and scheduler assertions at both inclusive endpoints.</remarks>
+    [Theory]
+    [InlineData(0, 120)]
+    [InlineData(120, 0)]
+    public Task TrackDetailsSavesInclusiveOffsetsAndSchedulesTheExactSuccessor(int savedSeconds, int expectedStartSeconds) =>
+        VerifyTrackDetailsOffsetAsync(savedSeconds, expectedStartSeconds);
+
+    /// <summary>Starts the stored full-duration fade at zero with a playable 12-second successor.</summary>
+    /// <remarks>2026-12-30: Bind the discriminating shorter-successor fixture for FR-PLAYBACKPROFILE-001#ac-crossfade-offset and TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
+    [Fact]
+    public Task TrackDetailsFullDurationOffsetStartsWithShorterPlayableSuccessor() =>
+        VerifyTrackDetailsOffsetAsync(savedSeconds: 120, expectedStartSeconds: 0, successorDuration: TimeSpan.FromSeconds(12));
+
+    /// <summary>Checks the accepted command save, unchanged revision after rejection, and exact handoff.</summary>
+    /// <remarks>2026-12-29: Share the bound checks for FR-PLAYBACKPROFILE-001#ac-crossfade-offset.</remarks>
+    private static async Task VerifyTrackDetailsOffsetAsync(int savedSeconds, int expectedStartSeconds,
+        TimeSpan? successorDuration = null)
     {
         var token = TestContext.Current.CancellationToken;
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(RemoteControlTestApp).Assembly);
         await session.Dispatch(async () =>
         {
             var duration = TimeSpan.FromSeconds(120);
-            var acceptedOffset = TimeSpan.FromSeconds(8);
+            var acceptedOffset = TimeSpan.FromSeconds(savedSeconds);
             var folder = Directory.CreateTempSubdirectory("beets-track-offset-bounds-");
             try
             {
@@ -58,7 +78,7 @@ public sealed partial class NativeTrackDetailsBindingTests
                 Assert.Equal(acceptedOffset, effective.OutgoingCrossfadeOffset);
                 using var scheduler = new PLAYERAcceptanceTests();
                 await scheduler.VerifyOffsetScheduleAsync(fixture.Track,
-                    new() { [fixture.Track] = effective.OutgoingCrossfadeOffset }, expectedStartSeconds: 112);
+                    new() { [fixture.Track] = effective.OutgoingCrossfadeOffset }, expectedStartSeconds, successorDuration);
 
                 Task SaveOffsetAsync(TimeSpan offset) =>
                     model.SaveCommand.ExecuteAsync(new TrackDetailsDraft(ImmutableDictionary<string, string?>.Empty, true, null, offset));

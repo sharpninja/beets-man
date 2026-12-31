@@ -35,7 +35,7 @@ internal sealed class MetadataSourcesSettingsPanel
     private readonly TextBlock savedDisc = Value("Saved.Disc");
     private readonly TextBlock feedback = Value("Feedback");
     private readonly TextBlock success = Value("Saved.Status");
-    private readonly StackPanel options = new StackPanel().WithSpacing(gap: 8);
+    private readonly StackPanel options = DesktopTheme.StyleDataList(new StackPanel()).WithSpacing(gap: 8);
     private readonly StackPanel currentSection;
     private readonly StackPanel reviewingSection;
     private readonly StackPanel savedSection;
@@ -329,9 +329,11 @@ internal sealed class MetadataSourcesSettingsPanel
         return stack;
     }
 
+    /// <summary>Aligns metadata workflow actions at the right edge of each wrapped line.</summary>
+    /// <remarks>2026-12-29: Align the Settings action rows for TR-SETTINGS-ARCH-001#ac-settings-right-control-layout.</remarks>
     private static WrapPanel Actions(params Button[] buttons)
     {
-        var wrap = new WrapPanel().WithSpacing(itemGap: 8, lineGap: 6);
+        var wrap = new WrapPanel { ItemsAlignment = WrapPanelItemsAlignment.End }.WithSpacing(itemGap: 8, lineGap: 6);
         wrap.Children.AddRange(buttons);
         return wrap;
     }

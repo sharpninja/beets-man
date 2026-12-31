@@ -17,6 +17,7 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<AdvancePla
     private AutomaticFade? automaticFade;
     private Guid? manualFadeEntry;
     private Guid? failedFadeEntry;
+    private Guid? completedFadeEntry;
 
     /// <inheritdoc />
     public Task<Outcome<PlaybackState>> HandleAsync(AdvancePlayback command, CommandContext context, CancellationToken token) =>
@@ -49,6 +50,8 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<AdvancePla
         // 2026-11-25: Do not call a CLI worker from the native audio-clock cadence for FR-CLI-001#ac-switch.
         if (externalBackend is not null)
             return Success();
+        if (completedFadeEntry is { })
+            return await ContinueAfterCompletedFadeAsync(token).ConfigureAwait(false);
         if ((state.Status != TransportStatus.Playing && (automaticFade is null || state.Status == TransportStatus.Paused)) ||
             TransportBackend is not { } target ||
             state.ActiveTrackId is not Guid track || !state.Decks.Any(deck => deck.DeckId == PrimaryDeck && deck.Ready && deck.TrackId == track))
@@ -86,9 +89,13 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<AdvancePla
         if (preference is not Outcome<TimeSpan>.Success { Value: var length })
             return CopyFailure(preference);
         // 2026-12-27: A valid outgoing-track offset takes precedence for FR-PLAYBACKPROFILE-001#ac-crossfade-offset.
+        var usesSavedOffset = false;
         if (target is IPlaybackOccurrenceTarget options && outgoing.TrackId is { } outgoingTrack &&
             options.ReadPreparedCrossfadeOffset(outgoing.DeckId, outgoingTrack) is { } offset && offset >= TimeSpan.Zero && offset <= duration)
+        {
             length = offset;
+            usesSavedOffset = true;
+        }
         else if (length <= TimeSpan.Zero)
             return Success();
 
@@ -96,11 +103,13 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<AdvancePla
         if (duration - outgoing.Position > length)
             return Success();
 
-        return await BeginFadeAsync(target, outgoing, otherDeck, entry!, token).ConfigureAwait(false);
+        return await BeginFadeAsync(target, outgoing, otherDeck, entry!, usesSavedOffset, token).ConfigureAwait(false);
     }
 
+    /// <summary>Starts the exact queued successor and establishes the outgoing blend clock.</summary>
+    /// <remarks>2026-12-30: Preserve the saved start time when the successor must shorten the blend for FR-PLAYBACKPROFILE-001#ac-crossfade-offset.</remarks>
     private async Task<Outcome<PlaybackState>> BeginFadeAsync(IPlaybackTransportTarget target, DeckState outgoing, DeckId incomingDeck,
-        QueueEntry entry, CancellationToken token)
+        QueueEntry entry, bool usesSavedOffset, CancellationToken token)
     {
         var catalog = state.Queue.DirectCatalog;
         // 2026-12-27: Resolve a fade's incoming occurrence using the same exact recording policy as ordinary playback for FR-TRACKVERSION-001#ac-album-precedence.
@@ -132,19 +141,26 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<AdvancePla
             return Success();
 
         var end = live.Duration ?? live.Position;
-        if (live.Status == TransportStatus.Playing && cue.Duration is { } incomingLength && end - live.Position > incomingLength)
-            return Success();
+        var overlap = end - live.Position;
+        if (live.Status == TransportStatus.Playing && cue.Duration is { } incomingLength && overlap > incomingLength)
+        {
+            if (!usesSavedOffset || incomingLength <= TimeSpan.Zero)
+                return Success();
+            // Leave two desktop clock polls for promotion before the shorter track runs out.
+            var promotionLead = TimeSpan.FromMilliseconds(100);
+            overlap = incomingLength > promotionLead ? incomingLength - promotionLead : TimeSpan.Zero;
+        }
 
         var started = await target.ChangeAsync(incomingDeck, entry.TrackId, null, TransportStatus.Playing, token).ConfigureAwait(false);
         if (started is not Outcome<DeckState>.Success { Value: var incoming } || !MatchesDeck(incoming, incomingDeck, entry.TrackId) ||
             incoming.Status != TransportStatus.Playing)
             return RejectIncoming(started, entry.TrackId);
         ObserveEngineStart(entry.TrackId, started);
-        automaticFade = new(entry, incomingDeck, live.Position, end - live.Position, decision);
+        automaticFade = new(entry, incomingDeck, live.Position, overlap, decision);
         ObservePlaybackOccurrence(incoming, entry.TrackId, entry.EntryId, TransportStatus.Playing, true);
         var next = WithDeck(state, incoming) with { Output = state.Output! with { FadeActive = true, FadeErrorCode = null } };
         var committed = await CommitAsync(next, true, CancellationToken.None).ConfigureAwait(false);
-        if (committed is Outcome<PlaybackState>.Success && (live.Status == TransportStatus.Stopped || live.Position >= end))
+        if (committed is Outcome<PlaybackState>.Success && (live.Status == TransportStatus.Stopped || overlap <= TimeSpan.Zero))
             return await AdvanceFadeAsync(automaticFade, live, target, CancellationToken.None).ConfigureAwait(false);
         return committed;
     }
@@ -154,14 +170,16 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<AdvancePla
     {
         var observed = await target.ReadAsync(fade.IncomingDeck, fade.Entry.TrackId, token).ConfigureAwait(false);
         if (observed is not Outcome<DeckState>.Success { Value: var incoming } || !MatchesDeck(incoming, fade.IncomingDeck, fade.Entry.TrackId) ||
-            incoming.Status != TransportStatus.Playing)
+            incoming.ErrorCode is not null || incoming.Status != TransportStatus.Playing && !HasEnded(incoming))
         {
             if (observed is Outcome<DeckState>.Cancelled)
                 return new Outcome<PlaybackState>.Cancelled();
             var cancelled = await CancelAutomaticFadeAsync(token).ConfigureAwait(false);
             return cancelled is Outcome<PlaybackState>.Success ? RejectIncoming(observed, fade.Entry.TrackId) : cancelled;
         }
-        var fraction = outgoing.Status == TransportStatus.Stopped || fade.Duration <= TimeSpan.Zero ? 1 :
+        // A stalled UI poll can first observe the incoming deck after its natural end.
+        var incomingEnded = HasEnded(incoming);
+        var fraction = incomingEnded || outgoing.Status == TransportStatus.Stopped || fade.Duration <= TimeSpan.Zero ? 1 :
             Math.Clamp((outgoing.Position - fade.Start).Ticks / (double)fade.Duration.Ticks, 0, 1);
         var position = fade.IncomingDeck == DeckId.B ? fraction : 1 - fraction;
         var mixed = await ApplyMixAsync(MixBackend!, mix with { CrossfaderPosition = position }, false, token).ConfigureAwait(false);
@@ -188,7 +206,28 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<AdvancePla
                 ? new(recordingMode, recording.TrackId, Reason: fade.Recording.Reason)
                 : state.Recording is not null ? new(recordingMode, null) : null,
             Output = state.Output! with { FadeActive = false, FadeErrorCode = null } };
-        return await CommitAsync(next, true, CancellationToken.None).ConfigureAwait(false);
+        if (incomingEnded)
+            completedFadeEntry = fade.Entry.EntryId;
+        var committed = await CommitAsync(next, true, CancellationToken.None).ConfigureAwait(false);
+        return incomingEnded && committed is Outcome<PlaybackState>.Success
+            ? await ContinueAfterCompletedFadeAsync(CancellationToken.None).ConfigureAwait(false)
+            : committed;
+    }
+
+    /// <summary>Recognizes a successful deck receipt at the end of the prepared source.</summary>
+    /// <remarks>2026-12-30: Keep a premature stop distinct from natural completion for FR-PLAYBACKPROFILE-001#ac-crossfade-offset.</remarks>
+    private static bool HasEnded(DeckState deck) =>
+        deck is { Status: TransportStatus.Stopped, Duration: { } duration } && duration > TimeSpan.Zero && deck.Position >= duration;
+
+    /// <summary>Continues from the exact completed incoming occurrence after its checkpoint is durable.</summary>
+    /// <remarks>2026-12-30: Preserve queue order across a delayed poll or checkpoint retry for FR-PLAYBACKPROFILE-001#ac-crossfade-offset.</remarks>
+    private async Task<Outcome<PlaybackState>> ContinueAfterCompletedFadeAsync(CancellationToken token)
+    {
+        var completed = completedFadeEntry;
+        completedFadeEntry = null;
+        return completed == state.ActiveQueueEntryId && state.Status == TransportStatus.Stopped && NextForAutomaticPlayback() is { } next
+            ? await StartEntryAsync(next, TimeSpan.Zero, token, newOccurrence: true).ConfigureAwait(false)
+            : Success();
     }
 
     private async Task<Outcome<PlaybackState>> CancelAutomaticFadeAsync(CancellationToken token)

@@ -356,6 +356,7 @@ public sealed class SoundFlowSeekIntegrationTests : IDisposable
 
     /// <summary>Measures actual two-deck gain and equalizer response while driving the playback CQRS commands.</summary>
     /// <remarks>2026-11-25: Bind FR-PLAYER-001#ac-mix to separate WAV tones, the SoundFlow mixer, and its master EQ.</remarks>
+    /// <remarks>2026-12-30: Keep the offline gain measurements within the primed audio window for FR-PLAYER-001#ac-mix.</remarks>
     [Fact]
     public async Task MixerCommandsChangeRenderedAudioAcrossBothDecksAndMasterEq()
     {
@@ -433,7 +434,8 @@ public sealed class SoundFlowSeekIntegrationTests : IDisposable
         static PlaybackState Value(Outcome<PlaybackState> result) => Assert.IsType<Outcome<PlaybackState>.Success>(result).Value;
         (double A, double B) Render()
         {
-            var frames = format.SampleRate / 10;
+            // Nine 20 ms renders fit within the 250 ms supplied synchronously by each deck.
+            var frames = format.SampleRate / 50;
             var samples = new float[frames * format.Channels];
             mixer.Process(samples, format.Channels);
             return (Amplitude(aFrequency), Amplitude(bFrequency));

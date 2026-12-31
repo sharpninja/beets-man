@@ -234,6 +234,7 @@ public sealed class WhitespaceMockTests
 
     /// <summary>Rejects early visual changes, lost persisted spacing and a reset that leaves an active draft.</summary>
     /// <remarks>2026-11-27: Mock the native layout inputs for TEST-SETTINGS-002#ac-ui-whitespace-desktop.</remarks>
+    /// <remarks>2026-12-30: Check the reopened Settings pane within the same native process for TEST-SETTINGS-002#ac-headless-layout-matrix.</remarks>
     [Fact]
     public void NativeWhitespaceRestoresAndResets()
     {
@@ -243,7 +244,7 @@ public sealed class WhitespaceMockTests
         [
             correct with { Normal = 0 }, correct with { Draft = 40 }, correct with { Minimal = 48 },
             correct with { Spacious = 44 }, correct with { Reopened = 48 }, correct with { Reset = 56 },
-            correct with { ApplyEnabledAfterRestart = true }, correct with { ApplyEnabledAfterReset = true }
+            correct with { ApplyEnabledAfterReopen = true }, correct with { ApplyEnabledAfterReset = true }
         ];
         Assert.All(wrong, observed => Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => WhitespaceAssertions.VerifyNativeLayout(observed)));
     }

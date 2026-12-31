@@ -36,7 +36,7 @@ public sealed class LibrarySetupScreenTests
     [InlineData("initialize", "correct", null)]
     [InlineData("observer", "correct", null)]
     [InlineData("standalone", "correct", null)]
-    [InlineData("existing", "wrong paths", "local storage must display")]
+    [InlineData("existing", "read-only paths", "Settings.Library.MusicRoot")]
     [InlineData("existing", "mutates on open", "Opening the existing library must be read-only")]
     [InlineData("observer", "grants edit", "Observers must not be allowed")]
     [InlineData("initialize", "wrong revision", "Initialize must submit the reviewed")]
@@ -108,23 +108,16 @@ public sealed class LibrarySetupScreenTests
                 async Task Check()
                 {
                     await Click("Settings.Library");
-                    Assert.True(Control<TextBox>("Settings.Library.MusicRoot").Text == Storage.MusicRoot &&
-                        Control<TextBox>("Settings.Library.Catalog").Text == Storage.DatabasePath,
-                        "The local storage must display the active desktop paths.");
-                    if (binding == "production")
+                    BeetsMan.Desktop.Tests.FluentSettingsLayoutAssertions.VerifyReadOnlyStorageIsAbsent(
+                        view.GetVisualDescendants().OfType<Control>().Select(AutomationProperties.GetAutomationId));
+                    if (binding == "production" && scenario == "standalone")
                     {
-                        var storageCard = Control<Border>("Settings.Library.MusicRootCard");
-                        var musicRoot = Control<TextBox>("Settings.Library.MusicRoot");
-                        Assert.Contains(musicRoot, storageCard.GetVisualDescendants());
-                        Assert.Equal(1, Grid.GetColumn(musicRoot));
-                        Assert.True(musicRoot.IsReadOnly);
                         window.Width = 700;
                         await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.ApplicationIdle);
                         window.UpdateLayout();
-                        Assert.Equal(1, Grid.GetRow(musicRoot));
-                        Assert.Equal(0, Grid.GetColumn(musicRoot));
-                        if (scenario == "standalone")
-                            RemoteControlIntegrationTests.CaptureEvidence(window, "library-settings-standalone-narrow.png");
+                        BeetsMan.Desktop.Tests.FluentSettingsLayoutAssertions.VerifyReadOnlyStorageIsAbsent(
+                            view.GetVisualDescendants().OfType<Control>().Select(AutomationProperties.GetAutomationId));
+                        RemoteControlIntegrationTests.CaptureEvidence(window, "library-settings-standalone-narrow.png");
                         window.Width = 1080;
                         await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.ApplicationIdle);
                         window.UpdateLayout();
@@ -242,8 +235,8 @@ public sealed class LibrarySetupScreenTests
         root.Children.Add(local);
         root.Children.Add(setup);
         root.Children.Add(edit);
-        local.Children.Add(Identify(new TextBox { Text = binding == "wrong paths" ? Profile.SourceMusicRoot : Storage.MusicRoot }, "Settings.Library.MusicRoot"));
-        local.Children.Add(Identify(new TextBox { Text = Storage.DatabasePath }, "Settings.Library.Catalog"));
+        if (binding == "read-only paths")
+            local.Children.Add(Identify(new TextBox { Text = Storage.MusicRoot, IsReadOnly = true }, "Settings.Library.MusicRoot"));
         var behavior = Identify(new TextBlock(), "Settings.Library.ImportBehavior");
         local.Children.Add(behavior);
         var view = Button("SCR29.C01");

@@ -134,6 +134,7 @@ internal static class FluentSettingsInteractionDriver
                     report?.Invoke(
                         $"{route.Category} at {width} × {height}, expected dark={dark}, observed {observation}.");
                     Contract.Verify(width, route, dark, connectedOperator, observation);
+                    VerifyRightSideControls(window, report);
                     switch (route.Category)
                     {
                         case "Appearance":
@@ -483,6 +484,57 @@ internal static class FluentSettingsInteractionDriver
             await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.ApplicationIdle);
             window.UpdateLayout();
         }
+    }
+
+    /// <summary>Checks the mounted Settings card actions against their row's inner right edge.</summary>
+    /// <remarks>2026-12-29: Exercise both card layouts for TEST-SETTINGS-002#ac-settings-right-control-alignment-regression.</remarks>
+    private static void VerifyRightSideControls(Window window, Action<string>? report)
+    {
+        var current = window.GetVisualDescendants().OfType<Control>().ToArray();
+        foreach (var card in current.OfType<Border>())
+        {
+            var id = AutomationProperties.GetAutomationId(card);
+            if (!card.IsEffectivelyVisible || id is null ||
+                !(id.StartsWith("Settings.", StringComparison.Ordinal) || id.StartsWith("Plugins.", StringComparison.Ordinal) ||
+                  id.StartsWith("Shortcuts.", StringComparison.Ordinal)) ||
+                card.Child is not Grid { Children: [StackPanel, { } actions] } row ||
+                !actions.IsEffectivelyVisible || actions is Border { Child: null })
+                continue;
+            Contract.VerifyRightAligned(row.Bounds.Width, actions.Bounds.Left, actions.Bounds.Right, id);
+            report?.Invoke(FormattableString.Invariant(
+                $"Settings right edge {window.ClientSize.Width:0.##} × {window.ClientSize.Height:0.##} · {id} · row={row.Bounds.Width:0.##} · action right={actions.Bounds.Right:0.##}"));
+            if (actions is ToggleSwitch toggle)
+                VerifyVisibleSwitchRightEdge(toggle, row, id);
+        }
+
+        foreach (var (cardId, buttonId) in new[]
+            {
+                ("Settings.Playback.TargetCard", "Settings.Playback.ReloadPolicy"),
+                ("Settings.Notifications.SyncCompleted.Card", "SCR31.C01")
+            })
+        {
+            var card = current.OfType<Border>().SingleOrDefault(control => AutomationProperties.GetAutomationId(control) == cardId);
+            var action = current.OfType<Button>().SingleOrDefault(control => AutomationProperties.GetAutomationId(control) == buttonId);
+            if (card is { IsEffectivelyVisible: true, Child: Grid row } && action is { IsEffectivelyVisible: true })
+                VerifyControlRightEdge(action, row, buttonId);
+        }
+    }
+
+    /// <summary>Checks the visible Fluent switch and its state text independently from the hit area.</summary>
+    /// <remarks>2026-12-29: Bind the visible bounds to TEST-SETTINGS-002#ac-settings-right-control-alignment-regression.</remarks>
+    internal static void VerifyVisibleSwitchRightEdge(ToggleSwitch toggle, Grid row, string label)
+    {
+        var hit = Assert.Single(toggle.GetVisualDescendants().OfType<Grid>(), grid => grid.Name is "SwitchAreaGrid");
+        var visible = Assert.IsType<Grid>(hit.GetVisualParent());
+        VerifyControlRightEdge(visible, row, label + " visible switch");
+    }
+
+    /// <summary>Checks controls in separate rows against the Settings card's right edge.</summary>
+    /// <remarks>2026-12-29: Compare switch and footer control coordinates for TEST-SETTINGS-002#ac-settings-right-control-alignment-regression.</remarks>
+    internal static void VerifyControlRightEdge(Control control, Grid row, string label)
+    {
+        var left = Assert.IsType<Point>(control.TranslatePoint(default, row)).X;
+        Contract.VerifyRightAligned(row.Bounds.Width, left, left + control.Bounds.Width, label);
     }
 
     /// <summary>Reads the Settings tree with one bounded retry when a resize delays a snapshot.</summary>

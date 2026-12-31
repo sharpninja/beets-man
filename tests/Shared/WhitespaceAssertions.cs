@@ -43,7 +43,7 @@ internal static class WhitespaceAssertions
     }
 
     internal sealed record NativeLayout(double Normal, double Draft, double Minimal, double Spacious,
-        double Reopened, double Reset, bool ApplyEnabledAfterRestart, bool ApplyEnabledAfterReset);
+        double Reopened, double Reset, bool ApplyEnabledAfterReopen, bool ApplyEnabledAfterReset);
 
     internal sealed record SaveFeedback(string Draft, string? Error, bool ApplyEnabled, double Spacing);
 
@@ -255,7 +255,7 @@ internal static class WhitespaceAssertions
         Assert.True(observed.Spacious > observed.Normal);
         Assert.Equal(observed.Spacious, observed.Reopened);
         Assert.Equal(observed.Normal, observed.Reset);
-        Assert.False(observed.ApplyEnabledAfterRestart);
+        Assert.False(observed.ApplyEnabledAfterReopen);
         Assert.False(observed.ApplyEnabledAfterReset);
     }
 

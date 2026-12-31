@@ -345,7 +345,7 @@ workspace "Beets Man" "Stage 0 architecture candidate" {
         }
         custom "DesktopLiteDbEntities" "Desktop state LiteDB entities" "Document-level detail for the Desktop state container." {
             include desktopArtist desktopAlbum desktopTrack desktopPlaylist desktopListening desktopSharedPreference
-            include desktopDraft desktopPlayback desktopOverride desktopShortcuts desktopPluginRegistry desktopOperation desktopCheckpoint desktopSchema
+            include desktopDraft desktopPlayback desktopAlbumSourceCheck desktopVideoPreference desktopOverride desktopShortcuts desktopPluginRegistry desktopOperation desktopCheckpoint desktopSchema
             include desktopBatchMode desktopBatchEntry desktopBatchReceipt desktopBatchImportCopy
             include desktopSnapshot desktopSnapshotRow
             autoLayout lr

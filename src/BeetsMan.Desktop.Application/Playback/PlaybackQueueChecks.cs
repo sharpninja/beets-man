@@ -12,6 +12,7 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<SetQueueOc
 
     /// <summary>Updates only the checked occurrence and persists any resulting stop with the new queue.</summary>
     /// <remarks>2026-12-29: Scope a check to the visible revision and its owner for FR-PLAYQUEUE-001#ac-checked-occurrence.</remarks>
+    /// <remarks>2026-12-29: Persist the exact source choice for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
     private async Task<Outcome<PlaybackState>> SetOccurrenceCheckAsync(SetQueueOccurrenceCheck command, RequestContext request, CancellationToken token)
     {
         if (!MatchesQueueCatalog(request))
@@ -27,15 +28,23 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<SetQueueOc
         var entries = state.Queue.Entries.Replace(entry, entry with { IsChecked = command.IsChecked });
         var exhausted = !entries.Any(candidate => candidate.IsChecked);
         var queue = state.Queue with { Entries = entries, QueueRevision = checked(state.Queue.QueueRevision + 1) };
+        AlbumSourceCheckEdit? edit = null;
         if (queue.NativeAlbum is { } album)
         {
             var member = new UncheckedAlbumMember(album.Catalog.LibraryId, album.AlbumId, entry.EntryId);
             queue = queue with { UncheckedAlbumMembers = command.IsChecked
                 ? queue.UncheckedAlbumMembers.Remove(member) : queue.UncheckedAlbumMembers.Add(member) };
+            edit = new(new AlbumSourceCheckScope.NativeAlbum(member.LibraryId, member.AlbumId),
+                AlbumSourceCheckEdit.NativeChoice(entry.TrackId, member.MemberId), entry.EntryId, command.IsChecked);
         }
-        if (queue.OpticalAlbum is not null)
+        if (queue.OpticalAlbum is { } optical)
+        {
+            var trackNumber = optical.Tracks.First(track => track.EntryId == entry.EntryId).Number;
             queue = queue with { UncheckedOpticalEntries = command.IsChecked
                 ? queue.UncheckedOpticalEntries.Remove(entry.EntryId) : queue.UncheckedOpticalEntries.Add(entry.EntryId) };
+            edit = new(new AlbumSourceCheckScope.AudioDisc(optical.LayoutDigest), AlbumSourceCheckEdit.DiscChoice(trackNumber),
+                entry.EntryId, command.IsChecked);
+        }
         if (exhausted || !command.IsChecked && automaticFade?.Entry.EntryId == entry.EntryId)
         {
             var reset = await CancelAutomaticFadeAsync(token).ConfigureAwait(false);
@@ -44,7 +53,7 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<SetQueueOc
         }
 
         if (!exhausted || !state.ActiveQueueEntryId.HasValue || state.Status == TransportStatus.Stopped)
-            return await CommitAsync(state with { Queue = queue }, false, token).ConfigureAwait(false);
+            return await CommitAsync(state with { Queue = queue }, false, token, edit).ConfigureAwait(false);
 
         var primary = state.Decks.FirstOrDefault(candidate => candidate.DeckId == PrimaryDeck);
         if (TransportBackend is not { } target || primary?.TrackId is not Guid track)
@@ -59,6 +68,6 @@ public sealed partial class PlaybackSessionHandlers : ICommandHandler<SetQueueOc
         return await CommitAsync(WithDeck(state, deck) with
         {
             Queue = queue, Position = deck.Position, Duration = deck.Duration, Status = deck.Status
-        }, true, CancellationToken.None).ConfigureAwait(false);
+        }, true, CancellationToken.None, edit).ConfigureAwait(false);
     }
 }

@@ -105,10 +105,13 @@
     <Compile Include="../Shared/LogFolderAssertions.cs" Link="LogFolderAssertions.cs" />
     <Compile Include="../Shared/CatalogAssertions.cs" Link="CatalogAssertions.cs" />
     <Compile Include="../Shared/PlaybackCheckpointAssertions.cs" Link="PlaybackCheckpointAssertions.cs" />
+    <Compile Include="../Shared/ManualQueueScreenAssertions.cs" Link="ManualQueueScreenAssertions.cs" />
+    <Compile Include="../Shared/NativeAlbumPlaybackAssertions.cs" Link="NativeAlbumPlaybackAssertions.cs" />
     <Compile Include="../Shared/PlaybackHistoryAssertions.cs" Link="PlaybackHistoryAssertions.cs" />
     <Compile Include="../Shared/PlaybackRestartAssertions.cs" Link="PlaybackRestartAssertions.cs" />
     <Compile Include="../Shared/PlaybackMixAssertions.cs" Link="PlaybackMixAssertions.cs" />
     <Compile Include="../Shared/AutomaticFadeAssertions.cs" Link="AutomaticFadeAssertions.cs" />
+    <Compile Include="../Shared/Task6RecoveryAssertions.cs" Link="Task6RecoveryAssertions.cs" />
     <Compile Include="../Shared/PlaybackSeekAssertions.cs" Link="PlaybackSeekAssertions.cs" />
     <Compile Include="../Shared/QueueAutoSaveAssertions.cs" Link="QueueAutoSaveAssertions.cs" />
     <Compile Include="../Shared/PlaylistReconnectAssertions.cs" Link="PlaylistReconnectAssertions.cs" />

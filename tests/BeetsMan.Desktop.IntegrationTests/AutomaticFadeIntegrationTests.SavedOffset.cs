@@ -1,5 +1,6 @@
 using BeetsMan.Desktop.Adapters.Persistence;
 using BeetsMan.Desktop.Application.Playback;
+using BeetsMan.Desktop.Tests;
 using BeetsMan.Testing;
 using Xunit;
 
@@ -7,6 +8,38 @@ namespace BeetsMan.Desktop.IntegrationTests;
 
 public sealed partial class PLAYERAcceptanceTests
 {
+    /// <summary>Advances past a short incoming track even when the first poll after the blend window sees its natural end.</summary>
+    /// <remarks>2026-12-30: Bind the 120s saved offset and 12s successor for FR-PLAYBACKPROFILE-001#ac-crossfade-offset and TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SavedShortSuccessorSurvivesDelayedPlaybackPoll(bool naturalEnd)
+    {
+        var track = Guid.NewGuid();
+        var clock = new AudioClock(TimeSpan.FromSeconds(120), new Dictionary<Guid, TimeSpan?>
+        {
+            [track] = TimeSpan.FromSeconds(120)
+        }, TimeSpan.FromSeconds(12));
+        using var fixture = await OpenAsync(deckClock: clock, outgoing: track, defaultFade: TimeSpan.FromSeconds(4));
+        var queue = fixture.Started.Queue.Entries;
+        Assert.True((await fixture.Tick()).Output!.FadeActive);
+        clock.SetPosition(DeckId.A, 12.4);
+        clock.ObserveStop(DeckId.B, naturalEnd ? 12 : 11);
+
+        var result = await fixture.Tick();
+        Verify(result);
+        Verify(await fixture.Tick());
+        var checkpoint = Value(await fixture.Store.ReadCheckpointAsync(fixture.Session, Token));
+        Assert.Equal(naturalEnd ? queue[2].EntryId : queue[0].EntryId, checkpoint!.ActiveEntryId);
+
+        void Verify(PlaybackState observed) => AutomaticFadeAssertions.VerifyDelayed(
+            new(observed.ActiveQueueEntryId, observed.Status, observed.Output!.FadeActive, observed.Output.FadeErrorCode,
+                clock.StartedTracks.ToArray()),
+            naturalEnd ? queue[2].EntryId : queue[0].EntryId,
+            naturalEnd ? null : "playback-fade-incoming-failed",
+            naturalEnd ? [queue[0].TrackId, queue[1].TrackId, queue[2].TrackId] : [queue[0].TrackId, queue[1].TrackId]);
+    }
+
     /// <summary>Measures the actual fade schedule using the persisted outgoing recording option.</summary>
     /// <remarks>2026-12-27: Bind the Task 5 boundary for FR-PLAYBACKPROFILE-001#ac-crossfade-offset and TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
     [Theory]
@@ -48,10 +81,12 @@ public sealed partial class PLAYERAcceptanceTests
 
     /// <summary>Verifies the persisted outgoing policy against the real playback transition and queued successor.</summary>
     /// <remarks>2026-12-28: Use the same scheduler assertions after a rejected Track Details edit for TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
-    internal async Task VerifyOffsetScheduleAsync(Guid outgoing, Dictionary<Guid, TimeSpan?> offsets, int expectedStartSeconds)
+    /// <remarks>2026-12-30: Observe the exact successor and retain its playback before its earlier end.</remarks>
+    internal async Task VerifyOffsetScheduleAsync(Guid outgoing, Dictionary<Guid, TimeSpan?> offsets, int expectedStartSeconds,
+        TimeSpan? successorDuration = null)
     {
         var duration = TimeSpan.FromSeconds(120);
-        var clock = new AudioClock(duration, offsets);
+        var clock = new AudioClock(duration, offsets, successorDuration);
         using var fixture = await OpenAsync(deckClock: clock, outgoing: outgoing, defaultFade: TimeSpan.FromSeconds(4));
         var expected = TimeSpan.FromSeconds(expectedStartSeconds);
         if (expected > TimeSpan.Zero)
@@ -78,10 +113,14 @@ public sealed partial class PLAYERAcceptanceTests
         Assert.Equal(fixture.Started.Queue.Entries[0].EntryId, started.ActiveQueueEntryId);
         Assert.Equal(fixture.Started.Queue.Entries[1].TrackId,
             Assert.Single(started.Decks, deck => deck.DeckId == DeckId.B && deck.Status == TransportStatus.Playing).TrackId);
-        clock.SetPosition(DeckId.A, duration);
-        clock.SetPosition(DeckId.B, duration - expected);
+        var handoff = successorDuration is { } shortTrack ? shortTrack - TimeSpan.FromMilliseconds(1) : duration - expected;
+        clock.SetPosition(DeckId.A, expected + handoff);
+        clock.SetPosition(DeckId.B, handoff);
         var finished = await fixture.Tick();
         Assert.Equal(fixture.Started.Queue.Entries[1].EntryId, finished.ActiveQueueEntryId);
+        Assert.Equal(fixture.Started.Queue.Entries[1].TrackId, finished.ActiveTrackId);
+        Assert.False(finished.Output!.FadeActive);
+        Assert.Equal(TransportStatus.Playing, clock.Status(DeckId.B));
     }
 
     /// <summary>Checks that the existing default duration can still disable automatic blending.</summary>

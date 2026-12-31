@@ -48,7 +48,7 @@
           <rect x="8" y="144" width="142" height="30" rx="5" class="settings-primary"/>
           <text x="17" y="164" class="settings-primary-text" font-size="13">Settings categories</text>
         </g>
-        <g aria-label="Settings categories" clip-path="url(#compact-categories)">
+<g aria-label="Settings categories" clip-path="url(#compact-categories)">
   <rect x="8" y="247" width="142" height="31" rx="5" class="nav-subselected"/>
   <rect x="8" y="247" width="3" height="31" rx="1.5" class="nav-indicator"/>
   <text x="21" y="198" class="chrome-text" font-size="13">Library</text>
@@ -73,18 +73,18 @@
   <text x="197" y="170" class="chrome-text" font-size="15" font-weight="600">Theme</text>
   <text x="197" y="191" class="chrome-muted" font-size="13">Built-in default</text>
   <text x="197" y="212" class="chrome-text" font-size="13">Applied theme  Follow system</text>
-  <use href="#fluent-setting-combo" x="197" y="217" data-control-id="Settings.Appearance.Theme"/>
-  <text x="209" y="239" class="chrome-text" font-size="13">Follow system</text>
-  <use href="#fluent-setting-apply" x="431" y="217" data-control-id="SCR28.C01" aria-disabled="true" opacity=".45"/>
-  <use href="#fluent-setting-restore" x="473" y="217" data-control-id="SCR28.C02" aria-disabled="true" opacity=".45"/>
+  <use href="#fluent-setting-combo" x="349" y="217" data-control-id="Settings.Appearance.Theme"/>
+  <text x="361" y="239" class="chrome-text" font-size="13">Follow system</text>
+  <use href="#fluent-setting-apply" x="583" y="217" data-control-id="SCR28.C01" aria-disabled="true" opacity=".45"/>
+  <use href="#fluent-setting-restore" x="625" y="217" data-control-id="SCR28.C02" aria-disabled="true" opacity=".45"/>
 </g>
 <g data-fluent-pattern="SettingsCard">
   <rect x="180" y="272" width="496" height="97" rx="8" class="settings-card"/>
   <text x="197" y="298" class="chrome-text" font-size="15" font-weight="600">UI whitespace</text>
   <text x="197" y="319" class="chrome-muted" font-size="13">Normal is applied on this desktop.</text>
-  <use href="#fluent-setting-combo" x="197" y="324" data-control-id="Settings.Appearance.Whitespace"/>
-  <text x="209" y="346" class="chrome-text" font-size="13">Normal</text>
-  <use href="#fluent-setting-apply" x="431" y="324" data-control-id="Settings.Appearance.ApplyWhitespace" aria-disabled="true" opacity=".45"/>
+  <use href="#fluent-setting-combo" x="391" y="324" data-control-id="Settings.Appearance.Whitespace"/>
+  <text x="403" y="346" class="chrome-text" font-size="13">Normal</text>
+  <use href="#fluent-setting-apply" x="625" y="324" data-control-id="Settings.Appearance.ApplyWhitespace" aria-disabled="true" opacity=".45"/>
 </g>
 <rect x="180" y="379" width="496" height="72" rx="8" class="settings-card"/>
         <path d="M674 82v208" class="chrome-stroke" fill="none" opacity=".65"/>

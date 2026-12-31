@@ -12,7 +12,7 @@ namespace BeetsMan.Desktop.Views;
 internal sealed partial class DirectPeerSyncView
 {
     private readonly StackPanel audioArea = new StackPanel().WithSpacing(gap: 8);
-    private readonly StackPanel audioTransfers = new StackPanel().WithSpacing(gap: 6);
+    private readonly StackPanel audioTransfers = DesktopTheme.StyleDataList(new StackPanel()).WithSpacing(gap: 6);
     private readonly TextBlock audioTrack = Text();
     private readonly TextBlock audioDestination = Text();
     private readonly TextBlock audioVersion = Text();
@@ -104,6 +104,8 @@ internal sealed partial class DirectPeerSyncView
             !transfers.Any(item => item.TransferId == admitted.TransferId) ? transfers.Insert(0, admitted) : transfers;
     }
 
+    /// <summary>Renders one transfer status in the alternating list.</summary>
+    /// <remarks>2026-12-29: Let the transfer list provide the card surface for TR-DESKTOPSTYLE-ARCH-001#ac-theme-row-surfaces.</remarks>
     private Control BuildTransfer(DirectPeerAudioAdmission item)
     {
         var status = Text(item.Status switch
@@ -123,6 +125,6 @@ internal sealed partial class DirectPeerSyncView
         if (item.Status is DirectPeerAudioStatus.Staging or DirectPeerAudioStatus.Publishing)
             card.Children.Add(new ProgressBar { Maximum = Math.Max(1, item.TotalBytes ?? 0), Value = item.VerifiedBytes,
                 IsIndeterminate = item.TotalBytes is null });
-        return WorkspaceChrome.Card(card).WithSpacing(padding: new Thickness(12));
+        return WorkspaceChrome.Card(card, inheritRowSurface: true).WithSpacing(padding: new Thickness(12));
     }
 }

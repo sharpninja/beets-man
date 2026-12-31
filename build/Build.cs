@@ -256,6 +256,18 @@ internal sealed partial class Build : NukeBuild
         }
     });
 
+    /// <summary>Builds the Windows desktop preview and its native fixture without running tests.</summary>
+    /// <remarks>2026-12-29: Produce only the preview inputs for FR-DESKTOPSTYLE-001#ac-alternating-rows.</remarks>
+    private Target CompileWindowsPreview => _ => _.Executes(() =>
+    {
+        var artifacts = windowsArtifacts ?? throw new InvalidOperationException("Specify --windows-artifacts for the Windows preview.");
+        foreach (var project in new[] { RootDirectory / "build" / "BeetsMan.Build.csproj", TestProjectFile(IntegrationProject) })
+        {
+            DotNetBuild(settings => settings.SetProjectFile(project).SetRuntime("win-x64")
+                .SetSelfContained(false).SetArtifactsPath(artifacts));
+        }
+    });
+
     /// <summary>Builds the Windows desktop managed assemblies on the build host.</summary>
     /// <remarks>2026-11-28: Prepare FR-CONFIG-001#ac-defaults for the native Windows ReadyToRun publish without compiling project sources twice.</remarks>
     private Target CompileWindowsDesktop => _ => _.Executes(() =>
@@ -285,17 +297,29 @@ internal sealed partial class Build : NukeBuild
         StageYouTubePlugin(output);
     });
 
-    private Target Test => _ => _.Executes(() =>
-    {
-        RunTests(TestProject, null, "all");
-        RunTests(HostTestProject, null, "all");
-    });
+    private Target Test => _ => _.Executes(() => RunGate("all", TestProject, HostTestProject));
 
-    private Target MigrationIntegrationTests => _ => _.Executes(() =>
+    private Target MigrationIntegrationTests => _ => _.Executes(() => RunGate("integration", IntegrationProject, HostIntegrationProject));
+
+    /// <summary>Retains the independent desktop and host reports even when one project fails.</summary>
+    /// <remarks>2026-12-29: Preserve both host and desktop evidence for TEST-SETTINGS-002#ac-fluent-settings-desktop and its shared release gate.</remarks>
+    private void RunGate(string lane, params string[] projects)
     {
-        RunTests(IntegrationProject, null, "integration");
-        RunTests(HostIntegrationProject, null, "integration");
-    });
+        var failures = new List<Exception>();
+        foreach (var project in projects)
+        {
+            try
+            {
+                RunTests(project, null, lane);
+            }
+            catch (Exception failure) when (failure is not (OperationCanceledException or OutOfMemoryException))
+            {
+                failures.Add(new InvalidOperationException($"The {project} {lane} tests failed.", failure));
+            }
+        }
+        if (failures.Count > 0)
+            throw new AggregateException($"The {lane} gate failed.", failures);
+    }
 
     // 2026-12-04: Reserve multicast and listener checks for the prepared lane under FR-UNATTENDED-001.
     private Target NetworkIntegrationTests => _ => _.Executes(() =>

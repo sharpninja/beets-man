@@ -88,7 +88,11 @@ public sealed class OpticalAlbumQueueIntegrationTests
                 var changed = Success(await Send(dispatcher, new PlayAudioDisc(session, advanced.Queue.QueueRevision, "drive-three", fixture.Changed.LayoutDigest)));
                 Assert.All(changed.Queue.Entries, entry => Assert.True(entry.IsChecked));
                 Assert.DoesNotContain(changed.Queue.Entries, entry => entry.EntryId == skipped);
+                _ = Success(await Send(dispatcher, new SetQueueOccurrenceCheck(session, changed.Queue.Entries[2].EntryId,
+                    changed.Queue.QueueRevision, false)));
             }
+
+            await VerifyIndependentSession(database, root.FullName, fixture, request, token);
         }
         finally
         {
@@ -97,6 +101,99 @@ public sealed class OpticalAlbumQueueIntegrationTests
 
         Task<Outcome<PlaybackState>> Send(IRequestDispatcher dispatcher, ICommand<PlaybackState> command) =>
             dispatcher.SendAsync(command, new(request, Guid.NewGuid()), token);
+    }
+
+    /// <summary>Reopens an exhausted disc stopped and starts the rechecked track only on explicit Play.</summary>
+    /// <remarks>2026-12-29: Bind FR-PLAYQUEUE-001#ac-checked-occurrence, ac-check-persistence, and ac-cd-album-mode.</remarks>
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task AllUncheckedDiscReopensStoppedAndAllowsRecheck()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var root = Directory.CreateTempSubdirectory("beets-optical-unchecked-");
+        var fixture = new PortableAudioDisc();
+        var request = new RequestContext(Guid.NewGuid(), null);
+        try
+        {
+            using var store = LiteDbDesktopPlaylistStore.Open(Path.Combine(root.FullName, "desktop.db"), allowCreate: true);
+            Guid[] originalEntries;
+            var session = Guid.NewGuid();
+            using var engine = SoundFlowDecks.CreateEngine();
+            var format = AudioFormat.Dvd;
+            using var mixer = new Mixer(engine, format);
+            using (var decks = new SoundFlowDecks(engine, mixer, format, () => { }))
+            {
+                var dispatcher = Bind(session, decks);
+                var state = await Send(dispatcher, new PlayAudioDisc(session, 0, "drive-one", fixture.Original.LayoutDigest));
+                originalEntries = state.Queue.Entries.Select(entry => entry.EntryId).ToArray();
+                foreach (var entry in originalEntries)
+                    state = await Send(dispatcher, new SetQueueOccurrenceCheck(session, entry, state.Queue.QueueRevision, false));
+
+                Assert.Equal(TransportStatus.Stopped, state.Status);
+                Assert.All(state.Queue.Entries, entry => Assert.False(entry.IsChecked));
+            }
+
+            var reopenedSession = Guid.NewGuid();
+            Assert.Null(Success(await store.ReadCheckpointAsync(reopenedSession, token)));
+            using var reopenedDecks = new SoundFlowDecks(engine, mixer, format, () => { });
+            var reopened = Bind(reopenedSession, reopenedDecks);
+            var readsBeforeReopen = fixture.Reads;
+            var exhausted = await Send(reopened, new PlayAudioDisc(reopenedSession, 0, "drive-two", fixture.Original.LayoutDigest));
+            Assert.Equal("drive-two", Assert.IsType<OpticalAlbumQueue>(exhausted.Queue.OpticalAlbum).DeviceId);
+            Assert.Equal(originalEntries, exhausted.Queue.Entries.Select(entry => entry.EntryId));
+            Assert.All(exhausted.Queue.Entries, entry => Assert.False(entry.IsChecked));
+            Assert.Equal(TransportStatus.Stopped, exhausted.Status);
+            Assert.Null(exhausted.ActiveQueueEntryId);
+            Assert.Equal(readsBeforeReopen, fixture.Reads);
+
+            var rechecked = await Send(reopened, new SetQueueOccurrenceCheck(reopenedSession, originalEntries[1], exhausted.Queue.QueueRevision, true));
+            Assert.Equal(new[] { false, true, false }, rechecked.Queue.Entries.Select(entry => entry.IsChecked));
+            Assert.Equal(TransportStatus.Stopped, rechecked.Status);
+            Assert.Null(rechecked.ActiveQueueEntryId);
+            Assert.Equal(readsBeforeReopen, fixture.Reads);
+
+            var playing = await Send(reopened, new Transport(reopenedSession, TransportAction.Play));
+            Assert.Equal(TransportStatus.Playing, playing.Status);
+            Assert.Equal(originalEntries[1], playing.ActiveQueueEntryId);
+            Assert.True(fixture.Reads > readsBeforeReopen);
+
+            IRequestDispatcher Bind(Guid id, SoundFlowDecks decks)
+            {
+                var initial = new PlaybackState(id, 0, new(0, [], false), PlaybackCapabilities.Transport, TransportStatus.Stopped);
+                var output = new SoundFlowPlaybackTransport(new LiteDbCatalogReader(store, Guid.NewGuid(), root.FullName, () => false), decks);
+                return new PlaybackSessionHandlers(initial, DeckId.A, output, store, opticalReader: fixture).Register(new()).Build();
+            }
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+
+        async Task<PlaybackState> Send(IRequestDispatcher dispatcher, ICommand<PlaybackState> command) =>
+            Success(await dispatcher.SendAsync(command, new(request, Guid.NewGuid()), token));
+    }
+
+    /// <summary>Reloads the two distinct disc choices without any playback checkpoint for the new session.</summary>
+    /// <remarks>2026-12-29: Bind the source-owned choices in the disc restart scenario for FR-PLAYQUEUE-001#ac-check-persistence.</remarks>
+    private static async Task VerifyIndependentSession(string database, string root, PortableAudioDisc fixture,
+        RequestContext request, CancellationToken token)
+    {
+        using var store = LiteDbDesktopPlaylistStore.Open(database, allowCreate: false);
+        using var engine = SoundFlowDecks.CreateEngine();
+        var format = AudioFormat.Dvd;
+        using var mixer = new Mixer(engine, format);
+        using var decks = new SoundFlowDecks(engine, mixer, format, () => { });
+        var output = new SoundFlowPlaybackTransport(new LiteDbCatalogReader(store, Guid.NewGuid(), root, () => false), decks);
+        var session = Guid.NewGuid();
+        Assert.Null(Success(await store.ReadCheckpointAsync(session, token)));
+        var state = new PlaybackState(session, 0, new(0, [], false), PlaybackCapabilities.Transport, TransportStatus.Stopped);
+        var dispatcher = new PlaybackSessionHandlers(state, DeckId.A, output, store, opticalReader: fixture).Register(new()).Build();
+        var original = Success(await dispatcher.SendAsync(new PlayAudioDisc(session, 0, "drive-two", fixture.Original.LayoutDigest),
+            new(request, Guid.NewGuid()), token));
+        Assert.Equal(new[] { true, false, true }, original.Queue.Entries.Select(entry => entry.IsChecked));
+        var changed = Success(await dispatcher.SendAsync(new PlayAudioDisc(session, original.Queue.QueueRevision, "drive-three",
+            fixture.Changed.LayoutDigest), new(request, Guid.NewGuid()), token));
+        Assert.Equal(new[] { true, true, false }, changed.Queue.Entries.Select(entry => entry.IsChecked));
     }
 
     /// <summary>Feeds the approved mounted CD-DA drive into the same dispatcher and native mixer.</summary>
@@ -151,7 +248,7 @@ public sealed class OpticalAlbumQueueIntegrationTests
     private static TValue Success<TValue>(Outcome<TValue> result) => Assert.IsType<Outcome<TValue>.Success>(result).Value;
 
     /// <summary>Provides deterministic PCM and two layouts without requiring optical hardware.</summary>
-    private sealed class PortableAudioDisc : IAudioDiscReader
+    internal sealed class PortableAudioDisc : IAudioDiscReader
     {
         internal AudioDiscLayout Original { get; } = new([new(1, 150, true), new(2, 300, true), new(3, 450, true)], 600);
         internal AudioDiscLayout Changed { get; } = new([new(1, 150, true), new(2, 300, true), new(3, 450, true)], 675);

@@ -12,6 +12,7 @@ internal sealed class WindowsPlaybackRenderRoute(Func<string, bool, IWindowsPlay
     private bool evaluated;
     private bool rawCapable;
     private bool usesVerifiedRevision;
+    private bool rawStartRejected;
 
     /// <summary>Returns the current output, with proof from a started RAW stream only.</summary>
     internal (PlaybackOutputEndpoint Endpoint, long? VerifiedRevision)? Read()
@@ -21,6 +22,21 @@ internal sealed class WindowsPlaybackRenderRoute(Func<string, bool, IWindowsPlay
             return null;
         return (new("WASAPI", stream.EndpointId, stream.StreamId, stream.DisplayName, rawCapable),
             stream.Raw && usesVerifiedRevision ? preference.Revision : null);
+    }
+
+    /// <summary>Reads a result belonging to the selected app stream and the current saved request.</summary>
+    /// <remarks>2026-12-30: Report actual RAW start rejection on a capable endpoint with a running ordinary fallback for TEST-PLAYBACKPROFILE-001#ac-native-raw-failure-fallback.</remarks>
+    internal PlaybackOutputProcessingProof? ReadProof(PlaybackOutputVerification attempt)
+    {
+        if (!preference.Enabled || preference.Revision != attempt.PreferenceRevision ||
+            Read() is not { Endpoint.SupportsBypass: true } actual ||
+            actual.Endpoint.StreamId != attempt.Endpoint.StreamId ||
+            !string.Equals(actual.Endpoint.EndpointId, attempt.Endpoint.EndpointId, StringComparison.Ordinal) ||
+            !string.Equals(actual.Endpoint.BackendId, attempt.Endpoint.BackendId, StringComparison.Ordinal))
+            return null;
+        if (actual.VerifiedRevision == attempt.PreferenceRevision)
+            return new(attempt, true);
+        return rawStartRejected ? new(attempt, false) : null;
     }
 
     /// <summary>Applies the newest persisted request at the current endpoint on the serialized control path.</summary>
@@ -39,6 +55,7 @@ internal sealed class WindowsPlaybackRenderRoute(Func<string, bool, IWindowsPlay
         evaluated = true;
         evaluatedEndpoint = endpoint;
         usesVerifiedRevision = false;
+        rawStartRejected = false;
         if (!sameEndpoint)
             rawCapable = false;
         if (endpoint is null)
@@ -48,17 +65,18 @@ internal sealed class WindowsPlaybackRenderRoute(Func<string, bool, IWindowsPlay
         }
         if (intent.Enabled)
         {
-            if (Replace(endpoint, raw: true))
+            var raw = Replace(endpoint, raw: true);
+            rawCapable = raw != Replacement.Unavailable;
+            if (raw == Replacement.Started)
             {
-                rawCapable = true;
                 usesVerifiedRevision = true;
                 return true;
             }
-            rawCapable = false;
+            rawStartRejected = raw == Replacement.StartRejected;
         }
         var ordinary = current is { IsRunning: true, Raw: false } existing &&
             string.Equals(existing.EndpointId, endpoint, StringComparison.Ordinal);
-        if (ordinary || Replace(endpoint, raw: false))
+        if (ordinary || Replace(endpoint, raw: false) == Replacement.Started)
         {
             if (!intent.Enabled && !rawCapable)
             {
@@ -75,11 +93,12 @@ internal sealed class WindowsPlaybackRenderRoute(Func<string, bool, IWindowsPlay
     }
 
     /// <summary>Prepares a silent candidate, then stops the old renderer before starting the candidate.</summary>
-    private bool Replace(string endpoint, bool raw)
+    /// <remarks>2026-12-30: Distinguish unavailable RAW initialization from an initialized client that rejects Start for TEST-PLAYBACKPROFILE-001#ac-native-raw-failure-fallback.</remarks>
+    private Replacement Replace(string endpoint, bool raw)
     {
         var candidate = open(endpoint, raw);
         if (candidate is null)
-            return false;
+            return Replacement.Unavailable;
         var previous = current;
         previous?.Stop();
         if (!candidate.Start())
@@ -87,12 +106,16 @@ internal sealed class WindowsPlaybackRenderRoute(Func<string, bool, IWindowsPlay
             candidate.Dispose();
             if (previous is { Raw: false } && string.Equals(previous.EndpointId, endpoint, StringComparison.Ordinal))
                 previous.Start();
-            return false;
+            return Replacement.StartRejected;
         }
         current = candidate;
         previous?.Dispose();
-        return true;
+        return Replacement.Started;
     }
+
+    /// <summary>Identifies the result of replacing an application render stream.</summary>
+    /// <remarks>2026-12-30: Keep the startup result explicit for TEST-PLAYBACKPROFILE-001#ac-native-raw-failure-fallback.</remarks>
+    private enum Replacement { Unavailable, StartRejected, Started }
 
     /// <summary>Releases the stream before another backend may consume the same mixer.</summary>
     private void Retire()

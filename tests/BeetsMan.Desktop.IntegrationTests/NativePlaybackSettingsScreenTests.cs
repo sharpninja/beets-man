@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Threading.Channels;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -132,6 +134,8 @@ public sealed class NativePlaybackSettingsScreenTests
                         await ClickAsync("Settings.Playback.OutputProcessing.Refresh");
                         await Assert.IsAssignableFrom<Task>(model.ReadOutputProcessingCommand.ExecutionTask).WaitAsync(token);
                         Assert.Equal("Bypass active for Beets Man on Studio DAC.", await StatusAsync());
+                        if (width == 700 && !dark && !connected)
+                            await VerifyLiveProofPublicationAsync(model, backend, dispatcher, playbackId, StatusAsync, ReadProofOwnerAsync, token);
                         backend.Endpoint = new("native", "usb", Guid.NewGuid(), "USB DAC", false);
                         await ClickAsync("Settings.Playback.OutputProcessing.Refresh");
                         await Assert.IsAssignableFrom<Task>(model.ReadOutputProcessingCommand.ExecutionTask).WaitAsync(token);
@@ -218,6 +222,16 @@ public sealed class NativePlaybackSettingsScreenTests
                         Verify(model.NativePlaybackSettings!.Policy, false, true, "ROCK");
                         Assert.Null(host?.LastChange);
                         Assert.Empty(backend.TransportCalls);
+
+                        async Task<PlaybackOutputProofContractTests.SettingsProofOwner> ReadProofOwnerAsync()
+                        {
+                            var intent = Accepted(await preferences.ReadOutputProcessingPreferenceAsync(token));
+                            var persisted = Accepted(await store.ReadPolicyAsync(token));
+                            var live = Accepted(await dispatcher.QueryAsync(new GetPlaybackState(playbackId), new(Guid.NewGuid(), null), token));
+                            return new(intent.Enabled, persisted.LoudnessEnabled, player.Volume,
+                                Assert.IsType<AppliedPlaybackEqualizer>(decks.ReadAppliedEqualizer()),
+                                Assert.IsType<Guid>(live.ActiveQueueEntryId));
+                        }
 
                         async Task ApplyAsync()
                         {
@@ -383,6 +397,82 @@ public sealed class NativePlaybackSettingsScreenTests
     }
 
     /// <summary>Verifies actual accepted settings and the exact reusable built-in profile.</summary>
+    /// <summary>Shows proof changes through the normal desktop loop while the real Settings card stays open.</summary>
+    /// <remarks>2026-12-30: Bind the previously proven oracle for TEST-PLAYBACKPROFILE-001#ac-live-output-proof-publication.</remarks>
+    private static async Task VerifyLiveProofPublicationAsync(SettingsViewModel model,
+        PlaybackOutputProofContractTests.ProofBackend backend, IRequestDispatcher dispatcher, Guid session,
+        Func<Task<string?>> status, Func<Task<PlaybackOutputProofContractTests.SettingsProofOwner>> readOwner,
+        CancellationToken token)
+    {
+        var notifications = new List<PlaybackOutputProcessingSnapshot>();
+        var updates = Channel.CreateUnbounded<PlaybackOutputProcessingSnapshot>();
+        void Observe(object? sender, PropertyChangedEventArgs args)
+        {
+            if (args.PropertyName == nameof(SettingsViewModel.OutputProcessing) && model.OutputProcessing is { } snapshot)
+            {
+                notifications.Add(snapshot);
+                Assert.True(updates.Writer.TryWrite(snapshot));
+            }
+        }
+
+        var endpoint = backend.Endpoint with { StreamId = Guid.NewGuid() };
+        var pump = new DesktopPlaybackPump(dispatcher, session, Guid.NewGuid(), null, NullLogger.Instance, model, backend);
+        model.PropertyChanged += Observe;
+        try
+        {
+            backend.Endpoint = endpoint;
+            backend.Proof = attempt => new(attempt, true);
+            pump.Start();
+            backend.NotifyOutputChange();
+            var active = await NextPublicationAsync();
+            Assert.Equal(endpoint, active.Endpoint);
+            Assert.Equal(PlaybackOutputProcessingState.Active, active.State);
+            var current = Assert.IsType<PlaybackOutputVerification>(backend.LastAttempt);
+            var owner = await readOwner();
+            notifications.Clear();
+
+            foreach (var retired in new[]
+                     {
+                         endpoint with { BackendId = "retired-backend" },
+                         endpoint with { EndpointId = "retired-endpoint" },
+                         endpoint with { StreamId = Guid.NewGuid() }
+                     })
+            {
+                var observed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                backend.Proof = _ =>
+                {
+                    observed.TrySetResult();
+                    return new(current with { Endpoint = retired }, false);
+                };
+                backend.NotifyOutputChange();
+                await observed.Task.WaitAsync(TimeSpan.FromSeconds(15), token);
+                await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.ApplicationIdle);
+                Assert.Equal(active, model.OutputProcessing);
+                Assert.Equal(owner, await readOwner());
+            }
+
+            var staleCard = Assert.IsType<PlaybackOutputProcessingSnapshot>(model.OutputProcessing);
+            var staleStatus = Assert.IsType<string>(await status());
+            var staleOwner = await readOwner();
+            var stalePublications = notifications.ToArray();
+            notifications.Clear();
+            backend.Proof = attempt => new(attempt, false);
+            backend.NotifyOutputChange();
+            var failed = await NextPublicationAsync();
+            PlaybackOutputProofContractTests.VerifyProofPublication(endpoint, owner, new(
+                staleCard, staleStatus, staleOwner, stalePublications, failed, Assert.IsType<string>(await status()), await readOwner(),
+                notifications.ToArray()));
+        }
+        finally
+        {
+            model.PropertyChanged -= Observe;
+            await pump.StopAsync();
+        }
+
+        async Task<PlaybackOutputProcessingSnapshot> NextPublicationAsync() =>
+            await updates.Reader.ReadAsync(token).AsTask().WaitAsync(TimeSpan.FromSeconds(15), token);
+    }
+
     private static void Verify(NativePlaybackPolicy policy, bool levelingEnabled, bool genreEnabled, params string[] genres)
     {
         Assert.Equal(levelingEnabled, policy.LoudnessEnabled);

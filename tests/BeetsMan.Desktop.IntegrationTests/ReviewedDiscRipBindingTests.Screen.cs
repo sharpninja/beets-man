@@ -8,6 +8,7 @@ using BeetsMan.Desktop.IntegrationTests;
 using BeetsMan.Desktop.Presentation;
 using BeetsMan.Desktop.Views;
 using BeetsMan.Testing;
+using CommunityToolkit.Mvvm.Input;
 using Grpc.Core;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
@@ -19,34 +20,72 @@ public sealed partial class ReviewedDiscRipBindingTests
 {
     /// <summary>Drives the Library's Add music action through the actual CD release review and verified output.</summary>
     /// <remarks>2026-12-13: FR-MEDIAWORKFLOW-001#ac-rip-tagged-disc and TEST-MEDIAWORKFLOW-001#ac-mock-then-bind verify the shared grid, metadata edits, and partial publication action.</remarks>
+    /// <remarks>2026-12-30: Join the actual commands before checking publication and tearing down the fixture for TEST-MEDIAWORKFLOW-001#ac-mounted-disc-job-lifetime.</remarks>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task LibraryMediaDialogReviewsAndPublishesExactCdTracks(bool interrupted)
     {
         var token = TestContext.Current.CancellationToken;
-        using var harness = new OpticalHarness("Linux");
+        var harness = new OpticalHarness("Linux");
         harness.Metadata.Partial = interrupted;
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(RemoteControlTestApp).Assembly);
-        await session.Dispatch(async () =>
+        await RunWithDiscCleanupAsync(async () =>
         {
-            var services = new PresentationServices(harness.Routes, new AvaloniaUiScheduler());
-            var playback = new PlaybackPresentation(Guid.NewGuid());
-            using var library = new LibraryViewModel(services, Guid.NewGuid(), playback);
-            using var playlist = new PlaylistDraftViewModel(services, Guid.NewGuid(), playback, Guid.NewGuid());
-            using var shell = new ShellViewModel(services, Guid.NewGuid());
-            using var model = new MediaJobViewModel(services, Guid.NewGuid());
-            var content = new LibraryView(library, playlist, shell: shell, mediaJobs: model,
-                mediaImportTarget: () => OpticalHarness.ImportTarget, mediaLogger: NullLogger.Instance);
-            var window = new Window { Content = content, Width = 1280, Height = 900 };
-            await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, _) =>
+            await session.Dispatch(async () =>
             {
-                var screen = new DiscScreen(client, headers, token);
-                var expected = await ReviewDiscOnScreenAsync(screen, model, window, interrupted);
-                await PublishDiscOnScreenAsync(screen, model, harness, expected, window, interrupted);
-            }, token, allowedProperties: ["Text", "SelectedIndex"], maxSnapshotBytes: 16 * 1024 * 1024);
-            return true;
-        }, token);
+                var services = new PresentationServices(harness.Routes, new AvaloniaUiScheduler());
+                var playback = new PlaybackPresentation(Guid.NewGuid());
+                using var library = new LibraryViewModel(services, Guid.NewGuid(), playback);
+                using var playlist = new PlaylistDraftViewModel(services, Guid.NewGuid(), playback, Guid.NewGuid());
+                using var shell = new ShellViewModel(services, Guid.NewGuid());
+                using var model = new MediaJobViewModel(services, Guid.NewGuid());
+                var content = new LibraryView(library, playlist, shell: shell, mediaJobs: model,
+                    mediaImportTarget: () => OpticalHarness.ImportTarget, mediaLogger: NullLogger.Instance);
+                var window = new Window { Content = content, Width = 1280, Height = 900 };
+                await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, _) =>
+                {
+                    var screen = new DiscScreen(client, headers, token);
+                    await RunWithDiscCleanupAsync(async () =>
+                    {
+                        var expected = await ReviewDiscOnScreenAsync(screen, model, window, interrupted);
+                        await PublishDiscOnScreenAsync(screen, model, harness, expected, window, interrupted);
+                    }, () => DrainDiscCommandsAsync(model));
+                }, token, allowedProperties: ["Text", "SelectedIndex"], maxSnapshotBytes: 16 * 1024 * 1024);
+                return true;
+            }, token);
+        }, harness.DisposeScreenAsync);
+    }
+
+    /// <summary>Joins the requested cleanup on success and preserves both failures when cleanup also fails.</summary>
+    /// <remarks>2026-12-30: Retain the original CD observation for TEST-MEDIAWORKFLOW-001#ac-mounted-disc-job-lifetime.</remarks>
+    private static async Task RunWithDiscCleanupAsync(Func<Task> action, Func<Task> cleanup)
+    {
+        try { await action().ConfigureAwait(true); }
+        catch (Exception failure)
+        {
+            try { await cleanup().ConfigureAwait(true); }
+            catch (Exception cleanupFailure)
+            {
+                throw new AggregateException("The CD screen workflow and its cleanup both failed.", failure, cleanupFailure);
+            }
+            throw;
+        }
+        await cleanup().ConfigureAwait(true);
+    }
+
+    /// <summary>Stops and joins any pending jobs before the mounted window and owned storage close.</summary>
+    /// <remarks>2026-12-30: Keep the native worker, publication command and store lifetimes ordered for TEST-MEDIAWORKFLOW-001#ac-mounted-disc-job-lifetime.</remarks>
+    private static async Task DrainDiscCommandsAsync(MediaJobViewModel model)
+    {
+        foreach (var command in new IAsyncRelayCommand[] { model.ReviewRipCommand, model.RunJobCommand, model.KeepVerifiedTracksCommand })
+        {
+            if (command.ExecutionTask is not { IsCompleted: false } pending)
+                continue;
+            command.Cancel();
+            try { await pending; }
+            catch (OperationCanceledException) when (pending.IsCanceled) { }
+        }
     }
 
     private static async Task<ReviewedDiscRipAssertions.Tag[]> ReviewDiscOnScreenAsync(
@@ -104,10 +143,10 @@ public sealed partial class ReviewedDiscRipBindingTests
         if (interrupted)
             harness.Disc.Fault = "interrupt";
         await screen.ClickAsync("Media.Disc.Start");
+        await screen.CompleteCommandAsync(model.RunJobCommand, "CD execution", () => DescribeDiscJob(model));
         if (interrupted)
         {
-            await screen.WaitStateAsync("Interrupted CD job", () => model.Job?.State == MediaJobState.Interrupted,
-                () => DescribeDiscJob(model));
+            Assert.True(model.Job?.State == MediaJobState.Interrupted, DescribeDiscJob(model));
             Assert.Empty(model.Job!.Published);
             var staged = Assert.Single(model.Job.StagedDiscFiles);
             Assert.True(File.Exists(staged.StagedPath));
@@ -117,10 +156,10 @@ public sealed partial class ReviewedDiscRipBindingTests
                 expected[1].Title, "Incomplete staging file discarded"], absent: "Media.Job.Cancel");
             RemoteControlIntegrationTests.CaptureEvidence(window, "media-cd-partial-interrupted.png");
             await screen.ClickAsync("Media.Job.PublishVerified");
+            await screen.CompleteCommandAsync(model.KeepVerifiedTracksCommand, "verified CD publication", () => DescribeDiscJob(model));
         }
 
-        await screen.WaitStateAsync("Published CD job", () => model.Job?.State == MediaJobState.Published,
-            () => DescribeDiscJob(model));
+        Assert.True(model.Job?.State == MediaJobState.Published, DescribeDiscJob(model));
         var done = Assert.IsType<MediaJob>(model.Job);
         Assert.Equal(OpticalHarness.Encoding, done.Encoding);
         Assert.Equal(new(MetadataProviderPreferences.MusicBrainz,
@@ -215,6 +254,14 @@ public sealed partial class ReviewedDiscRipBindingTests
 
             token.ThrowIfCancellationRequested();
             throw wait.Timeout();
+        }
+
+        /// <summary>Waits for the gesture to launch a command and then joins its actual completion task.</summary>
+        /// <remarks>2026-12-30: The UI observation budget covers the gesture handoff, while FFmpeg work follows its command cancellation and completion contract for TEST-MEDIAWORKFLOW-001#ac-mounted-disc-job-lifetime.</remarks>
+        internal async Task CompleteCommandAsync(IAsyncRelayCommand command, string description, Func<string> describe)
+        {
+            await WaitStateAsync(description, () => command.ExecutionTask is not null, describe);
+            await Assert.IsAssignableFrom<Task>(command.ExecutionTask).WaitAsync(token);
         }
 
         internal async Task AssertDescendantTextAsync(string id, string[] expected, string? absent = null)

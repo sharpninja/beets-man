@@ -167,6 +167,7 @@ internal sealed class YouTubeVideoAttempt(Border host, string videoId, string br
     }
 
     /// <summary>Accepts only lifecycle messages for the current document.</summary>
+    /// <remarks>2026-12-29: Preserve embedding denial separately from autoplay for FR-MUSICVIDEO-001#ac-video-choice.</remarks>
     private void Observe(string? message)
     {
         if (stopping || message is null || !message.StartsWith(AttemptId.ToString("N") + "/", StringComparison.Ordinal))
@@ -185,6 +186,9 @@ internal sealed class YouTubeVideoAttempt(Border host, string videoId, string br
             case "blocked":
                 Finish("video-autoplay-blocked");
                 break;
+            case "embed-blocked":
+                Finish("video-embed-blocked");
+                break;
             case "error":
                 Finish("video-embed-unavailable");
                 break;
@@ -201,6 +205,7 @@ internal sealed class YouTubeVideoAttempt(Border host, string videoId, string br
 
     /// <summary>Uses the provider's player API and retains its input controls and branding.</summary>
     /// <remarks>2026-12-29: The document receives a validated video ID and current attempt ID for FR-MUSICVIDEO-001#ac-video-choice.</remarks>
+    /// <remarks>2026-12-29: Report the provider's embed-policy codes separately from browser autoplay denial and other video errors.</remarks>
     internal static string BuildDocument(string video, Guid attempt)
     {
         if (!VideoCandidate.IsValidId(video))
@@ -248,7 +253,7 @@ internal sealed class YouTubeVideoAttempt(Border host, string videoId, string br
                             if (event.data === YT.PlayerState.ENDED) report('ended');
                         },
                         onAutoplayBlocked: () => report('blocked'),
-                        onError: () => report('error')
+                        onError: event => report(event.data === 101 || event.data === 150 ? 'embed-blocked' : 'error')
                     }
                 });
                 window.beetsPause = () => {

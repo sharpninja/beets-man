@@ -11,8 +11,8 @@ internal sealed partial class DirectPeerSyncView
 {
     private static readonly JsonSerializerOptions IndentedRecord = new() { WriteIndented = true };
     private readonly StackPanel conflictArea = new StackPanel().WithSpacing(gap: 8);
-    private readonly StackPanel conflictRows = new StackPanel().WithSpacing(gap: 6);
-    private readonly StackPanel conflictVersions = new StackPanel().WithSpacing(gap: 8);
+    private readonly StackPanel conflictRows = DesktopTheme.StyleDataList(new StackPanel()).WithSpacing(gap: 6);
+    private readonly StackPanel conflictVersions = DesktopTheme.StyleDataList(new StackPanel()).WithSpacing(gap: 8);
     private readonly TextBlock conflictStatus = Text();
     private readonly TextBlock conflictCaption = Text();
     private Button reloadConflicts = null!;

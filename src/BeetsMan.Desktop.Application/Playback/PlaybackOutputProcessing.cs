@@ -23,6 +23,14 @@ public interface IPlaybackOutputProcessingProofSource : IPlaybackOutputEndpointS
     PlaybackOutputProcessingProof? ReadOutputProcessingProof(PlaybackOutputVerification attempt);
 }
 
+/// <summary>Signals that the selected native output or its proof can be read again.</summary>
+/// <remarks>2026-12-30: Activate mounted Settings without a caller refresh for TEST-PLAYBACKPROFILE-001#ac-live-output-proof-publication.</remarks>
+public interface IPlaybackOutputChangeSource
+{
+    /// <summary>Signals a completed output observation outside the renderer's control lock.</summary>
+    event Action? OutputProcessingChanged;
+}
+
 /// <summary>Reads the durable local preference without treating it as backend proof.</summary>
 /// <remarks>2026-12-27: Keep app intent independent of stream capability for FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
 public interface IPlaybackOutputProcessingPreference
@@ -91,11 +99,12 @@ public sealed class PlaybackOutputProcessing
 
     /// <summary>Accepts the saved preference revision and returns a proof request only for a supported stream.</summary>
     /// <remarks>2026-12-27: Fence an Off and On between observations for TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
+    /// <remarks>2026-12-30: Retain a current negative result until a new result or request arrives for TEST-PLAYBACKPROFILE-001#ac-live-output-proof-publication.</remarks>
     public PlaybackOutputVerification? Request(bool enabled, long revision = 0)
     {
         lock (lane)
         {
-            if (requested == enabled && preferenceRevision == revision && verification != false)
+            if (requested == enabled && preferenceRevision == revision)
                 return null;
             requested = enabled;
             preferenceRevision = revision;

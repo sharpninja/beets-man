@@ -6,6 +6,7 @@ using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 
 namespace BeetsMan.Desktop.Views;
 
@@ -18,6 +19,11 @@ internal static class WorkspaceChrome
     private const string IndicatorBrush = "WorkspaceNavigationIndicatorBrush";
     private const string NavigationClass = "workspace-navigation-item";
     private const string SelectedClass = "workspace-navigation-selected";
+    private const double SettingsCardPadding = 16;
+
+    /// <summary>Aligns a footer outside a card with its padded inner right edge.</summary>
+    /// <remarks>2026-12-29: Include the card border for TR-SETTINGS-ARCH-001#ac-settings-right-control-layout.</remarks>
+    internal static Thickness SettingsFooterMargin { get; } = new(0, 0, SettingsCardPadding + 1, 0);
 
     internal static void Apply(Avalonia.Application app)
     {
@@ -47,33 +53,62 @@ internal static class WorkspaceChrome
     internal static void SetBackdrop(Panel workspace) =>
         workspace.Bind(Panel.BackgroundProperty, new DynamicResourceExtension(BackdropBrush));
 
-    internal static Border Card(Control? content = null)
+    /// <remarks>2026-12-29: Allow data lists to supply a card surface for TR-DESKTOPSTYLE-ARCH-001#ac-theme-row-surfaces.</remarks>
+    internal static Border Card(Control? content = null, bool inheritRowSurface = false)
     {
         var card = new Border { Child = content, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1) };
-        card.Bind(Border.BackgroundProperty, new DynamicResourceExtension(SurfaceBrush));
+        if (!inheritRowSurface)
+            card.Bind(Border.BackgroundProperty, new DynamicResourceExtension(SurfaceBrush));
         card.Bind(Border.BorderBrushProperty, new DynamicResourceExtension(OutlineBrush));
         return card;
     }
 
+    /// <summary>Arranges a workspace card with its usual compact action placement.</summary>
     internal static Border SettingCard(string title, string automationId, Control actions, params Control[] details)
+        => CreateSettingCard(title, automationId, actions, rightAlignCompact: false, details);
+
+    /// <summary>Arranges a Settings card with its controls aligned to the inner right edge at every width.</summary>
+    /// <remarks>2026-12-29: Keep stacked controls aligned and allow editors to stretch for TR-SETTINGS-ARCH-001#ac-settings-right-control-layout.</remarks>
+    internal static Border SettingsPageCard(string title, string automationId, Control? actions, params Control[] details)
+        => CreateSettingCard(title, automationId, actions, rightAlignCompact: true, details);
+
+    /// <summary>Builds a responsive card and applies its compact action alignment when the row stacks.</summary>
+    /// <remarks>2026-12-29: Apply the Settings page alignment to each wrapped action line for TR-SETTINGS-ARCH-001#ac-settings-right-control-layout.</remarks>
+    /// <remarks>2026-12-29: Give a wide text editor the space after its actual label for FR-SETTINGS-001#ac-settings-text-input-width.</remarks>
+    private static Border CreateSettingCard(string title, string automationId, Control? actions, bool rightAlignCompact, Control[] details)
     {
         var description = new StackPanel { Children =
             { new TextBlock { Text = title, FontSize = 15, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap } } }
             .WithSpacing(gap: 4);
         description.Children.AddRange(details);
+        if (actions is null)
+            return Frame(description);
+        var stretchEditor = rightAlignCompact && actions is TextBox;
         var row = new Grid
         {
             RowDefinitions = new RowDefinitions("Auto,Auto"),
-            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+            ColumnDefinitions = new ColumnDefinitions(stretchEditor ? "Auto,*" : "*,Auto"),
             Children = { description, actions }
         }.WithSpacing(columnGap: 12);
         actions.VerticalAlignment = VerticalAlignment.Center;
-        actions.HorizontalAlignment = HorizontalAlignment.Right;
+        actions.HorizontalAlignment = stretchEditor ? HorizontalAlignment.Stretch : HorizontalAlignment.Right;
+        if (rightAlignCompact && actions is WrapPanel wrappedActions)
+            wrappedActions.ItemsAlignment = WrapPanelItemsAlignment.End;
+        if (rightAlignCompact && actions is ToggleSwitch toggle)
+        {
+            toggle.TemplateApplied += (_, args) =>
+            {
+                if (args.NameScope.Find("SwitchAreaGrid") is Grid hitArea && hitArea.GetVisualParent() is Grid switchLayout)
+                    switchLayout.HorizontalAlignment = HorizontalAlignment.Right;
+            };
+        }
         Grid.SetColumn(actions, 1);
         var stacked = false;
         row.SizeChanged += (_, args) =>
         {
             var narrow = args.NewSize.Width < 490;
+            if (stretchEditor)
+                description.MaxWidth = narrow ? double.PositiveInfinity : args.NewSize.Width / 3;
             if (narrow == stacked)
                 return;
             stacked = narrow;
@@ -81,11 +116,17 @@ internal static class WorkspaceChrome
             Grid.SetRow(actions, stacked ? 1 : 0);
             Grid.SetColumn(actions, stacked ? 0 : 1);
             Grid.SetColumnSpan(actions, stacked ? 2 : 1);
-            actions.HorizontalAlignment = stacked ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+            if (!rightAlignCompact)
+                actions.HorizontalAlignment = stacked ? HorizontalAlignment.Left : HorizontalAlignment.Right;
         };
-        var card = Card(row).WithSpacing(padding: new Thickness(16, 12));
-        AutomationProperties.SetAutomationId(card, automationId);
-        return card;
+        return Frame(row);
+
+        Border Frame(Control content)
+        {
+            var card = Card(content).WithSpacing(padding: new Thickness(SettingsCardPadding, 12));
+            AutomationProperties.SetAutomationId(card, automationId);
+            return card;
+        }
     }
 
     internal static Button NavigationItem(string name, string id, ICommand? command, string? glyph = null)

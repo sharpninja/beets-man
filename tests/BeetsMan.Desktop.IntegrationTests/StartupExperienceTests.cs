@@ -4,6 +4,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
@@ -23,6 +24,107 @@ namespace BeetsMan.Desktop.IntegrationTests;
 [Collection(RemoteControlTestApp.CollectionName)]
 public sealed class StartupExperienceTests
 {
+    /// <summary>Exercises initial picker placement, picker type, draft selection and scoped creation approval.</summary>
+    /// <remarks>2026-12-29: Bind the first-run screen and bootstrap workflow for TEST-CONFIG-002#ac-initial-storage-folder-picker-regression.</remarks>
+    [Theory]
+    [InlineData(700, 480)]
+    [InlineData(1120, 690)]
+    [Trait("Category", "Integration")]
+    public async Task FirstRunStorageHasFolderPickers(int width, int height)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(RemoteControlTestApp).Assembly);
+        await session.Dispatch(async () =>
+        {
+            var root = Path.Combine(Path.GetTempPath(), $"beets-startup-picker-{Guid.NewGuid():N}");
+            var defaults = JsonBootstrapFile.ResolveDefaults(root, Path.Combine(root, "Music"));
+            var selectedFolder = Directory.CreateDirectory(Path.Combine(root, "Selected")).FullName;
+            var music = Directory.CreateDirectory(Path.Combine(root, "Records")).FullName;
+            var database = Path.Combine(selectedFolder, Path.GetFileName(defaults.DatabasePath));
+            await using var startup = DesktopApp.CreateStartup(defaults, null, null);
+            var model = startup.Setup!.Configuration;
+            var picks = new List<(string Title, bool Folder)>();
+            string? selected = null;
+            var view = new StartupView(model, (title, folder) =>
+            {
+                picks.Add((title, folder));
+                return Task.FromResult(selected);
+            });
+            var window = new Window { Content = view, Width = width, Height = height };
+            window.Show();
+            try
+            {
+                await model.LoadCommand.ExecuteAsync(null).WaitAsync(token);
+                window.UpdateLayout();
+                Assert.Equal(BootstrapStatus.FirstRun, model.State?.Status);
+                var databaseFolder = Find<Button>("Startup.BrowseDatabaseFolder");
+                var databaseFile = Find<Button>("Startup.BrowseDatabase");
+                var musicFolder = Find<Button>("Startup.BrowseMusic");
+                VerifyRow(Find<TextBox>("Startup.DatabasePath"), databaseFolder, databaseFile);
+                VerifyRow(Find<TextBox>("Startup.MusicRoot"), musicFolder, musicFolder);
+                Assert.True(Find<TextBox>("Startup.SettingsPath").IsReadOnly);
+                RemoteControlIntegrationTests.CaptureEvidence(window, $"stb01-storage-folder-pickers-{width}.png");
+
+                Click(musicFolder);
+                Assert.Equal(("Choose music folder", true), Assert.Single(picks));
+                VerifyDraft(defaults.DatabasePath, defaults.MusicRoot, editing: false);
+
+                selected = selectedFolder;
+                Click(databaseFolder);
+                await model.EditLocationsCommand.ExecutionTask!.WaitAsync(token);
+                await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => { }, Avalonia.Threading.DispatcherPriority.Background);
+                Assert.Equal(("Choose local database folder", true), picks[1]);
+                VerifyDraft(database, defaults.MusicRoot, editing: true);
+
+                selected = music;
+                Click(musicFolder);
+                await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => { }, Avalonia.Threading.DispatcherPriority.Background);
+                Assert.Equal(("Choose music folder", true), picks[2]);
+                VerifyDraft(database, music, editing: true);
+
+                selected = database;
+                Click(databaseFile);
+                Assert.Equal(("Choose local database", false), picks[3]);
+                VerifyDraft(database, music, editing: true);
+
+                await model.ApplyLocationsCommand.ExecuteAsync(null).WaitAsync(token);
+                Assert.Equal(BootstrapStatus.CreationApprovalRequired, model.State?.Status);
+                Assert.Equal(database, model.State?.CreationProposal?.DatabasePath);
+                Assert.Null(model.DatabaseApproval);
+                Assert.False(Find<Button>("Startup.ApplyLocations").IsEnabled);
+                Assert.False(File.Exists(database));
+                Assert.False(File.Exists(defaults.SettingsPath));
+            }
+            finally { window.Close(); }
+            return true;
+
+            T Find<T>(string id) where T : Control => Assert.Single(view.GetVisualDescendants().OfType<T>(),
+                control => AutomationProperties.GetAutomationId(control) == id);
+
+            void VerifyDraft(string expectedDatabase, string expectedMusic, bool editing) =>
+                LayoutContract.VerifyStorageSelection(expectedDatabase, expectedMusic, model.ProposedSettings!.DatabasePath,
+                    model.ProposedSettings.MusicRoot, editing, model.EditingLocations, File.Exists(defaults.SettingsPath));
+
+            static void VerifyRow(TextBox input, Button first, Button last)
+            {
+                var row = Assert.IsType<Grid>(input.Parent);
+                Assert.Same(row, first.Parent);
+                Assert.Same(row, last.Parent);
+                var scroll = Assert.Single(row.GetVisualAncestors().OfType<ScrollViewer>());
+                var right = Assert.IsType<Point>(last.TranslatePoint(new Point(last.Bounds.Width, 0), scroll)).X;
+                LayoutContract.VerifyStorageRow(first.IsEffectivelyVisible && last.IsEffectivelyVisible,
+                    first.IsEffectivelyEnabled && last.IsEffectivelyEnabled, input.Bounds.Width,
+                    input.Bounds.Right, first.Bounds.Left, last.Bounds.Right, row.Bounds.Width, scroll.Bounds.Width - right);
+            }
+
+            static void Click(Button button)
+            {
+                Assert.True(button.IsEffectivelyEnabled);
+                button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            }
+        }, token);
+    }
+
     [Theory]
     [InlineData(false, false, false)]
     [InlineData(true, false, false)]

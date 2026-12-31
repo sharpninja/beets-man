@@ -17,7 +17,7 @@ internal sealed class VisualizationPickerReview
 {
     internal const string Glyph = "M 0,10 H 2 V 15 H 0 Z M 4,5 H 6 V 15 H 4 Z M 8,1 H 10 V 15 H 8 Z M 12,7 H 14 V 15 H 12 Z";
     private readonly ExtensionsViewModel model;
-    private readonly StackPanel choices = new StackPanel().WithSpacing(gap: 6);
+    private readonly StackPanel choices = DesktopTheme.StyleDataList(new StackPanel()).WithSpacing(gap: 6);
     private readonly VisualizationSurface preview = new() { MinHeight = 160 };
     private readonly TextBlock previewStatus = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock feedback = new() { TextWrapping = TextWrapping.Wrap };

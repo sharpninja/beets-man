@@ -6,6 +6,52 @@ namespace BeetsMan.Desktop.Tests;
 /// <remarks>2026-11-28: Share the independent and mounted observations for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
 internal static class FluentSettingsLayoutAssertions
 {
+    /// <summary>Checks the actual surfaces of rows in their displayed order.</summary>
+    /// <remarks>2026-12-29: Verify theme-aware and recycled row parity for TEST-DESKTOPSTYLE-001#ac-layout-and-recycling.</remarks>
+    internal static void VerifyAlternatingRows<T>(IReadOnlyList<T> surfaces, T normal, T alternate, int firstIndex = 0)
+    {
+        Assert.NotEqual(normal, alternate);
+        Assert.True(surfaces.Count >= 2, "Observe at least two adjacent rows.");
+        for (var index = 0; index < surfaces.Count; index++)
+            Assert.Equal((firstIndex + index) % 2 == 0 ? normal : alternate, surfaces[index]);
+    }
+
+    /// <summary>Checks that the input fills its slot and that editable path inputs expose a browse action.</summary>
+    /// <remarks>2026-12-29: Verify usable Settings width and path actions for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
+    internal static void VerifyInputRow(double available, double occupied, bool pathInput, bool browseVisible)
+    {
+        Assert.True(available > 0 && Math.Abs(available - occupied) <= 2, "The input row must fill its available width.");
+        Assert.True(!pathInput || browseVisible, "An editable path must have a visible browse action.");
+    }
+
+    /// <summary>Checks the space consumed by the label and the editor in either card layout.</summary>
+    /// <remarks>2026-12-29: Reject an oversized label slot or a shrunken editor for TEST-SETTINGS-002#ac-settings-field-layout-regression.</remarks>
+    internal static void VerifyEditorBetweenEdges(double rowWidth, double labelRight, double editorLeft,
+        double editorRight, bool stacked)
+    {
+        VerifyRightAligned(rowWidth, editorLeft, editorRight, "Text editor");
+        if (stacked)
+            Assert.InRange(editorLeft, -2, 2);
+        else
+            Assert.InRange(editorLeft - labelRight, 0, 18);
+    }
+
+    /// <summary>Checks that a Settings action slot ends at the row's inner right edge.</summary>
+    /// <remarks>2026-12-29: Check wide and stacked rows for TEST-SETTINGS-002#ac-settings-right-control-alignment-regression.</remarks>
+    internal static void VerifyRightAligned(double rowWidth, double left, double right, string control)
+    {
+        Assert.True(left >= -2 && right > left && Math.Abs(rowWidth - right) <= 2,
+            $"{control} must align with the Settings row's right edge. Row width {rowWidth}, control bounds {left} to {right}.");
+    }
+
+    /// <summary>Checks that effective storage paths are absent from the Settings card list.</summary>
+    /// <remarks>2026-12-29: Keep effective paths in Diagnostics for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
+    internal static void VerifyReadOnlyStorageIsAbsent(IEnumerable<string?> automationIds)
+    {
+        Assert.DoesNotContain(automationIds, id =>
+            id is "Settings.Library.MusicRoot" or "Settings.Library.MusicRootCard" or "Settings.Library.Catalog" or "Settings.Library.CatalogCard");
+    }
+
     internal static IReadOnlyList<Route> Routes { get; } =
     [
         new("Library", "SCR29.C02", "Library settings"),

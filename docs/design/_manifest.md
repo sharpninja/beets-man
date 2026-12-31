@@ -67,6 +67,7 @@ The [UI coverage inventory](../testing/ui/coverage.md) describes the actions and
 - `winui/frames/STB01/01-first-run.svg` {#stb01-1}
   - Branch: Use defaults -> stb01-2
   - Branch: Choose locations -> stb01-5
+  - Branch: Pick a local database folder, an existing database file, or a music folder -> stb01-5
 - `winui/frames/STB01/02-creating-configuration.svg` {#stb01-2}
   - Next: stb01-3
 - `winui/frames/STB01/03-default-settings-applied.svg` {#stb01-3}
@@ -329,6 +330,7 @@ The [UI coverage inventory](../testing/ui/coverage.md) describes the actions and
 - `winui/frames/STB07/09-compact-appearance.svg`
 - `winui/frames/STB07/10-compact-categories-open.svg`
 - `winui/frames/STB07/11-compact-playback-selected.svg`
+- `winui/frames/STB07/12-compact-library-paths.svg`
 
 ### Sequence: STB08 Open the host and import an album {#stb08-open-the-host-and-import-an-album}
 

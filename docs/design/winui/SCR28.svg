@@ -40,22 +40,24 @@
   <text x="20" y="28" class="chrome-text" font-size="15" font-weight="600">Theme</text>
   <text x="20" y="50" class="chrome-muted" font-size="13">Source · Shared default</text>
   <g role="combobox" aria-label="Theme" data-control-id="Settings.Appearance.Theme">
-    <use href="#fluent-setting-combo" x="606" y="19" />
-    <text x="621" y="40" class="settings-control-text" font-size="14">Follow system</text>
+    <use href="#fluent-setting-combo" x="602" y="19" />
+    <text x="617" y="40" class="settings-control-text" font-size="14">Follow system</text>
   </g>
-  <use href="#fluent-setting-apply" x="844" y="19" data-control-id="SCR28.C01" aria-label="Apply Theme" aria-disabled="true" opacity=".45" />
-  <use href="#fluent-setting-restore" x="886" y="19" data-control-id="SCR28.C02" aria-label="Restore Theme" />
+<use href="#fluent-setting-apply" x="836" y="19" data-control-id="SCR28.C01" aria-label="Apply Theme" aria-disabled="true" opacity=".45" />
+<use href="#fluent-setting-restore" x="878" y="19" data-control-id="SCR28.C02" aria-label="Restore Theme" />
+
 </g>
   <g transform="translate(224 235)" data-fluent-pattern="SettingsCard">
   <use href="#fluent-setting-card" />
   <text x="20" y="28" class="chrome-text" font-size="15" font-weight="600">UI whitespace</text>
   <text x="20" y="50" class="chrome-muted" font-size="13">Normal is applied on this desktop.</text>
   <g role="combobox" aria-label="UI whitespace" data-control-id="Settings.Appearance.Whitespace">
-    <use href="#fluent-setting-combo" x="606" y="19" />
-    <text x="621" y="40" class="settings-control-text" font-size="14">Normal</text>
+    <use href="#fluent-setting-combo" x="644" y="19" />
+    <text x="659" y="40" class="settings-control-text" font-size="14">Normal</text>
   </g>
-  <use href="#fluent-setting-apply" x="844" y="19" data-control-id="Settings.Appearance.ApplyWhitespace" aria-label="Apply UI whitespace" aria-disabled="true" opacity=".45" />
-  
+<use href="#fluent-setting-apply" x="878" y="19" data-control-id="Settings.Appearance.ApplyWhitespace" aria-label="Apply UI whitespace" aria-disabled="true" opacity=".45" />
+
+
 </g>
   <text x="224" y="334" class="chrome-text" font-size="14" font-weight="600">Player presentation</text>
   <g transform="translate(224 345)" data-fluent-pattern="SettingsCard">
@@ -63,34 +65,36 @@
   <text x="20" y="28" class="chrome-text" font-size="15" font-weight="600">Startup presentation</text>
   <text x="20" y="50" class="chrome-muted" font-size="13">Takes effect the next time Beets Man opens.</text>
   <g role="combobox" aria-label="Startup presentation" data-control-id="Settings.Appearance.StartupPresentation">
-    <use href="#fluent-setting-combo" x="606" y="19" />
-    <text x="621" y="40" class="settings-control-text" font-size="14">Normal</text>
+    <use href="#fluent-setting-combo" x="686" y="19" />
+    <text x="701" y="40" class="settings-control-text" font-size="14">Normal</text>
   </g>
-  
-  
+
+
+
 </g>
   <g transform="translate(224 427)" data-fluent-pattern="SettingsCard">
   <use href="#fluent-setting-card" />
   <text x="20" y="28" class="chrome-text" font-size="15" font-weight="600">Default visualization</text>
   <text x="20" y="50" class="chrome-muted" font-size="13">Select the visualization used when playback opens.</text>
   <g role="combobox" aria-label="Default visualization" data-control-id="Settings.Appearance.DefaultVisualization">
-    <use href="#fluent-setting-combo" x="606" y="19" />
-    <text x="621" y="40" class="settings-control-text" font-size="14">Spectrum</text>
+    <use href="#fluent-setting-combo" x="686" y="19" />
+    <text x="701" y="40" class="settings-control-text" font-size="14">Spectrum</text>
   </g>
-  
-  
+
+
+
 </g>
   <g transform="translate(224 525)" data-fluent-pattern="SettingsCard">
     <use href="#fluent-setting-card" />
-    <rect x="606" y="15" width="272" height="42" rx="6" fill="#e7ecf7" />
-    <text x="621" y="41" fill="#293248" font-size="14">Follow system</text>
+    <rect x="640" y="15" width="272" height="42" rx="6" fill="#e7ecf7" />
+    <text x="655" y="41" fill="#293248" font-size="14">Follow system</text>
     <text x="20" y="28" class="chrome-text" font-size="15" font-weight="600">Theme preview</text>
     <text x="20" y="50" class="chrome-muted" font-size="13">Applied · Follow system</text>
   </g>
   <g transform="translate(224 611)" data-fluent-pattern="SettingsCard" data-control-id="Settings.Appearance.ReviewReset">
     <use href="#fluent-setting-card" transform="scale(1 .85)" />
     <text x="20" y="36" class="chrome-text" font-size="15" font-weight="600">Review Appearance reset</text>
-    <use href="#fluent-setting-restore" x="886" y="13" aria-label="Review Appearance reset" />
+    <use href="#fluent-setting-restore" x="878" y="13" aria-label="Review Appearance reset" />
   </g>
 </g>
 <g data-fluent-pattern="TitleBar">

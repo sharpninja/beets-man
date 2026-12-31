@@ -524,7 +524,9 @@ public sealed class PluginWorkerIntegrationTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(root.FullName, "plugins", "workers")));
     }
 
-    private async Task<(PluginWorkerFactory Factory, InstalledPluginPackage Version)> PrepareAsync(string mode)
+    /// <summary>Installs and trusts a fixture using the same registry and package verification as the desktop.</summary>
+    /// <remarks>2026-12-29: Reuse the real worker handshake for TEST-MUSICVIDEO-001#ac-mock-then-bind.</remarks>
+    internal async Task<(PluginWorkerFactory Factory, InstalledPluginPackage Version)> PrepareAsync(string mode)
     {
         var settings = JsonBootstrapFile.ResolveDefaults(root.FullName, root.FullName);
         var origin = Guid.NewGuid();
@@ -565,7 +567,8 @@ public sealed class PluginWorkerIntegrationTests : IDisposable
                 {
                     "actions" => new object[] { new { contributionId = "pause", kind = "action", hostAction = PluginHostActions.PausePlayback },
                         new { contributionId = "note", kind = "action" } },
-                    "video" or "video-retired" or "video-invalid-id" => new object[] { new { contributionId = "music-video", kind = "video" } },
+                    "video" or "video-retired" or "video-invalid-id" or "video-workflow" or "video-offline" or "video-no-matches" =>
+                        new object[] { new { contributionId = "music-video", kind = "video" } },
                     "panel" or "panel-no-action" => new object[]
                     {
                         new { contributionId = "save-note", kind = "action" },

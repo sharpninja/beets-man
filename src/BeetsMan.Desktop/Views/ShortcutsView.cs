@@ -63,6 +63,7 @@ internal sealed class ShortcutsView : UserControl
     private bool reopening;
 
     /// <summary>Builds the approved controls and binds them to the scoped shortcut and shell owners.</summary>
+    /// <remarks>2026-12-29: Keep shortcut filters and system keys aligned on the right for TR-SETTINGS-ARCH-001#ac-settings-right-control-layout.</remarks>
     internal ShortcutsView(ShortcutsViewModel model, ShellViewModel shell)
     {
         this.model = model;
@@ -88,7 +89,7 @@ internal sealed class ShortcutsView : UserControl
             }
         }.WithSpacing(gap: 14), maxWidth: 570, centered: true), "Shortcuts.Conflict");
         ConflictDialog.IsVisible = false;
-        var table = new StackPanel().WithSpacing(gap: 2);
+        var table = DesktopTheme.StyleDataList(new StackPanel()).WithSpacing(gap: 2);
         foreach (var item in Rows)
         {
             var id = "Shortcuts." + item.Id;
@@ -117,7 +118,7 @@ internal sealed class ShortcutsView : UserControl
         systemRow = Cells(Message("Play or pause"), systemGesture, Message("System"), systemBindingStatus);
         table.Children.Add(systemRow);
         var actions = new WrapPanel { Children = { scope, reset } }.WithSpacing(itemGap: 8, lineGap: 6);
-        var toolbar = WorkspaceChrome.SettingCard("Shortcut bindings", "Shortcuts.BindingsCard", actions);
+        var toolbar = WorkspaceChrome.SettingsPageCard("Shortcut bindings", "Shortcuts.BindingsCard", actions);
         capturePane = new StackPanel
         {
             IsVisible = false, Children = { Heading("Listening for a shortcut", 14), capturePrompt, capture, capturedValue,
@@ -130,7 +131,7 @@ internal sealed class ShortcutsView : UserControl
                 PageTitle, toolbar,
                 Cells(Heading("Command", 13), Heading("Gesture", 13), Heading("Scope", 13), Heading("Status", 13)),
                 new ScrollViewer { Content = table, MaxHeight = 295, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto },
-                WorkspaceChrome.SettingCard("System playback keys", "Shortcuts.SystemPlaybackKeysCard", system,
+                WorkspaceChrome.SettingsPageCard("System playback keys", "Shortcuts.SystemPlaybackKeysCard", system,
                     Message("In-app gestures remain available."), systemStatus),
                 capturePane, feedback
             }

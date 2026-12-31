@@ -60,22 +60,34 @@ internal sealed class StartupView : UserControl
     private readonly Button retry;
     private readonly Button openConfiguration;
     private readonly Button browseDatabase;
+    private readonly Button browseDatabaseFolder;
     private readonly Button browseMusic;
+    private readonly Func<string, bool, Task<string?>> pickLocalPath;
     private IDisposable? cursorBinding;
+    private bool picking;
     private bool updating;
 
     /// <summary>Builds reusable path fields and binds the approved actions to the existing bootstrap owner.</summary>
-    internal StartupView(BootstrapViewModel model)
+    /// <remarks>2026-12-29: Expose storage pickers directly on First Run for FR-CONFIG-001#ac-initial-storage-folder-pickers.</remarks>
+    /// <remarks>2026-12-29: Place the scroll track outside the First Run action edge for TR-CONFIG-ARCH-001#ac-initial-storage-folder-picker-routing.</remarks>
+    /// <param name="model">Owns the local configuration draft and approval state.</param>
+    /// <param name="pickLocalPath">Optional picker boundary for a mounted view test.</param>
+    internal StartupView(BootstrapViewModel model, Func<string, bool, Task<string?>>? pickLocalPath = null)
     {
         this.model = model;
+        this.pickLocalPath = pickLocalPath ?? PickLocalPathAsync;
         choose = Action("Choose locations", model.EditLocationsCommand, "SCR01.C02");
         useDefaults = Action("Use defaults", model.UseDefaultsCommand, "SCR01.C01", primary: true);
         goBack = Action("Back", model.BackToDefaultsCommand, "Startup.Back");
         apply = Action("Use these locations", model.ApplyLocationsCommand, "Startup.ApplyLocations", primary: true);
         retry = Action("Retry", model.RetryCommand, "SCR02.C01", primary: true, glyph: SettingsView.ResetGlyph);
         openConfiguration = Action("Open configuration", model.OpenConfigurationCommand, "SCR02.C02", glyph: OpenConfigurationGlyph);
-        browseDatabase = Action("Browse…", null, "Startup.BrowseDatabase");
-        browseMusic = Action("Browse…", null, "Startup.BrowseMusic");
+        browseDatabase = Action("File…", null, "Startup.BrowseDatabase");
+        browseDatabaseFolder = Action("Folder…", null, "Startup.BrowseDatabaseFolder");
+        browseMusic = Action("Folder…", null, "Startup.BrowseMusic");
+        AutomationProperties.SetName(browseDatabase, "Choose an existing local database file");
+        AutomationProperties.SetName(browseDatabaseFolder, "Choose local database folder");
+        AutomationProperties.SetName(browseMusic, "Choose music folder");
         settingsPath.IsReadOnly = repairPath.IsReadOnly = true;
         AutomationProperties.SetAutomationId(approval, "Startup.CreateDatabase");
         AutomationProperties.SetAutomationId(heading, "Startup.Heading");
@@ -83,8 +95,10 @@ internal sealed class StartupView : UserControl
         approval.IsCheckedChanged += ApprovalChanged;
         databasePath.TextChanged += LocationsChanged;
         musicRoot.TextChanged += LocationsChanged;
-        browseDatabase.Click += BrowseDatabase;
-        browseMusic.Click += BrowseMusic;
+        browseDatabase.Click += async (_, _) => await PickLocationAsync(databasePath, "Choose local database", folder: false);
+        browseDatabaseFolder.Click += async (_, _) =>
+            await PickLocationAsync(databasePath, "Choose local database folder", folder: true, keepDatabaseName: true);
+        browseMusic.Click += async (_, _) => await PickLocationAsync(musicRoot, "Choose music folder", folder: true);
 
         catalogNotice = Notice("A local catalog is required",
             Paragraph("The database lives on this computer. Music can be browsed from cache when its folder is unavailable.", Accent),
@@ -106,7 +120,7 @@ internal sealed class StartupView : UserControl
             {
                 new StackPanel { Children = { heading, instructions } }.WithSpacing(gap: 6),
                 Field("Configuration file", settingsPath),
-                Field("Local database", databasePath, browseDatabase),
+                Field("Local database", databasePath, browseDatabaseFolder, browseDatabase),
                 Field("Music folder", musicRoot, browseMusic),
                 catalogNotice, approvalNotice, issueNotice, blockedNotice
             }
@@ -128,10 +142,13 @@ internal sealed class StartupView : UserControl
             }
         }.WithSpacing(padding: new Thickness(32, 32, 22, 24));
         AutomationProperties.SetAutomationId(left, "Startup.Sidebar");
+        const double scrollGutter = 16;
+        var scroll = ScrollContent(new Border { Child = right, Padding = new Thickness(0, 0, scrollGutter, 0) });
+        scroll.Margin = new Thickness(0, 0, -scrollGutter, 0);
         var form = new Grid
         {
             RowDefinitions = new RowDefinitions("*,Auto"),
-            Children = { ScrollContent(right), setupActions }
+            Children = { scroll, setupActions }
         }.WithSpacing(margin: new Thickness(42, 42, 48, 32), rowGap: 12);
         Grid.SetRow(setupActions, 1);
         var layout = new Grid { Background = SetupCanvas, ColumnDefinitions = new ColumnDefinitions("3*,7*"), Children = { left, form } };
@@ -190,6 +207,7 @@ internal sealed class StartupView : UserControl
 
     /// <summary>Updates the approved setup state without replacing text fields or clearing the active draft.</summary>
     /// <remarks>2026-11-26: Keep a proposal tied to its exact path for FR-CONFIG-001#ac-repair.</remarks>
+    /// <remarks>2026-12-29: Allow first-run selection before entering the location draft for FR-CONFIG-001#ac-initial-storage-folder-pickers.</remarks>
     private void Refresh()
     {
         var state = model.State;
@@ -218,8 +236,9 @@ internal sealed class StartupView : UserControl
             SetText(databasePath, proposed?.DatabasePath);
             SetText(musicRoot, proposed?.MusicRoot);
             databasePath.IsReadOnly = musicRoot.IsReadOnly = !editing || blocked;
-            browseDatabase.IsVisible = browseMusic.IsVisible = editing;
-            browseDatabase.IsEnabled = browseMusic.IsEnabled = !blocked;
+            browseDatabase.IsVisible = browseDatabaseFolder.IsVisible = browseMusic.IsVisible =
+                editing || state?.Status == BootstrapStatus.FirstRun;
+            browseDatabase.IsEnabled = browseDatabaseFolder.IsEnabled = browseMusic.IsEnabled = !blocked;
             catalogNotice.IsVisible = !editing;
             approvalNotice.IsVisible = needsApproval;
             approval.IsEnabled = !blocked;
@@ -278,24 +297,59 @@ internal sealed class StartupView : UserControl
             model.DatabaseApproval = approval.IsChecked is true ? model.State?.CreationProposal : null;
     }
 
-    /// <summary>Opens the platform picker for an existing desktop database.</summary>
-    private async void BrowseDatabase(object? sender, Avalonia.Interactivity.RoutedEventArgs args)
+    /// <summary>Applies a successful picker selection to the current location draft.</summary>
+    /// <remarks>2026-12-29: Keep first-run picks within the normal review and approval flow for TR-CONFIG-ARCH-001#ac-initial-storage-folder-picker-routing.</remarks>
+    private async Task PickLocationAsync(TextBox field, string title, bool folder, bool keepDatabaseName = false)
     {
-        if (TopLevel.GetTopLevel(this)?.StorageProvider is not { CanOpen: true } provider)
+        var state = model.State;
+        var editing = model.EditingLocations || state?.Status == BootstrapStatus.CreationApprovalRequired;
+        if (picking || model.IsInteractionBlocked || (!editing && state?.Status != BootstrapStatus.FirstRun) ||
+            model.ProposedSettings is not { } draft)
             return;
-        var items = await provider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "Choose local database", AllowMultiple = false });
-        if (items.FirstOrDefault()?.TryGetLocalPath() is { } path)
-            databasePath.Text = path;
+
+        picking = true;
+        try
+        {
+            var path = await pickLocalPath(title, folder);
+            if (string.IsNullOrEmpty(path) || model.IsInteractionBlocked || !IsEffectivelyVisible ||
+                !ReferenceEquals(state, model.State) || draft != model.ProposedSettings)
+                return;
+            if (keepDatabaseName)
+            {
+                var fileName = Path.GetFileName(draft.DatabasePath);
+                if (string.IsNullOrEmpty(fileName))
+                    fileName = Path.GetFileName(state?.Proposed?.DatabasePath ?? state?.Effective?.DatabasePath);
+                if (string.IsNullOrEmpty(fileName))
+                    return;
+                path = Path.Combine(path, fileName);
+            }
+            if (!editing)
+            {
+                await model.EditLocationsCommand.ExecuteAsync(null);
+                if (!model.EditingLocations || model.IsInteractionBlocked || !IsEffectivelyVisible)
+                    return;
+            }
+            field.Text = path;
+        }
+        finally { picking = false; }
     }
 
-    /// <summary>Opens the platform picker for a local music folder.</summary>
-    private async void BrowseMusic(object? sender, Avalonia.Interactivity.RoutedEventArgs args)
+    /// <summary>Returns the local path chosen from the requested native picker.</summary>
+    /// <remarks>2026-12-29: Route file and folder actions through the platform provider for TR-CONFIG-ARCH-001#ac-initial-storage-folder-picker-routing.</remarks>
+    private async Task<string?> PickLocalPathAsync(string title, bool folder)
     {
-        if (TopLevel.GetTopLevel(this)?.StorageProvider is not { CanPickFolder: true } provider)
-            return;
-        var items = await provider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Choose music folder", AllowMultiple = false });
-        if (items.FirstOrDefault()?.TryGetLocalPath() is { } path)
-            musicRoot.Text = path;
+        var provider = TopLevel.GetTopLevel(this)?.StorageProvider;
+        if (folder && provider is { CanPickFolder: true })
+        {
+            var folders = await provider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title, AllowMultiple = false });
+            return folders.FirstOrDefault()?.TryGetLocalPath();
+        }
+        if (!folder && provider is { CanOpen: true })
+        {
+            var files = await provider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = title, AllowMultiple = false });
+            return files.FirstOrDefault()?.TryGetLocalPath();
+        }
+        return null;
     }
 
     private void ModelChanged(object? sender, PropertyChangedEventArgs args) => Refresh();
@@ -345,15 +399,26 @@ internal sealed class StartupView : UserControl
         AutomationProperties.SetName(input, label);
         return input;
     }
-    private static StackPanel Field(string label, TextBox input, Button? picker = null)
+    /// <summary>Reserves only the required picker widths and lets the path stretch.</summary>
+    /// <remarks>2026-12-29: Align the first-run location actions for TR-CONFIG-ARCH-001#ac-initial-storage-folder-picker-routing.</remarks>
+    private static StackPanel Field(string label, TextBox input, params Button[] pickers)
     {
         var panel = new StackPanel { Children = { Heading(label, 13, SetupMuted) } }.WithSpacing(gap: 6);
-        if (picker is null)
+        if (pickers.Length == 0)
             panel.Children.Add(input);
         else
         {
-            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { input, picker } }.WithSpacing(columnGap: 8);
-            Grid.SetColumn(picker, 1);
+            var row = new Grid
+            {
+                ColumnDefinitions = new ColumnDefinitions(pickers.Length == 1 ? "*,Auto" : "*,Auto,Auto"),
+                Children = { input }
+            }.WithSpacing(columnGap: 8);
+            for (var index = 0; index < pickers.Length; ++index)
+            {
+                var picker = pickers[index];
+                Grid.SetColumn(picker, index + 1);
+                row.Children.Add(picker);
+            }
             panel.Children.Add(row);
         }
         return panel;

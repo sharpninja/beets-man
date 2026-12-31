@@ -20,6 +20,7 @@ namespace BeetsMan.Desktop.Adapters.Playback;
 internal sealed partial class SoundFlowPlaybackOutput(LiteDbCatalogReader catalog, Func<MiniAudioEngine>? createEngine = null,
     IPlaybackLoudnessAnalyzer? analysis = null, Func<string?>? readWindowsEndpoint = null) : IDesktopPlaybackOutput, IPlaybackMixTarget, IPlaybackVisualizationSource,
     IPlaybackPolicyFileTarget, IPlaybackOccurrenceTarget, IPlaybackRecordingTarget, IPlaybackOutputProcessingProofSource, IPlaybackEqualizerReadback,
+    IPlaybackOutputChangeSource,
     IPlaybackLevelingReadback, INativePlaybackLevelingTarget, IOpticalPlaybackTarget
 {
     private OutputGraph? graph;
@@ -140,16 +141,22 @@ internal sealed partial class SoundFlowPlaybackOutput(LiteDbCatalogReader catalo
         if (token.IsCancellationRequested)
             return Task.FromResult<Outcome<DeckState>>(new Outcome<DeckState>.Cancelled());
         OutputGraph active;
+        bool created;
         try
         {
             lock (renderLane)
+            {
+                created = graph is null;
                 active = graph ??= CreateGraph();
+            }
         }
         catch (Exception exception) when (exception is BackendException or MiniaudioException or DllNotFoundException or
             EntryPointNotFoundException or BadImageFormatException or InvalidOperationException)
         {
             return Task.FromResult<Outcome<DeckState>>(new Outcome<DeckState>.DependencyFailure("audio-output-unavailable", true));
         }
+        if (created)
+            OutputProcessingChanged?.Invoke();
         return operation(active.Transport);
     }
 

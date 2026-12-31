@@ -28,8 +28,8 @@ internal sealed partial class DirectPeerSyncView : ScrollViewer
     private readonly ILogger logger;
     private readonly StackPanel content = new StackPanel().WithSpacing(gap: 14, margin: new Thickness(24));
     private readonly StackPanel overview = new StackPanel().WithSpacing(gap: 14);
-    private readonly StackPanel peers = new StackPanel().WithSpacing(gap: 6);
-    private readonly StackPanel proposals = new StackPanel().WithSpacing(gap: 6);
+    private readonly StackPanel peers = DesktopTheme.StyleDataList(new StackPanel()).WithSpacing(gap: 6);
+    private readonly StackPanel proposals = DesktopTheme.StyleDataList(new StackPanel()).WithSpacing(gap: 6);
     private readonly TextBlock discoveryStatus = Text();
     private readonly TextBlock failure = Text();
     private readonly TextBlock candidateStatus = Text();
@@ -257,7 +257,7 @@ internal sealed partial class DirectPeerSyncView : ScrollViewer
         proposals.Children.Clear();
         if (items.IsEmpty)
             return;
-        proposals.Children.Add(Heading("Proposals"));
+        proposals.Children.Add(DesktopTheme.StyleDataListHeading(Heading("Proposals")));
         foreach (var item in items)
         {
             var participant = model.State?.LocalIdentity?.InstanceId == item.Initiator.InstanceId ? item.Responder : item.Initiator;

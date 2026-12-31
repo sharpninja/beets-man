@@ -14,7 +14,8 @@ internal enum NativeAudioDefect
     AcceptsForeignFailedVerification,
     AcceptsOtherBackendBypass, CarriesOldBackendVerification, RewritesNativeGenreTags, RewritesEmbeddedGenreTags,
     DisablesLevelingOnBypass, DropsGainDuringBypass, DisablesEqualizerOnStaleProof, DropsEqualizerDuringBypass,
-    ChangesLevelingOnFailedProof, SharesAlbumFadeOffset, ClearsAllFadeOffsets
+    ChangesLevelingOnFailedProof, SharesAlbumFadeOffset, ClearsAllFadeOffsets, DropsPreparedFadeOffset,
+    RejectsZeroFadeOffset, RejectsFullDurationFadeOffset, IgnoresAutoFadeOff, DefersForShorterSuccessor
 }
 
 /// <summary>Independent test-owned settings, playback-clock, renderer and endpoint owners for the Task 5 audio claims.</summary>
@@ -197,9 +198,13 @@ internal sealed class NativeAudioPolicyMockOwner : INativeAudioPolicyScenario
 
     /// <summary>Saves or clears the outgoing track offset in the test-owned policy store.</summary>
     /// <remarks>2026-12-24: FR-PLAYBACKPROFILE-001#ac-crossfade-offset and TEST-PLAYBACKPROFILE-001 simulate album-wide settings and destructive clearing.</remarks>
+    /// <remarks>2026-12-29: Add independent strict-bound faults for TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
     public Task<bool> SaveFadeOffsetAsync(AudioTrack track, TimeSpan duration, TimeSpan? offset)
     {
         if (offset is { } selected && (selected < TimeSpan.Zero || selected > duration))
+            return Task.FromResult(false);
+        if (offset == TimeSpan.Zero && defect == NativeAudioDefect.RejectsZeroFadeOffset ||
+            offset == duration && defect == NativeAudioDefect.RejectsFullDurationFadeOffset)
             return Task.FromResult(false);
 
         var key = FadeOffsetKey(track);
@@ -217,12 +222,20 @@ internal sealed class NativeAudioPolicyMockOwner : INativeAudioPolicyScenario
     private AudioTrack FadeOffsetKey(AudioTrack track) =>
         defect == NativeAudioDefect.SharesAlbumFadeOffset ? track with { TrackId = Guid.Empty } : track;
 
+    /// <summary>Observes the outgoing-track offset and successor at the test-owned timing boundary.</summary>
+    /// <remarks>2026-12-29: Model lost prepared offsets and ignored Auto Fade disablement for TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
+    /// <remarks>2026-12-30: Model the rejected duration-based deferral even when a playable successor exists.</remarks>
     public Task<AudioFadeReadback> ReadFadeAsync(AudioTrack track, AudioFadeClock clock)
     {
-        var secondsFromEnd = store.FadeOffsets.GetValueOrDefault(FadeOffsetKey(track), TimeSpan.FromSeconds(4));
+        var defaultOffset = TimeSpan.FromSeconds(4);
+        var secondsFromEnd = defect == NativeAudioDefect.DropsPreparedFadeOffset
+            ? defaultOffset : store.FadeOffsets.GetValueOrDefault(FadeOffsetKey(track), defaultOffset);
         var start = defect == NativeAudioDefect.FadeFromStart ? secondsFromEnd : clock.Duration - secondsFromEnd;
-        var play = clock.Automatic && clock.Playing && clock.Successor.HasValue && clock.Position >= start &&
-            (clock.Playable || defect == NativeAudioDefect.FadesWithoutPlayableSuccessor);
+        var automatic = clock.Automatic || defect == NativeAudioDefect.IgnoresAutoFadeOff;
+        var defersForDuration = defect == NativeAudioDefect.DefersForShorterSuccessor &&
+            clock.SuccessorDuration is { } length && length < clock.Duration - clock.Position;
+        var play = automatic && clock.Playing && clock.Successor.HasValue && clock.Position >= start &&
+            (clock.Playable || defect == NativeAudioDefect.FadesWithoutPlayableSuccessor) && !defersForDuration;
         return Task.FromResult(play ? new AudioFadeReadback(start, clock.Successor) : new AudioFadeReadback(null, null));
     }
 

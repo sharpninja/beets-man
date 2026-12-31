@@ -60,6 +60,52 @@ public sealed partial class WindowsPlaybackOutputContractTests
             before, [.. native.Calls], native.MaximumRenderers));
     }
 
+    /// <summary>Binds the native RAW failure and recovery oracle to the production Windows render-route owner.</summary>
+    /// <remarks>2026-12-30: Verify fallback stream proof, stale requests, and unsupported initialization for TEST-PLAYBACKPROFILE-001#ac-native-raw-failure-fallback.</remarks>
+    [Fact]
+    public void WindowsRenderRoutePublishesCurrentRawStartFailureAndRecovery()
+    {
+        var clients = new ScriptedAudioClients();
+        using var controller = new WindowsPlaybackRenderRoute(clients.Open);
+        Assert.True(controller.Apply("endpoint-a", new(false, 11)));
+        var original = Assert.IsType<(PlaybackOutputEndpoint Endpoint, long? VerifiedRevision)>(controller.Read());
+
+        clients.Fault = "raw-start-rejected";
+        Assert.True(controller.Apply("endpoint-a", new(true, 12)));
+        var ordinary = Assert.IsType<ScriptedAudioClients.ScriptedStream>(clients.Running);
+        Assert.False(ordinary.Raw);
+        var actual = Assert.IsType<(PlaybackOutputEndpoint Endpoint, long? VerifiedRevision)>(controller.Read());
+        Assert.Equal(original.Endpoint.StreamId, actual.Endpoint.StreamId);
+        Assert.Equal(ordinary.StreamId, actual.Endpoint.StreamId);
+        var fallback = new PlaybackOutputVerification(actual.Endpoint, 7, 12);
+        var rejected = new PlaybackOutputProcessingProof?[]
+        {
+            controller.ReadProof(fallback with { Endpoint = fallback.Endpoint with { BackendId = "retired" } }),
+            controller.ReadProof(fallback with { Endpoint = fallback.Endpoint with { EndpointId = "retired" } }),
+            controller.ReadProof(fallback with { Endpoint = fallback.Endpoint with { StreamId = Guid.NewGuid() } }),
+            controller.ReadProof(fallback with { PreferenceRevision = 11 }),
+            null
+        };
+        var failure = controller.ReadProof(fallback);
+
+        var unsupportedClients = new ScriptedAudioClients { Fault = "raw-initialize-rejected" };
+        using var unsupported = new WindowsPlaybackRenderRoute(unsupportedClients.Open);
+        Assert.True(unsupported.Apply("endpoint-b", new(true, 12)));
+        var other = Assert.IsType<(PlaybackOutputEndpoint Endpoint, long? VerifiedRevision)>(unsupported.Read());
+        Assert.False(other.Endpoint.SupportsBypass);
+        rejected[4] = unsupported.ReadProof(new(other.Endpoint, 7, 12));
+
+        clients.Fault = null;
+        Assert.True(controller.Apply("endpoint-a", new(true, 13)));
+        var raw = Assert.IsType<ScriptedAudioClients.ScriptedStream>(clients.Running);
+        Assert.True(raw.Raw);
+        var now = Assert.IsType<(PlaybackOutputEndpoint Endpoint, long? VerifiedRevision)>(controller.Read());
+        Assert.NotEqual(fallback.Endpoint.StreamId, now.Endpoint.StreamId);
+        var recovered = new PlaybackOutputVerification(now.Endpoint, 8, 13);
+        Assert.Null(controller.ReadProof(fallback));
+        VerifyRawFailureProof(fallback, recovered, new(failure, controller.ReadProof(recovered), rejected));
+    }
+
     /// <summary>Implements native open failures, start failures and exclusive renderer observations.</summary>
     /// <remarks>2026-12-27: Keep device responses isolated for TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
     private sealed class ScriptedAudioClients

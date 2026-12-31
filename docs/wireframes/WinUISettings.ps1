@@ -2,29 +2,41 @@
 .SYNOPSIS
 Composes the Settings and Appearance wireframes with shared WinUI-style cards.
 2026-11-28: Show pending and accepted preferences for TEST-SETTINGS-002#ac-fluent-settings-desktop.
+2026-12-29: Show trailing controls, stretching editors and editable paths for FR-SETTINGS-001#ac-settings-right-control-alignment, ac-settings-text-input-width, ac-settings-path-browse and ac-settings-editable-entries.
 #>
 
 function ConvertTo-WinUISettingCard {
     param([int]$Y,[string]$Label,[string]$Details,[string]$Value,[string]$ControlId,[string]$ApplyId,[string]$RestoreId,
-        [switch]$CanApply,[switch]$WidePicker,[string]$CancelId,[string]$ApplyLabel)
+        [switch]$CanApply,[switch]$WidePicker,[string]$CancelId,[string]$ApplyLabel,[string]$ChooseId)
     $labelXml = ConvertTo-XmlText $Label
     $detailsXml = ConvertTo-XmlText $Details
     $valueXml = ConvertTo-XmlText $Value
+    $right = 912
+    $actionWidth = 34
+    $actionStep = $actionWidth + 8
+    $lastAction = $right - $actionWidth
+    $actionCount = @($ApplyId, $RestoreId, $CancelId, $ChooseId).Where({ $_ }).Count
+    $pickerWidth = if ($WidePicker) { 264 } else { 226 }
+    $pickerX = $right - $actionCount * $actionStep - $pickerWidth
+    $valueX = $pickerX + 15
     $apply = if ($ApplyId) {
         $state = if ($CanApply) { 'aria-disabled="false"' } else { 'aria-disabled="true" opacity=".45"' }
-        $applyX = if ($CancelId) { 886 } else { 844 }
+        $applyX = if ($RestoreId) { $lastAction - $actionStep } else { $lastAction }
         $actionLabel = if ($ApplyLabel) { ConvertTo-XmlText $ApplyLabel } else { "Apply $labelXml" }
         '<use href="#fluent-setting-apply" x="{0}" y="19" data-control-id="{1}" aria-label="{2}" {3}/>' -f $applyX,$ApplyId,$actionLabel,$state
     }
     $restore = if ($CancelId) {
-        '<use href="#fluent-setting-restore" x="844" y="19" data-control-id="{0}" aria-label="Cancel edit"/>' -f $CancelId
+        '<use href="#fluent-setting-restore" x="{0}" y="19" data-control-id="{1}" aria-label="Cancel edit"/>' -f ($lastAction - $actionStep),$CancelId
     } elseif ($RestoreId) {
-        '<use href="#fluent-setting-restore" x="886" y="19" data-control-id="{0}" aria-label="Restore {1}"/>' -f $RestoreId,$labelXml
+        '<use href="#fluent-setting-restore" x="{0}" y="19" data-control-id="{1}" aria-label="Restore {2}"/>' -f $lastAction,$RestoreId,$labelXml
+    }
+    $choose = if ($ChooseId) {
+        '<g transform="translate({0} 19)" data-control-id="{1}" role="button" aria-label="Choose engine"><use href="#fluent-setting-action"/><use href="#fluent-glyph-settings" x="7" y="7"/></g>' -f $lastAction,$ChooseId
     }
     $picker = if ($WidePicker) {
-        '<use href="#fluent-setting-wide-combo" x="606" y="19"/>'
+        '<use href="#fluent-setting-wide-combo" x="{0}" y="19"/>' -f $pickerX
     } else {
-        '<use href="#fluent-setting-combo" x="606" y="19"/>'
+        '<use href="#fluent-setting-combo" x="{0}" y="19"/>' -f $pickerX
     }
     @"
 <g transform="translate(224 $Y)" data-fluent-pattern="SettingsCard">
@@ -33,10 +45,11 @@ function ConvertTo-WinUISettingCard {
   <text x="20" y="50" class="chrome-muted" font-size="13">$detailsXml</text>
   <g role="combobox" aria-label="$labelXml" data-control-id="$ControlId">
     $picker
-    <text x="621" y="40" class="settings-control-text" font-size="14">$valueXml</text>
+    <text x="$valueX" y="40" class="settings-control-text" font-size="14">$valueXml</text>
   </g>
-  $apply
-  $restore
+$apply
+$restore
+$choose
 </g>
 "@
 }
@@ -74,15 +87,15 @@ function ConvertTo-WinUIAppearance {
   $visualizationCard
   <g transform="translate(224 525)" data-fluent-pattern="SettingsCard">
     <use href="#fluent-setting-card"/>
-    <rect x="606" y="15" width="272" height="42" rx="6" fill="$previewFill"/>
-    <text x="621" y="41" fill="$previewInk" font-size="14">$previewState</text>
+    <rect x="640" y="15" width="272" height="42" rx="6" fill="$previewFill"/>
+    <text x="655" y="41" fill="$previewInk" font-size="14">$previewState</text>
     <text x="20" y="28" class="chrome-text" font-size="15" font-weight="600">Theme preview</text>
     <text x="20" y="50" class="chrome-muted" font-size="13">$previewStatus</text>
   </g>
   <g transform="translate(224 611)" data-fluent-pattern="SettingsCard" data-control-id="Settings.Appearance.ReviewReset">
     <use href="#fluent-setting-card" transform="scale(1 .85)"/>
     <text x="20" y="36" class="chrome-text" font-size="15" font-weight="600">Review Appearance reset</text>
-    <use href="#fluent-setting-restore" x="886" y="13" aria-label="Review Appearance reset"/>
+    <use href="#fluent-setting-restore" x="878" y="13" aria-label="Review Appearance reset"/>
   </g>
 </g>
 "@
@@ -103,8 +116,8 @@ function ConvertTo-WinUIFlagCard {
   <text x="20" y="47" class="chrome-muted" font-size="13">$detailsXml</text>
   <text x="20" y="67" class="chrome-muted" font-size="13">$sourceXml</text>
   <g role="switch" aria-label="$labelXml" aria-checked="$checked" data-control-id="$ControlId">
-    <use href="#$symbol" x="835" y="32"/>
-    <text x="888" y="47" class="chrome-text" font-size="13">$value</text>
+    <use href="#$symbol" x="844" y="32"/>
+    <text x="912" y="47" text-anchor="end" class="chrome-text" font-size="13">$value</text>
   </g>
 </g>
 "@
@@ -116,7 +129,45 @@ function ConvertTo-WinUIPlayback {
     $cli = $State -ceq 'SCR19.STB05-5'
     $engine = if ($cli) { 'Studio CLI' } else { 'SoundFlow' }
     $resume = ConvertTo-WinUIFlagCard -Y 133 -Label 'Resume playback after restart' -Details 'This desktop only' -Source 'Built-in default' -ControlId 'Settings.Playback.Resume'
-    $engineCard = ConvertTo-WinUISettingCard -Y 229 -Label 'Playback engine' -Details $engine -Value 'Studio CLI · Stdin/stdout session' -ControlId 'Cli.EngineChoice' -WidePicker
+    $showEditors = $State -ceq 'SCR19.S0'
+    $engineValue = if ($showEditors) { 'SoundFlow · Built-in audio' } else { 'Studio CLI · Stdin/stdout session' }
+    $engineY = if ($showEditors) { 475 } else { 229 }
+    $engineCard = ConvertTo-WinUISettingCard -Y $engineY -Label 'Playback engine' -Details $engine -Value $engineValue -ControlId 'Cli.EngineChoice' -ChooseId 'SCR19.C01' -WidePicker
+    $expanderY = $engineY + 84
+    $editors = if ($showEditors) {
+        @"
+  <g transform="translate(224 229)" data-fluent-pattern="SettingsCard">
+    <use href="#fluent-setting-card"/>
+    <text x="20" y="42" class="chrome-text" font-size="15" font-weight="600">Loudness target (LUFS)</text>
+    <rect x="194" y="19" width="718" height="34" rx="5" class="settings-control" role="textbox" aria-label="Loudness target in LUFS" data-control-id="Settings.Playback.LoudnessTarget"/>
+    <text x="209" y="41" class="chrome-text" font-size="14">-20</text>
+  </g>
+  <g transform="translate(224 311)" data-fluent-pattern="SettingsCard">
+    <use href="#fluent-setting-card" transform="scale(1 1.66)"/>
+    <text x="20" y="28" class="chrome-text" font-size="15" font-weight="600">Automatic genre EQ</text>
+    <g role="switch" aria-label="Automatic genre EQ" aria-checked="false" data-control-id="Settings.Playback.GenreEqEnabled">
+      <use href="#fluent-setting-switch-off" x="844" y="14"/>
+      <text x="912" y="29" text-anchor="end" class="chrome-text" font-size="13">Off</text>
+    </g>
+    <rect x="20" y="51" width="628" height="34" rx="5" class="settings-control" role="textbox" aria-label="Genre" data-control-id="Settings.Playback.Genre"/>
+    <text x="35" y="73" class="chrome-muted" font-size="14">Genre</text>
+    <rect x="656" y="51" width="140" height="34" rx="5" class="settings-control" role="combobox" aria-label="EQ profile" data-control-id="Settings.Playback.GenreProfile"/>
+    <use href="#fluent-glyph-rule" x="767" y="58"/>
+    <rect x="804" y="51" width="108" height="34" rx="5" class="settings-control" role="button" aria-label="Assign profile" data-control-id="Settings.Playback.AssignGenre"/>
+    <text x="858" y="73" text-anchor="middle" class="chrome-text" font-size="13">Assign profile</text>
+  </g>
+  <g transform="translate(224 434)" aria-label="Playback settings actions">
+    <g aria-disabled="true" opacity=".55">
+      <rect x="692" width="64" height="32" rx="5" class="settings-control" role="button" aria-label="Apply playback changes" data-control-id="Settings.Playback.ApplyPolicy"/>
+      <text x="724" y="21" text-anchor="middle" class="chrome-text" font-size="13">Apply</text>
+    </g>
+    <rect x="764" width="68" height="32" rx="5" class="settings-control" role="button" aria-label="Cancel" data-control-id="Settings.Playback.CancelPolicy"/>
+    <text x="798" y="21" text-anchor="middle" class="chrome-text" font-size="13">Cancel</text>
+    <rect x="840" width="72" height="32" rx="5" class="settings-control" role="button" aria-label="Reload playback settings" data-control-id="Settings.Playback.ReloadPolicy"/>
+    <text x="876" y="21" text-anchor="middle" class="chrome-text" font-size="13">Reload</text>
+  </g>
+"@
+    }
     $expandedAttr = if ($expanded) { 'true' } else { 'false' }
     $chevron = if ($expanded) { 'translate(906 37) rotate(180)' } else { 'translate(886 17)' }
     $details = if ($expanded) {
@@ -125,11 +176,11 @@ function ConvertTo-WinUIPlayback {
         $support = if ($cli) { 'Unavailable' } else { 'Available' }
         @"
   <use href="#fluent-setting-card" transform="translate(0 53) scale(1 3.78)"/>
-  <g transform="translate(20 65)" data-control-id="SCR19.C02" aria-label="Edit CLI profile" role="button">
+  <g transform="translate(836 65)" data-control-id="SCR19.C02" aria-label="Edit CLI profile" role="button">
     <use href="#fluent-setting-action"/>
     <use href="#fluent-setting-edit"/>
   </g>
-  <g transform="translate(62 65)" data-control-id="Cli.NewProfile" aria-label="New CLI profile" role="button">
+  <g transform="translate(878 65)" data-control-id="Cli.NewProfile" aria-label="New CLI profile" role="button">
     <use href="#fluent-setting-action"/>
     <path d="M10 17h14M17 10v14" fill="none" class="chrome-stroke" stroke-width="2"/>
   </g>
@@ -150,12 +201,9 @@ function ConvertTo-WinUIPlayback {
 <g data-fluent-pattern="SettingsPage" aria-label="Playback settings">
   <text x="224" y="108" class="chrome-text" font-size="30" font-weight="600">Playback</text>
   $resume
+$editors
   $engineCard
-  <g transform="translate(1110 248)" data-control-id="SCR19.C01" role="button" aria-label="Choose engine">
-    <use href="#fluent-setting-action"/>
-    <use href="#fluent-glyph-settings" x="7" y="7"/>
-  </g>
-  <g transform="translate(224 313)" data-fluent-pattern="SettingsExpander">
+  <g transform="translate(224 $expanderY)" data-fluent-pattern="SettingsExpander">
     <g role="button" aria-expanded="$expandedAttr" aria-label="Engine details and CLI profiles" data-control-id="Cli.EngineDetails">
       <use href="#fluent-setting-card" transform="scale(1 .74)"/>
       <text x="20" y="32" class="chrome-text" font-size="14">Engine details and CLI profiles</text>
@@ -183,44 +231,71 @@ function ConvertTo-WinUINotifications {
   $sync
   $peer
   $playback
-  <use href="#fluent-setting-restore" x="1078" y="422" data-control-id="SCR31.C02" aria-label="Review reset of notification overrides" $resetDisabled/>
-  <use href="#fluent-setting-apply" x="1122" y="422" data-control-id="SCR31.C01" aria-label="Apply notification settings" aria-disabled="true" opacity=".45"/>
+  <use href="#fluent-setting-restore" x="1060" y="422" data-control-id="SCR31.C02" aria-label="Review reset of notification overrides" $resetDisabled/>
+  <use href="#fluent-setting-apply" x="1102" y="422" data-control-id="SCR31.C01" aria-label="Apply notification settings" aria-disabled="true" opacity=".45"/>
+</g>
+"@
+}
+
+function ConvertTo-WinUINativePathCard {
+    param([int]$X,[int]$Y,[int]$Width,[int]$Inset)
+    $right = $Width - $Inset
+    $browseWidth = 80
+    $browseX = $right - $browseWidth
+    $browseTextX = $browseX + $browseWidth / 2
+    $inputWidth = $browseX - $Inset - 8
+    $valueX = $Inset + 12
+    $reviewX = $right - 138
+    $reviewTextX = $reviewX + 69
+    $rows = foreach ($field in @(
+        @{Label='Configuration'; Id='Configuration'; Value='beets.yaml'; Browse='Choose configuration file'; Type='file'; Y=38}
+        @{Label='Native catalog'; Id='Catalog'; Value='library.db'; Browse='Choose catalog file'; Type='file'; Y=94}
+        @{Label='Music root'; Id='Music'; Value='Music'; Browse='Choose music folder'; Type='folder'; Y=150}
+    )) {
+        $fieldId = 'Settings.Library.NativeSetup.' + $field.Id
+        $browseId = 'Settings.Library.NativeSetup.Choose' + $field.Id
+        @"
+  <g transform="translate(0 $($field.Y))">
+    <text x="$Inset" y="13" class="chrome-text" font-size="13">$($field.Label)</text>
+    <rect x="$Inset" y="19" width="$inputWidth" height="32" rx="5" class="settings-control" role="textbox" aria-label="$($field.Label)" data-control-id="$fieldId"/>
+    <text x="$valueX" y="40" class="chrome-text" font-size="13">$($field.Value)</text>
+    <rect x="$browseX" y="19" width="$browseWidth" height="32" rx="5" class="settings-control" role="button" aria-label="$($field.Browse)" data-control-id="$browseId" data-picker="$($field.Type)"/>
+    <text x="$browseTextX" y="40" text-anchor="middle" class="chrome-text" font-size="13">Browse…</text>
+  </g>
+"@
+    }
+    @"
+<g transform="translate($X $Y)" data-fluent-pattern="SettingsCard" aria-label="Native library setup">
+  <rect width="$Width" height="257" rx="8" class="settings-card"/>
+  <text x="$Inset" y="27" class="chrome-text" font-size="15" font-weight="600">Native library setup</text>
+  $($rows -join [Environment]::NewLine)
+  <rect x="$reviewX" y="213" width="138" height="32" rx="5" class="settings-control" role="button" aria-label="Review locations" data-control-id="Settings.Library.NativeSetup.Selection.Preview"/>
+  <text x="$reviewTextX" y="234" text-anchor="middle" class="chrome-text" font-size="13">Review locations</text>
 </g>
 "@
 }
 
 function ConvertTo-WinUILibrarySettings {
-    param([string]$State, [object[]]$Labels)
-    $text = @($Labels | Where-Object { $_.GetAttribute('visibility') -cne 'hidden' } | ForEach-Object { $_.InnerText })
-    $musicRoot = ConvertTo-XmlText ($text | Where-Object { $_ -like '*/Music' } | Select-Object -First 1)
-    $catalog = ConvertTo-XmlText ($text | Where-Object { $_ -like '*.db' } | Select-Object -First 1)
+    param([string]$State)
     $behavior = if ($State -ceq 'SCR29.STB08-14') { 'Keep existing tags' } else { 'Review suggested matches' }
     $editing = $State -in 'SCR29.STB08-12','SCR29.STB08-13'
-    $configurationY = if ($editing) { 546 } else { 463 }
+    $showSetup = $State -ceq 'SCR29.S0'
+    $paths = if ($showSetup) { ConvertTo-WinUINativePathCard -X 224 -Y 132 -Width 932 -Inset 20 }
+    $hostY = if ($showSetup) { 420 } else { 136 }
+    $behaviorY = $hostY + 14
+    $editorY = $behaviorY + 83
+    $configurationY = if ($editing) { $editorY + 83 } else { $editorY }
     $editor = if ($editing) {
         $changed = $State -ceq 'SCR29.STB08-13'
         $choice = if ($changed) { 'Keep existing tags' } else { $behavior }
-        ConvertTo-WinUISettingCard -Y 463 -Label 'Edit import behavior' -Value $choice -ControlId 'Settings.Library.BehaviorChoice' -ApplyId 'Settings.Library.SaveImportDefaults' -ApplyLabel 'Save import defaults' -CancelId 'Settings.Library.CancelImportDefaults' -CanApply:$changed
+        ConvertTo-WinUISettingCard -Y $editorY -Label 'Edit import behavior' -Value $choice -ControlId 'Settings.Library.BehaviorChoice' -ApplyId 'Settings.Library.SaveImportDefaults' -ApplyLabel 'Save import defaults' -CancelId 'Settings.Library.CancelImportDefaults' -CanApply:$changed
     }
     @"
 <g data-fluent-pattern="SettingsPage" aria-label="Library settings">
   <text x="224" y="108" class="chrome-text" font-size="30" font-weight="600">Library settings</text>
-  <text x="224" y="140" class="chrome-text" font-size="15" font-weight="600">Storage on this desktop</text>
-  <g transform="translate(224 153)" data-fluent-pattern="SettingsCard">
-    <use href="#fluent-setting-card"/>
-    <text x="20" y="41" class="chrome-text" font-size="15" font-weight="600">Local Music Root</text>
-    <rect x="520" y="19" width="392" height="34" rx="5" class="settings-control"/>
-    <text x="534" y="41" class="chrome-text" font-size="13" data-control-id="Settings.Library.MusicRoot">$musicRoot</text>
-  </g>
-  <g transform="translate(224 236)" data-fluent-pattern="SettingsCard">
-    <use href="#fluent-setting-card"/>
-    <text x="20" y="41" class="chrome-text" font-size="15" font-weight="600">Catalog cache</text>
-    <rect x="520" y="19" width="392" height="34" rx="5" class="settings-control"/>
-    <text x="534" y="41" class="chrome-text" font-size="13" data-control-id="Settings.Library.Catalog">$catalog</text>
-  </g>
-  <text x="224" y="330" class="chrome-muted" font-size="13">Path changes apply after restart.</text>
-  <text x="224" y="366" class="chrome-text" font-size="15" font-weight="600">Host import</text>
-  <g transform="translate(224 380)" data-fluent-pattern="SettingsCard">
+$paths
+  <text x="224" y="$hostY" class="chrome-text" font-size="15" font-weight="600">Host import</text>
+  <g transform="translate(224 $behaviorY)" data-fluent-pattern="SettingsCard">
     <use href="#fluent-setting-card"/>
     <text x="20" y="28" class="chrome-text" font-size="15" font-weight="600">Import behavior</text>
     <text x="20" y="50" class="chrome-muted" font-size="13" data-control-id="Settings.Library.ImportBehavior">$behavior</text>
@@ -229,7 +304,7 @@ function ConvertTo-WinUILibrarySettings {
       <use href="#fluent-setting-edit"/>
     </g>
   </g>
-  $editor
+$editor
   <g transform="translate(224 $configurationY)" data-fluent-pattern="SettingsCard">
     <use href="#fluent-setting-card"/>
     <text x="20" y="28" class="chrome-text" font-size="15" font-weight="600">Host beets configuration</text>
@@ -243,11 +318,33 @@ function ConvertTo-WinUILibrarySettings {
 "@
 }
 
+function Format-WinUIDiagnosticsToolbar {
+    param([Xml.XmlElement]$Artwork)
+    $filter = $Artwork.SelectSingleNode(".//*[local-name()='rect' and @x='288' and @y='228']")
+    $clear = $Artwork.SelectSingleNode(".//*[@data-control-id='SCR03.C02']")
+    $open = $Artwork.SelectSingleNode(".//*[@data-control-id='SCR03.C01']")
+    if (!$filter -or !$clear -or !$open) { throw 'The Diagnostics toolbar is missing an authored control.' }
+    $filter.SetAttribute('width', '704')
+    $filter.SetAttribute('role', 'textbox')
+    $filter.SetAttribute('aria-label', 'Search by correlation ID')
+    $filter.SetAttribute('data-control-id', 'Diagnostics.Correlation')
+    foreach ($entry in @(@{Label=$clear;X=1002},@{Label=$open;X=1048})) {
+        $background = $entry.Label.SelectSingleNode("preceding-sibling::*[1][local-name()='rect']")
+        $icon = $entry.Label.SelectSingleNode("following-sibling::*[1][local-name()='g']")
+        if (!$background -or !$icon) { throw 'The Diagnostics action artwork is incomplete.' }
+        $background.SetAttribute('x', [string]$entry.X)
+        $background.SetAttribute('width', '36')
+        $entry.Label.SetAttribute('x', [string]($entry.X + 18))
+        $icon.SetAttribute('transform', "translate($($entry.X + 9) 235.5) scale(0.75)")
+    }
+}
+
 function ConvertTo-WinUICompactSettings {
-    param([int]$Step,[switch]$MenuOpen,[switch]$Playback)
-    $screen = if ($Playback) { 'SCR19' } else { 'SCR28' }
-    $page = if ($Playback) { 'Playback' } else { 'Appearance' }
-    $title = if ($Playback) { 'Playback remains selected when the compact category list closes.' }
+    param([int]$Step,[switch]$MenuOpen,[switch]$Playback,[switch]$Library)
+    $screen = if ($Library) { 'SCR29' } elseif ($Playback) { 'SCR19' } else { 'SCR28' }
+    $page = if ($Library) { 'Library settings' } elseif ($Playback) { 'Playback' } else { 'Appearance' }
+    $title = if ($Library) { 'Editable library paths and their browse actions in compact Settings.' }
+        elseif ($Playback) { 'Playback remains selected when the compact category list closes.' }
         elseif ($MenuOpen) { 'The compact Settings category list is open.' }
         else { 'Appearance is selected in compact Settings.' }
     $expanded = $MenuOpen.ToString().ToLowerInvariant()
@@ -269,7 +366,9 @@ function ConvertTo-WinUICompactSettings {
 </g>
 "@
     }
-    $body = if ($Playback) {
+    $body = if ($Library) {
+        ConvertTo-WinUINativePathCard -X 180 -Y 112 -Width 496 -Inset 17
+    } elseif ($Playback) {
         @"
 <g data-fluent-pattern="SettingsCard">
   <rect x="180" y="116" width="496" height="117" rx="8" class="settings-card"/>
@@ -277,27 +376,32 @@ function ConvertTo-WinUICompactSettings {
   <text x="197" y="163" class="chrome-muted" font-size="13">This desktop only</text>
   <text x="197" y="184" class="chrome-muted" font-size="13">Built-in default</text>
   <g role="switch" aria-label="Resume playback after restart" aria-checked="false" data-control-id="Settings.Playback.Resume">
-    <use href="#fluent-setting-switch-off" x="197" y="195"/>
-    <text x="250" y="210" class="chrome-text" font-size="13">Off</text>
+    <use href="#fluent-setting-switch-off" x="591" y="195"/>
+    <text x="659" y="210" text-anchor="end" class="chrome-text" font-size="13">Off</text>
   </g>
 </g>
 <g data-fluent-pattern="SettingsCard">
-  <rect x="180" y="243" width="496" height="96" rx="8" class="settings-card"/>
-  <text x="197" y="271" class="chrome-text" font-size="15" font-weight="600">Playback engine</text>
-  <text x="197" y="292" class="chrome-muted" font-size="13">SoundFlow</text>
+  <rect x="180" y="243" width="496" height="79" rx="8" class="settings-card"/>
+  <text x="197" y="267" class="chrome-text" font-size="15" font-weight="600">Loudness target (LUFS)</text>
+  <rect x="197" y="276" width="462" height="34" rx="5" class="settings-control" role="textbox" aria-label="Loudness target in LUFS" data-control-id="Settings.Playback.LoudnessTarget"/>
+  <text x="209" y="298" class="chrome-text" font-size="13">-20</text>
+</g>
+<g data-fluent-pattern="SettingsCard">
+  <rect x="180" y="331" width="496" height="72" rx="8" class="settings-card"/>
+  <text x="197" y="353" class="chrome-text" font-size="15" font-weight="600">Playback engine</text>
   <g role="combobox" aria-label="Playback engine" data-control-id="Cli.EngineChoice">
-    <use href="#fluent-setting-combo" x="197" y="298"/>
-    <text x="208" y="320" class="chrome-text" font-size="13">SoundFlow · Built-in audio</text>
+    <use href="#fluent-setting-wide-combo" x="353" y="357"/>
+    <text x="365" y="379" class="chrome-text" font-size="13">SoundFlow · Built-in audio</text>
   </g>
-  <g transform="translate(431 298)" role="button" aria-label="Choose engine" data-control-id="SCR19.C01">
+  <g transform="translate(625 357)" role="button" aria-label="Choose engine" data-control-id="SCR19.C01">
     <use href="#fluent-setting-action"/>
     <use href="#fluent-glyph-settings" x="7" y="7"/>
   </g>
 </g>
 <g role="button" aria-expanded="false" aria-label="Engine details and CLI profiles" data-control-id="Cli.EngineDetails">
-  <rect x="180" y="349" width="496" height="43" rx="6" class="settings-control"/>
-  <text x="197" y="375" class="chrome-text" font-size="13">Engine details and CLI profiles</text>
-  <use href="#fluent-glyph-rule" x="644" y="359"/>
+  <rect x="180" y="413" width="496" height="43" rx="6" class="settings-control"/>
+  <text x="197" y="439" class="chrome-text" font-size="13">Engine details and CLI profiles</text>
+  <use href="#fluent-glyph-rule" x="639" y="423"/>
 </g>
 "@
     } else {
@@ -308,18 +412,18 @@ function ConvertTo-WinUICompactSettings {
   <text x="197" y="170" class="chrome-text" font-size="15" font-weight="600">Theme</text>
   <text x="197" y="191" class="chrome-muted" font-size="13">Built-in default</text>
   <text x="197" y="212" class="chrome-text" font-size="13">Applied theme  Follow system</text>
-  <use href="#fluent-setting-combo" x="197" y="217" data-control-id="Settings.Appearance.Theme"/>
-  <text x="209" y="239" class="chrome-text" font-size="13">Follow system</text>
-  <use href="#fluent-setting-apply" x="431" y="217" data-control-id="SCR28.C01" aria-disabled="true" opacity=".45"/>
-  <use href="#fluent-setting-restore" x="473" y="217" data-control-id="SCR28.C02" aria-disabled="true" opacity=".45"/>
+  <use href="#fluent-setting-combo" x="349" y="217" data-control-id="Settings.Appearance.Theme"/>
+  <text x="361" y="239" class="chrome-text" font-size="13">Follow system</text>
+  <use href="#fluent-setting-apply" x="583" y="217" data-control-id="SCR28.C01" aria-disabled="true" opacity=".45"/>
+  <use href="#fluent-setting-restore" x="625" y="217" data-control-id="SCR28.C02" aria-disabled="true" opacity=".45"/>
 </g>
 <g data-fluent-pattern="SettingsCard">
   <rect x="180" y="272" width="496" height="97" rx="8" class="settings-card"/>
   <text x="197" y="298" class="chrome-text" font-size="15" font-weight="600">UI whitespace</text>
   <text x="197" y="319" class="chrome-muted" font-size="13">Normal is applied on this desktop.</text>
-  <use href="#fluent-setting-combo" x="197" y="324" data-control-id="Settings.Appearance.Whitespace"/>
-  <text x="209" y="346" class="chrome-text" font-size="13">Normal</text>
-  <use href="#fluent-setting-apply" x="431" y="324" data-control-id="Settings.Appearance.ApplyWhitespace" aria-disabled="true" opacity=".45"/>
+  <use href="#fluent-setting-combo" x="391" y="324" data-control-id="Settings.Appearance.Whitespace"/>
+  <text x="403" y="346" class="chrome-text" font-size="13">Normal</text>
+  <use href="#fluent-setting-apply" x="625" y="324" data-control-id="Settings.Appearance.ApplyWhitespace" aria-disabled="true" opacity=".45"/>
 </g>
 <rect x="180" y="379" width="496" height="72" rx="8" class="settings-card"/>
 "@
@@ -347,7 +451,7 @@ function ConvertTo-WinUICompactSettings {
           <rect x="8" y="144" width="142" height="30" rx="5" class="$categoryFill"/>
           <text x="17" y="164" class="$categoryText" font-size="13">Settings categories</text>
         </g>
-        $categories
+$categories
         <rect x="8" y="367" width="142" height="40" rx="5" class="nav-selected"/><rect x="8" y="367" width="3" height="40" rx="1.5" class="nav-indicator"/>
         <use href="#fluent-glyph-settings" x="19" y="377"/><text x="48" y="392" class="chrome-text" font-size="13" font-weight="600">Settings</text>
       </g>

@@ -23,7 +23,7 @@ namespace BeetsMan.Desktop.IntegrationTests;
 /// <summary>Verifies the presentation chooser and continuity through the compact and visualization surfaces.</summary>
 /// <remarks>2026-11-26: Exercise SCR16 through SCR18, STB04 and STB21 for FR-PLAYER-001#ac-modes.</remarks>
 [Collection(RemoteControlTestApp.CollectionName)]
-public sealed class PlayerPresentationScreenTests
+public sealed partial class PlayerPresentationScreenTests
 {
     private static readonly Guid WindowId = new("d6130000-0000-0000-0000-000000000001");
     private static readonly Guid SessionId = new("d6130000-0000-0000-0000-000000000002");

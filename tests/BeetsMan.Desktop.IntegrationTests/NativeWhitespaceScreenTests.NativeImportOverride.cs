@@ -20,36 +20,25 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Logging;
 using Xunit;
 using JsonSerializer = System.Text.Json.JsonSerializer;
+using SettingsFixture = BeetsMan.Desktop.NativeFixture.Program;
 
 namespace BeetsMan.Desktop.IntegrationTests;
 
 [Trait("Category", "NativeDesktop")]
-public sealed class NativeImportOverrideScreenTests
+public sealed class NativeSettingsOwnershipScreenTests
 {
+    /// <summary>Groups Library import and Metadata Sources ownership checks in one native app per workspace.</summary>
+    /// <remarks>2026-12-30: Keep the full layout and restart checks headless for TEST-SETTINGS-002#ac-headless-layout-matrix.</remarks>
     [Theory]
     [InlineData(false, false, 700, 480)]
-    [InlineData(false, false, 1007, 680)]
-    [InlineData(false, false, 1008, 680)]
-    [InlineData(false, false, 1280, 800)]
-    [InlineData(false, true, 700, 480)]
-    [InlineData(false, true, 1007, 680)]
-    [InlineData(false, true, 1008, 680)]
-    [InlineData(false, true, 1280, 800)]
-    [InlineData(true, false, 700, 480)]
-    [InlineData(true, false, 1007, 680)]
-    [InlineData(true, false, 1008, 680)]
-    [InlineData(true, false, 1280, 800)]
-    [InlineData(true, true, 700, 480)]
-    [InlineData(true, true, 1007, 680)]
-    [InlineData(true, true, 1008, 680)]
     [InlineData(true, true, 1280, 800)]
-    public Task LibraryOverrideRetainsConnectedOwnerFocusAndSpacingAcrossResize(bool connected, bool dark, int width, int height) =>
+    public Task NativeOwnershipSettingsShareDesktopProcess(bool connected, bool dark, int width, int height) =>
         NativeWhitespaceScreenTests.VerifyLibraryOverrideAsync(connected, dark, width, height, TestContext.Current.CancellationToken);
 }
 
 public sealed partial class NativeWhitespaceScreenTests
 {
-    internal static async Task VerifyLibraryOverrideAsync(bool connected, bool dark, int width, int height, CancellationToken token)
+    internal static async Task VerifyLibraryOverrideAsync(bool connected, bool dark, int width, int height, CancellationToken token, bool headless = false)
     {
         var root = Directory.CreateTempSubdirectory("beets-native-import-live-");
         try
@@ -82,34 +71,60 @@ public sealed partial class NativeWhitespaceScreenTests
 
             var scenario = new NativeImportOverrideScenario(profileId, library, owned.CatalogId, owned.Location.CatalogPath,
                 connected, dark, width, height, Expected: null);
-            var applied = await RunAsync("initial", scenario);
-            Assert.Equal(1, applied.Stamp.OverrideRevision);
-            var reopened = await RunAsync("reopened", scenario with { Expected = applied });
-            Assert.Equal(applied, reopened);
+            if (headless)
+            {
+                var applied = await RunHeadlessAsync(scenario);
+                Assert.Equal(1, applied.Stamp.OverrideRevision);
+                Assert.Equal(applied, await RunHeadlessAsync(scenario with { Expected = applied }));
+            }
+            else
+            {
+                var metadata = new MetadataSettingsScenario(connected, dark, width, height);
+                await RunDesktopAsync(root, profile, "ownership", async remote =>
+                {
+                    await remote.OpenAppearance();
+                    var control = Path.Combine(root.FullName, "ownership");
+                    var applied = await VerifyNativeImportAsync(control);
+                    Assert.Equal(1, applied.Stamp.OverrideRevision);
+                    await remote.Click("Settings.Back");
+                    await remote.OpenAppearance();
+                    var metadataReceipt = await SendMetadataSourcesRequestAsync(control, metadata, token);
+                    var metadataState = Assert.IsType<MetadataSettingsResult>(
+                        JsonSerializer.Deserialize<MetadataSettingsResult>(await File.ReadAllTextAsync(metadataReceipt, token)));
+                    PreserveMetadataSourceResults(control, metadata, "initial", metadataReceipt);
+                    var evidence = Environment.GetEnvironmentVariable(RemoteControlTestApp.FramesDirectoryVariable);
+                    if (!string.IsNullOrWhiteSpace(evidence))
+                    {
+                        Directory.CreateDirectory(evidence);
+                        var role = connected ? "operator" : "standalone";
+                        await File.WriteAllTextAsync(Path.Combine(evidence, $"settings-ownership-session-{role}.json"),
+                            JsonSerializer.Serialize(new { remote.ProcessId, Connected = connected, Width = width, Height = height,
+                                LibraryOverrideRevision = applied.Stamp.OverrideRevision, MetadataSourcesRevision = metadataState.Revision,
+                                Checks = new[] { "Library.ImportOverride", "MetadataSources" } }), token);
+                    }
+                }, token, host?.Connection, withMetadataSources: true);
+            }
             Assert.Equal(before, protectedPaths.Select(FileDigest));
             host?.VerifyRegisteredOwner(library, instance);
 
-            async Task<NativeImportOverrideState> RunAsync(string name, NativeImportOverrideScenario input)
+            Task<NativeImportOverrideState> RunHeadlessAsync(NativeImportOverrideScenario input) =>
+                RunSettingsHeadlessAsync(storage, host, library, instance,
+                    (window, client, headers) => SettingsFixture.ObserveNativeImportOverrideAsync(window, input, client, headers, token),
+                    token);
+
+            async Task<NativeImportOverrideState> VerifyNativeImportAsync(string control)
             {
-                NativeImportOverrideState? result = null;
-                await RunDesktopAsync(root, profile, name, async remote =>
-                {
-                    await remote.OpenAppearance();
-                    var control = Path.Combine(root.FullName, name);
-                    await File.WriteAllTextAsync(Path.Combine(control, "native-import-override.json"), JsonSerializer.Serialize(input), token);
-                    await File.WriteAllTextAsync(Path.Combine(control, "verify-native-import-override"), string.Empty, token);
-                    using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
-                    deadline.CancelAfter(TimeSpan.FromMinutes(3));
-                    while (!File.Exists(Path.Combine(control, "native-import-override-verified")))
-                        await Task.Delay(50, deadline.Token);
-                    var error = Path.Combine(control, "native-import-override-error.txt");
-                    if (File.Exists(error))
-                        Assert.Fail(await File.ReadAllTextAsync(error, token));
-                    var resultFile = Path.Combine(control, "native-import-override-result.json");
-                    var raw = await File.ReadAllTextAsync(resultFile, token);
-                    result = JsonSerializer.Deserialize<NativeImportOverrideState>(raw);
-                }, token, host?.Connection);
-                return Assert.IsType<NativeImportOverrideState>(result);
+                await File.WriteAllTextAsync(Path.Combine(control, "native-import-override.json"), JsonSerializer.Serialize(scenario), token);
+                await File.WriteAllTextAsync(Path.Combine(control, "verify-native-import-override"), string.Empty, token);
+                using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+                deadline.CancelAfter(TimeSpan.FromMinutes(3));
+                while (!File.Exists(Path.Combine(control, "native-import-override-verified")))
+                    await Task.Delay(50, deadline.Token);
+                var error = Path.Combine(control, "native-import-override-error.txt");
+                if (File.Exists(error))
+                    Assert.Fail(await File.ReadAllTextAsync(error, token));
+                var raw = await File.ReadAllTextAsync(Path.Combine(control, "native-import-override-result.json"), token);
+                return Assert.IsType<NativeImportOverrideState>(JsonSerializer.Deserialize<NativeImportOverrideState>(raw));
             }
         }
         finally { await DeleteFixtureAsync(root); }
@@ -205,6 +220,12 @@ public sealed partial class NativeWhitespaceScreenTests
     private sealed class NativeImportHost(WebApplication app, X509Certificate2 certificate, string certificatePath, string token, string database) : IAsyncDisposable
     {
         internal NativeHostConnection Connection { get; } = new(certificatePath, token);
+
+        /// <summary>Uses the same disposable host and authenticated registration for the headless layout fixture.</summary>
+        /// <remarks>2026-12-29: Keep owner checks identical for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
+        internal DesktopHostBinding Bind(Guid library, Guid instance) =>
+            new(new Uri(app.Urls.Single()), new HttpClient(LoopbackHttpsFixture.CreateClientHandler(certificate)),
+                new SettingsHostCredential(library, instance, token));
 
         internal void VerifyRegisteredOwner(Guid library, Guid instance)
         {

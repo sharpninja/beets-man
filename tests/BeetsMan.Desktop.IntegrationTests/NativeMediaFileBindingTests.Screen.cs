@@ -60,7 +60,8 @@ public sealed partial class NativeMediaFileBindingTests
         await remote.WaitAsync("inspected audio source", () => string.Equals(model.Source?.FullPath, input, StringComparison.Ordinal));
         RemoteControlIntegrationTests.CaptureEvidence(window, "media-audio-conversion-review.png");
         await remote.ClickAsync("Media.File.Start");
-        await remote.WaitAsync("published conversion", () => model.Job?.State == MediaJobState.Published);
+        await remote.WaitAsync("published conversion", () => model.Job?.State == MediaJobState.Published,
+            () => $"Job={model.Job?.State}; diagnostic={model.Job?.Diagnostic}; failure={model.Failure?.Code}; writing={model.IsWriting}.");
         var job = Assert.IsType<MediaJob>(model.Job);
         var file = Assert.Single(job.Published);
         Assert.Equal(Path.ChangeExtension(input, "flac"), file.Path);
@@ -100,7 +101,8 @@ public sealed partial class NativeMediaFileBindingTests
             Assert.True(result.Succeeded, result.Message);
         }
 
-        internal async Task WaitAsync(string operation, Func<bool> predicate)
+        // 2026-12-29: Retain the observed job and failure state when TEST-MEDIAWORKFLOW-001#ac-mock-then-bind cannot publish.
+        internal async Task WaitAsync(string operation, Func<bool> predicate, Func<string>? describe = null)
         {
             var deadline = DateTime.UtcNow + OperationBudget;
             while (DateTime.UtcNow < deadline)
@@ -109,7 +111,7 @@ public sealed partial class NativeMediaFileBindingTests
                     return;
                 await Task.Delay(35, token);
             }
-            throw new TimeoutException($"The media job did not reach the expected {operation} state.");
+            throw new TimeoutException($"The media job did not reach the expected {operation} state. {describe?.Invoke()}".TrimEnd());
         }
 
         private async Task<TreeNode> AvailableAsync(string id, DateTime deadline)

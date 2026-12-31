@@ -459,6 +459,7 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, IP
 
     /// <summary>Reports actual source progress and any source failure for the prepared deck.</summary>
     /// <remarks>2026-12-27: Ignore underrun silence in the playback clock for TEST-PLAYBACKPROFILE-001#ac-callback-source-isolation.</remarks>
+    /// <remarks>2026-12-30: Report the logical duration on a stopped, drained source for FR-PLAYBACKPROFILE-001#ac-crossfade-offset.</remarks>
     private DeckState Snapshot(DeckId deck, LoadedDeck loaded)
     {
         var player = loaded.Player;
@@ -471,7 +472,7 @@ public sealed class SoundFlowDecks : IPlaybackSeekTarget, IPlaybackMixTarget, IP
         var duration = float.IsFinite(player.Duration) && player.Duration > 0 ? TimeSpan.FromSeconds(player.Duration) : (TimeSpan?)null;
         var provider = player.DataProvider;
         var position = TimeSpan.FromSeconds((double)provider.Position / format.Channels / provider.SampleRate);
-        if (duration is { } end && position > end)
+        if (duration is { } end && (position > end || status == TransportStatus.Stopped && provider is MixerAudioProvider { SourceDrained: true }))
             position = end;
         var error = provider is MixerAudioProvider { SourceFailed: true } ? "decoder-read-failed" : null;
         return new(deck, loaded.TrackId, position, duration, status, true, mix.DeckGain(deck), error);

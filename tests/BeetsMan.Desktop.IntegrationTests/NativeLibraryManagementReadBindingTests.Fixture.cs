@@ -104,6 +104,7 @@ public sealed partial class NativeLibraryManagementReadBindingTests
                 var batches = new LibraryBatchHandlers(scope, store, publication,
                     nativePublisher: new NativeLocalBatchPublisher(store, worker, publication));
                 batches.Register(routes);
+                new RegisteredNativeTrackCommands(store, reader, worker, scope, batches).RegisterLocalOnly(routes);
                 new TrackRatingHandlers(scope, store, store, batches,
                     native: new SelectedNativeTrackRatings(store, reader, scope)).Register(routes);
             }

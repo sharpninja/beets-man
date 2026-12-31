@@ -90,9 +90,27 @@ public sealed partial class LiteDbCatalogReader : IQueryHandler<BrowseCatalog, C
 
     /// <inheritdoc />
     public Task<Outcome<TrackTagSnapshot>> ReadCachedTrackTagsAsync(Guid trackId, CancellationToken token) =>
+        ReadProjectedTrackTagsAsync(trackId, null, token);
+
+    /// <summary>Reads the exact track from the active standalone native catalog for the local workspace.</summary>
+    /// <remarks>2026-12-31: Supply the catalog tag snapshot to FR-PLAYBACKPROFILE-001#ac-track-details without a registered Host.</remarks>
+    internal Task<Outcome<TrackTagSnapshot>> ReadStandaloneTrackTagsAsync(LibraryBatchScope scope, Guid trackId, CancellationToken token) =>
+        ReadProjectedTrackTagsAsync(trackId, scope, token);
+
+    /// <summary>Projects the cached tag values and revision from a single catalog snapshot.</summary>
+    /// <remarks>2026-12-31: Fence the standalone read against replica changes, missing tracks and local removals for FR-PLAYBACKPROFILE-001#ac-track-details.</remarks>
+    private Task<Outcome<TrackTagSnapshot>> ReadProjectedTrackTagsAsync(Guid trackId, LibraryBatchScope? standalone, CancellationToken token) =>
         store.ReadAsync<TrackTagSnapshot>(database =>
         {
-            var projection = ReadCatalogDocuments(database, LocalMaintenanceCatalog.Unscoped, Volatile.Read(ref nativeCatalog));
+            var native = Volatile.Read(ref nativeCatalog);
+            if (standalone is { } scope && (native is not { Agreement: null, Resolve: null } || native.Rows.Binding.LibraryId != scope.LibraryId))
+                return new Outcome<TrackTagSnapshot>.DependencyFailure("library-host-unconfigured", true);
+
+            var maintenance = standalone is { } owner ? ReadLocalMaintenance(owner.OriginInstanceId) : LocalMaintenanceCatalog.Unscoped;
+            var projection = ReadCatalogDocuments(database, maintenance, native);
+            if (standalone is not null && (!native!.Rows.Tracks.ContainsKey(trackId) || !projection.IncludesTrack(trackId)))
+                return new Outcome<TrackTagSnapshot>.Invalid([new("cached-track-tags-unavailable")]);
+
             var row = projection.Lookup(CatalogCategory.Tracks, trackId);
             if (row is null || !row["SourceRevision"].IsNumber || row["SourceRevision"].AsInt64 <= 0)
                 return new Outcome<TrackTagSnapshot>.Invalid([new("cached-track-tags-unavailable")]);

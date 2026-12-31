@@ -112,9 +112,19 @@ internal sealed class RegisteredNativeTrackCommands(LiteDbDesktopPlaylistStore s
                 selection.AgreementId, selection.SnapshotId, audioOwner), batches));
     }
 
+    /// <summary>Reads tags from the selected registered replica or the standalone catalog's local projection.</summary>
+    /// <remarks>2026-12-31: Open standalone Track Details without a Host under FR-PLAYBACKPROFILE-001#ac-track-details and FR-MEDIAWORKFLOW-001#ac-explicit-provider.</remarks>
     async Task<Outcome<TrackTagSnapshot>> IQueryHandler<GetTrackTags, TrackTagSnapshot>.HandleAsync(GetTrackTags query,
-        RequestContext context, CancellationToken token) => await TryReadTagsAsync(query, context, token).ConfigureAwait(false) ??
-            HostUnavailable<TrackTagSnapshot>();
+        RequestContext context, CancellationToken token)
+    {
+        var registered = await TryReadTagsAsync(query, context, token).ConfigureAwait(false);
+        if (registered is not null)
+            return registered;
+        if (context.OriginInstanceId != scope.OriginInstanceId || context.DirectCatalog is not null || context.CorrelationId == Guid.Empty)
+            return new Outcome<TrackTagSnapshot>.Invalid([new("native-standalone-origin-invalid")]);
+
+        return await reader.ReadStandaloneTrackTagsAsync(scope, query.TrackId, token).ConfigureAwait(false);
+    }
 
     async Task<Outcome<LibraryJobReceipt>> ICommandHandler<EditTrackTags, LibraryJobReceipt>.HandleAsync(EditTrackTags command,
         CommandContext context, CancellationToken token) => await TryEditTagsAsync(command, context, token).ConfigureAwait(false) ??

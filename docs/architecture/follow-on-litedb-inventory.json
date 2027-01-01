@@ -58,7 +58,7 @@
     "symbol": "desktopPlayback",
     "role": "Desktop",
     "collection": "playback_sessions",
-    "documentShape": "_id: SessionId (Guid). CheckpointRevision, QueueRevision and PositionTicks: Int64. ActiveEntryId: Guid?. WasPlaying: Boolean, absent on older checkpoints and then read as false. ActivePlay: optional {PlayId, TrackId, QueueEntryId} for the open primary occurrence. Shuffle: Boolean. Repeat: string enum. Mode: Album, Playlist or Queue. LibraryId and LocalCatalogId: Guid pair for native-backed sessions. Direct replicas carry the pair for their selected local native catalog. Optical-only sessions may omit the pair. A legacy native session may restore only when its original profile uniquely resolves the pair. Source: optional discriminated NativeAlbum, AudioDisc, SavedPlaylist or ManualSession identity. NativeAlbum uses StableAlbumId; AudioDisc uses DiscLayoutDigest; SavedPlaylist uses PlaylistId; ManualSession uses SessionId. Queue: ordered distinct EntryId (Guid) occurrences with optional AlbumContextId (stable native album Guid). Recording reference is either native TrackId (Guid) or AudioDisc { DiscLayoutDigest, TrackNumber }; media byte availability is rechecked on resume. ManualChecked: Boolean? per EntryId for Queue mode; absent in older checkpoints means checked. Playlist checked state is load-local and starts checked. An absent occurrence context is null for older checkpoints and does not infer an album from the queued track. The source identity supplies album context for Album mode. A NativeAlbum source retains Title and optional AgreementId. RetainedManualQueue has the same Manual row shape, with RetainedManualCatalog as the optional LibraryId and LocalCatalogId pair. UncheckedAlbumMembers records LibraryId, AlbumId and MemberId fallback tuples, and UncheckedOpticalEntries records fallback EntryIds. Explicit updates still belong to the source-owned checks collection. PlaylistBacking: optional { PlaylistId: Guid, Revision: Int64, Name: string, DirectCatalog: optional {AgreementId: Guid, LocalCatalogId: Guid}, LastSave: direct operation key?, StagedSave: optional { OperationId and BatchId: Guid, Revision: Int64, Position: Int32 } }. Registered native PlaylistBacking optionally stores RegisteredPlaylistScope: LibraryId, AgreementId, SnapshotId, LocalCatalogId and OriginInstanceId: Guid, AgreementRevision: Int64, and ScopeDigest: string. Its save key is pinned to the original accepted baseline.",
+    "documentShape": "_id: SessionId (Guid). CheckpointRevision, QueueRevision and PositionTicks: Int64. ActiveEntryId: Guid?. WasPlaying: Boolean, absent on older checkpoints and then read as false. ActivePlay: optional {PlayId, TrackId, QueueEntryId} for the open primary occurrence. Shuffle: Boolean. Repeat: string enum. Mode: Album, Playlist or Queue. LibraryId and LocalCatalogId: Guid pair for native-backed sessions. Direct replicas carry the pair for their selected local native catalog. Optical-only sessions may omit the pair. A legacy native session may restore only when its original profile uniquely resolves the pair. Source: optional identity whose Kind is NativeAlbum, AudioDisc, SavedPlaylist or ManualSession. NativeAlbum uses StableAlbumId; AudioDisc uses DiscLayoutDigest; SavedPlaylist uses PlaylistId; ManualSession uses SessionId. Queue: ordered distinct EntryId (Guid) occurrences with optional AlbumContextId (stable native album Guid). Recording reference is either native TrackId (Guid) or AudioDisc { DiscLayoutDigest, TrackNumber }; media byte availability is rechecked on resume. ManualChecked: Boolean? per EntryId for Queue mode; absent in older checkpoints means checked. Playlist checked state is load-local and starts checked. An absent occurrence context is null for older checkpoints and does not infer an album from the queued track. The source identity supplies album context for Album mode. A NativeAlbum source retains Title and optional AgreementId. RetainedManualQueue has the same Manual row shape, with RetainedManualCatalog as the optional LibraryId and LocalCatalogId pair. UncheckedAlbumMembers records LibraryId, AlbumId and MemberId fallback tuples, and UncheckedOpticalEntries records fallback EntryIds. Explicit updates still belong to the source-owned checks collection. PlaylistBacking: optional { PlaylistId: Guid, Revision: Int64, Name: string, DirectCatalog: optional {AgreementId: Guid, LocalCatalogId: Guid}, LastSave: direct operation key?, StagedSave: optional { OperationId and BatchId: Guid, Revision: Int64, Position: Int32 } }. Registered native PlaylistBacking optionally stores RegisteredPlaylistScope: LibraryId, AgreementId, SnapshotId, LocalCatalogId and OriginInstanceId: Guid, AgreementRevision: Int64, and ScopeDigest: string. Its save key is pinned to the original accepted baseline.",
     "status": "retained",
     "relationships": [
       {
@@ -155,6 +155,10 @@
         {
           "to": "desktopNativeKey",
           "meaning": "Native import audio generation identifies the accepted stable Item"
+        },
+        {
+          "to": "desktopApply",
+          "meaning": "Direct native metadata acknowledgment follows verified application of the original operation"
       }
     ]
   },
@@ -334,10 +338,6 @@
         "meaning": "OriginInstanceId"
       },
       {
-        "to": "hostNativeKey",
-        "meaning": "TrackId and expected track revision for a tag edit"
-      },
-      {
         "to": "hostMaintenancePlan",
         "meaning": "MaintenancePlanId binds the reviewed effects"
       },
@@ -358,10 +358,6 @@
     "documentShape": "_id: PlanId (Guid). LibraryId and OriginInstanceId: Guid. Plan JSON: kind, catalog revision, ordered track IDs and exact moves or audio paths. Targets JSON: ordered track ID, native beets ID, revision, and relative source path. AudioFiles JSON: ordered reviewed path, length and SHA-256 for explicit audio deletion. JobId or BatchOperationId: Guid? identifying the accepted execution path.",
     "status": "retained",
     "relationships": [
-      {
-        "to": "hostNativeKey",
-        "meaning": "Selected track IDs and catalog revisions"
-      },
       {
         "to": "hostBatchPublication",
         "meaning": "BatchOperationId reserves the plan for the approved batch"
@@ -510,10 +506,6 @@
       },
       {
         "to": "hostNativeKey",
-        "meaning": "Track upserts and deletion tombstones"
-      },
-      {
-        "to": "hostNativeKey",
         "meaning": "Publishes scoped native identities and versioned effects"
       }
     ]
@@ -562,10 +554,6 @@
       {
         "to": "hostPlaylist",
         "meaning": "SourceEntityId when SourceKind is Playlist"
-      },
-      {
-        "to": "hostNativeKey",
-        "meaning": "SourceEntityId when SourceKind is Audio"
       }
     ]
   },
@@ -596,10 +584,6 @@
       {
         "to": "hostPlaylist",
         "meaning": "SourceEntityId when SourceKind is Playlist"
-      },
-      {
-        "to": "hostNativeKey",
-        "meaning": "SourceEntityId when SourceKind is Audio"
       }
     ]
   },
@@ -762,10 +746,6 @@
       {
         "to": "directChange",
         "meaning": "Pins the received origin, operation, sequence, and digest"
-      },
-      {
-        "to": "desktopApply",
-        "meaning": "Outcome digest records native or listener readback before acknowledgement"
       }
     ]
   },

@@ -130,6 +130,7 @@
     <Compile Include="../Shared/PreferenceResetAssertions.cs" Link="PreferenceResetAssertions.cs" />
     <Compile Include="../Shared/DesktopAlertAssertions.cs" Link="DesktopAlertAssertions.cs" />
     <Compile Include="../Shared/AppearancePreferenceAssertions.cs" Link="AppearancePreferenceAssertions.cs" />
+    <Compile Include="../Shared/StandaloneTrackDetailsReadAssertions.cs" Link="StandaloneTrackDetailsReadAssertions.cs" />
     <Compile Include="../Shared/DesktopImportAssertions.cs" Link="DesktopImportAssertions.cs" />
     <Compile Include="../Shared/NativeImportModeAssertions.cs" Link="NativeImportModeAssertions.cs" />
     <Compile Include="../Shared/NativeMixedArchiveMountAssertions.cs" Link="NativeMixedArchiveMountAssertions.cs" />

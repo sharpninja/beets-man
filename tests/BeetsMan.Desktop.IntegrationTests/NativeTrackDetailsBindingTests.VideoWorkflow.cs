@@ -28,6 +28,7 @@ public sealed partial class NativeTrackDetailsBindingTests
     /// <summary>Uses the real chooser, worker IPC, preference repository and playback coordinator for both matches.</summary>
     /// <remarks>2026-12-29: Bind the save, reopen, chooser cancellation, preview cancellation, clear and natural-end cases for TEST-MUSICVIDEO-001#ac-mock-then-bind.</remarks>
     /// <remarks>2026-12-30: Bind repeated offline and no-match lookup through Done and reopen for TEST-MUSICVIDEO-001#ac-video-repeat-lookup-binding.</remarks>
+    /// <remarks>2026-12-31: Verify the versioned active-exit diagnostic and keep its correlation through recovery for TEST-PLUGINS-002.</remarks>
     [Theory]
     [InlineData(0, true, "video-offline", "The video provider is offline.")]
     [InlineData(0, false, "video-no-matches", "No matching videos were found.")]
@@ -40,7 +41,9 @@ public sealed partial class NativeTrackDetailsBindingTests
         using var workerFixture = new PluginWorkerIntegrationTests();
         var (factory, package) = await workerFixture.PrepareAsync(firstLookupMode);
         var controlledFactory = new ControlledVideoWorkerFactory(factory);
-        await using var workers = new PluginWorkerSupervisor(controlledFactory);
+        var diagnostics = new ConcurrentQueue<(PluginPackage Package, PluginWorkerFailure Failure)>();
+        await using var workers = new PluginWorkerSupervisor(controlledFactory,
+            reportFailure: (failedPackage, failure) => diagnostics.Enqueue((failedPackage, failure)));
         var registry = new PluginRegistrySnapshot(1, [package]);
         await WaitForVideoWorker(workers, registry, token);
 
@@ -192,9 +195,24 @@ public sealed partial class NativeTrackDetailsBindingTests
                     var enabledAgain = registry with { Revision = 3 };
                     await WaitForVideoWorker(workers, enabledAgain, token);
                     await VerifyWorkerRetirement(disable: false);
+                    var stoppedWorker = Assert.Single(workers.Observe(enabledAgain).Plugins);
+                    var activeExit = Assert.Single(diagnostics,
+                        item => string.Equals(item.Failure.Code, "plugin-worker-exited", StringComparison.Ordinal));
+                    Assert.Equal(package.Package.PluginId, activeExit.Package.PluginId);
+                    Assert.Equal(package.Package.Version, activeExit.Package.Version);
+                    Assert.Equal(PluginWorkerStatus.Failed, stoppedWorker.Worker);
+                    Assert.Equal(activeExit.Failure, stoppedWorker.LastFailure);
+                    Assert.NotEqual(Guid.Empty, activeExit.Failure.CorrelationId);
                     var recoveredRegistry = registry with { Revision = 4 };
                     _ = Read(workers.Restart(recoveredRegistry, package.Package.PluginId, package.Package.Version));
                     await WaitForVideoWorker(workers, recoveredRegistry, token);
+                    var recoveredWorker = Assert.Single(workers.Observe(recoveredRegistry).Plugins);
+                    Assert.Equal(activeExit.Failure, recoveredWorker.LastFailure);
+                    Assert.True(recoveredWorker.LastResponseAt >= activeExit.Failure.OccurredAt);
+                    TestContext.Current.TestOutputHelper?.WriteLine(
+                        $"Active embed worker recovery: initial={original.Status}, plugin={activeExit.Package.PluginId}, " +
+                        $"version={activeExit.Package.Version}, failure={activeExit.Failure.Code}, " +
+                        $"correlation={activeExit.Failure.CorrelationId}, recovered={recoveredWorker.Worker}");
                     await OpenChooser();
                     await CloseChooser();
                     if (initiallyPlaying)

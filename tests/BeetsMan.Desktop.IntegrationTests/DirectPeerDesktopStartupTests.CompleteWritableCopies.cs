@@ -36,6 +36,8 @@ public sealed partial class DirectPeerDesktopStartupTests
 
     /// <summary>Binds the approved complete native Direct replica, offline edits and reconnection through both normal Desktop workspaces.</summary>
     /// <remarks>2026-12-05: FR-LIBRARYREPLICA-001#ac-full-replica and TEST-LIBRARYREPLICA-001#ac-mock-then-bind exercise both stock owners, retained audio and exact listener records.</remarks>
+    /// <remarks>2026-12-31: Verify the received playlist's explicit and absent Album contexts when both native Desktops open it after restart for FR-TRACKVERSION-001#ac-album-precedence.</remarks>
+    /// <remarks>2026-12-31: Verify the scoped rating publication and reopened recipient rating without changing media or native tags for FR-MUSICGRID-001#ac-rating-batch.</remarks>
     [Fact]
     public async Task DirectCompleteWritableCopiesBindApprovedOfflineScenario()
     {
@@ -117,8 +119,11 @@ public sealed partial class DirectPeerDesktopStartupTests
         Assert.Equal(CompleteOriginalTitles[0], (await ReadCompleteTitlesAsync(secondOwner, worker, token))[0]);
 
         var received = await RejoinAndObserveCompleteEffectsAsync(firstScope, secondScope, firstPlay, secondPlay, playlist, worker, token);
+        var (acceptedRating, publishedRevision) = await PublishCompleteNativeRatingAsync(firstScope, secondScope, worker, token).ConfigureAwait(true);
         await offlineFirst.DisposeAsync();
         await offlineSecond.DisposeAsync();
+        await VerifyReopenedCompleteNativeRatingAsync(receiver.Settings, secondOwner.Binding, acceptedRating, publishedRevision, token)
+            .ConfigureAwait(true);
         AssertPersistedDirectNativeAgreement(source.Settings, agreement, firstOwner.Binding, secondActor);
         AssertPersistedDirectNativeAgreement(receiver.Settings, agreement, secondOwner.Binding, firstActor);
         AssertPersistedDirectPlaylistDraft(receiver.Settings, agreement, secondOwner.Binding, playlist);
@@ -149,6 +154,58 @@ public sealed partial class DirectPeerDesktopStartupTests
             ["desktop-title", "desktop-favorite", "receiver-title", "host-playlist-order", "host-history"], CompleteAcceptedTitles, originalPrivate,
             [new("source-a", "track-1", LocalMediaPath(source.Settings.MusicRoot, CompletePaths[0])),
              new("receiver", "track-2", LocalMediaPath(incoming, CompletePaths[1]))]);
+    }
+
+    /// <summary>Publishes a rating through the two native peers and verifies the accepted stable recording and unchanged media.</summary>
+    /// <remarks>2026-12-31: Bind FR-MUSICGRID-001#ac-rating-batch and TEST-RECORDS-002 to the normal Direct workspace and stock catalog owners.</remarks>
+    private static async Task<(TrackRatingState Recipient, long PublishedRevision)> PublishCompleteNativeRatingAsync(CompleteDirectScope source, CompleteDirectScope target,
+        INativeLibraryWorker worker, CancellationToken token)
+    {
+        var before = await ObserveCompleteNativeCopyAsync(source, "rating-source", worker, token).ConfigureAwait(false);
+        var beforeRecipient = await ObserveCompleteNativeCopyAsync(target, "rating-recipient", worker, token).ConfigureAwait(false);
+        var query = new GetTrackRating(CompleteTrackOne);
+        var initial = Success(await source.Bus.QueryAsync(query, source.Request, token).ConfigureAwait(false));
+        var recipientInitial = Success(await target.Bus.QueryAsync(query, target.Request, token).ConfigureAwait(false));
+        Assert.Null(recipientInitial.Rating);
+        var edit = new SetTrackRating(CompleteTrackOne, initial.TrackRevision, 4);
+        var operation = source.Command();
+        var accepted = Success(await source.Bus.SendAsync(edit, operation, token).ConfigureAwait(false));
+        Assert.Equal((CompleteTrackOne, (int?)4), (accepted.TrackId, accepted.Rating));
+        Assert.Null(accepted.Stage);
+        Assert.True(accepted.TrackRevision > initial.TrackRevision);
+        Assert.Equal(accepted, Success(await source.Bus.SendAsync(edit, operation, token).ConfigureAwait(false)));
+        Assert.IsType<Outcome<TrackRatingState>.Conflict>(await source.Bus.SendAsync(edit with { Rating = 2 }, source.Command(), token)
+            .ConfigureAwait(false));
+        var recipient = await WaitForAsync(async () =>
+        {
+            var observed = Success(await target.Bus.QueryAsync(query, target.Request, token).ConfigureAwait(false));
+            return observed.Rating == accepted.Rating ? observed : null;
+        }, token).ConfigureAwait(false);
+        Assert.Equal((accepted.TrackId, accepted.Rating), (recipient.TrackId, recipient.Rating));
+        Assert.True(recipient.TrackRevision >= Math.Max(recipientInitial.TrackRevision, accepted.TrackRevision));
+        var after = await ObserveCompleteNativeCopyAsync(source, before.Device, worker, token).ConfigureAwait(false);
+        var afterRecipient = await ObserveCompleteNativeCopyAsync(target, beforeRecipient.Device, worker, token).ConfigureAwait(false);
+        Assert.Equal(before.Tracks.ToArray(), after.Tracks.ToArray());
+        Assert.Equal(beforeRecipient.Tracks.ToArray(), afterRecipient.Tracks.ToArray());
+        return (recipient, accepted.TrackRevision);
+    }
+
+    /// <summary>Reads the received rating after both workspace services and their original stores have closed.</summary>
+    /// <remarks>2026-12-31: Verify durable scoped received state for FR-MUSICGRID-001#ac-rating-batch under the exact recipient catalog.</remarks>
+    private static async Task VerifyReopenedCompleteNativeRatingAsync(BootstrapSettings settings, NativeLibraryBinding binding,
+        TrackRatingState accepted, long publishedRevision, CancellationToken token)
+    {
+        using var store = LiteDbDesktopPlaylistStore.Open(settings.DatabasePath, allowCreate: false);
+        var reader = (INativeLibraryBindingStore)store;
+        var mapping = Assert.IsType<NativeEntityKey>(Success(await reader.ReadNativeEntityKeyAsync(binding.LibraryId, binding.LocalCatalogId,
+            NativeEntityKind.Item, accepted.TrackId, token).ConfigureAwait(false)));
+        var target = new NativeTrackRatingTarget(binding.LibraryId, binding.LocalCatalogId, mapping.StableEntityId, mapping.NativeKey,
+            mapping.NativeIdentityDigest);
+        var snapshot = Success(await ((INativeTrackRatingStore)store).ReadNativeTrackRatingAsync(target, token).ConfigureAwait(false));
+        var reopened = Assert.IsType<NativeAcceptedTrackRating>(snapshot.Accepted);
+        Assert.Equal((accepted.TrackId, accepted.Rating, accepted.TrackRevision),
+            (target.StableTrackId, reopened.Rating, snapshot.CurrentTrackRevision));
+        Assert.Equal(publishedRevision, reopened.AcceptedTrackRevision);
     }
 
     private async Task<Guid> EnrollCompleteNativeOwnersAsync(IRequestDispatcher first, IRequestDispatcher second, Guid sourceCatalog,
@@ -301,7 +358,13 @@ public sealed partial class DirectPeerDesktopStartupTests
     {
         var loaded = await scope.Bus.SendAsync(new LoadPlaylistQueue(scope.Session, queue.PlaylistId, queue.Revision), scope.Command(), token);
         Assert.True(loaded is Outcome<PlaybackState>.Success, $"The selected Direct queue could not load: {loaded}");
-        var entry = Assert.Single(Success(loaded).Queue.Entries, item => item.TrackId == track);
+        var entries = Success(loaded).Queue.Entries;
+        var published = Success(await scope.Bus.QueryAsync(new GetPublishedPlaylist(queue.PlaylistId), scope.Request, token));
+        Assert.Equal(queue, published.Version);
+        Assert.Equal(published.Entries.Select(item => (item.EntryId, item.TrackId, item.AlbumContextId)),
+            entries.Select(item => (item.EntryId, item.TrackId, item.AlbumContextId)));
+        Assert.Equal(new Guid?[] { CompleteAlbum, null }, entries.Select(item => item.AlbumContextId));
+        var entry = Assert.Single(entries, item => item.TrackId == track);
         var outcome = await scope.Bus.SendAsync(new PlayQueueEntry(scope.Session, entry.EntryId), scope.Command(), token);
         Assert.True(outcome is Outcome<PlaybackState>.Success, $"The verified Direct queue entry could not play: {outcome}");
         var playing = Success(outcome);

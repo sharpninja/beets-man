@@ -25,6 +25,7 @@ public sealed partial class NativeStartupExperienceBindingTests
 
     /// <summary>Observes the folder index handoff through the visible review and verifies the reopened stock owner.</summary>
     /// <remarks>2026-12-07: FR-NATIVELIBRARY-001#ac-legacy-selection exercises cancellation, changed binding revision, accepted and retained references.</remarks>
+    /// <remarks>2026-12-31: Link the accepted migrated rating to subsequent set, stale revision rejection, restart, and clear for FR-MUSICGRID-001#ac-rating-batch.</remarks>
     [Fact]
     [Trait("Category", "NativeDesktop")]
     public async Task LegacyFolderIndexRoutesToSelectionAndMigratesOnlyApprovedReferences()
@@ -172,7 +173,32 @@ public sealed partial class NativeStartupExperienceBindingTests
             await AssertNativeRowsAsync(routes, request, Destination(reviewed));
         }
 
-        fixture.AssertRetainedData(reviewed, Destination(reviewed));
+        var nativeTrack = Destination(reviewed);
+        fixture.AssertRetainedData(reviewed, nativeTrack);
+        var ratingRequest = new RequestContext(Guid.NewGuid(), fixture.Origin);
+        long ratingRevision;
+        await using (var reopened = fixture.Start())
+        {
+            var routes = Assert.IsAssignableFrom<IRequestDispatcher>(Accepted(await reopened.StartAsync(token)).Workspace);
+            var migrated = Accepted(await routes.QueryAsync(new GetTrackRating(nativeTrack), ratingRequest, token));
+            Assert.Equal((nativeTrack, 4), (migrated.TrackId, migrated.Rating));
+            var edit = Accepted(await routes.SendAsync(new SetTrackRating(nativeTrack, migrated.TrackRevision, 2),
+                new(ratingRequest, Guid.NewGuid()), token));
+            Assert.Equal((nativeTrack, 2), (edit.TrackId, edit.Rating));
+            Assert.True(edit.TrackRevision > migrated.TrackRevision);
+            Assert.IsType<Outcome<TrackRatingState>.Conflict>(await routes.SendAsync(
+                new SetTrackRating(nativeTrack, migrated.TrackRevision, 5), new(ratingRequest, Guid.NewGuid()), token));
+            ratingRevision = edit.TrackRevision;
+        }
+        await using (var reopened = fixture.Start())
+        {
+            var routes = Assert.IsAssignableFrom<IRequestDispatcher>(Accepted(await reopened.StartAsync(token)).Workspace);
+            var accepted = Accepted(await routes.QueryAsync(new GetTrackRating(nativeTrack), ratingRequest, token));
+            Assert.Equal((nativeTrack, 2, ratingRevision), (accepted.TrackId, accepted.Rating, accepted.TrackRevision));
+            Assert.Null(Accepted(await routes.SendAsync(new SetTrackRating(nativeTrack, ratingRevision, null),
+                new(ratingRequest, Guid.NewGuid()), token)).Rating);
+            Assert.Null(Accepted(await routes.QueryAsync(new GetTrackRating(nativeTrack), ratingRequest, token)).Rating);
+        }
         var stock = AcceptedStock(await NativeCatalogRemovalIntegrationTests.RunAsync(new(NativeWorkerOperation.Inspect,
             fixture.Locations with { ConfigurationPath = fixture.RepairConfig }), token));
         var stockRow = Assert.Single(stock.Items);

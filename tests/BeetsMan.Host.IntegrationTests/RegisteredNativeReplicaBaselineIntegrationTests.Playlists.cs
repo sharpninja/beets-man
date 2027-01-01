@@ -24,6 +24,7 @@ public sealed partial class RegisteredNativeReplicaBaselineIntegrationTests
 {
     /// <summary>Reopens locally accepted named and queue-backed editions, then delivers them and an approved batch once.</summary>
     /// <remarks>2026-12-05: TEST-LIBRARYREPLICA-001#ac-mock-then-bind preserves duplicate Item occurrences, distinct Album context, private review and lost Host replies.</remarks>
+    /// <remarks>2026-12-31: Follow both saved Album-context choices from Desktop and Host publication through reopened playback for FR-TRACKVERSION-001#ac-album-precedence.</remarks>
     [Fact]
     public async Task RegisteredNativePlaylistsPublishOfflineAndReconcileAfterClose()
     {
@@ -157,7 +158,11 @@ public sealed partial class RegisteredNativeReplicaBaselineIntegrationTests
                 var hostVersion = Result(await hostStore.ReadPlaylistAsync(Library, original.PlaylistId, token))!;
                 Assert.Equal(2L, hostVersion.Revision);
                 Assert.Equal(reordered.Select(entry => entry.EntryId), hostVersion.Entries.Select(entry => entry.EntryId));
-                Assert.Equal(reordered, DesktopAccepted(await remote.ReadAsync(original.PlaylistId, token)).Entries.ToArray());
+                var published = DesktopAccepted(await remote.ReadAsync(original.PlaylistId, token));
+                Assert.Equal(reordered, published.Entries.ToArray());
+                Assert.Equal(published.Entries.Select(entry => (entry.EntryId, entry.TrackId, entry.AlbumContextId)),
+                    restored.Queue.Select(entry => (entry.EntryId, entry.TrackId, entry.AlbumContextId)));
+                VerifyRestoredRecordingChoices(restored, new(selectedBinding.LibraryId, selectedBinding.LocalCatalogId));
                 Assert.Equal("Reviewed locally", DesktopAccepted(await remote.ReadAsync(committed.Playlists[0].Version.PlaylistId, token)).Name);
                 Assert.Equal((0, 0, 0), (source.Writes, author.Writes, recipient.Writes));
             }
@@ -168,6 +173,32 @@ public sealed partial class RegisteredNativeReplicaBaselineIntegrationTests
             CommandContext Command() => new(context, Guid.NewGuid());
         }
         finally { root.Delete(recursive: true); }
+    }
+
+    /// <summary>Starts from the persisted queue and checks album precedence over the preferred recording.</summary>
+    /// <remarks>2026-12-31: Bind the registered publication and checkpoint path to two eligible same-mode choices for FR-TRACKVERSION-001#ac-album-precedence.</remarks>
+    private static void VerifyRestoredRecordingChoices(PlaybackCheckpoint restored, RecordingCatalogScope scope)
+    {
+        var original = new RecordingVersionCandidate(scope, StableItem, StableAlbum, "original.flac",
+            RecordingClassification.Studio, true);
+        var albumMatch = new RecordingVersionCandidate(scope, Guid.NewGuid(), StableAlbum, "album-concert.flac",
+            RecordingClassification.LivePerformance, true);
+        var preferred = new RecordingVersionCandidate(scope, Guid.NewGuid(), Guid.NewGuid(), "preferred-concert.flac",
+            RecordingClassification.LivePerformance, true);
+        Assert.Collection(restored.Queue,
+            entry => Verify(entry, null, preferred, "saved-preference"),
+            entry => Verify(entry, StableAlbum, albumMatch, "album-context"));
+
+        void Verify(QueueEntry occurrence, Guid? context, RecordingVersionCandidate expected, string reason)
+        {
+            Assert.Equal(StableItem, occurrence.TrackId);
+            Assert.Equal(context, occurrence.AlbumContextId);
+            var result = RecordingVersionResolver.Resolve(new(scope, occurrence, RecordingSelectionMode.Concert,
+                true, original, [preferred, albumMatch], preferred.TrackId, null));
+            Assert.Equal((RecordingVersionDisposition.Play, reason), (result.Disposition, result.Reason));
+            Assert.Equal(expected, result.File);
+            Assert.Equal(occurrence, result.Occurrence);
+        }
     }
 
     private static async Task<(RequestDispatcher Routes, RegisteredNativeEditAuthority Authority, RegisteredNativeCatalogPlaylists Owner)>

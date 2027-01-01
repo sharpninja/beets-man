@@ -146,6 +146,7 @@
     <Compile Include="../Shared/PreferenceResetAssertions.cs" Link="PreferenceResetAssertions.cs" />
     <Compile Include="../Shared/DesktopAlertAssertions.cs" Link="DesktopAlertAssertions.cs" />
     <Compile Include="../Shared/AppearancePreferenceAssertions.cs" Link="AppearancePreferenceAssertions.cs" />
+    <Compile Include="../Shared/StandaloneTrackDetailsReadAssertions.cs" Link="StandaloneTrackDetailsReadAssertions.cs" />
     <!-- 2026-11-27: Bind TEST-SETTINGS-001 and TEST-SETTINGS-002 mock-gated whitespace assertions to desktop production. -->
     <Compile Include="../Shared/WhitespaceAssertions.cs" Link="WhitespaceAssertions.cs" />
     <Compile Include="../Shared/FluentSettingsLayoutAssertions.cs" Link="FluentSettingsLayoutAssertions.cs" />

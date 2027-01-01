@@ -30,7 +30,8 @@ public sealed partial class LiteDbC4EntityParityTests
         using var specifications = JsonDocument.Parse(Read(Prefix + "Slice003Inventory"));
         foreach (var (symbol, role, collection) in RegisteredAudioCollections)
         {
-            var specification = Assert.Single(specifications.RootElement.EnumerateArray(), row => row.GetProperty("symbol").GetString() == symbol);
+            var specification = Assert.Single(specifications.RootElement.EnumerateArray(), row =>
+                string.Equals(row.GetProperty("symbol").GetString(), symbol, StringComparison.Ordinal));
             var document = model[symbol];
             Assert.Equal(role, document.Groups[2].Value);
             Assert.Equal(collection, document.Groups[3].Value);
@@ -40,7 +41,8 @@ public sealed partial class LiteDbC4EntityParityTests
             Assert.Equal(specification.GetProperty("relationships").EnumerateArray().Select(edge =>
                     (edge.GetProperty("to").GetString()!, edge.GetProperty("meaning").GetString()!)).OrderBy(edge => edge.Item1, StringComparer.Ordinal),
                 relationships[symbol].Select(edge => (edge.Groups[2].Value, edge.Groups[3].Value)).OrderBy(edge => edge.Item1, StringComparer.Ordinal));
-            Assert.Contains($"\"{collection}\"", role == "Host" ? host : receiver, StringComparison.Ordinal);
+            Assert.Contains($"\"{collection}\"", string.Equals(role, "Host", StringComparison.Ordinal) ? host : receiver,
+                StringComparison.Ordinal);
         }
 
         Fields(receiver, "private static BsonDocument RegisteredAudioOwnerKey(", "\n    }",
@@ -64,13 +66,54 @@ public sealed partial class LiteDbC4EntityParityTests
         Assert.Contains("if (row[\"EditedSource\"].IsNull)", host, StringComparison.Ordinal);
         Assert.Contains("RegisteredNativeEditMediaJson.Default.RegisteredNativeEditMediaReference", sourceRow, StringComparison.Ordinal);
 
-        Assert.Contains("ReadNativeBaselinePin(access, baseline.OperationId, caller)", host, StringComparison.Ordinal);
-        Assert.Contains("ReadRegisteredBaselineReceipt(saved, job)", receiver, StringComparison.Ordinal);
-        Assert.Contains("ReadRegisteredAudioLease(grant, expected.File, file, ordinal)", receiver, StringComparison.Ordinal);
-        Assert.Contains("var result = observe(grant.MusicRoot)", receiver, StringComparison.Ordinal);
-
         static void Fields(string source, string start, string end, string expected) =>
             Assert.Equal(Words(expected), ReadMappedFields(Span(source, new(start, end))));
+    }
+
+    /// <summary>Verifies registered audio grants, source ranges and locally available file receipts by their scoped addresses.</summary>
+    /// <remarks>2026-12-31: Bind the modeled admission, transfer, file, and enrolled-source links to production mappers for TEST-RECORDS-002.</remarks>
+    [Fact]
+    public void RegisteredNativeAudioRelationshipsUseVerifiedScopeAndFileIdentity()
+    {
+        var sources = ReadProductionSources();
+        var receiver = sources["Desktop.LiteDbRegisteredNativeAudio"];
+        var host = sources["Host.LiteDbRegisteredNativeReplicaAudio"];
+        var grant = Span(receiver, new("private RegisteredNativeAudioGrant? ReadRegisteredNativeAudioGrant(",
+            "private RegisteredAudioLease? ReadRegisteredAudioLease("));
+        Assert.Contains("NativeReplicaEnrollmentId(terms.LibraryId, terms.AgreementId)", grant, StringComparison.Ordinal);
+        Assert.Contains("!NativeBaselineGuid(binding[\"LocalCatalogId\"], command.LocalCatalogId)", grant, StringComparison.Ordinal);
+        Assert.Contains("!RegisteredRevocationText(binding, \"State\", \"Active\")", grant, StringComparison.Ordinal);
+        Assert.Contains("OperationId(new(terms.DesktopInstanceId, command.SnapshotId))", grant, StringComparison.Ordinal);
+        Assert.Contains("ReadRegisteredBaselineReceipt(saved, job)", grant, StringComparison.Ordinal);
+        Assert.Contains("receipt.ManifestDigest, receipt.ApprovalDigest", grant, StringComparison.Ordinal);
+        Assert.Contains("AudioRoots().FindById(payload[\"ReceivingRootId\"].AsGuid)", grant, StringComparison.Ordinal);
+        Assert.Contains("!SameAudioRoot(root.AbsolutePath, local.MusicRoot)", grant, StringComparison.Ordinal);
+
+        var lease = Span(receiver, new("private RegisteredAudioLease? ReadRegisteredAudioLease(",
+            "private static NativeReplicaMediaCheckpoint? ReadRegisteredAudioCheckpoint("));
+        Assert.Contains("GetCollection<BsonDocument>(RegisteredAudioAdmissions).FindById(owner)", lease, StringComparison.Ordinal);
+        Assert.Contains("RegisteredAudioAdmissionDocument(grant, key.ApprovedManifestDigest", lease, StringComparison.Ordinal);
+        Assert.Contains("RegisteredAudioTransferKey(owner, file.FileId)", lease, StringComparison.Ordinal);
+        Assert.Contains("file.StableItemIds.All(id => MediaTrackOwned(key.Scope, id))", lease, StringComparison.Ordinal);
+        var mediaOwner = sources["Desktop.LiteDbDirectNativeMediaTransfers"];
+        Assert.Contains("NativeEntityKeyId(scope.Baseline.LibraryId, NativeEntityKind.Item, trackId)", mediaOwner, StringComparison.Ordinal);
+        Assert.Contains("owner.LocalCatalogId == scope.LocalCatalogId", mediaOwner, StringComparison.Ordinal);
+
+        var commit = Span(receiver, new("internal Task<Outcome<NativeReplicaMediaReadback>> CommitRegisteredNativeAudioAsync(",
+            "private RegisteredNativeAudioGrant? ReadRegisteredNativeAudioGrant("));
+        Assert.Contains("ReadRegisteredAudioLease(grant, expected.File, file, ordinal)", commit, StringComparison.Ordinal);
+        Assert.Contains("var result = observe(grant.MusicRoot)", commit, StringComparison.Ordinal);
+        Assert.Contains("result.File != expected.File", commit, StringComparison.Ordinal);
+        Assert.Contains("!string.Equals(result.Sha256, file.Sha256, StringComparison.Ordinal)", commit, StringComparison.Ordinal);
+        var availability = sources["Desktop.LiteDbRegisteredNativeMediaAvailability"];
+        Assert.Contains("RegisteredAudioFileKey(binding.LibraryId,", availability, StringComparison.Ordinal);
+        Assert.Contains("binding.LocalCatalogId, track)", availability, StringComparison.Ordinal);
+
+        var range = Span(host, new("private HostOutcome<RegisteredNativeAudioSourceRange> ReadRegisteredAudioRange(",
+            "        var index ="));
+        Assert.Contains("ReadRegisteredAudioPin(request, caller)", range, StringComparison.Ordinal);
+        Assert.Contains("RegisteredAudioSourceScope(request, caller.InstanceId, approval.Digest)", range, StringComparison.Ordinal);
+        Assert.Contains("ReadNativeBaselinePin(access, baseline.OperationId, caller)", host, StringComparison.Ordinal);
     }
 
     /// <summary>Verifies the reviewed import generation and its Registered Host transfer reference at the owning persistence boundaries.</summary>

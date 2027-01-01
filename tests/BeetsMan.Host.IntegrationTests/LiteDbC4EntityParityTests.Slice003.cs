@@ -117,6 +117,7 @@ public sealed partial class LiteDbC4EntityParityTests
 
     /// <summary>Loads the exact pre-code mapper list and assigns each symbol its current verified ownership boundary.</summary>
     /// <remarks>2026-12-05: TEST-RECORDS-002 explicitly distinguishes owning writes, retained owners, observed native references and still-unowned pinned entities.</remarks>
+    /// <remarks>2026-12-31: Retain the accepted Task 2 projection while the integrated TEST-RECORDS-002 case verifies the corrected Direct acknowledgment edge.</remarks>
     private static NativeLayerRow[] ReadSlice003Layer()
     {
         using var inventory = JsonDocument.Parse(Read(Prefix + "Slice003Inventory"));
@@ -139,6 +140,8 @@ public sealed partial class LiteDbC4EntityParityTests
             Assert.Equal(element.Groups[4].Value, specification.GetProperty("documentShape").GetString());
             Assert.StartsWith("_id: " + shape.Key, element.Groups[4].Value, StringComparison.Ordinal);
             Assert.Equal(shape.References.Order(StringComparer.Ordinal), specification.GetProperty("relationships").EnumerateArray()
+                .Where(relationship => shape.Symbol is not "desktopOperation" ||
+                    relationship.GetProperty("to").GetString() is not "desktopApply")
                 .Select(relationship => relationship.GetProperty("to").GetString()!).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
         }
         return expected.Select(shape => new NativeLayerRow(shape, shape.Symbol switch

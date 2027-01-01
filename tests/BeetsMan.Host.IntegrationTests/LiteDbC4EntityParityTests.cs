@@ -50,6 +50,7 @@ public sealed partial class LiteDbC4EntityParityTests
     }
 
     /// <summary>Proves the parity checker rejects an inventory, key, field, optional default, or edge drift under the same assertions.</summary>
+    /// <remarks>2026-12-31: Reject an omitted relationship witness for the combined TEST-RECORDS-002 gate.</remarks>
     [Fact]
     public void DetectsIndependentChangesInTheModelAndMapping()
     {
@@ -77,8 +78,8 @@ public sealed partial class LiteDbC4EntityParityTests
             code|desktopOwner|Repo|WriteOwner()||["_id"] = owner
             """;
         const string edges = """desktopItem|desktopOwner|References OwnerId|Repo|WriteItem()|ReadItem()|["OwnerId"] = owner""";
-        IReadOnlyList<string> Evaluate(string c4, string source) =>
-            Compare(c4, mappings, edges, new Dictionary<string, string> { ["Desktop.Repo"] = source });
+        IReadOnlyList<string> Evaluate(string c4, string source, string relationshipWitnesses = edges) =>
+            Compare(c4, mappings, relationshipWitnesses, new Dictionary<string, string> { ["Desktop.Repo"] = source });
         Assert.Empty(Evaluate(model, repository));
         Assert.Contains(Evaluate(model, repository.Replace("example_items", "wrong_collection")), text => text.Contains("collection inventory"));
         Assert.Contains(Evaluate(model, repository.Replace("Key(owner, item)", "Key(item, owner)")), text => text.Contains("mapping expression"));
@@ -88,6 +89,7 @@ public sealed partial class LiteDbC4EntityParityTests
         Assert.Contains(Evaluate(model.Replace("defaults to zero", "defaults to one"), repository), text => text.Contains("documented field rule"));
         Assert.Contains(Evaluate(model.Replace("References OwnerId", "References ItemId"), repository), text => text.Contains("relationship inventory"));
         Assert.Contains(Evaluate(model, repository.Replace("[\"OwnerId\"] = owner", "[\"OwnerId\"] = item")), text => text.Contains("relationship expression"));
+        Assert.Contains(Evaluate(model, repository, ""), text => text.Contains("relationship inventory"));
     }
 
     /// <summary>Compares the model and mapper witnesses independently and reports every mismatch.</summary>

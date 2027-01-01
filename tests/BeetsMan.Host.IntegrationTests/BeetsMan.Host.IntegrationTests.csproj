@@ -12,6 +12,8 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" PrivateAssets="all" />
     <ProjectReference Include="../../src/BeetsMan.Host/BeetsMan.Host.csproj" />
     <ProjectReference Include="../../src/BeetsMan.Desktop/BeetsMan.Desktop.csproj" />
+    <!-- 2027-01-01: Render the real recipient playback files for TEST-RECORDS-002#ac-recipient-playlist-preference-playback. -->
+    <Compile Include="../Shared/PcmWaveFixture.cs" Link="PcmWaveFixture.cs" />
     <!-- 2026-12-04: Reuse the accepted rating batch assertions at the authenticated peer publication boundary. -->
     <Compile Include="../BeetsMan.Desktop.Tests/TrackRatingMockTests.cs" Link="Contracts/TrackRatingMockTests.cs" />
     <Compile Include="../BeetsMan.Desktop.Tests/MixedNativeBatchWireProjectionMockTests.cs" Link="Contracts/MixedNativeBatchWireProjectionMockTests.cs" />

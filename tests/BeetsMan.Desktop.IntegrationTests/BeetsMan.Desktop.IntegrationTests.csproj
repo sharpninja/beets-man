@@ -7,6 +7,8 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
+    <!-- 2027-01-01: Share the unchanged PCM writer with TEST-RECORDS-002#ac-recipient-playlist-preference-playback. -->
+    <Compile Include="../Shared/PcmWaveFixture.cs" Link="PcmWaveFixture.cs" />
     <!-- 2026-12-13: Bind approved guided import cases to the stock native and media owners. -->
     <Compile Include="../Shared/NativeImportModeAssertions.cs" Link="Contracts/NativeImportModeAssertions.cs" />
     <Compile Include="../BeetsMan.Desktop.Tests/DirectNativeImportMediaOriginAssertions.cs" Link="Contracts/DirectNativeImportMediaOriginAssertions.cs" />

@@ -508,19 +508,9 @@ public sealed class SoundFlowSeekIntegrationTests : IDisposable
     /// <summary>Writes a deterministic PCM fixture for native playback tests.</summary>
     /// <remarks>2026-11-27: Reuse the PCM fixture in TEST-LIBRARY-002 to verify downloaded media renders through the mixer.</remarks>
     /// <remarks>2026-12-28: Allow the original 120-second offset boundary fixture for FR-PLAYBACKPROFILE-001#ac-crossfade-offset.</remarks>
-    internal static void WriteWave(string path, int frequency = 0, int amplitude = 6000, int seconds = 2)
-    {
-        const int sampleRate = 48000;
-        const int bytesPerSample = 2;
-        var dataBytes = checked(seconds * sampleRate * bytesPerSample);
-        using var output = new BinaryWriter(File.Create(path));
-        output.Write("RIFF"u8); output.Write(36 + dataBytes); output.Write("WAVE"u8);
-        output.Write("fmt "u8); output.Write(16); output.Write((short)1); output.Write((short)1);
-        output.Write(sampleRate); output.Write(sampleRate * bytesPerSample); output.Write((short)bytesPerSample); output.Write((short)16);
-        output.Write("data"u8); output.Write(dataBytes);
-        for (var sample = 0; sample < dataBytes / bytesPerSample; sample++)
-            output.Write((short)(amplitude * Math.Sin(2 * Math.PI * frequency * sample / sampleRate)));
-    }
+    /// <remarks>2027-01-01: Keep existing seek test callers while sharing the identical PCM fixture with TEST-RECORDS-002#ac-recipient-playlist-preference-playback.</remarks>
+    internal static void WriteWave(string path, int frequency = 0, int amplitude = 6000, int seconds = 2) =>
+        BeetsMan.Testing.PcmWaveFixture.Write(path, frequency, amplitude, seconds);
 
     /// <inheritdoc />
     public void Dispose()

@@ -9,6 +9,7 @@ using BeetsMan.Desktop.Application.Dispatch;
 using BeetsMan.Desktop.Application.HostLibrary;
 using BeetsMan.Desktop.Application.Library;
 using BeetsMan.Desktop.Application.PeerSync;
+using BeetsMan.Desktop.Application.Persistence;
 using BeetsMan.Desktop.Application.Playback;
 using BeetsMan.Desktop.Application.Replication;
 using BeetsMan.Desktop.Bootstrap;
@@ -119,7 +120,8 @@ public sealed partial class DirectPeerDesktopStartupTests
         Assert.Equal(CompleteOriginalTitles[0], (await ReadCompleteTitlesAsync(secondOwner, worker, token))[0]);
 
         var received = await RejoinAndObserveCompleteEffectsAsync(firstScope, secondScope, firstPlay, secondPlay, playlist, worker, token);
-        var (acceptedRating, publishedRevision) = await PublishCompleteNativeRatingAsync(firstScope, secondScope, worker, token).ConfigureAwait(true);
+        var (acceptedRating, publishedRevision, ratingOperation) = await PublishCompleteNativeRatingAsync(firstScope, secondScope, worker, token)
+            .ConfigureAwait(true);
         await offlineFirst.DisposeAsync();
         await offlineSecond.DisposeAsync();
         await VerifyReopenedCompleteNativeRatingAsync(receiver.Settings, secondOwner.Binding, acceptedRating, publishedRevision, token)
@@ -154,15 +156,23 @@ public sealed partial class DirectPeerDesktopStartupTests
             ["desktop-title", "desktop-favorite", "receiver-title", "host-playlist-order", "host-history"], CompleteAcceptedTitles, originalPrivate,
             [new("source-a", "track-1", LocalMediaPath(source.Settings.MusicRoot, CompletePaths[0])),
              new("receiver", "track-2", LocalMediaPath(incoming, CompletePaths[1]))]);
+        using var receiptDeadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        receiptDeadline.CancelAfter(TimeSpan.FromSeconds(30));
+        await VerifyReopenedDirectRatingReceiptAsync(source.Settings, receiver.Settings, agreement, firstActor, secondActor,
+            ratingOperation, publishedRevision, acceptedRating, worker, receiptDeadline.Token);
     }
 
     /// <summary>Publishes a rating through the two native peers and verifies the accepted stable recording and unchanged media.</summary>
     /// <remarks>2026-12-31: Bind FR-MUSICGRID-001#ac-rating-batch and TEST-RECORDS-002 to the normal Direct workspace and stock catalog owners.</remarks>
-    private static async Task<(TrackRatingState Recipient, long PublishedRevision)> PublishCompleteNativeRatingAsync(CompleteDirectScope source, CompleteDirectScope target,
+    /// <remarks>2027-01-01: TEST-RECORDS-002#ac-direct-rating-publication-reopen pinpoints the exact accepted operation and preserves an existing favorite.</remarks>
+    private static async Task<(TrackRatingState Recipient, long PublishedRevision, Guid OperationId)> PublishCompleteNativeRatingAsync(CompleteDirectScope source, CompleteDirectScope target,
         INativeLibraryWorker worker, CancellationToken token)
     {
         var before = await ObserveCompleteNativeCopyAsync(source, "rating-source", worker, token).ConfigureAwait(false);
         var beforeRecipient = await ObserveCompleteNativeCopyAsync(target, "rating-recipient", worker, token).ConfigureAwait(false);
+        var favoriteQuery = new GetFavorite(CompleteTrackOne);
+        var originalFavorite = Success(await target.Bus.QueryAsync(favoriteQuery, target.Request, token).ConfigureAwait(false));
+        Assert.True(originalFavorite.IsFavorite);
         var query = new GetTrackRating(CompleteTrackOne);
         var initial = Success(await source.Bus.QueryAsync(query, source.Request, token).ConfigureAwait(false));
         var recipientInitial = Success(await target.Bus.QueryAsync(query, target.Request, token).ConfigureAwait(false));
@@ -187,7 +197,40 @@ public sealed partial class DirectPeerDesktopStartupTests
         var afterRecipient = await ObserveCompleteNativeCopyAsync(target, beforeRecipient.Device, worker, token).ConfigureAwait(false);
         Assert.Equal(before.Tracks.ToArray(), after.Tracks.ToArray());
         Assert.Equal(beforeRecipient.Tracks.ToArray(), afterRecipient.Tracks.ToArray());
-        return (recipient, accepted.TrackRevision);
+        Assert.Equal(originalFavorite, Success(await target.Bus.QueryAsync(favoriteQuery, target.Request, token).ConfigureAwait(false)));
+        return (recipient, accepted.TrackRevision, operation.OperationId);
+    }
+
+    /// <summary>Reopens the rating feed and checks the exact author's delivery against its recipient acknowledgment.</summary>
+    /// <remarks>2027-01-01: TEST-RECORDS-002#ac-direct-rating-publication-reopen binds the original operation, revision, recipient, and delivery digest, and rejects a substituted recipient.</remarks>
+    private static async Task VerifyReopenedDirectRatingReceiptAsync(BootstrapSettings sourceSettings, BootstrapSettings recipientSettings,
+        Guid agreement, Guid authorInstance, Guid recipientInstance, Guid operation, long revision, TrackRatingState accepted,
+        INativeLibraryWorker worker, CancellationToken token)
+    {
+        using var source = LiteDbDesktopPlaylistStore.Open(sourceSettings.DatabasePath, allowCreate: false);
+        using var recipient = LiteDbDesktopPlaylistStore.Open(recipientSettings.DatabasePath, allowCreate: false);
+        var author = Success(await ((IWriteUnitOfWork<IDirectPeerIdentityRepository>)source).ExecuteAsync(
+            repository => new Outcome<DirectPeerPublicIdentity>.Success(Assert.IsType<DirectPeerIdentityRecord>(repository.Find()).Identity), token));
+        var target = Success(await ((IWriteUnitOfWork<IDirectPeerIdentityRepository>)recipient).ExecuteAsync(
+            repository => new Outcome<DirectPeerPublicIdentity>.Success(Assert.IsType<DirectPeerIdentityRecord>(repository.Find()).Identity), token));
+        Assert.Equal((authorInstance, recipientInstance), (author.InstanceId, target.InstanceId));
+        var lanes = Success(await new DirectNativeMetadataReconciler(recipient, worker).ReadPendingScopesAsync(target, token));
+        var scope = Assert.Single(lanes, lane => lane.Inbound.AgreementId == agreement && lane.Peer.InstanceId == authorInstance).Inbound;
+        Assert.Equal((agreement, authorInstance, recipientInstance),
+            (scope.AgreementId, scope.AuthorInstanceId, scope.RecipientInstanceId));
+        var progress = Success(await recipient.ReadDirectNativeRatingProgressAsync(scope, target, author, token));
+        var receipt = Assert.IsType<DirectNativeRatingAck>(progress.LatestAcknowledgment);
+        Assert.Equal((scope, 1L, operation), (receipt.Scope, receipt.Position, receipt.OperationId));
+        Assert.Equal(receipt.Position, progress.ThroughPosition);
+        var delivery = Assert.IsType<NativeRatingDelivery>(Success(await source.ReadNextDirectNativeRatingAsync(
+            scope, receipt.Position - 1, author, target, token)));
+        Assert.Equal((operation, recipientInstance, accepted.TrackId, accepted.Rating, revision),
+            (delivery.Operation.OperationId, delivery.RecipientInstanceId, delivery.StableTrackId, delivery.Accepted.Rating,
+                delivery.Accepted.AcceptedTrackRevision));
+        Assert.Equal(NativeRatingDeliveryProtocol.Digest(delivery), receipt.DeliveryDigest);
+        var wrongScope = scope with { RecipientInstanceId = Guid.NewGuid() };
+        Assert.IsType<Outcome<DirectNativeRatingProgress>.Invalid>(await recipient.ReadDirectNativeRatingProgressAsync(wrongScope, target, author, token));
+        Assert.Equal(progress, Success(await recipient.ReadDirectNativeRatingProgressAsync(scope, target, author, token)));
     }
 
     /// <summary>Reads the received rating after both workspace services and their original stores have closed.</summary>

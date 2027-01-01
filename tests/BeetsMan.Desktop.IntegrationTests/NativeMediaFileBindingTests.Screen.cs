@@ -15,40 +15,53 @@ public sealed partial class NativeMediaFileBindingTests
 {
     /// <summary>Drives the Library's Add music workflow through the production media dialog and an actual FFmpeg transcode.</summary>
     /// <remarks>2026-12-13: FR-MEDIAWORKFLOW-001#ac-convert-extract and TEST-MEDIAWORKFLOW-001#ac-mock-then-bind preserve visible source, verified output and reopened result.</remarks>
+    /// <remarks>2026-12-31: Join mounted conversion commands before asserting publication or closing the fixture for TEST-MEDIAWORKFLOW-001#ac-mounted-conversion-job-lifetime.</remarks>
     [Fact]
     public async Task LibraryMediaDialogCreatesAndReopensVerifiedConversion()
     {
         var token = TestContext.Current.CancellationToken;
-        using var fixture = new Fixture();
-        var tool = Accepted(await fixture.Worker.InspectRuntimeAsync(token).ConfigureAwait(true));
-        var input = fixture.PathFor("library-source.wav");
-        await Fixture.GenerateAsync(tool.Executable, ["-f", "lavfi", "-i", "sine=frequency=700:sample_rate=44100",
-            "-t", "0.4", "-metadata", "title=Night Drive", "-c:a", "pcm_s16le", input], token).ConfigureAwait(true);
-        var original = await File.ReadAllBytesAsync(input, token).ConfigureAwait(true);
-        using var store = fixture.OpenStore();
-        var routes = fixture.Routes(store);
-        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(RemoteControlTestApp).Assembly);
-        await session.Dispatch(async () =>
+        var fixture = new Fixture();
+        await RemoteControlIntegrationTests.RunWithCleanupAsync(async () =>
         {
-            var services = new PresentationServices(routes, new AvaloniaUiScheduler());
-            var playback = new PlaybackPresentation(Guid.NewGuid());
-            using var library = new LibraryViewModel(services, Guid.NewGuid(), playback);
-            using var playlist = new PlaylistDraftViewModel(services, Guid.NewGuid(), playback, Guid.NewGuid());
-            using var shell = new ShellViewModel(services, Guid.NewGuid());
-            using var model = new MediaJobViewModel(services, Guid.NewGuid());
-            var view = new LibraryView(library, playlist, shell: shell, mediaJobs: model, mediaImportTarget: () => null,
-                mediaLogger: NullLogger.Instance);
-            var window = new Window { Content = view, Width = 1280, Height = 900 };
-            await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, _) =>
+            var tool = Accepted(await fixture.Worker.InspectRuntimeAsync(token).ConfigureAwait(true));
+            var input = fixture.PathFor("library-source.wav");
+            await Fixture.GenerateAsync(tool.Executable, ["-f", "lavfi", "-i", "sine=frequency=700:sample_rate=44100",
+                "-t", "0.4", "-metadata", "title=Night Drive", "-c:a", "pcm_s16le", input], token).ConfigureAwait(true);
+            var original = await File.ReadAllBytesAsync(input, token).ConfigureAwait(true);
+            using var store = fixture.OpenStore();
+            var routes = fixture.Routes(store);
+            var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(RemoteControlTestApp).Assembly);
+            await session.Dispatch(async () =>
             {
-                var remote = new ScreenControls(client, headers, token);
-                await ConvertAndReopenAsync(remote, model, input, window, token);
-            }, token, allowedProperties: ["Text"]);
-            return true;
-        }, token);
-        Assert.Equal(original, await File.ReadAllBytesAsync(input, token).ConfigureAwait(true));
+                var services = new PresentationServices(routes, new AvaloniaUiScheduler());
+                var playback = new PlaybackPresentation(Guid.NewGuid());
+                using var library = new LibraryViewModel(services, Guid.NewGuid(), playback);
+                using var playlist = new PlaylistDraftViewModel(services, Guid.NewGuid(), playback, Guid.NewGuid());
+                using var shell = new ShellViewModel(services, Guid.NewGuid());
+                using var model = new MediaJobViewModel(services, Guid.NewGuid());
+                var view = new LibraryView(library, playlist, shell: shell, mediaJobs: model, mediaImportTarget: () => null,
+                    mediaLogger: NullLogger.Instance);
+                var window = new Window { Content = view, Width = 1280, Height = 900 };
+                await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, (client, headers, _) =>
+                {
+                    var remote = new ScreenControls(client, headers, token);
+                    return RemoteControlIntegrationTests.RunWithCleanupAsync(
+                        () => ConvertAndReopenAsync(remote, model, input, window, token),
+                        () => RemoteControlIntegrationTests.DrainCommandsAsync(model.InspectSourceCommand,
+                            model.ReviewConversionCommand, model.RunJobCommand, model.OpenJobCommand));
+                }, token, allowedProperties: ["Text"]);
+                return true;
+            }, token);
+            Assert.Equal(original, await File.ReadAllBytesAsync(input, token).ConfigureAwait(true));
+        }, () =>
+        {
+            fixture.Dispose();
+            return Task.CompletedTask;
+        });
     }
 
+    /// <summary>Waits for the conversion gesture, joins the actual job, and checks verified publication and history.</summary>
+    /// <remarks>2026-12-31: TEST-MEDIAWORKFLOW-001#ac-mounted-conversion-job-lifetime keeps the gesture wait separate from FFmpeg execution.</remarks>
     private static async Task ConvertAndReopenAsync(ScreenControls remote, MediaJobViewModel model, string input, Window window,
         CancellationToken token)
     {
@@ -60,9 +73,13 @@ public sealed partial class NativeMediaFileBindingTests
         await remote.WaitAsync("inspected audio source", () => string.Equals(model.Source?.FullPath, input, StringComparison.Ordinal));
         RemoteControlIntegrationTests.CaptureEvidence(window, "media-audio-conversion-review.png");
         await remote.ClickAsync("Media.File.Start");
-        await remote.WaitAsync("published conversion", () => model.Job?.State == MediaJobState.Published,
+        await remote.WaitAsync("conversion command", () => model.RunJobCommand.ExecutionTask is not null,
             () => $"Job={model.Job?.State}; diagnostic={model.Job?.Diagnostic}; failure={model.Failure?.Code}; writing={model.IsWriting}.");
+        await Assert.IsAssignableFrom<Task>(model.ReviewConversionCommand.ExecutionTask).WaitAsync(token);
+        await Assert.IsAssignableFrom<Task>(model.RunJobCommand.ExecutionTask).WaitAsync(token);
         var job = Assert.IsType<MediaJob>(model.Job);
+        Assert.True(job.State == MediaJobState.Published,
+            $"Expected published conversion. Job={job.State}; diagnostic={job.Diagnostic}; failure={model.Failure?.Code}.");
         var file = Assert.Single(job.Published);
         Assert.Equal(Path.ChangeExtension(input, "flac"), file.Path);
         Assert.Equal("Night Drive", file.Tags.Title);

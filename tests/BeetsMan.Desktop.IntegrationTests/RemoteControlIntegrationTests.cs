@@ -37,6 +37,37 @@ namespace BeetsMan.Desktop.IntegrationTests;
 [Collection(RemoteControlTestApp.CollectionName)]
 public sealed class RemoteControlIntegrationTests
 {
+    /// <summary>Completes fixture cleanup and retains the original screen failure if cleanup also fails.</summary>
+    /// <remarks>2026-12-31: Share the mounted media cleanup contract for TEST-MEDIAWORKFLOW-001#ac-mounted-conversion-job-lifetime and ac-mounted-disc-job-lifetime.</remarks>
+    internal static async Task RunWithCleanupAsync(Func<Task> action, Func<Task> cleanup)
+    {
+        try { await action().ConfigureAwait(true); }
+        catch (Exception failure)
+        {
+            try { await cleanup().ConfigureAwait(true); }
+            catch (Exception cleanupFailure)
+            {
+                throw new AggregateException("The screen workflow and its cleanup both failed.", failure, cleanupFailure);
+            }
+            throw;
+        }
+        await cleanup().ConfigureAwait(true);
+    }
+
+    /// <summary>Cancels and joins pending screen operations before disposing their owner.</summary>
+    /// <remarks>2026-12-31: Preserve command and fixture lifetime ordering for TEST-MEDIAWORKFLOW-001#ac-mounted-conversion-job-lifetime and ac-mounted-disc-job-lifetime.</remarks>
+    internal static async Task DrainCommandsAsync(params IAsyncRelayCommand[] commands)
+    {
+        foreach (var command in commands)
+        {
+            if (command.ExecutionTask is not { IsCompleted: false } pending)
+                continue;
+            command.Cancel();
+            try { await pending.ConfigureAwait(true); }
+            catch (OperationCanceledException) when (pending.IsCanceled) { }
+        }
+    }
+
     /// <summary>Discovers a headless button by automation ID and observes its Toolkit command update through gRPC.</summary>
     [Fact]
     [Trait("Category", "Integration")]

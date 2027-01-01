@@ -30,7 +30,7 @@ public sealed partial class ReviewedDiscRipBindingTests
         var harness = new OpticalHarness("Linux");
         harness.Metadata.Partial = interrupted;
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(RemoteControlTestApp).Assembly);
-        await RunWithDiscCleanupAsync(async () =>
+        await RemoteControlIntegrationTests.RunWithCleanupAsync(async () =>
         {
             await session.Dispatch(async () =>
             {
@@ -46,46 +46,16 @@ public sealed partial class ReviewedDiscRipBindingTests
                 await RemoteControlIntegrationTests.WithRemoteWindowAsync(window, async (client, headers, _) =>
                 {
                     var screen = new DiscScreen(client, headers, token);
-                    await RunWithDiscCleanupAsync(async () =>
+                    await RemoteControlIntegrationTests.RunWithCleanupAsync(async () =>
                     {
                         var expected = await ReviewDiscOnScreenAsync(screen, model, window, interrupted);
                         await PublishDiscOnScreenAsync(screen, model, harness, expected, window, interrupted);
-                    }, () => DrainDiscCommandsAsync(model));
+                    }, () => RemoteControlIntegrationTests.DrainCommandsAsync(
+                        model.ReviewRipCommand, model.RunJobCommand, model.KeepVerifiedTracksCommand));
                 }, token, allowedProperties: ["Text", "SelectedIndex"], maxSnapshotBytes: 16 * 1024 * 1024);
                 return true;
             }, token);
         }, harness.DisposeScreenAsync);
-    }
-
-    /// <summary>Joins the requested cleanup on success and preserves both failures when cleanup also fails.</summary>
-    /// <remarks>2026-12-30: Retain the original CD observation for TEST-MEDIAWORKFLOW-001#ac-mounted-disc-job-lifetime.</remarks>
-    private static async Task RunWithDiscCleanupAsync(Func<Task> action, Func<Task> cleanup)
-    {
-        try { await action().ConfigureAwait(true); }
-        catch (Exception failure)
-        {
-            try { await cleanup().ConfigureAwait(true); }
-            catch (Exception cleanupFailure)
-            {
-                throw new AggregateException("The CD screen workflow and its cleanup both failed.", failure, cleanupFailure);
-            }
-            throw;
-        }
-        await cleanup().ConfigureAwait(true);
-    }
-
-    /// <summary>Stops and joins any pending jobs before the mounted window and owned storage close.</summary>
-    /// <remarks>2026-12-30: Keep the native worker, publication command and store lifetimes ordered for TEST-MEDIAWORKFLOW-001#ac-mounted-disc-job-lifetime.</remarks>
-    private static async Task DrainDiscCommandsAsync(MediaJobViewModel model)
-    {
-        foreach (var command in new IAsyncRelayCommand[] { model.ReviewRipCommand, model.RunJobCommand, model.KeepVerifiedTracksCommand })
-        {
-            if (command.ExecutionTask is not { IsCompleted: false } pending)
-                continue;
-            command.Cancel();
-            try { await pending; }
-            catch (OperationCanceledException) when (pending.IsCanceled) { }
-        }
     }
 
     private static async Task<ReviewedDiscRipAssertions.Tag[]> ReviewDiscOnScreenAsync(

@@ -23,7 +23,7 @@ public sealed class NativeReplicaC4ProjectionMockTests
         desktopNativeOutbox|Desktop|native_edit_outbox|(LibraryId, OriginInstanceId, OperationId)|LibraryId OriginInstanceId OperationId StableEntityId ReviewId BatchId ApprovedBaselineRevision Intent DeliveryState|desktopBatchReceipt desktopNativeKey
         desktopNativeConflict|Desktop|native_edit_conflicts|(LibraryId, AgreementId, ConflictId)|LibraryId AgreementId ConflictId StableEntityId CompetingOperations BothNativeRevisions BothValues ResolutionOperationId State|desktopApply
         desktopRating|Desktop|accepted_track_ratings|(LibraryId, StableTrackId)|LibraryId StableTrackId Rating AcceptedTrackRevision|desktopNativeKey desktopOperation
-        desktopOperation|Desktop|pending_operations|(OriginInstanceId, OperationId)|OriginInstanceId OperationId DirectAgreementId LibraryId Payload.Entries.EntryId Payload.Entries.TrackId Payload.Entries.AlbumContextId RatingIntent RatingReceipt|desktopDraft desktopPlayback desktopCheckpoint desktopNativeOutbox desktopNativeKey
+        desktopOperation|Desktop|pending_operations|(OriginInstanceId, OperationId)|OriginInstanceId OperationId DirectAgreementId LibraryId Payload.Entries.EntryId Payload.Entries.TrackId Payload.Entries.AlbumContextId RatingIntent RatingReceipt|desktopDraft desktopPlayback desktopCheckpoint desktopNativeOutbox desktopNativeKey desktopApply
         desktopCheckpoint|Desktop|sync_checkpoints|(LibraryId, catalog) for host replication|LibraryId Feed AppliedRevision SnapshotRequired|desktopPlaylist desktopListening desktopSharedPreference desktopApply
         desktopPlaylist|Desktop|catalog_playlists|PlaylistId (Guid)|LibraryId SourceRevision PlaylistRevision Name Entries.EntryId Entries.TrackId Entries.AlbumContextId|desktopNativeKey
         desktopDraft|Desktop|playlist_drafts|DraftId (Guid) for a private draft or direct/AgreementId/DraftId for a shared draft|PlaylistId LibraryId LocalCatalogId ExpectedHostRevision DraftRevision ProposedName Entries.EntryId Entries.TrackId Entries.AlbumContextId|desktopPlaylist desktopNativeKey desktopNativeBinding
@@ -59,6 +59,7 @@ public sealed class NativeReplicaC4ProjectionMockTests
 
     /// <summary>Compares all approved declarations and verifies independent document witnesses for their ordered BSON keys and fields.</summary>
     /// <remarks>2026-12-05: TR-RECORDS-ARCH-001#ac-litedb-c4-entities retains separately specified values and reads from the actual expected key.</remarks>
+    /// <remarks>2026-12-31: TEST-RECORDS-002 rejects a mock projection that omits the original Direct operation's verified apply relationship.</remarks>
     [Theory]
     [InlineData("", null)]
     [InlineData("wrong role", "mapper role and collection")]
@@ -67,6 +68,7 @@ public sealed class NativeReplicaC4ProjectionMockTests
     [InlineData("wrong relationship", "outbound relationships")]
     [InlineData("missing import author relationship", "outbound relationships")]
     [InlineData("missing import item relationship", "outbound relationships")]
+    [InlineData("missing Direct apply relationship", "outbound relationships")]
     [InlineData("missing mapper", "exact 17 approved native mappers")]
     [InlineData("wrong bson type", "scoped BSON value")]
     [InlineData("swap binding identities", "scoped BSON value")]
@@ -85,20 +87,22 @@ public sealed class NativeReplicaC4ProjectionMockTests
             "lost field" => row with { Fields = row.Fields.Where(name => name != "LocalCatalogId").ToArray() },
             "wrong relationship" => row with { References = ["desktopPlaylist"] },
             "missing mapper" or "wrong bson type" or "swap binding identities" or
-                "missing import author relationship" or "missing import item relationship" => row,
+                "missing import author relationship" or "missing import item relationship" or "missing Direct apply relationship" => row,
             _ => throw new ArgumentOutOfRangeException(nameof(fault))
         };
-        var missingImportLink = fault switch
+        var missingOperationLink = fault switch
         {
             "missing import author relationship" => "desktopNativeOutbox",
             "missing import item relationship" => "desktopNativeKey",
+            "missing Direct apply relationship" => "desktopApply",
             _ => null
         };
-        if (missingImportLink is not null)
+        if (missingOperationLink is not null)
         {
             var operation = Array.FindIndex(mapped, item => item.Symbol == "desktopOperation");
             var shape = mapped[operation];
-            mapped[operation] = shape with { References = shape.References.Where(reference => reference != missingImportLink).ToArray() };
+            mapped[operation] = shape with { References = shape.References.Where(reference =>
+                !string.Equals(reference, missingOperationLink, StringComparison.Ordinal)).ToArray() };
         }
         void Verify()
         {

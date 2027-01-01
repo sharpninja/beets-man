@@ -6,6 +6,10 @@
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- 2027-01-01: Use the desktop mark and name for the Windows taskbar under FR-STARTUP-001#ac-branding. -->
+    <ApplicationIcon>../../../src/BeetsMan.Desktop/Assets/io.github.sharpninja.BeetsMan.ico</ApplicationIcon>
+    <AssemblyTitle>Beets Man</AssemblyTitle>
+    <Product>Beets Man</Product>
   </PropertyGroup>
   <ItemGroup>
     <!-- 2026-11-27: Exercise the native desktop with action-only UI automation for TEST-SETTINGS-002#ac-ui-whitespace-desktop. -->

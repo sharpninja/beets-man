@@ -242,22 +242,31 @@ public sealed partial class NativeWhitespaceScreenTests
 
     /// <summary>Runs the isolated native fixture until the action-only verification closes its window.</summary>
     /// <remarks>2026-12-03: Wait for the fixture to close its port file before reading it for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
+    /// <remarks>2027-01-01: Launch the branded fixture executable on Windows for FR-STARTUP-001#ac-branding.</remarks>
     private static async Task RunDesktopAsync(DirectoryInfo root, DirectoryInfo profile, string name,
         Func<RemoteWindow, Task> run, CancellationToken token, NativeHostConnection? connection = null, bool withMetadataSources = false)
     {
         var control = root.CreateSubdirectory(name).FullName;
-        var tests = typeof(NativeWhitespaceScreenTests).Assembly.Location;
+        var fixture = typeof(NativeFixture.Program).Assembly.Location;
+        var windows = OperatingSystem.IsWindows();
         var start = new ProcessStartInfo
         {
-            FileName = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet",
+            FileName = windows ? Path.ChangeExtension(fixture, ".exe") : Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet",
+            CreateNoWindow = windows,
             UseShellExecute = false, RedirectStandardInput = true, RedirectStandardError = true, RedirectStandardOutput = true
         };
         if (withMetadataSources)
             start.Environment["BEETSMAN_TEST_METADATA_SETTINGS"] = "1";
-        string[] arguments = ["exec", "--runtimeconfig", Path.ChangeExtension(tests, ".runtimeconfig.json"),
-            "--depsfile", Path.ChangeExtension(tests, ".deps.json"), typeof(NativeFixture.Program).Assembly.Location, profile.FullName, control];
-        foreach (var argument in arguments)
-            start.ArgumentList.Add(argument);
+        if (!windows)
+        {
+            var tests = typeof(NativeWhitespaceScreenTests).Assembly.Location;
+            string[] arguments = ["exec", "--runtimeconfig", Path.ChangeExtension(tests, ".runtimeconfig.json"),
+                "--depsfile", Path.ChangeExtension(tests, ".deps.json"), fixture];
+            foreach (var argument in arguments)
+                start.ArgumentList.Add(argument);
+        }
+        start.ArgumentList.Add(profile.FullName);
+        start.ArgumentList.Add(control);
         if (connection is not null)
             start.ArgumentList.Add(connection.CertificatePath);
         using var process = Process.Start(start) ?? throw new InvalidOperationException("The native fixture process did not start.");
@@ -332,16 +341,19 @@ public sealed partial class NativeWhitespaceScreenTests
         /// <summary>Allows the launch and provisioning surfaces to finish within the native startup budget.</summary>
         private static readonly TimeSpan StartupDeadline = TimeSpan.FromSeconds(30);
         private int captureSequence;
+        private int resizeSequence;
 
         /// <summary>Waits for the identified control and records the visible navigation when it cannot be reached.</summary>
         /// <param name="id">The target automation ID.</param>
         /// <param name="enabled">The required enabled state, if applicable.</param>
         /// <param name="observed">An optional additional condition on the visible control.</param>
         /// <param name="waitForStartup">Whether to use the startup budget when a launch or provisioning surface is visible.</param>
+        /// <param name="expectedState">The expected state to include in a timeout report.</param>
         /// <returns>The matching visible node with the requested state.</returns>
         /// <remarks>2026-12-27: Distinguish the current startup and workspace surfaces in failures under TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
+        /// <remarks>2027-01-01: Report exact native window bounds on a failed Settings layout transition for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
         internal async Task<TreeNode> Find(string id, bool? enabled = null, Func<TreeNode, bool>? observed = null,
-            bool waitForStartup = false)
+            bool waitForStartup = false, string expectedState = "its expected state")
         {
             var timeout = Stopwatch.StartNew();
             var deadline = ControlDeadline;
@@ -360,10 +372,11 @@ public sealed partial class NativeWhitespaceScreenTests
             }
             var related = last?.Nodes.Where(node => node.AutomationId == id || node.AutomationId == "Settings.Status" ||
                 node.AutomationId == Apply || node.AutomationId == Picker)
-                .Select(node => $"{node.AutomationId} visible={IsVisible(node)} enabled={IsEnabled(node)} x={node.AbsoluteBounds.X}");
+                .Select(node => $"{node.AutomationId} visible={IsVisible(node)} enabled={IsEnabled(node)} " +
+                    $"x={node.AbsoluteBounds.X} width={node.Bounds.Width} height={node.Bounds.Height}");
             var visible = last?.Nodes.Where(node => IsVisible(node) && !string.IsNullOrEmpty(node.AutomationId))
                 .Select(node => node.AutomationId).Distinct(StringComparer.Ordinal).Take(40);
-            throw new InvalidOperationException($"The native control '{id}' did not reach its expected state. " +
+            throw new InvalidOperationException($"The native control '{id}' did not reach {expectedState}. " +
                 $"Related nodes [{string.Join(", ", related ?? [])}]. Visible automation IDs [{string.Join(", ", visible ?? [])}].");
         }
 
@@ -374,19 +387,45 @@ public sealed partial class NativeWhitespaceScreenTests
         private static bool IsVisible(TreeNode node) =>
             node.Properties.FirstOrDefault(property => property.Name == "IsEffectivelyVisible")?.Value == bool.TrueString;
 
+        /// <summary>Requests and verifies the exact native client dimensions.</summary>
+        /// <remarks>2027-01-01: Include the requested and starting client size in a TEST-SETTINGS-002#ac-fluent-settings-desktop resize failure.</remarks>
+        /// <remarks>2027-01-01: Request a single native client resize on Windows and verify the observed window bounds for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
         internal async Task Resize(int width, int height)
         {
             const string id = "NativeFixture.Window";
             var window = await Find(id);
-            foreach (var (property, value) in new[] { ("Width", width), ("Height", height) })
+            var expectedState = $"client size {width}x{height} after starting at {window.Bounds.Width}x{window.Bounds.Height}";
+            if (OperatingSystem.IsWindows())
             {
-                var response = await client.SetPropertyAsync(new SetPropertyRequest
-                {
-                    NodeId = window.Id, PropertyName = property, Value = value.ToString(CultureInfo.InvariantCulture)
-                }, headers, DateTime.UtcNow.AddSeconds(10), token);
-                Assert.True(response.Succeeded, response.Message);
+                if (NativeSettingsViewportAssertions.Matches(width, height, window.Bounds.Width, window.Bounds.Height))
+                    return;
+
+                var sequence = ++resizeSequence;
+                var request = Path.Combine(control, $"resize-{sequence}");
+                string[] dimensions = [width.ToString(CultureInfo.InvariantCulture), height.ToString(CultureInfo.InvariantCulture)];
+                await File.WriteAllLinesAsync(request, dimensions, token);
+                await File.WriteAllTextAsync(Path.Combine(control, $"resize-ready-{sequence}"), "", token);
+                var resultPath = $"{request}-result";
+                var readyPath = $"{resultPath}-ready";
+                var timer = Stopwatch.StartNew();
+                while (!File.Exists(readyPath) && timer.Elapsed < ControlDeadline)
+                    await Task.Delay(50, token);
+                Assert.True(File.Exists(readyPath), $"The Windows fixture did not acknowledge resize {sequence} to {width}x{height}.");
+                expectedState += $" ({await File.ReadAllTextAsync(resultPath, token)})";
             }
-            await Find(id, observed: node => Math.Abs(node.Bounds.Width - width) < 0.5 && Math.Abs(node.Bounds.Height - height) < 0.5);
+            else
+            {
+                foreach (var (property, value) in new[] { ("Width", width), ("Height", height) })
+                {
+                    var response = await client.SetPropertyAsync(new SetPropertyRequest
+                    {
+                        NodeId = window.Id, PropertyName = property, Value = value.ToString(CultureInfo.InvariantCulture)
+                    }, headers, DateTime.UtcNow.AddSeconds(10), token);
+                    Assert.True(response.Succeeded, response.Message);
+                }
+            }
+            await Find(id, observed: node => NativeSettingsViewportAssertions.Matches(width, height, node.Bounds.Width, node.Bounds.Height),
+                expectedState: expectedState);
         }
 
         internal async Task ExpectCategoryNavigation(bool compact)

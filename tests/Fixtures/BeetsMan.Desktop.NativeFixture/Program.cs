@@ -1,5 +1,7 @@
+using System.ComponentModel;
 using System.Globalization;
 using System.Net;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography.X509Certificates;
 using Avalonia;
 using Avalonia.Automation;
@@ -126,9 +128,11 @@ public static partial class Program
     /// <remarks>2026-11-28: Use explicit UI dispatch for native frame observations in TEST-SETTINGS-002#ac-ui-whitespace-desktop.</remarks>
     /// <remarks>2026-11-28: Accept one isolated interaction run for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
     /// <remarks>2026-11-28: Use an empty start marker after the scenario input is closed on Windows.</remarks>
+    /// <remarks>2027-01-01: Apply each complete Windows viewport request through one native resize for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
     private static async Task CaptureUntilCloseAsync(Window window, string directory, Uri address, string token)
     {
         var sequence = 1;
+        var resizeSequence = 1;
         var close = Path.Combine(directory, "close");
         var importOverrideRequest = Path.Combine(directory, "verify-native-import-override");
         var importOverrideRun = false;
@@ -136,6 +140,13 @@ public static partial class Program
         var metadataSourcesRun = false;
         while (!File.Exists(close))
         {
+            if (File.Exists(Path.Combine(directory, $"resize-ready-{resizeSequence}")))
+            {
+                var request = Path.Combine(directory, $"resize-{resizeSequence}");
+                await ResizeClientAsync(window, request).ConfigureAwait(false);
+                resizeSequence++;
+            }
+
             if (!importOverrideRun && File.Exists(importOverrideRequest))
             {
                 importOverrideRun = true;
@@ -156,6 +167,81 @@ public static partial class Program
             await Task.Delay(50).ConfigureAwait(false);
         }
     }
+
+    /// <summary>Applies a complete client size through the window platform on the UI thread.</summary>
+    /// <remarks>2027-01-01: Windows may acknowledge independent layout property writes without resizing the native window for TEST-SETTINGS-002#ac-fluent-settings-desktop.</remarks>
+    private static async Task ResizeClientAsync(Window window, string request)
+    {
+        var dimensions = await File.ReadAllLinesAsync(request).ConfigureAwait(false);
+        if (dimensions is not [var widthText, var heightText] ||
+            !int.TryParse(widthText, NumberStyles.None, CultureInfo.InvariantCulture, out var width) ||
+            !int.TryParse(heightText, NumberStyles.None, CultureInfo.InvariantCulture, out var height) ||
+            width <= 0 || height <= 0)
+            throw new InvalidDataException("The native fixture requires two positive client dimensions.");
+
+        var result = await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            if (!OperatingSystem.IsWindows() || window.TryGetPlatformHandle() is not { Handle: var hwnd } || hwnd == IntPtr.Zero)
+                throw new InvalidOperationException("The resize request requires a Windows fixture window.");
+
+            var before = window.ClientSize;
+            window.Width = width;
+            window.Height = height;
+            window.UpdateLayout();
+
+            var dpi = GetDpiForWindow(hwnd);
+            if (dpi == 0 || !GetWindowRect(hwnd, out var frame) || !GetClientRect(hwnd, out var client))
+                throw new Win32Exception(Marshal.GetLastPInvokeError(), "Cannot read the native fixture dimensions.");
+
+            // SetWindowPos takes frame pixels. Keep the current non-client border and title bar extents.
+            var clientWidth = (int)Math.Round(width * dpi / 96d);
+            var clientHeight = (int)Math.Round(height * dpi / 96d);
+            if (client.Width != clientWidth || client.Height != clientHeight)
+            {
+                var frameWidth = clientWidth + frame.Width - client.Width;
+                var frameHeight = clientHeight + frame.Height - client.Height;
+                const uint noMove = 0x0002, noZOrder = 0x0004, noActivate = 0x0010;
+                if (!SetWindowPos(hwnd, IntPtr.Zero, 0, 0, frameWidth, frameHeight, noMove | noZOrder | noActivate))
+                    throw new Win32Exception(Marshal.GetLastPInvokeError(), "Cannot resize the native fixture window.");
+            }
+
+            if (!GetClientRect(hwnd, out var resizedClient))
+                throw new Win32Exception(Marshal.GetLastPInvokeError(), "Cannot confirm the native fixture client dimensions.");
+            return FormattableString.Invariant(
+                $"DPI {dpi}, prior client {before.Width}x{before.Height}, native client pixels {resizedClient.Width}x{resizedClient.Height}, Avalonia client {window.ClientSize.Width}x{window.ClientSize.Height}");
+        });
+        await File.WriteAllTextAsync($"{request}-result", result).ConfigureAwait(false);
+        await File.WriteAllTextAsync($"{request}-result-ready", "").ConfigureAwait(false);
+    }
+
+    /// <summary>Reads the pixel extents of the native frame or client area.</summary>
+    /// <remarks>2027-01-01: Retain frame offsets during a TEST-SETTINGS-002#ac-fluent-settings-desktop client resize.</remarks>
+    [StructLayout(LayoutKind.Sequential)]
+    private readonly struct Win32Rect
+    {
+        private readonly int left, top, right, bottom;
+        internal int Width => right - left;
+        internal int Height => bottom - top;
+    }
+
+    /// <summary>Reads the effective DPI of the fixture's Windows monitor.</summary>
+    [DllImport("user32.dll", ExactSpelling = true, SetLastError = true)]
+    private static extern uint GetDpiForWindow(IntPtr window);
+
+    /// <summary>Reads the outer window rectangle in pixels.</summary>
+    [DllImport("user32.dll", ExactSpelling = true, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetWindowRect(IntPtr window, out Win32Rect rectangle);
+
+    /// <summary>Reads the window client rectangle in pixels.</summary>
+    [DllImport("user32.dll", ExactSpelling = true, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetClientRect(IntPtr window, out Win32Rect rectangle);
+
+    /// <summary>Applies one outer-window resize without moving or activating the window.</summary>
+    [DllImport("user32.dll", ExactSpelling = true, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowPos(IntPtr window, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
 
 
     /// <summary>Renders the fixture window after a RemoteControl state assertion.</summary>

@@ -29,6 +29,7 @@ public sealed partial class WindowsAudioEndpointSafetyTests
         Reject(played with { Revision = raw ? 11 : 12 });
         Reject(played with { Calls = [.. calls, "open raw"] });
         Reject(played with { Calls = [calls[0]] });
+        Reject(played with { Calls = ["open default device", .. calls] });
 
         void Reject(Observation fault) =>
             Assert.ThrowsAny<XunitException>(() => Verify(enabled, endpoint, stream, supportsBypass, raw, fault));
@@ -44,7 +45,7 @@ public sealed partial class WindowsAudioEndpointSafetyTests
         Assert.Equal(raw ? 12 : (long?)null, result.Revision);
         Assert.Equal(raw ? ["open raw", "start raw"] : new[] { "open ordinary", "start ordinary" }, result.Calls);
         if (!enabled || !supportsBypass)
-            Assert.DoesNotContain("open raw", result.Calls);
+            Assert.DoesNotContain(result.Calls, call => string.Equals(call, "open raw", StringComparison.Ordinal));
     }
 
     /// <summary>Records the running stream and all initialization and start attempts within the request.</summary>

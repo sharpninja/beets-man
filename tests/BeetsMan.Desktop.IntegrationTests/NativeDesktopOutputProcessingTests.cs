@@ -7,6 +7,8 @@ using BeetsMan.Desktop.Application.Playback;
 using BeetsMan.Desktop.Application.Replication;
 using BeetsMan.Desktop.Bootstrap;
 using BeetsMan.Host.Contracts.V1;
+using SoundFlow.Abstracts.Devices;
+using SoundFlow.Backends.MiniAudio;
 using Xunit;
 
 namespace BeetsMan.Desktop.IntegrationTests;
@@ -20,6 +22,7 @@ public sealed class NativeDesktopOutputProcessingTests
     /// <summary>Changes the saved bypass request during playback and while paused without replacing the mixer or queue.</summary>
     /// <remarks>2026-12-27: Use a local synthetic tone and require live rendered samples under TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
     /// <remarks>2027-01-01: Replay saved On on the affected default and prove RAW on a separately selected eligible endpoint for TEST-PLAYBACKPROFILE-001#ac-raw-endpoint-crash-isolation.</remarks>
+    /// <remarks>2027-01-01: Prove playback is independent of the MiniAudio default device for TEST-PLAYBACKPROFILE-001#ac-windows-selected-renderer-startup.</remarks>
     [Fact]
     public async Task SavedBypassAppliesToTheRenderingApplicationStream()
     {
@@ -38,6 +41,12 @@ public sealed class NativeDesktopOutputProcessingTests
             var guardedEndpoint = Environment.GetEnvironmentVariable("BEETSMAN_TEST_WINDOWS_UNSAFE_RAW_ENDPOINT");
             string? selectedEndpoint = Environment.GetEnvironmentVariable("BEETSMAN_TEST_WINDOWS_RAW_ENDPOINT");
             var expectedRawEndpoint = selectedEndpoint;
+            var defaultDeviceOpens = 0;
+            Func<MiniAudioEngine, AudioPlaybackDevice>? initializeDevice = OperatingSystem.IsWindows() ? _ =>
+            {
+                Interlocked.Increment(ref defaultDeviceOpens);
+                throw new InvalidOperationException("The default MiniAudio device is unavailable in this test.");
+            } : null;
             if (guardedEndpoint is not null)
             {
                 Assert.Equal(guardedEndpoint, defaultEndpoint);
@@ -46,7 +55,8 @@ public sealed class NativeDesktopOutputProcessingTests
             }
             (PlaybackOutputProcessingSnapshot Snapshot, long AcceptedRevision) beforeRestart;
             await using (var startup = new DesktopStartup(defaults, [], library, instance, reader => native =
-                new SoundFlowPlaybackOutput(reader, readWindowsEndpoint: () => Volatile.Read(ref selectedEndpoint))))
+                new SoundFlowPlaybackOutput(reader, readWindowsEndpoint: () => Volatile.Read(ref selectedEndpoint),
+                    initializeDevice: initializeDevice)))
             {
                 var ready = Success(await startup.StartAsync(token));
                 var app = Assert.IsType<SoundFlowPlaybackOutput>(native);
@@ -55,12 +65,14 @@ public sealed class NativeDesktopOutputProcessingTests
             if (guardedEndpoint is not null)
                 Volatile.Write(ref selectedEndpoint, null);
             await using var reopened = new DesktopStartup(defaults, [], library, instance, reader => native =
-                new SoundFlowPlaybackOutput(reader, readWindowsEndpoint: () => Volatile.Read(ref selectedEndpoint)));
+                new SoundFlowPlaybackOutput(reader, readWindowsEndpoint: () => Volatile.Read(ref selectedEndpoint),
+                    initializeDevice: initializeDevice));
             var restarted = Success(await reopened.StartAsync(token));
             await VerifyRestartedOutputAsync(restarted, Assert.IsType<SoundFlowPlaybackOutput>(native), track, beforeRestart,
                 guardedEndpoint, expectedRawEndpoint, endpoint => Volatile.Write(ref selectedEndpoint, endpoint), token);
             if (OperatingSystem.IsWindows())
                 Assert.Equal(defaultEndpoint, WasapiPlaybackRenderStream.DefaultEndpoint());
+            Assert.Equal(0, Volatile.Read(ref defaultDeviceOpens));
         }
         finally { folder.Delete(recursive: true); }
     }

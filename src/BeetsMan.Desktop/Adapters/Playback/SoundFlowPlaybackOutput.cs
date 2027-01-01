@@ -5,6 +5,7 @@ using BeetsMan.Desktop.Bootstrap;
 using SoundFlow.Abstracts;
 using SoundFlow.Abstracts.Devices;
 using SoundFlow.Backends.MiniAudio;
+using SoundFlow.Components;
 using SoundFlow.Exceptions;
 using SoundFlow.Structs;
 
@@ -17,8 +18,10 @@ namespace BeetsMan.Desktop.Adapters.Playback;
 /// <remarks>2026-11-30: Prepare selected shared media for TR-PEERSYNC-ARCH-001#ac-scoped-effects.</remarks>
 /// <remarks>2026-12-27: Share the native playback mixer between Windows output routes for FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
 /// <remarks>2026-12-28: Allow the native endpoint observer to exercise route changes under TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
+/// <remarks>2027-01-01: Start Windows audio on the selected renderer without first opening the MiniAudio default device for TEST-PLAYBACKPROFILE-001#ac-windows-selected-renderer-startup.</remarks>
 internal sealed partial class SoundFlowPlaybackOutput(LiteDbCatalogReader catalog, Func<MiniAudioEngine>? createEngine = null,
-    IPlaybackLoudnessAnalyzer? analysis = null, Func<string?>? readWindowsEndpoint = null) : IDesktopPlaybackOutput, IPlaybackMixTarget, IPlaybackVisualizationSource,
+    IPlaybackLoudnessAnalyzer? analysis = null, Func<string?>? readWindowsEndpoint = null,
+    Func<MiniAudioEngine, AudioPlaybackDevice>? initializeDevice = null) : IDesktopPlaybackOutput, IPlaybackMixTarget, IPlaybackVisualizationSource,
     IPlaybackPolicyFileTarget, IPlaybackOccurrenceTarget, IPlaybackRecordingTarget, IPlaybackOutputProcessingProofSource, IPlaybackEqualizerReadback,
     IPlaybackOutputChangeSource,
     IPlaybackLevelingReadback, INativePlaybackLevelingTarget, IOpticalPlaybackTarget
@@ -162,27 +165,43 @@ internal sealed partial class SoundFlowPlaybackOutput(LiteDbCatalogReader catalo
 
     /// <summary>Starts the desktop mixer and native device with the same floating-point PCM format.</summary>
     /// <remarks>2026-11-26: Preserve clean native playback and master gain for FR-PLAYER-001#ac-transport and ac-mix.</remarks>
+    /// <remarks>2027-01-01: Give WASAPI an app-owned mixer for TEST-PLAYBACKPROFILE-001#ac-windows-selected-renderer-startup.</remarks>
     private OutputGraph CreateGraph()
     {
         var engine = (createEngine ?? SoundFlowDecks.CreateEngine)();
         AudioPlaybackDevice? device = null;
         SoundFlowDecks? decks = null;
         WindowsPlaybackRenderRoute? windows = null;
+        Mixer? windowsMixer = null;
         try
         {
-            device = engine.InitializePlaybackDevice(null, AudioFormat.DvdHq);
-            decks = new SoundFlowDecks(engine, device.MasterMixer, device.Format, static () => { }, initialMix, analysis);
-            var visualization = new SoundFlowVisualizationCapture(device.Format);
-            device.MasterMixer.AddAnalyzer(visualization);
+            var format = AudioFormat.DvdHq;
+            Mixer mixer;
             if (OperatingSystem.IsWindows())
-                windows = CreateWindowsRoute(device);
-            var output = new OutputGraph(engine, device, decks, new(catalog, decks, analysis), visualization, windows);
+            {
+                mixer = windowsMixer = new Mixer(engine, format, isMasterMixer: false);
+                windows = CreateWindowsRoute(mixer, format);
+            }
+            else
+            {
+                device = OpenPlaybackDevice(engine);
+                format = device.Format;
+                mixer = device.MasterMixer;
+            }
+            decks = new SoundFlowDecks(engine, mixer, format, static () => { }, initialMix, analysis);
+            var visualization = new SoundFlowVisualizationCapture(format);
+            mixer.AddAnalyzer(visualization);
+            var output = new OutputGraph(engine, decks, new(catalog, decks, analysis), visualization, windows, windowsMixer)
+            {
+                Device = device
+            };
             if (windows is null)
-                device.Start();
+                device!.Start();
             else
             {
                 RefreshWindowsRoute(output);
-                if (!device.IsRunning && windows.Read() is null)
+                device = output.Device;
+                if (device?.IsRunning != true && windows.Read() is null)
                     throw new InvalidOperationException("The default audio output could not be started.");
             }
             return output;
@@ -190,12 +209,18 @@ internal sealed partial class SoundFlowPlaybackOutput(LiteDbCatalogReader catalo
         catch
         {
             try { windows?.Dispose(); }
-            finally { Release(engine, device, decks); }
+            finally { Release(engine, device, decks, windowsMixer); }
             throw;
         }
     }
 
-    private static void Release(AudioEngine engine, AudioPlaybackDevice? device, SoundFlowDecks? decks)
+    /// <summary>Opens the legacy system device for non-Windows playback or Windows fallback.</summary>
+    /// <remarks>2027-01-01: Defer Windows device opening for TEST-PLAYBACKPROFILE-001#ac-windows-selected-renderer-startup.</remarks>
+    private AudioPlaybackDevice OpenPlaybackDevice(MiniAudioEngine engine) =>
+        initializeDevice?.Invoke(engine) ?? engine.InitializePlaybackDevice(null, AudioFormat.DvdHq);
+
+    /// <summary>Releases playback consumers before disposing the application mixer and its engine.</summary>
+    private static void Release(AudioEngine engine, AudioPlaybackDevice? device, SoundFlowDecks? decks, Mixer? windowsMixer)
     {
         try { device?.Stop(); }
         finally
@@ -203,23 +228,53 @@ internal sealed partial class SoundFlowPlaybackOutput(LiteDbCatalogReader catalo
             try { decks?.Dispose(); }
             finally
             {
-                try { device?.Dispose(); }
-                finally { engine.Dispose(); }
+                try { DisposeDevice(device, windowsMixer); }
+                finally
+                {
+                    try { windowsMixer?.Dispose(); }
+                    finally { engine.Dispose(); }
+                }
             }
         }
     }
 
+    /// <summary>Detaches the Windows mixer before the fallback device disposes its components.</summary>
+    private static void DisposeDevice(AudioPlaybackDevice? device, Mixer? windowsMixer)
+    {
+        if (device is null)
+            return;
+        try
+        {
+            if (windowsMixer is not null)
+                device.MasterMixer.RemoveComponent(windowsMixer);
+        }
+        finally { device.Dispose(); }
+    }
+
     /// <summary>Owns the deck graph and renderers through the lifetime of one native player.</summary>
     /// <remarks>2026-12-27: Release consumers before their shared SoundFlow mixer for FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
-    private sealed record OutputGraph(MiniAudioEngine Engine, AudioPlaybackDevice Device, SoundFlowDecks Decks,
-        SoundFlowPlaybackTransport Transport, SoundFlowVisualizationCapture Visualization, WindowsPlaybackRenderRoute? Windows) : IDisposable
+    /// <remarks>2027-01-01: The Windows mixer survives renderer and fallback device changes for TEST-PLAYBACKPROFILE-001#ac-windows-selected-renderer-startup.</remarks>
+    private sealed record OutputGraph(MiniAudioEngine Engine, SoundFlowDecks Decks, SoundFlowPlaybackTransport Transport,
+        SoundFlowVisualizationCapture Visualization, WindowsPlaybackRenderRoute? Windows, Mixer? WindowsMixer) : IDisposable
     {
+        /// <summary>Gets or sets the legacy playback device when one is open.</summary>
+        internal AudioPlaybackDevice? Device { get; set; }
         internal Guid StreamId { get; set; } = Guid.NewGuid();
 
+        /// <summary>Stops the fallback renderer and leaves the shared Windows mixer intact.</summary>
+        internal void RetireWindowsFallback()
+        {
+            var previous = Device;
+            Device = null;
+            try { previous?.Stop(); }
+            finally { DisposeDevice(previous, WindowsMixer); }
+        }
+
+        /// <inheritdoc />
         public void Dispose()
         {
             try { Windows?.Dispose(); }
-            finally { Release(Engine, Device, Decks); }
+            finally { Release(Engine, Device, Decks, WindowsMixer); }
         }
     }
 }

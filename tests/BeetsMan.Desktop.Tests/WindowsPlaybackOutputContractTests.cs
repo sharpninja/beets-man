@@ -34,7 +34,7 @@ public sealed partial class WindowsPlaybackOutputContractTests
             "new-endpoint" => new(verified with { Endpoint = "endpoint-b" }, before, ["open raw", "stop old", "start raw", "release old"], 1),
             "older-revision" => new(verified, before, [], 1),
             "ordinary-capability" => new(new("endpoint-a", replacement, false, null, true), before,
-                ["open ordinary", "start ordinary", "open raw", "release candidate"], 1),
+                ["open ordinary", "start ordinary"], 1),
             _ => throw new ArgumentOutOfRangeException(nameof(journey))
         };
         Verify(journey, first, before, observation);
@@ -58,6 +58,7 @@ public sealed partial class WindowsPlaybackOutputContractTests
     /// <summary>Asserts exclusive render ownership, preserved playback, and proof tied to the stream that started.</summary>
     /// <remarks>2026-12-27: Use the same assertions with controlled native results when binding TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
     /// <remarks>2026-12-30: Preserve known RAW capability when an initialized client fails to start for TEST-PLAYBACKPROFILE-001#ac-native-raw-failure-fallback.</remarks>
+    /// <remarks>2027-01-01: Ordinary startup does not initialize RAW for TEST-PLAYBACKPROFILE-001#ac-raw-endpoint-crash-isolation.</remarks>
     private static void Verify(string journey, Guid oldId, PlaybackBookmark before, OutputObservation observed)
     {
         Assert.Equal(1, observed.MaximumRenderers);
@@ -84,7 +85,7 @@ public sealed partial class WindowsPlaybackOutputContractTests
                 break;
             case "ordinary-capability":
                 Assert.NotEqual(oldId, observed.Stream.Id);
-                Assert.Equal(["open ordinary", "start ordinary", "open raw", "release candidate"], observed.Calls);
+                Assert.Equal(["open ordinary", "start ordinary"], observed.Calls);
                 break;
             default:
                 Assert.NotEqual(oldId, observed.Stream.Id);

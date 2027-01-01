@@ -19,6 +19,8 @@ internal static class WindowsCoreAudio
     private const int Render = 0;
     private const int Multimedia = 1;
     private const int ActiveDevice = 1;
+    private const ushort VariantBoolType = 11;
+    private const short VariantTrue = -1;
     private static readonly Guid EnumeratorClass = new("BCDE0395-E52F-467C-8E3D-C4579291692E");
 
     /// <summary>Resolves the current default endpoint for the lifetime of the supplied operation.</summary>
@@ -42,6 +44,30 @@ internal static class WindowsCoreAudio
         finally { Release(device); }
         return true;
     });
+
+    /// <summary>Reads PKEY_Devices_AudioDevice_RawProcessingSupported without activating an audio client.</summary>
+    /// <remarks>2027-01-01: Prevent capability discovery from opening a RAW stream for TEST-PLAYBACKPROFILE-001#ac-raw-endpoint-crash-isolation.</remarks>
+    /// <param name="endpoint">The selected render endpoint's Core Audio identifier.</param>
+    /// <returns>Whether the endpoint declares RAW support.</returns>
+    internal static bool ReadDeclaredRawSupport(string endpoint)
+    {
+        var supported = false;
+        WithEndpoint(endpoint, device =>
+        {
+            if (device.OpenPropertyStore(0, out var properties) < 0)
+                return;
+            try
+            {
+                var key = new PropertyKey { FormatId = new("8943B373-388C-4395-B557-BC6DBAFFAFDB"), PropertyId = 2 };
+                if (properties.GetValue(ref key, out var value) < 0)
+                    return;
+                try { supported = value.Type == VariantBoolType && value.Boolean == VariantTrue; }
+                finally { PropVariantClear(ref value); }
+            }
+            finally { Release(properties); }
+        });
+        return supported;
+    }
 
     /// <summary>Returns active render identities without changing the system audio selection.</summary>
     /// <remarks>2026-12-28: Supply a distinct live endpoint to the native TEST-PLAYBACKPROFILE-001#ac-mock-then-bind witness.</remarks>
@@ -145,7 +171,7 @@ internal static class WindowsCoreAudio
         internal int Options;
     }
 
-    /// <summary>Defines the Windows property key used to read the endpoint friendly name.</summary>
+    /// <summary>Identifies a property in the Windows endpoint property store.</summary>
     [StructLayout(LayoutKind.Sequential)]
     internal struct PropertyKey
     {
@@ -154,11 +180,13 @@ internal static class WindowsCoreAudio
     }
 
     /// <summary>Defines the property value exchanged with the x64 Windows property store.</summary>
+    /// <remarks>2027-01-01: Read the 16-bit VARIANT_BOOL without activating a client for TEST-PLAYBACKPROFILE-001#ac-raw-endpoint-crash-isolation.</remarks>
     [StructLayout(LayoutKind.Explicit, Size = 24)]
     internal struct PropVariant
     {
         [FieldOffset(0)] internal ushort Type;
         [FieldOffset(8)] internal IntPtr Value;
+        [FieldOffset(8)] internal short Boolean;
     }
 
     /// <summary>Declares IMMDeviceEnumerator through the last slot the adapter uses.</summary>

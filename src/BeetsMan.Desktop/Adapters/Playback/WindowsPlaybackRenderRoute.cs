@@ -4,7 +4,11 @@ namespace BeetsMan.Desktop.Adapters.Playback;
 
 /// <summary>Controls the successive render streams that consume one SoundFlow mixer.</summary>
 /// <remarks>2026-12-27: Preserve a single mixer and bind proof to the actual stream and revision for FR-PLAYBACKPROFILE-001#ac-system-processing and TR-PLAYBACKPROFILE-ARCH-001#ac-contract.</remarks>
-internal sealed class WindowsPlaybackRenderRoute(Func<string, bool, IWindowsPlaybackRenderStream?> open) : IDisposable
+/// <remarks>2027-01-01: Require read-only RAW eligibility before opening a client for TEST-PLAYBACKPROFILE-001#ac-raw-endpoint-crash-isolation.</remarks>
+/// <param name="open">Initializes an ordinary or RAW stream on the selected endpoint.</param>
+/// <param name="supportsRaw">Reads declared and compatible RAW support without opening a stream.</param>
+internal sealed class WindowsPlaybackRenderRoute(Func<string, bool, IWindowsPlaybackRenderStream?> open,
+    Func<string, bool> supportsRaw) : IDisposable
 {
     private IWindowsPlaybackRenderStream? current;
     private PlaybackOutputProcessingPreference preference;
@@ -42,6 +46,7 @@ internal sealed class WindowsPlaybackRenderRoute(Func<string, bool, IWindowsPlay
     /// <summary>Applies the newest persisted request at the current endpoint on the serialized control path.</summary>
     /// <remarks>2026-12-27: Invalidate replaced or failed streams and leave deck state in the shared mixer for TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
     /// <remarks>2026-12-27: Establish endpoint capability while playing through ordinary output without starting a RAW client for FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
+    /// <remarks>2027-01-01: Read capability without initializing RAW and preserve ordinary playback on an ineligible endpoint.</remarks>
     internal bool Apply(string? endpoint, PlaybackOutputProcessingPreference intent)
     {
         if (evaluated && intent.Revision < preference.Revision)
@@ -56,14 +61,13 @@ internal sealed class WindowsPlaybackRenderRoute(Func<string, bool, IWindowsPlay
         evaluatedEndpoint = endpoint;
         usesVerifiedRevision = false;
         rawStartRejected = false;
-        if (!sameEndpoint)
-            rawCapable = false;
+        rawCapable = endpoint is not null && supportsRaw(endpoint);
         if (endpoint is null)
         {
             Retire();
             return false;
         }
-        if (intent.Enabled)
+        if (intent.Enabled && rawCapable)
         {
             var raw = Replace(endpoint, raw: true);
             rawCapable = raw != Replacement.Unavailable;
@@ -77,14 +81,7 @@ internal sealed class WindowsPlaybackRenderRoute(Func<string, bool, IWindowsPlay
         var ordinary = current is { IsRunning: true, Raw: false } existing &&
             string.Equals(existing.EndpointId, endpoint, StringComparison.Ordinal);
         if (ordinary || Replace(endpoint, raw: false) == Replacement.Started)
-        {
-            if (!intent.Enabled && !rawCapable)
-            {
-                using var probe = open(endpoint, true);
-                rawCapable = probe is not null;
-            }
             return true;
-        }
         // Keep ordinary audio whenever possible. An obsolete RAW stream must never
         // continue to render after an Off request, a re-request, or a route change.
         if (!sameEndpoint || previousIntent != intent || current is not { IsRunning: true, Raw: false })

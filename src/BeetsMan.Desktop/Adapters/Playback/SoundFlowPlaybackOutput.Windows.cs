@@ -45,11 +45,13 @@ internal sealed partial class SoundFlowPlaybackOutput
 
     /// <summary>Creates the Windows route over the existing mixer's sample format and starts the route watcher.</summary>
     /// <remarks>2026-12-27: Re-evaluate the active endpoint outside the render callback for FR-PLAYBACKPROFILE-001#ac-system-processing.</remarks>
+    /// <remarks>2027-01-01: Supply a read-only RAW eligibility check for TEST-PLAYBACKPROFILE-001#ac-raw-endpoint-crash-isolation.</remarks>
     [SupportedOSPlatform("windows")]
     private WindowsPlaybackRenderRoute CreateWindowsRoute(AudioPlaybackDevice device)
     {
         routeMonitor ??= new Timer(_ => ObserveWindowsRoute(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
-        return new((endpoint, raw) => WasapiPlaybackRenderStream.Open(endpoint, raw, device.MasterMixer, device.Format));
+        return new((endpoint, raw) => WasapiPlaybackRenderStream.Open(endpoint, raw, device.MasterMixer, device.Format),
+            WindowsRawEndpointCompatibility.SupportsRaw);
     }
 
     /// <summary>Signals when the active endpoint, app stream, or route proof has changed.</summary>

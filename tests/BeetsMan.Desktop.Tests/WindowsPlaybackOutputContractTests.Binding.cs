@@ -20,7 +20,7 @@ public sealed partial class WindowsPlaybackOutputContractTests
         var before = new PlaybackBookmark(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
             TimeSpan.FromSeconds(18), TransportStatus.Paused, 0.42f);
         var native = new ScriptedAudioClients();
-        using var controller = new WindowsPlaybackRenderRoute(native.Open);
+        using var controller = new WindowsPlaybackRenderRoute(native.Open, _ => true);
         var oldMode = journey == "off";
         Assert.True(controller.Apply("endpoint-a", new(oldMode, 11)));
         var first = Assert.IsType<(PlaybackOutputEndpoint Endpoint, long? VerifiedRevision)>(controller.Read());
@@ -42,15 +42,15 @@ public sealed partial class WindowsPlaybackOutputContractTests
             before, [.. native.Calls], native.MaximumRenderers));
     }
 
-    /// <summary>Checks that ordinary Windows playback makes the Settings switch available without starting a RAW stream.</summary>
-    /// <remarks>2026-12-27: Bind the stopped capability probe to production for TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
+    /// <summary>Checks that ordinary Windows playback makes the Settings switch available without opening a RAW stream.</summary>
+    /// <remarks>2027-01-01: Bind read-only capability discovery for TEST-PLAYBACKPROFILE-001#ac-raw-endpoint-crash-isolation.</remarks>
     [Fact]
     public void WindowsOutputChecksCapabilityBeforeTheSwitchIsEnabled()
     {
         var before = new PlaybackBookmark(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
             TimeSpan.FromSeconds(18), TransportStatus.Paused, 0.42f);
         var native = new ScriptedAudioClients();
-        using var controller = new WindowsPlaybackRenderRoute(native.Open);
+        using var controller = new WindowsPlaybackRenderRoute(native.Open, _ => true);
         Assert.True(controller.Apply("endpoint-a", new(false, 11)));
         var result = Assert.IsType<(PlaybackOutputEndpoint Endpoint, long? VerifiedRevision)>(controller.Read());
         var current = Assert.IsType<ScriptedAudioClients.ScriptedStream>(native.Running);
@@ -66,7 +66,7 @@ public sealed partial class WindowsPlaybackOutputContractTests
     public void WindowsRenderRoutePublishesCurrentRawStartFailureAndRecovery()
     {
         var clients = new ScriptedAudioClients();
-        using var controller = new WindowsPlaybackRenderRoute(clients.Open);
+        using var controller = new WindowsPlaybackRenderRoute(clients.Open, _ => true);
         Assert.True(controller.Apply("endpoint-a", new(false, 11)));
         var original = Assert.IsType<(PlaybackOutputEndpoint Endpoint, long? VerifiedRevision)>(controller.Read());
 
@@ -89,7 +89,7 @@ public sealed partial class WindowsPlaybackOutputContractTests
         var failure = controller.ReadProof(fallback);
 
         var unsupportedClients = new ScriptedAudioClients { Fault = "raw-initialize-rejected" };
-        using var unsupported = new WindowsPlaybackRenderRoute(unsupportedClients.Open);
+        using var unsupported = new WindowsPlaybackRenderRoute(unsupportedClients.Open, _ => true);
         Assert.True(unsupported.Apply("endpoint-b", new(true, 12)));
         var other = Assert.IsType<(PlaybackOutputEndpoint Endpoint, long? VerifiedRevision)>(unsupported.Read());
         Assert.False(other.Endpoint.SupportsBypass);
@@ -108,7 +108,7 @@ public sealed partial class WindowsPlaybackOutputContractTests
 
     /// <summary>Implements native open failures, start failures and exclusive renderer observations.</summary>
     /// <remarks>2026-12-27: Keep device responses isolated for TEST-PLAYBACKPROFILE-001#ac-mock-then-bind.</remarks>
-    private sealed class ScriptedAudioClients
+    internal sealed class ScriptedAudioClients
     {
         internal string? Fault { get; set; }
         internal List<string> Calls { get; } = [];

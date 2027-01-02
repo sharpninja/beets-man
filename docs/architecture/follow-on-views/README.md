@@ -1,6 +1,6 @@
 # Follow-on C4 views
 
-These views render the [follow-on Structurizr model](../follow-on.dsl) and its two entity includes. The validation receipt pins the root, includes, collection inventory, and combined input digest `A2530385608FCA0A3F52F47EB9D8AF0597A0647EE7ED4AD02E927BCA79C3E261`. The [Phase 0 model](../workspace.dsl) remains available for its separate review.
+These views render the [follow-on Structurizr model](../follow-on.dsl) and its two includes. The validation receipt pins the model sources and the collection inventory by SHA-256. It also records validation of the [Phase 0 model](../workspace.dsl) and its includes.
 
 - [System context](FollowOnContext.svg)
 - [Containers](FollowOnContainers.svg)
@@ -11,9 +11,10 @@ These views render the [follow-on Structurizr model](../follow-on.dsl) and its t
 - [Publish a registered-host change](RegisteredReplicaPublish.svg)
 - [Select a shared metadata provider](SharedMetadataSelection.svg)
 - [Recover video visualization after plugin exit or disablement](VideoExtensionRecovery.svg)
+- [Publish a mixed library batch](MixedLibraryBatchPublication.svg)
 - [Desktop listener and playback collections](FollowOnDesktopListenerEntities.svg)
 - [Desktop replica collections](FollowOnDesktopReplicaEntities.svg)
 - [Host record and native-operation collections](FollowOnHostRecordEntities.svg)
 - [Host export and media collections](FollowOnHostMediaEntities.svg)
 
-The [validation receipt](validation.json) records the exact Structurizr image, command, input and view digests, exit status, stdout, and stderr. PlantUML rendered all 13 diagrams with Smetana. The [plan and binding ledger](../../plans/PLAN-BEETSMAN-001.migration.md#scope-and-bindings) maps the affected requirements and delivery slices to C4 element IDs.
+The [validation receipt](validation.json) records the pinned Structurizr image, executable and input digests, commands, exit statuses, and log paths. PlantUML rendered all 14 diagrams with Smetana. The revised desktop listener, desktop replica, Host record, and Host media views show the playback checkpoint discriminator and the actual native and retained relationships. The other ten PlantUML sources matched the previous render inputs, and their published SVGs retain their verified digests. The [plan and binding ledger](../../plans/PLAN-BEETSMAN-001.migration.md#scope-and-bindings) maps the affected requirements and task groups to C4 element IDs.

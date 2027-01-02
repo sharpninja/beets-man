@@ -8,6 +8,12 @@ Use [SharpNinja.Avalonia.RemoteControl](https://github.com/sharpninja/Avalonia.R
 
 Run the driver smoke test with `./build.ps1 TestGroups --test-groups 'BeetsMan.Desktop.IntegrationTests:RemoteControlIntegrationTests' --test-run-id remotecontrol-smoke`. It uses `Avalonia.Headless` and a fixture window. For tests that require X11 on Wayland, check both `/tmp/.X11-unix/X177` and `/tmp/.X177-lock` before choosing `:177`, or choose another unused number. Use `xvfb-run -n 177` with that checked number so `DISPLAY` is scoped to the run.
 
+## Settings layout qualification
+
+`TEST-SETTINGS-002` covers native wide and compact Settings layouts and the headless layout matrix. The native scenarios reuse one app launch in the session. Wait for the acknowledged client size before asserting layout, retained drafts, focus, and available actions after a resize. The wider matrix verifies card controls, path pickers, right alignment, theme and route variants without repeatedly launching a native desktop.
+
+[Desktop Settings](https://github.com/sharpninja/beets-man/blob/codex/beets-plan-hv/docs/user/settings.md) · [Qualified release results](https://github.com/sharpninja/beets-man/blob/codex/beets-plan-hv/docs/plans/evidence/20270101-Beets-Man-Release-Exit.json)
+
 ## TEST-CONFIG-001 · Configure this desktop
 
 - Requirement: `FR-CONFIG-001`; technical obligation: `TR-CONFIG-ARCH-001`; actor: Desktop operator.

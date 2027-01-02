@@ -10,11 +10,13 @@ workspace "Beets Man follow-on" "Target architecture for the observations requir
                 musicGrid = component "Shared music grid" "Renders a virtual continuous music result and owns grid interactions."
                 viewModels = component "Desktop ViewModels" "Bind CommunityToolkit.Mvvm commands, the current result identity, and scoped UI state."
                 dispatch = component "Application dispatcher" "Routes typed CQRS requests and projects scoped outcomes."
-                library = component "Native library workflows" "Resolve profiles, browse native results, review reference migration, and dispatch approved edits and imports."
+                library = component "Native library workflows" "Resolve local catalog scope, open ordered Item and Album results, inspect and retry native reads, and admit reviewed maintenance, tag effects and guided imports."
                 replica = component "Replica coordinator" "Enrolls and activates a complete catalog, reconciles operations and verifies audio."
-                replicaRepositories = component "Replica state repositories" "Own native bindings and mappings, agreements, outbox and apply journals, receipts, checkpoints, and conflicts." "LiteDB adapter"
+                replicaRepositories = component "Replica state repositories" "Own native bindings and mappings, agreements, outbox and apply journals, receipts, checkpoints, and conflicts. Configured source Item writes retain their approved policy and verified readback. The full configured-write review remains in the private source outbox." "LiteDB adapter"
                 listenerRepositories = component "Listener state repositories" "Own accepted app ratings, batch drafts, playlist occurrence context, playback policy and recordings." "LiteDB adapter"
                 jobs = component "Media workflows" "Prepare a disc or local conversion job, review metadata and publish verified results."
+                mediaPublication = component "Optical media publication adapter" "Verifies a protected destination-volume object and commits the same held object without replacing existing files." "Native filesystem adapter"
+                mediaJobRepository = component "Local media job repository" "Retains the reviewed source, processing choices, staged output evidence and publication state for local media work." "LiteDB adapter"
                 trackDetails = component "Track Details workflows" "Uses native tag actions, app-owned playback options, and the shared metadata selection."
                 metadataLookup = component "Shared metadata lookup" "Reads the effective capability and source preference. Serves CD identification, guided import and Track Details."
                 player = component "Queue and playback policy" "Resolves occurrences, recording versions, checks, gain, EQ and transitions."
@@ -22,7 +24,7 @@ workspace "Beets Man follow-on" "Target architecture for the observations requir
                 pluginProcess = component "Plugin worker IPC" "Existing correlated and versioned worker IPC; reports the end of an activation."
                 video = component "Host-owned video visualization" "Owns the embed, active occurrence, and single audio source. Consumes only descriptors from a validated activation."
             }
-            adapter = container "Native beets boundary" "Uses native commands for ordinary operations and an approved Library API adapter for metadata-only creation and replication." "Native beets interfaces"
+            adapter = container "Native beets boundary" "Executes stock beets queries over a read-only snapshot, reports typed inspection and applies authorized operations to the selected native catalog and audio owners." "Native beets interfaces"
             catalog = container "Native desktop library" "The writable album, track and metadata catalog on each enrolled desktop." "beets database" {
                 tags "Database"
             }
@@ -37,7 +39,7 @@ workspace "Beets Man follow-on" "Target architecture for the observations requir
             }
             host = container "Registered library host" "Provides authorized enrollment and relays committed native and app-owned changes." "ASP.NET Core" {
                 hostApi = component "Replica enrollment and sync API" "Authenticates library scope and routes approved native and listener operations."
-                hostApply = component "Host apply and publication coordinator" "Journals approved operations, verifies owning-store results, and advances the published revision."
+                hostApply = component "Host apply and publication coordinator" "Journals approved operations, verifies owning-store results, and advances the published revision. Inbound replica operations use the verified accepted values under the receiving owner. The original author policy remains source evidence."
                 hostNative = component "Host native beets adapter" "Uses the scoped native commands and approved Library API adapter for replicated native changes."
                 hostRecords = component "Host record repository" "Persists and verifies app-owned ratings, playlist occurrence context, favorites and history operations and retains sync receipts."
             }
@@ -51,10 +53,10 @@ workspace "Beets Man follow-on" "Target architecture for the observations requir
                 tags "Database"
             }
             peer = container "Another Beets Man desktop" "Runs its own writable native replica with the complete verified media." "Avalonia, beets, and application state"
-            ffmpeg = container "Media worker" "Reports capabilities and converts selected local audio streams or captured disc audio." "FFmpeg process"
+            ffmpeg = container "Media worker" "Verifies the FFmpeg and FFprobe pair, reports audio capabilities, and converts selected local audio streams or captured disc audio." "FFmpeg and FFprobe processes"
             disc = container "Optical disc reader" "Reads an audio CD track layout and captures disc audio." "Platform adapter"
             videoWorker = container "Video visualization plugin worker" "Trusted version supplies source descriptors and matches through the existing plugin protocol. Runs separately from the host embed and player." ".NET plugin worker"
-            package = container "Beets Man installer" "Installs the Windows app and provisions FFmpeg when a usable installation is absent." "WiX MSI and setup bundle"
+            package = container "Beets Man installer" "Installs the Windows app and verifies or provisions the FFmpeg and FFprobe pair used by the media worker." "WiX MSI and setup bundle"
         }
 
         listener -> musicGrid "Browses and acts on music in one continuous list"
@@ -63,14 +65,15 @@ workspace "Beets Man follow-on" "Target architecture for the observations requir
         viewModels -> dispatch "Dispatches typed requests and accepts the latest scoped result"
         dispatch -> library "Queries native results and runs reviewed native actions"
         dispatch -> replica "Enrolls or synchronizes a complete replica"
-        dispatch -> jobs "Runs an approved media job"
+        dispatch -> jobs "Lists sources and capabilities, prepares reviewed media jobs, and dispatches approved execution and recovery"
         dispatch -> trackDetails "Opens the exact track and applies reviewed metadata or playback preferences"
         dispatch -> player "Changes the queue, exact version, or playback options"
         dispatch -> video "Switches the active occurrence to its selected video"
-        library -> adapter "Discovers configuration and reads or updates native records"
+        library -> adapter "Submits scoped native queries, inspection and authorized Item, Album and file effects"
         library -> snapshot "Reads a disposable offline projection during setup or recovery"
         library -> replicaRepositories "Loads the active binding and scoped native identity"
-        library -> listenerRepositories "Loads and persists app-owned review drafts"
+        library -> listenerRepositories "Keeps local review and batch state private until the approved effects are verified"
+        library -> host "Submits or resumes the exact registered ordinary batch approval after native management effects verify"
         library -> metadataLookup "Looks up guided import candidates with the selected provider and capability"
         trackDetails -> metadataLookup "Looks up metadata for the selected track or resolves a manual fallback"
         trackDetails -> library "Submits scoped native tag reads and writes"
@@ -102,6 +105,9 @@ workspace "Beets Man follow-on" "Target architecture for the observations requir
         metadataLookup -> providers "Uses the exact configured provider for a supported lookup"
         jobs -> ffmpeg "Checks capabilities and runs the approved conversion"
         jobs -> library "Hands verified tagged output to the native import workflow"
+        jobs -> mediaPublication "Checks ownership and commits the approved optical publication"
+        jobs -> mediaJobRepository "Reads and advances the exact reviewed media job and its output evidence"
+        mediaJobRepository -> state "Persists local job revisions and publication checkpoints"
         video -> extensions "Requests a match under the exact enabled activation and recording occurrence"
         extensions -> pluginProcess "Starts and supervises the trusted version and stops it on retirement or disablement"
         pluginProcess -> videoWorker "Sends the correlated versioned request over bounded IPC"
@@ -142,6 +148,18 @@ workspace "Beets Man follow-on" "Target architecture for the observations requir
             viewModels -> dispatch "Submits the exact result identity and selected row keys"
             autolayout lr
         }
+        dynamic desktop "MixedLibraryBatchPublication" "Approve, verify, and settle the exact mixed library batch" {
+            viewModels -> dispatch "Approve the ordered batch and reviewed revision"
+            dispatch -> library "Commit or resume the exact original seal and operation"
+            library -> listenerRepositories "Reopen the exact Direct admission and private batch without a fresh stock read while preflight is pending"
+            library -> listenerRepositories "Revert only the still-private batch and release its eligible agreement-owned copies"
+            library -> listenerRepositories "Record entry into native work before authorizing owner effects"
+            library -> adapter "Read or apply every authorized native effect under the original child operation"
+            library -> replicaRepositories "Record verified native readbacks while withholding their delivery positions"
+            library -> host "When using a registered legacy owner, submit the ordinary subset after all native readbacks verify"
+            library -> listenerRepositories "Settle local ordinary effects, native release and the final receipt in one desktop transaction"
+        }
+
         dynamic desktop "NativeReplicaApply" "Replica applies approved metadata and then makes verified media available" {
             replica -> peer "Checks full-library consent and requests a pinned baseline or change"
             replica -> replicaRepositories "Records durable apply intent and the source operation identity"

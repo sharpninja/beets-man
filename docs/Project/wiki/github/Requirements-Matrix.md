@@ -8,6 +8,7 @@ Traceability policy: see `Requirements-Traceability-Policy.md`.
 | FR-CLI-001 | Tracked | Functional-Requirements.md |
 | FR-CONFIG-001 | Tracked | Functional-Requirements.md |
 | FR-DESKTOPNAV-001 | Tracked | Functional-Requirements.md |
+| FR-DESKTOPSTYLE-001 | Tracked | Functional-Requirements.md |
 | FR-DISPATCH-001 | Tracked | Functional-Requirements.md |
 | FR-FILESYNC-001 | Tracked | Functional-Requirements.md |
 | FR-LIBRARY-001 | Tracked | Functional-Requirements.md |
@@ -16,6 +17,7 @@ Traceability policy: see `Requirements-Traceability-Policy.md`.
 | FR-LIBRARYREPLICA-001 | Tracked | Functional-Requirements.md |
 | FR-MEDIAWORKFLOW-001 | Tracked | Functional-Requirements.md |
 | FR-MUSICGRID-001 | Tracked | Functional-Requirements.md |
+| FR-MUSICGRID-002 | Tracked | Functional-Requirements.md |
 | FR-MUSICVIDEO-001 | Tracked | Functional-Requirements.md |
 | FR-NATIVELIBRARY-001 | Tracked | Functional-Requirements.md |
 | FR-PEERSYNC-001 | Tracked | Functional-Requirements.md |
@@ -32,6 +34,7 @@ Traceability policy: see `Requirements-Traceability-Policy.md`.
 | TR-CLI-ARCH-001 | Tracked | Technical-Requirements.md |
 | TR-CONFIG-ARCH-001 | Tracked | Technical-Requirements.md |
 | TR-DESKTOPNAV-ARCH-001 | Tracked | Technical-Requirements.md |
+| TR-DESKTOPSTYLE-ARCH-001 | Tracked | Technical-Requirements.md |
 | TR-DISPATCH-ARCH-001 | Tracked | Technical-Requirements.md |
 | TR-FILESYNC-ARCH-001 | Tracked | Technical-Requirements.md |
 | TR-LIBRARY-ARCH-001 | Tracked | Technical-Requirements.md |
@@ -40,6 +43,7 @@ Traceability policy: see `Requirements-Traceability-Policy.md`.
 | TR-LIBRARYREPLICA-ARCH-001 | Tracked | Technical-Requirements.md |
 | TR-MEDIAWORKFLOW-ARCH-001 | Tracked | Technical-Requirements.md |
 | TR-MUSICGRID-ARCH-001 | Tracked | Technical-Requirements.md |
+| TR-MUSICGRID-ARCH-002 | Tracked | Technical-Requirements.md |
 | TR-MUSICVIDEO-ARCH-001 | Tracked | Technical-Requirements.md |
 | TR-NATIVELIBRARY-ARCH-001 | Tracked | Technical-Requirements.md |
 | TR-PEERSYNC-ARCH-001 | Tracked | Technical-Requirements.md |
@@ -59,6 +63,7 @@ Traceability policy: see `Requirements-Traceability-Policy.md`.
 | TEST-CONFIG-001 | Tracked | Testing-Requirements.md |
 | TEST-CONFIG-002 | Tracked | Testing-Requirements.md |
 | TEST-DESKTOPNAV-001 | Tracked | Testing-Requirements.md |
+| TEST-DESKTOPSTYLE-001 | Tracked | Testing-Requirements.md |
 | TEST-DISPATCH-001 | Tracked | Testing-Requirements.md |
 | TEST-DISPATCH-002 | Tracked | Testing-Requirements.md |
 | TEST-FILESYNC-001 | Tracked | Testing-Requirements.md |
@@ -71,6 +76,7 @@ Traceability policy: see `Requirements-Traceability-Policy.md`.
 | TEST-LIBRARYREPLICA-001 | Tracked | Testing-Requirements.md |
 | TEST-MEDIAWORKFLOW-001 | Tracked | Testing-Requirements.md |
 | TEST-MUSICGRID-001 | Tracked | Testing-Requirements.md |
+| TEST-MUSICGRID-002 | Tracked | Testing-Requirements.md |
 | TEST-MUSICVIDEO-001 | Tracked | Testing-Requirements.md |
 | TEST-NATIVELIBRARY-001 | Tracked | Testing-Requirements.md |
 | TEST-PEERSYNC-001 | Tracked | Testing-Requirements.md |

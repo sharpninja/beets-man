@@ -15,7 +15,9 @@ The application services support these workflows.
 
 The December 4 Phase 0 checkpoint passed independent hostile validation (HV) at 99% accuracy and 98% completeness. The frozen desktop suites passed 1,594 tests on Linux and 1,589 on Windows with zero failures or skips. The two-machine Direct Sync run verified reconnect, conflict resolution, approved audio transfer, and revocation. [Phase 0 evidence](docs/stage-0/ui-review-evidence.md)
 
-The approved follow-on plan starts with a shared, continuously scrolling music grid. It also covers complete local writable beets replicas and the remaining media and playback observations. QBrain records the requirements and use cases in the `observations` layer. [Implementation plan](docs/plans/PLAN-BEETSMAN-001.yaml) · [Follow-on architecture](docs/architecture/follow-on-design.md) · [Storyboard traceability](docs/design/follow-on/traceability.md)
+The Beets Man v1 lab release was qualified on Windows and Omarchy. The approved packages use the native beets 2.14.1 adapter and passed catalog, playback and two-machine Direct Sync verification. [Plan closeout](https://github.com/sharpninja/beets-man/blob/codex/beets-plan-hv/docs/plans/PLAN-BEETSMAN-001.migration.md#final-plan-and-lab-release) · [Release evidence and package hashes](https://github.com/sharpninja/beets-man/blob/codex/beets-plan-hv/docs/plans/evidence/20270101-Beets-Man-Release-Exit.json)
+
+The shared music grid supports continuous scrolling and theme-appropriate alternating rows. [Desktop Settings](https://github.com/sharpninja/beets-man/blob/codex/beets-plan-hv/docs/user/settings.md) covers wide and compact layouts, editable paths and initial storage setup.
 
 ## Review the design
 
@@ -38,7 +40,7 @@ asset-review --asset-root docs/design/follow-on --feedback-file .asset-review/fo
 - [Asset Review storyboard manifest](docs/design/_manifest.md)
 - [Use cases](docs/use-cases/README.md) and [UI test specifications](docs/testing/ui/index.md)
 
-## Build the implementation checkpoint
+## Build and run from a source checkout
 
 From the repository root with .NET 10 and PowerShell installed, compile the projects and run the unit and integration suites through Nuke.
 
@@ -53,6 +55,8 @@ Launch the desktop on a machine with a graphical session.
 ```powershell
 dotnet run --project src/BeetsMan.Desktop
 ```
+
+On Windows, open the qualified per-user MSI and follow the installer, then start Beets Man from the Start menu. The qualified installer is version 1.0.1. Check the SHA-256 against the release evidence before running a copy of the package.
 
 On Omarchy, use Nuke to publish and install the single-file, self-contained ReadyToRun Linux desktop for the current account. The Linux desktop uses native Wayland with X11 fallback. Open **Beets Man** from the application launcher afterward.
 

@@ -226,6 +226,20 @@ documents:
     platforms:
       - github
       - azure
+  - id: user-settings
+    title: Desktop Settings
+    source: docs/user/settings.md
+    target: Desktop-Settings.md
+    platforms:
+      - github
+      - azure
+  - id: release-plan-closeout
+    title: Beets Man v1 lab release
+    source: docs/user/release.md
+    target: Lab-Release.md
+    platforms:
+      - github
+      - azure
 navigation:
   - document: home
   - document: functional
@@ -259,6 +273,7 @@ navigation:
       - document: stage-zero-settings
       - document: stage-zero-spacing
       - document: stage-zero-ui-evidence
+      - document: release-plan-closeout
   - title: Design review
     path: Design-Review
     children:
@@ -271,3 +286,7 @@ navigation:
     children:
       - document: testing-ui-specs
       - document: testing-ui-coverage
+  - title: User guide
+    path: User-Guide
+    children:
+      - document: user-settings

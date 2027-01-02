@@ -32,6 +32,9 @@ Run with an independent correct fake and reject a deliberate incorrect outcome f
 
 Use fixture executables with spaced arguments, timeout, process exit, request/reply and malformed records in both invocation modes.
 
+**Acceptance Criteria:**
+- [x] The Windows/Linux integration case Switch_MatchesContract revises profile metadata and reads back the unchanged configured startup timeout. An earlier proposal is rejected as stale before a worker starts. A freshly approved switch retains the existing queue and still waits for explicit Play. (evidence: Independent Legion2 Codex AGREE for 58be1c9c1e6700cfc868110c0c1dbea11e54a668, accuracy 99/100, completeness 100/100, 82 PASS, 0 FAIL, 0 UNKNOWN. Witness: Unchanged Timeout reads back, stale conflict leaves no worker start, fresh approval retains exact queue occurrence in Stopped until Play. Each final host contains the same 15 CLI cases. Reviewer QBrain Codex-20261227T085051Z-plugin-session / req-20261227T084739Z-beetsman-58be1c9-hv. Verdict /mnt/Data/agent-work/beets-man-task1-3-qualification-20261226T175018/provider-settings-successor/xml-traceability-followup/hv-legion2/verdict.txt.)
+- [ ] Run the CLI playback child-process lifecycle cases on Windows and Linux without competing test collections. Retain the production timeout, prove ordinary Play and explicit replacement Play succeed, and preserve separate negative controls for timeout, exit, malformed output, and cancellation. If a healthy Play returns a failure, record its actual outcome and error code.
 
 
 ## TEST-CONFIG
@@ -50,6 +53,8 @@ Run with an independent correct fake and reject a deliberate incorrect outcome f
 
 Run first launch and restart against disposable directories. Inspect actual JSON, real LiteDB, and rolling app and worker log files.
 
+**Acceptance Criteria:**
+- [ ] Prove positive and negative controls for first-run picker visibility, wide and compact placement, the correct picker kind and target, draft selection and cancellation, and the existing explicit approval for a nonexistent database. Bind the same assertions to the first-run UI and replay on Omarchy and Legion2. At wide and compact sizes, reject a picker whose right edge enters the scrollbar area.
 
 
 ## TEST-DESKTOPNAV
@@ -61,7 +66,20 @@ FR-DESKTOPNAV-001#ac-capture-owns-keys -> ShortcutCaptureOwnsInput. Ordinary and
 FR-DESKTOPNAV-001#ac-latest-navigation -> RapidNavigationKeepsLatestResult. Rapid navigation, late reads, and recoverable query failures keep the process running and preserve the latest requested view. Failures appear in the scoped feedback and ILogger.
 
 **Acceptance Criteria:**
-- [ ] Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.
+- [x] Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result. (evidence: Slice implementation-exit HV AGREE 99/100 at 6b65b6599095affb2e81beed59df06989005d473. Exact criterion and native test readback in .worktrees/beets-implementation/docs/receipts/hv/20261205T024922-beets-man-slice-002-implementation-exit-r09.verdict.md.
+Task 1 Round 1 FAIL, candidate 37FF510FD60D336E50F4883A43C1729C610C406C445BABD0DCACDB7FD78ECC93. F02. DU mock and DI/NM mounted cases distinguish flat/Artist/Album modes and stale completions. DesktopNavigationContractMockTests:61-96 and DesktopNavigationBindingTests:98-115 never distinguish two ArtistId or AlbumId values within one destination; single-entity playback drill-down is not an equivalent sibling binding. Reviewer Codex-20261216T042855Z-beetsman-task1-independent-hv / req-20261216T042855Z-001-beetsman-task1-implementation-exit. Completed QBrain verdict /mnt/dev/beets-man-slice-003-external/task1-owner-scratch-review/task1-implementation-hv-20261215-r1/qbrain-verdict-checkpoint.md, readback req-20261216T050108Z-575e. Earlier evidence retained.
+Independent Legion2 Codex AGREE for 58be1c9c1e6700cfc868110c0c1dbea11e54a668, accuracy 99/100, completeness 100/100, 82 PASS, 0 FAIL, 0 UNKNOWN. Witness: Prior discriminating mock and matching real bindings, with final native navigation 11/11 per host. Reviewer QBrain Codex-20261227T085051Z-plugin-session / req-20261227T084739Z-beetsman-58be1c9-hv. Verdict /mnt/Data/agent-work/beets-man-task1-3-qualification-20261226T175018/provider-settings-successor/xml-traceability-followup/hv-legion2/verdict.txt.)
+
+
+## TEST-DESKTOPSTYLE
+
+### TEST-DESKTOPSTYLE-001
+
+Verify alternating surfaces on the actual grids and lists on Windows and Linux.
+
+**Acceptance Criteria:**
+- [ ] Inventory each grid and list presentation, including custom rows. Verify visible alternation and interaction states in light and dark themes, and prove that a missing or fixed-theme alternation is detected.
+- [ ] Verify wide and compact layouts and show that the visible sequence remains correct after scrolling and applicable changes to order or grouping.
 
 
 ## TEST-DISPATCH
@@ -117,6 +135,8 @@ Run with an independent correct fake and reject a deliberate incorrect outcome f
 
 Open a real LiteDB cache and resolve tracks against a prepared local music tree while disconnected.
 
+**Acceptance Criteria:**
+- [x] With the registered host unavailable, selecting a downloaded track by itself or alongside a pending track starts only the downloaded item. The Now Playing view visibly shows that item title and retains available volume controls and audible local playback. The rendered title is independently observed after layout. (evidence: Accepted independent Task 5 implementation exit AGREE 100/100 overall, 29 PASS, zero FAIL/UNKNOWN, and 100/100 Task 5, 21 PASS, zero FAIL/UNKNOWN. Candidate aeafc7a1a21ae5824f4cde4cbdad9644c0bf6c7a. Reviewer Codex-20261229T053222Z-beetsman-task5-hv-aeafc7a / req-20261229T053222Z-beetsman-task5-hv-aeafc7a. Artifact /mnt/Data/agent-work/beets-task5-track-details-20261227T071331/follow-on.playback-accepted-implementation.json.)
 
 ### TEST-LIBRARY-003
 
@@ -148,7 +168,9 @@ FR-LIBRARYREPLICA-001#ac-local-review -> ReplicaBatchAndDeletionRemainReviewable
 FR-LIBRARYREPLICA-001#ac-recovery-snapshot -> ReplicaRecoverySnapshotIsReadOnly. A read-only snapshot stored outside LiteDB supports setup or recovery. It is disposable and local native beets remains the writable library after enrollment.
 
 **Acceptance Criteria:**
-- [ ] Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.
+- [x] Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result. (evidence: Row 16 PASS. Task 2 implementation-exit AGREE 100/100, verified on candidate 8FD86CFDD3DAF6C303855B491D2F4C8B74990D2F12C36810B59B2B9678C1D472. QBrain verdict Codex-20261212T161955Z-plugin-session/req-20261212T161919Z-beetsman-task-2-round-two-review, final readback req-20261212T164338Z-00d8. Full verdict and paired byte receipts: /mnt/dev/beets-man-slice-003-external/task2-review-receipts/independent-review-round-two/qbrain-verdict-pairing.json.
+Reopened after Windows native execution returned Conflict for a verified imported file. The pinned native probe confirmed the file kept its bytes and volume/index and acquired the reviewed predecessor creation time on publication. Four exact bound cases failed. Report /mnt/dev/beets-man-slice-003-external/task1-windows-prebuilt-verification/task1-windows-20261216-gate06/verified-prefix-desktop-integration-diagnostic.trx SHA-256 A06E4B7770935B0EA92D1160F9E919CCD87DB22E1980496033554EFDA0E02A90. Native file witness /mnt/dev/beets-man-slice-003-external/task1-windows-prebuilt-verification/task1-windows-20261216-gate06/task1-replica-rename-02.json SHA-256 39BD50AC3C9BB75F2D16C70B690FF61A2AC2C3C7E20A49A8F50BE9C2E0EAA146. Historical acceptance evidence is retained. The corrected replay and independent review are pending.
+Independent Legion2 Codex AGREE for 58be1c9c1e6700cfc868110c0c1dbea11e54a668, accuracy 99/100, completeness 100/100, 82 PASS, 0 FAIL, 0 UNKNOWN. Witness: Discriminating original and approved corrective mock evidence, paired final Direct and registered binding. Reviewer QBrain Codex-20261227T085051Z-plugin-session / req-20261227T084739Z-beetsman-58be1c9-hv. Verdict /mnt/Data/agent-work/beets-man-task1-3-qualification-20261226T175018/provider-settings-successor/xml-traceability-followup/hv-legion2/verdict.txt.)
 
 
 ## TEST-MEDIAWORKFLOW
@@ -162,7 +184,11 @@ FR-MEDIAWORKFLOW-001#ac-explicit-provider -> MetadataProviderIsExplicit. Setting
 FR-MEDIAWORKFLOW-001#ac-wix-ffmpeg -> WixReusesOrProvisionsFfmpeg. A WiX-built Windows MSI preserves usable installed FFmpeg. Windows setup supports vetted bundled and verified download alternatives, and verifies usable encoder discovery after installation.
 
 **Acceptance Criteria:**
-- [ ] Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.
+- [x] Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result. (evidence: TEST-MEDIAWORKFLOW-001#ac-mock-then-bind passed. Task 4 implementation exit AGREE 99/100, 11 PASS, zero FAIL and UNKNOWN. Candidate 4A48F088C50502A5FD93A2A508D3B8B49987B53818429B50EF670F99770EFBBB, reviewer Codex-20261213T151930Z-plugin-session/req-20261213T151930Z-001-task4-round5-implementation-review, live readback req-20261213T154441Z-341a. Nuke 3639 passed, zero failed or skipped. Full pairing /mnt/dev/beets-man-slice-003-external/task4-r5-owner-scratch-review/qbrain-independent-verdict-pairing.json, request SHA256 1930978F85AECCD30146F089C459DDFD2F99EB14CF5393C7AD027C5B9E5B149F, response SHA256 E5C32BCAA20FFFA816F73E1EFEC1EB81B3E811F650747F14AABBA145D2E61E3D.)
+- [x] On Windows, when setup rejects a published FFmpeg pair and a temporary filesystem denial interrupts rollback, restore both prior owned files byte-for-byte, return the original rejection, and support successful retry. If the denial persists, retain the prior pair for later recovery and return an actionable setup failure. (evidence: Accepted independent Task 5 implementation exit AGREE 100/100 overall, 29 PASS, zero FAIL/UNKNOWN, and 100/100 Task 5, 21 PASS, zero FAIL/UNKNOWN. Candidate aeafc7a1a21ae5824f4cde4cbdad9644c0bf6c7a. Reviewer Codex-20261229T053222Z-beetsman-task5-hv-aeafc7a / req-20261229T053222Z-beetsman-task5-hv-aeafc7a. Artifact /mnt/Data/agent-work/beets-task5-track-details-20261227T071331/follow-on.playback-accepted-implementation.json.)
+- [ ] The mounted Library CD publication cases await the actual run and verified-publication operations with real FFmpeg and read back their exact interrupted or published states. If an assertion, operation or wait fails, release the pending workflow before deleting its isolated state. On Windows retain the original failure when cleanup encounters a transient store or publication lock. Preserve the full and interrupted output, tags, verified staging, and source-byte assertions.
+- [ ] Launch the desktop through its normal composition and look up an available audio CD after saving Embedded tags only. The request uses the configured desktop listener and exact disc layout even when the media view has a different owner. Show the unsupported disc identification outcome and observe no metadata network calls. Prove with an independent negative control that submitting the view owner as the listener is rejected. (evidence: Candidate 212573e8c5012c9d1fb0f6b4c765003eb175960f failed the published Omarchy executable replay: /home/sharpninja/.codex/receipts/beets-man/omarchy-native-provider-failure-20261231T004942/provider-cd-observation.json)
+- [ ] The mounted Library conversion test joins the actual review and FFmpeg command before checking publication and before disposing its isolated store. On failure or cancellation it settles pending work before cleanup and reports the original failure if cleanup also fails. The verified output, native title, source bytes, and exact history reopen assertions remain required.
 
 
 ## TEST-MUSICGRID
@@ -177,7 +203,14 @@ FR-MUSICGRID-001#ac-rating -> MusicGridSharedBehaviors. Pointer and keyboard can
 FR-MUSICGRID-001#ac-rating-batch -> TrackRatingBatch_MatchesContract. Batch mode stages ratings locally for review and revert. A peer sees a rating only after approved commit, and standalone changes remain local.
 
 **Acceptance Criteria:**
-- [ ] Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.
+- [x] Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result. (evidence: Task 1 final implementation-exit PASS, AGREE 99/100, candidate 6b65b6599095affb2e81beed59df06989005d473, paired receipts /home/sharpninja/github/beets-man/.worktrees/beets-implementation/docs/receipts/hv/20261205T024922-beets-man-slice-002-implementation-exit-r09, QBrain Codex-20261204T080142Z-plugin-session/req-20261204T210843Z-prompt-1b79. Later Task 2 final AGREE 100/100 expressly reconfirmed F15 NO_REGRESSION with three native owners and 145 occurrences, QBrain Codex-20261212T161955Z-plugin-session/req-20261212T161919Z-beetsman-task-2-round-two-review, paired receipt /mnt/dev/beets-man-slice-003-external/task2-review-receipts/independent-review-round-two/qbrain-verdict-pairing.json.)
+
+### TEST-MUSICGRID-002
+
+Verify the trail and ancestor navigation with mock-first Toolkit and navigation checks and matching mounted Avalonia checks.
+
+**Acceptance Criteria:**
+- [ ] Prove root and grouped Library locations, exact ancestor routing, pointer and keyboard activation, and protection against a late older result. Use discriminating mocks first and bind the same expectations to the production Library workspace. Verify that the grouped result continues to contain tracks.
 
 
 ## TEST-MUSICVIDEO
@@ -189,6 +222,11 @@ FR-MUSICVIDEO-001#ac-single-source-fallback -> YouTubeVisualizationUsesOneAudioS
 
 **Acceptance Criteria:**
 - [ ] Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.
+- [ ] A native desktop browser loads a local document, delivers its scoped message through the bridge, and destroys the native adapter after the player surface is removed. The local document makes no provider requests. Bind this check on Linux and Windows.
+- [ ] Observe the real SoundFlow mixer before the embed takes ownership, while the embed owns the audio lane, and after the same paused or playing recording resumes. Verify silent local samples before start and during stop, audible restoration only when previously playing, unchanged recording and position, and blocked playback recovery.
+- [ ] An enabled extension offers direct reopen of the exact persisted video ID without a fresh metadata search. The same mounted Track Details dialog shows the saved title and None after Clear. A same-title recording or older revision cannot replace that readback. Clearing the preference preserves the paused occurrence and the other recording preference.
+- [ ] A replacement preview transfers audio between exact embed attempts while the local mixer stays paused. A blocked replacement retains or restores the original embed identity and saved preference. The old attempt is silent before any replacement can play, and a retired callback does not release the current embed.
+- [ ] VideoLookupRepeatsFailureThroughDoneAndReopenBeforeRecovery binds both offline and no-match outcomes. Dismiss the chooser, reopen to the same failure with candidates unavailable, and recover on the next successful lookup. Confirm the same recording, queue occurrence, position, local transport state and zero transport commands during both failures.
 
 
 ## TEST-NATIVELIBRARY
@@ -207,7 +245,9 @@ FR-NATIVELIBRARY-001#ac-inspection -> NativeLibraryInspection. The listener can 
 FR-NATIVELIBRARY-001#ac-startup-experience -> NativeSetupPreservesStartupExperience. Startup shows the Beets Man icon, branding and clickable repository link, then opens setup, repair, or the workspace. Setup actions are readable in normal, hovered and pressed states in both themes. Invalid configuration or an unavailable catalog opens recoverable repair.
 
 **Acceptance Criteria:**
-- [ ] Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.
+- [x] Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result. (evidence: Row 14 PASS. Task 2 implementation-exit AGREE 100/100, verified on candidate 8FD86CFDD3DAF6C303855B491D2F4C8B74990D2F12C36810B59B2B9678C1D472. QBrain verdict Codex-20261212T161955Z-plugin-session/req-20261212T161919Z-beetsman-task-2-round-two-review, final readback req-20261212T164338Z-00d8. Full verdict and paired byte receipts: /mnt/dev/beets-man-slice-003-external/task2-review-receipts/independent-review-round-two/qbrain-verdict-pairing.json.
+Round 3 T3-07 FAIL for Task 3 on E7EC796BA4B6BC9E317440E438EDB1DA8845FDC865D775CCCAF79FED9E344155. Required production binding missing. Evidence: NativeImportBatchHoldIntegrationTests.PrivateRevert.cs:55-58, 98-112, 129-149, LibraryBatchContracts.cs:14-22, LiteDbLibraryBatchStore.cs:235-241, DirectNativeCatalogViews.cs:50-59 and :93-117. Required verification: Retain the independent mock assertions and negative controls. Bind them through the desktop dispatcher with IsDirectPeer=true and actual direct/{agreement}/{origin} rows. Prove the exact retained review and operation opened through CQRS, zero withdrawals, and rejection for stale scope, cancellation and post-entry. Rerun the approved exact-candidate suite after correction. Independent reviewer Codex-20261215T234534Z-plugin-session / req-20261215T233904Z-001-beetsman-task3-implementation-exit, pairing SHA256 50978E51E4B5DDA30507D1EF7FE16E84443153FA78190DE62B87D009321C8055.
+TEST-NATIVELIBRARY-001#ac-mock-then-bind Task 3 implementation exit AGREE 100/100, eight PASS, zero FAIL and UNKNOWN. Candidate 9BC80AF9E3A85274F196B9F7865A00B8CFD5F815B3A99E043C44F932DAFA9C5F. Original reviewer Codex-20261216T015450Z-beetsman-r4-independent/req-20261216T015450Z-001-beetsman-task3-implementation-exit. Canonical SHA256 D097EC4E0A1E26EBE0948E5A5F4E250C74A29404A6F8B5609AF9DD940117EA65. Request SHA256 1A2EFE03AC0EE44574BF999F92FAB1DF0C8C31BB7D60B3CB618C9957D78EE615. Exact qualifying Nuke gate task3-implementation-exit-09, 4002 passed.)
 
 
 ## TEST-PEERSYNC
@@ -222,7 +262,7 @@ DirectPeerSyncAcceptanceTests.CommittedRecords_MatchesContract (FR-PEERSYNC-001#
 DirectPeerSyncAcceptanceTests.MissingAudio_MatchesContract (FR-PEERSYNC-001#ac-missing-audio): When both operators agree to the applicable audio direction, the receiving desktop retrieves only missing approved audio under its chosen local root. Matching content is reused. Interrupted transfers resume, modified bytes and unsafe paths are rejected, and an existing local file survives a failed or conflicting transfer. File removal stays separately reviewed.
 
 **Acceptance Criteria:**
-- [ ] Every linked FR criterion passes with discriminating mocks and production-bound checks. Native Windows and Linux peers demonstrate discovery, reciprocal approval, shared baseline, offline replay and conflict resolution, approved missing audio, recovery and revocation without a separate host.
+- [x] Every linked FR criterion passes with discriminating mocks and production-bound checks. Native Windows and Linux peers demonstrate discovery, reciprocal approval, shared baseline, offline replay and conflict resolution, approved missing audio, recovery and revocation without a separate host. (evidence: Phase 0 exit HV AGREE 99/98. Findings T62, T64A, T64B, T64C, T64D, U04. Discriminating mocks and the production-bound physical Windows/Linux peer review cover approval, baseline, replay, conflict, audio and revocation. Verdict: docs/receipts/hv/20261204T131149-beets-man-phase-zero-exit-r02.verdict.json. Full QBrain verdict turn req-20261204T184530Z-prompt-ab6e.)
 
 
 ## TEST-PLAYBACKPROFILE
@@ -238,6 +278,18 @@ FR-PLAYBACKPROFILE-001#ac-system-processing -> OutputProcessingReportsVerifiedCa
 
 **Acceptance Criteria:**
 - [ ] Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.
+- [ ] NativeAudioCallbackReadsPreparedSamplesOnly binds the approved Task 5 no-I/O callback boundary to actual SoundFlow rendering. Verify that decoding, source reads and source seeks occur outside the render callback. Check normal delivery, a temporarily empty source buffer, seek with pending old samples, and true end of stream. Keep source position and queue occurrence correct during temporary starvation and commit the real end only after queued samples drain. Preserve native AAC pitch and gain on the first ready render following a seek, as exercised by AacMixerPreservesPitchAndRespondsToGain.
+- [x] Mounted Track Details Save with revoked Direct tag-write permission retains the native draft and prevents changes to native catalog tags, embedded tags, native revision and publication effects. The independent local playback option commits once and leaves the paused occurrence unchanged. (evidence: MountedTrackDetailsPreservesNativeDraftWhenDirectWriteAuthorizationIsRevoked passed on both LAB-OMARCHY and PAYTON-LEGION2 at 95b7dd491715d36ded64b214d9407e293d37c378, and in the 37-case Omarchy mounted run. Independent Codex AGREE 99/100, req-20261229T175621Z-beetsman-pr10-hv-r3. https://github.com/sharpninja/beets-man/pull/10#pullrequestreview-6549311606)
+- [x] Mounted Track Details with a successful native write and rejected stale playback options reloads live options without a write, then commits only the rejected options on the next explicit Save. It clears the option draft, preserves the paused occurrence, and makes exactly one native write over the full interaction. (evidence: MountedReloadThenSaveRetriesOnlyTheRejectedPlaybackOptions passed on both LAB-OMARCHY and PAYTON-LEGION2 at 95b7dd491715d36ded64b214d9407e293d37c378, and in the 37-case Omarchy mounted run. Independent Codex AGREE 99/100, req-20261229T175621Z-beetsman-pr10-hv-r3. https://github.com/sharpninja/beets-man/pull/10#pullrequestreview-6549311606)
+- [ ] The mounted shared Track Details case observes the complete populated tag and playback control tree, preserves the rejected native draft and paused occurrence, and applies the independent app option. UI automation retains a bounded snapshot that can carry the populated tree on a native display.
+- [ ] SavedShortSuccessorSurvivesDelayedPlaybackPoll and SavedFinalShortSuccessorSurvivesNativeEofBetweenPolls exercise a 120-second offset with a 12-second successor and a poll after natural end. Verify exact occurrence and continuation, with controls for a premature stop and duplicate progression.
+- [ ] UnsavedSameAlbumSiblingUsesDefaultThroughDesktopOutput observes a missing prepared offset and the default 116-second start on a 120-second track, after its sibling alone is configured to start at 112 seconds. The mock negative control rejects inherited album timing.
+- [ ] StopSuppressesCompletedFadeContinuationAfterCheckpointRetry rejects the first natural-end checkpoint, then acknowledges explicit Stop and observes two later playback polls. Both polls preserve the same stopped occurrence without another start. The no-Stop control repairs the checkpoint and starts the next occurrence exactly once. Use the same assertions against scripted mock receipts and the playback dispatcher.
+- [ ] SavedEqProfileSupportsIndependentTrackAssignments binds the mock assertions to the persisted desktop EQ profile store and effective resolver. Assign a single named curve to two recordings in the same owned catalog, reopen both assignments, clear one, and reopen again. Verify album fallback on the cleared track, the sibling and owner still resolve the named curve, and both stored curves are unchanged. Independently hash the distinct source and generated media artifacts before and after.
+- [ ] In the mounted Playback Settings page, verify the replacement output and deliver stale failure completions for a different backend, stream, or endpoint. Before any caller refresh, observe the unchanged independent owner and no stale UI publication. A failed proof for the current tuple and request revision produces one automatic Requested-with-advisory publication. Preserve the saved request, EQ and leveling. Negative controls reject a stale publication, a silent owner mutation and a missing current publication.
+- [ ] Use the real Windows render-route owner with an initialized RAW client that fails to start on the selected capable endpoint. Ordinary app playback stays on the same mixer. Verify a negative proof for the actual current fallback stream and request revision, no proof for obsolete backend, stream, endpoint or request identities, and Unavailable for an endpoint that does not support RAW. Later verified RAW playback clears the failure and restores Active.
+- [ ] Windows ordinary playback never initializes a RAW client to discover capability. If RAW support cannot be established or the selected endpoint has a known crashing RAW audio effect, honor the selected endpoint with ordinary playback and report bypass Unavailable even for a saved On preference. For an eligible endpoint, initialize RAW only when requested and report Active only for the started app stream. Verify mock negative controls, native ordinary playback with the affected Realtek endpoint and persisted On, no new driver crash during the replay, and RAW playback on the eligible Logitech endpoint. Preserve the Windows default during qualification.
+- [ ] Windows normal and RAW playback starts through the selected WASAPI endpoint with the application mixer when the default MiniAudio device cannot initialize. Do not open a second device as a prerequisite to an available selected renderer. Exercise the production app stream with the default MiniAudio open forced to fail, verify the selected endpoint starts and emits real frames, and reject any unexpected MiniAudio open in the mock oracle. When the selected Windows default WASAPI renderer fails, retain ordinary MiniAudio fallback where available and report unavailable on a retryable failure.
 
 
 ## TEST-PLAYER
@@ -273,6 +325,8 @@ FR-PLAYQUEUE-001#ac-fullscreen-queue -> FullScreenQueueTogglePreservesPlayback. 
 
 **Acceptance Criteria:**
 - [ ] Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.
+- [ ] After the last checked queue occurrence stops playback, rechecking an earlier occurrence leaves transport stopped. A subsequent explicit Play starts that exact checked occurrence even if the formerly active occurrence was later in queue order. Verify order, stop and start counts, and the restored independent checks on reopen.
+- [ ] SameSessionOpticalReopenIgnoresForeignRetainedManualCatalog uses one desktop store and playback session, retains Manual rows from native catalog A, saves Track 02 unchecked, restarts with admitted catalog B, and reopens the same layout in drive two. Verify the exact disc occurrence, unchecked choice, and absence of foreign Manual projections and starts. A different layout begins fully checked.
 
 
 ## TEST-PLUGINS
@@ -310,6 +364,10 @@ Run with an independent correct fake and reject a deliberate incorrect outcome f
 Restart live host and replicas around commit and acknowledgment, revoke an instance, and prove catch-up after expiry.
 Repository and C4 verification (TR-RECORDS-ARCH-001#ac-litedb-repositories, TR-RECORDS-ARCH-001#ac-litedb-c4-entities): Use separate disposable LiteDB files to verify rollback across collections, replay receipt lookup after reopening, and atomic page and checkpoint writes. Validate the Structurizr model. LiteDbC4EntityParityTests.DesktopAndHostMappingsMatchDocumentedKeysFieldsAndRelationships compares collection inventories, keys, scoped mappings, compatibility rules and relationships. Verify first-run schema one, rejection and preservation of unsupported newer schemas, and schema-one reads that omit WasPlaying or IsDirect.
 
+**Acceptance Criteria:**
+- [ ] At Task 5 implementation exit, bind the approved desktopProfile, desktopPlaybackPolicy, desktopTrackOptions, desktopAlbumOptions and desktopRecordingRelation projection to the production LiteDB inventory. Verify each collection key, Task 5 fields, compatibility rules and referenced identities. Reject missing or extra collection rows and independently incorrect keys, fields and relationships. Keep the complete desktop and host inventory comparison at integrated validation-exit under the approved migration ledger.
+- [ ] At integrated validation-exit, bind Direct native rating publication under FR-MUSICGRID-001#ac-rating-batch to the exact authored operation ID, accepted revision and owning recipient. Reopen the recipient receipt, verify its digest against the original delivery, reject a substituted recipient scope, and prove that favorites and stock media are unchanged.
+- [ ] At integrated validation-exit, reopen a received native playlist and the recipient saved recording preference. Play two different occurrences of the same recording against two eligible same-mode choices. Verify order and occurrence IDs, Album match for explicit context and the saved preference for absent context, and the exact file for each output. Reject a dropped Album context and a bypassed saved preference.
 
 
 ## TEST-SETTINGS
@@ -323,15 +381,21 @@ SETTINGSAcceptanceTests.Shortcuts_MatchesContract (FR-SETTINGS-001#ac-shortcuts)
 Run with an independent correct fake and reject a deliberate incorrect outcome for each case. Bind the same cases and assertions to production.
 
 **Acceptance Criteria:**
-- [ ] WhitespacePreference_MatchesContract proves the three values, Normal fallback for absent and invalid stored values, idempotent application, persistence after reopening, stale or failed write recovery, local reset, and no shared publication in connected and standalone composition.
+- [x] WhitespacePreference_MatchesContract proves the three values, Normal fallback for absent and invalid stored values, idempotent application, persistence after reopening, stale or failed write recovery, local reset, and no shared publication in connected and standalone composition. (evidence: Phase 0 exit HV AGREE 99/98. Findings T51, U01, U03. The exact contract AC is identified in the Phase 0 requirement-to-change matrix and covered by the accepted preference and measured native whitespace evidence. Verdict: docs/receipts/hv/20261204T131149-beets-man-phase-zero-exit-r02.verdict.json. Full QBrain verdict turn req-20261204T184530Z-prompt-ab6e.)
 
 ### TEST-SETTINGS-002
 
 Propagate defaults between running desktops and exercise OS-level hotkey registrations and conflicts.
 
 **Acceptance Criteria:**
-- [x] WhitespaceLayout_MatchesContract proves the Appearance choices, promotion after Apply, failure and Reset outcomes, ordered spacing on open and newly opened desktop surfaces, restart startup spacing, theme independence, Normal parity, and representative wrapped-grid, font-relative minimum and hit-target behavior in narrow and normal layouts. (evidence: Frozen Phase 0 b57bb02 passed. Independent findings T51,U01 in docs/receipts/hv/20261204T123826-beets-man-phase-zero-exit-r01.verdict.md and docs/receipts/hv/20261204T131149-beets-man-phase-zero-exit-r02.verdict.md. Full verdict in QBrain req-20261204T184530Z-prompt-ab6e.)
-- [x] FluentSettingsLayout_MatchesContract verifies category navigation, order, action availability, keyboard focus and unclipped card controls at narrow and wide sizes on Windows and Linux. Verify both themes, existing draft, Apply and reset workflows, and standalone and connected Settings. Run discriminating mock cases before implementation and bind the same observations to the real Settings workspace. (evidence: Frozen Phase 0 b57bb02 passed. Independent findings F03C,F03 in docs/receipts/hv/20261204T123826-beets-man-phase-zero-exit-r01.verdict.md and docs/receipts/hv/20261204T131149-beets-man-phase-zero-exit-r02.verdict.md. Full verdict in QBrain req-20261204T184530Z-prompt-ab6e.)
+- [x] WhitespaceLayout_MatchesContract proves the Appearance choices, promotion after Apply, failure and Reset outcomes, ordered spacing on open and newly opened desktop surfaces, restart startup spacing, theme independence, Normal parity, and representative wrapped-grid, font-relative minimum and hit-target behavior in narrow and normal layouts. (evidence: Row 21 PASS. Task 2 implementation-exit AGREE 100/100, verified on candidate 8FD86CFDD3DAF6C303855B491D2F4C8B74990D2F12C36810B59B2B9678C1D472. QBrain verdict Codex-20261212T161955Z-plugin-session/req-20261212T161919Z-beetsman-task-2-round-two-review, final readback req-20261212T164338Z-00d8. Full verdict and paired byte receipts: /mnt/dev/beets-man-slice-003-external/task2-review-receipts/independent-review-round-two/qbrain-verdict-pairing.json.)
+- [x] FluentSettingsLayout_MatchesContract verifies category navigation, order, action availability, keyboard focus and unclipped card controls at narrow and wide sizes on Windows and Linux. Verify both themes, existing draft, Apply and reset workflows, and standalone and connected Settings. Run discriminating mock cases before implementation and bind the same observations to the real Settings workspace. The native Metadata Sources journey verifies the actual client size after each requested resize before checking the retained provider draft, keyboard focus and unclipped actions. (evidence: Row 22 PASS. Task 2 implementation-exit AGREE 100/100, verified on candidate 8FD86CFDD3DAF6C303855B491D2F4C8B74990D2F12C36810B59B2B9678C1D472. QBrain verdict Codex-20261212T161955Z-plugin-session/req-20261212T161919Z-beetsman-task-2-round-two-review, final readback req-20261212T164338Z-00d8. Full verdict and paired byte receipts: /mnt/dev/beets-man-slice-003-external/task2-review-receipts/independent-review-round-two/qbrain-verdict-pairing.json.
+Task 1 Round 1 UNKNOWN, candidate 37FF510FD60D336E50F4883A43C1729C610C406C445BABD0DCACDB7FD78ECC93. F05. Historical r09 both native hosts and connected/standalone runs. Current DU FluentSettingsLayoutMockTests, DI standalone FluentSettingsLayoutScreenTests and connected adaptive card checks pass their exercised paths. The named native connected/standalone class is absent and no Windows successor report proves the cross-platform contract. Reviewer Codex-20261216T042855Z-beetsman-task1-independent-hv / req-20261216T042855Z-001-beetsman-task1-implementation-exit. Completed QBrain verdict /mnt/dev/beets-man-slice-003-external/task1-owner-scratch-review/task1-implementation-hv-20261215-r1/qbrain-verdict-checkpoint.md, readback req-20261216T050108Z-575e. Earlier evidence retained.
+Independent Legion2 Codex AGREE for 58be1c9c1e6700cfc868110c0c1dbea11e54a668, accuracy 99/100, completeness 100/100, 82 PASS, 0 FAIL, 0 UNKNOWN. Witness: Adaptive native Settings and actual Metadata Sources size, focus, retained draft and unclipped controls on both hosts. Reviewer QBrain Codex-20261227T085051Z-plugin-session / req-20261227T084739Z-beetsman-58be1c9-hv. Verdict /mnt/Data/agent-work/beets-man-task1-3-qualification-20261226T175018/provider-settings-successor/xml-traceability-followup/hv-legion2/verdict.txt.)
+- [ ] Use independent positive and negative controls for the Settings width, browse, and display-only entry assertions. In the real Settings UI on Windows and Linux, verify that text boxes stretch at wide and compact widths, that every editable path presents a visible adjacent action with the correct folder or file picker and selection behavior, and that both standalone and connected Settings omit display-only path entries. Measure the leading gap after the actual rendered label as well as the editor right edge. Reject unused label space, overlap, a truncated editor and a compact editor that fails to stretch.
+- [ ] Prove the right-edge assertion with aligned, offset and clipped mock observations. In the real Settings workspace, check the action slots and trailing controls in wide and compact layouts, including a control that moves below its description, and verify that each stays within its row. Measure the visible switch content separately from the hit area and compare footer actions to the inner right edge of their Settings cards.
+- [ ] Native layout sampling must verify the effective theme and only invoke Apply when a different theme must be selected. An already active theme keeps Apply disabled and still permits the native route checks.
+- [ ] Exercise the full Settings layout matrix headlessly with the actual controls and assertions, in both themes and across standalone and connected workspaces. Share one native app launch for the representative compact and wide checks within each native session. In each standalone or connected native ownership session, group Library import override and Metadata Sources against the same app process. Verify fresh-start persistence in headless tests, and record native process identities for the grouped checks.
 
 
 ## TEST-STARTUP
@@ -352,6 +416,7 @@ FR-TRACKVERSION-001#ac-verified-modes -> VersionResolutionPreservesAlbumAndOccur
 
 **Acceptance Criteria:**
 - [ ] Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.
+- [x] Using the real reopened native catalog, preference store and playback adapter, confirm the same saved preference ID and revision while its file is physically absent and after it returns. Verify the missing-file disclosure, unchanged queue occurrence, and exact preferred output preparation on return without another preference save. Reject a wrong prepared file even when the recording ID is correct.
 
 
 ## TEST-UNATTENDED
@@ -362,4 +427,6 @@ FR-UNATTENDED-001#ac-no-prompt -> UnattendedWindowsTestSelection. Default Window
 FR-UNATTENDED-001#ac-explicit-lan-lane -> UnattendedWindowsTestSelection. The prepared opt-in network lane still validates discovery and listeners, and test code leaves firewall configuration unchanged.
 
 **Acceptance Criteria:**
-- [ ] Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result.
+- [x] Every referenced functional criterion has mock-first coverage with negative controls and an equivalent production-bound result. (evidence: Slice implementation-exit HV AGREE 99/100 at 6b65b6599095affb2e81beed59df06989005d473. Exact criterion and native test readback in .worktrees/beets-implementation/docs/receipts/hv/20261205T024922-beets-man-slice-002-implementation-exit-r09.verdict.md.
+Task 1 Round 1 UNKNOWN, candidate 37FF510FD60D336E50F4883A43C1729C610C406C445BABD0DCACDB7FD78ECC93. F03/F04. Historical r09 absent/empty/0/true and unprepared-lane negatives plus prepared production success. Current DU UnattendedTestSelectionMockTests and LanTestPrerequisitesTests are green; successor reports lack equivalent production Windows and prepared LAN observations. Reviewer Codex-20261216T042855Z-beetsman-task1-independent-hv / req-20261216T042855Z-001-beetsman-task1-implementation-exit. Completed QBrain verdict /mnt/dev/beets-man-slice-003-external/task1-owner-scratch-review/task1-implementation-hv-20261215-r1/qbrain-verdict-checkpoint.md, readback req-20261216T050108Z-575e. Earlier evidence retained.
+Independent Legion2 Codex AGREE for 58be1c9c1e6700cfc868110c0c1dbea11e54a668, accuracy 99/100, completeness 100/100, 82 PASS, 0 FAIL, 0 UNKNOWN. Witness: UnattendedWindowsTestSelection and two independent raw Windows rosters with prompt and firewall evidence. Reviewer QBrain Codex-20261227T085051Z-plugin-session / req-20261227T084739Z-beetsman-58be1c9-hv. Verdict /mnt/Data/agent-work/beets-man-task1-3-qualification-20261226T175018/provider-settings-successor/xml-traceability-followup/hv-legion2/verdict.txt.)

@@ -1,7 +1,7 @@
 {
   "schema": "mcp-requirements-wiki/v1",
   "platform": "azure",
-  "generatedAtUtc": "2026-12-04T19:33:09.6487231+00:00",
+  "generatedAtUtc": "2027-01-02T20:51:14.5039514+00:00",
   "documents": [
     "Home.md",
     "Functional-Requirements.md",
@@ -34,6 +34,8 @@
     "Phase-Zero-Desktop-UI-Evidence.md",
     "Follow-On-C4-Views.md",
     "Follow-On-Storyboard-Manifest.md",
-    "Follow-On-UI-Traceability.md"
+    "Follow-On-UI-Traceability.md",
+    "Desktop-Settings.md",
+    "Lab-Release.md"
   ]
 }

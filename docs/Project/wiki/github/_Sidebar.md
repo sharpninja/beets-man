@@ -26,6 +26,7 @@
   - [Phase 0 Windows-style settings](Phase-Zero-Settings-Design)
   - [Phase 0 UI spacing](Phase-Zero-UI-Spacing)
   - [Phase 0 desktop UI review evidence](Phase-Zero-Desktop-UI-Evidence)
+  - [Beets Man v1 lab release](Lab-Release)
 - Design review
   - [Asset Review storyboard manifest](Storyboard-Manifest)
   - [Use case index](Use-Case-Index)
@@ -34,3 +35,5 @@
 - UI testing
   - [UI test specifications](UI-Test-Specifications)
   - [UI coverage inventory](UI-Coverage-Inventory)
+- User guide
+  - [Desktop Settings](Desktop-Settings)

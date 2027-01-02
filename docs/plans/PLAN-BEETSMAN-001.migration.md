@@ -216,3 +216,14 @@ The initial migration preflight parsed one YAML mapping, rejected a duplicate-ke
 ## Delivery owners
 
 Payton assigned Codex as implementation and validation owner and Payton as release owner in QBrain session `Codex-20261204T080142Z-plugin-session`, turn `req-20261204T095846Z-plan-hv-ui-approval`. The operator reaffirmed GPT-6.2-Astra xhigh on PAYTON-LEGION2 for this plan review and its C4 and UI prerequisites in `req-20261204T104216Z-beets-approved-commit-sync`. Later reviewer appointments verify independence against the actual implementers. Adapter and downstream proof remain due at their specified gates. [Round 1 verdict](../receipts/hv/20261204T040400-beets-man-plan-ready-r01.verdict.md) · [Round 2 verdict](../receipts/hv/20261204T050448-beets-man-plan-ready-r02.verdict.md)
+
+## Final plan and lab release
+
+QBrain confirmed PLAN-BEETSMAN-001 and its seven component records complete on January 1, 2027. The [release-exit receipt](evidence/20270101-Beets-Man-Release-Exit.json) identifies the qualified source and exact package hashes, the independent review and QBrain record, and the retained evidence by SHA-256.
+
+- The qualified source is `69d3303`. It contains the native Settings resize test fix. The fixture waits for the requested client size before checking the layout. The earlier release branch tip and its ancestry check are recorded in the receipt.
+- The Windows gate passed 5,204 tests. The fresh rollout passed 255 checks across Legion2 and Omarchy, including live Direct Sync. Both runs had zero failures or skips. The compatible Omarchy rollback rehearsal passed before the approved rollout, and the Windows taskbar icon was verified in the installed app.
+- Independent Codex returned AGREE with 100% accuracy and completeness. Release-exit recorded 25 PASS and the overall plan recorded 35 PASS. Both had zero FAIL and UNKNOWN. The reviewer accepted all five earlier findings as resolved for the fresh rollout and found no regression in the completed records.
+- PRs #8–#16 merged in order. The receipt lists their exact merge commits.
+
+The plan YAML preserves the approved execution baseline and its historical checkpoints. QBrain is the authority for current completion state. The public evidence index pins the full review and operational records retained in the operator's workspace.

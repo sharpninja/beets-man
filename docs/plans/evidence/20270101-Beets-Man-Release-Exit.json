@@ -1,0 +1,191 @@
+{
+  "schemaVersion": 1,
+  "checkedAt": "2027-01-02T14:30:29",
+  "plan": "PLAN-BEETSMAN-001",
+  "done": true,
+  "source": {
+    "qualified": "69d3303406acb394229b92b3b6e1134e1e6ea648",
+    "tree": "55411eb9776ede503a52e2726bde70b8352571fa",
+    "product": "5ae2f5b19572c77e6eed8d0fc092c5e0eb27a1bb",
+    "settingsResizeFix": "69d3303406acb394229b92b3b6e1134e1e6ea648"
+  },
+  "releaseBranch": {
+    "ref": "refs/heads/codex/combined-release-official-20261229",
+    "localTip": "212573e8c5012c9d1fb0f6b4c765003eb175960f",
+    "containsSettingsResizeFix": false,
+    "published": false
+  },
+  "completion": {
+    "reviewerSessionId": "Codex-20270102T050352Z-beetsman-release-exit-hv",
+    "reviewerRequestId": "req-20270102T050352Z-beetsman-release-exit-hv",
+    "release": {
+      "OverallVerdict": "AGREE",
+      "AccuracyPercent": 100,
+      "CompletenessPercent": 100,
+      "PASS": 25,
+      "FAIL": 0,
+      "UNKNOWN": 0
+    },
+    "umbrella": {
+      "Verdict": "AGREE",
+      "AccuracyPercent": 100,
+      "CompletenessPercent": 100,
+      "PASS": 35,
+      "FAIL": 0,
+      "UNKNOWN": 0
+    },
+    "regressionChecks": {
+      "SLICE-BEETSMAN-001": "NO_REGRESSION",
+      "SLICE-BEETSMAN-002": "NO_REGRESSION",
+      "SLICE-BEETSMAN-003": "NO_REGRESSION",
+      "SLICE-BEETSMAN-004": "NO_REGRESSION",
+      "SLICE-BEETSMAN-005": "NO_REGRESSION",
+      "SLICE-BEETSMAN-006": "NO_REGRESSION",
+      "SLICE-BEETSMAN-007": "NO_REGRESSION"
+    },
+    "priorFindings": {
+      "F01": "PASS_FRESH_ROLLOUT",
+      "F02": "PASS_FRESH_ROLLOUT",
+      "F03": "PASS_FRESH_ROLLOUT",
+      "F04": "PASS_FRESH_ROLLOUT",
+      "F05": "PASS_FRESH_ROLLOUT"
+    }
+  },
+  "packages": {
+    "windowsMsiSha256": "8894B129607D24D333B02CEA7BCBD4970D1AE8245D22E6B11E4F58D4AD23B84C",
+    "omarchyManifestSha256": "87D69DA3CB3AA68213C2AA6253D69CD3C07892B8912BD38CD1B783E25A4FB0F4"
+  },
+  "validation": {
+    "windowsFull": {
+      "Passed": 5204.0,
+      "Failed": 0.0,
+      "Skipped": 0.0
+    },
+    "postRollout": {
+      "passed": 255,
+      "failed": 0,
+      "skipped": 0
+    },
+    "rollback": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "mergedPullRequests": [
+    {
+      "number": 8,
+      "merge": "f5ce33c068b2a67f04a8267fb6f2d7cb650a0c82",
+      "mergedAt": "2026-12-29T05:56:26Z"
+    },
+    {
+      "number": 9,
+      "merge": "80a27237d074bf2e41f2a0ab355f1aad16be661c",
+      "mergedAt": "2026-12-29T06:56:01Z"
+    },
+    {
+      "number": 10,
+      "merge": "aa893a0b9be1a196de6d9c2c50a7001ec98d3de5",
+      "mergedAt": "2026-12-29T18:14:16Z"
+    },
+    {
+      "number": 11,
+      "merge": "f80e37dae058db09ff52f91510ca1727ea61da45",
+      "mergedAt": "2026-12-29T18:17:06Z"
+    },
+    {
+      "number": 12,
+      "merge": "c313521073a21640a4750e37888dd4dd7673a7c9",
+      "mergedAt": "2026-12-29T18:21:43Z"
+    },
+    {
+      "number": 13,
+      "merge": "476a9e9866fa6706c0a477d67ec7db3374b0457a",
+      "mergedAt": "2026-12-29T18:22:39Z"
+    },
+    {
+      "number": 14,
+      "merge": "a21258e53d7cb7519adf49d1a3dbbbd93a8b49de",
+      "mergedAt": "2026-12-30T23:10:06Z"
+    },
+    {
+      "number": 15,
+      "merge": "7e799df696473cdc19d82075604b7b28d70c8476",
+      "mergedAt": "2026-12-31T00:14:45Z"
+    },
+    {
+      "number": 16,
+      "merge": "4c8b8f5c20e3ff50e55f143b17d5cde357832c86",
+      "mergedAt": "2026-12-31T01:40:53Z"
+    }
+  ],
+  "reviewArtifacts": [
+    {
+      "name": "review.request.jsonl",
+      "sha256": "EC8620392E69B95B9AAB03D3BB34BC743FA836715EA1BAF79B0B921309A4177C",
+      "bytes": 4505
+    },
+    {
+      "name": "review.response.jsonl",
+      "sha256": "354A992128A6B938F350D8F0175BF1ED1319E5D8CCF0ACFCC97CBB945C4D567C",
+      "bytes": 1262181
+    },
+    {
+      "name": "verdict.md",
+      "sha256": "9681131328257C6751CF817F5A503C61209E8842AE645D703824BD9192211BCD",
+      "bytes": 18178
+    },
+    {
+      "name": "manifest.json",
+      "sha256": "2E690BE9CDA8322020AC93A653CFBBD1EB79EBC58A7C84D02236C281F9AA4274",
+      "bytes": 24226
+    }
+  ],
+  "supportingReceipts": [
+    {
+      "name": "beets-release-exit-handoff-20270101T225019.json",
+      "sha256": "F2B4109DEEA51AC61070892FE2C6B576D15837E67BFB99803804DF4315A7BA6F",
+      "bytes": 8894
+    },
+    {
+      "name": "beets-release-exact-invocation-ledger-20270101T223855.json",
+      "sha256": "1F20AD40D622226A5EF6FF4D0913F7255416B9ABCFE44AA226D3769BB9DB7043",
+      "bytes": 37255
+    },
+    {
+      "name": "beets-release-owner-go-20270101.json",
+      "sha256": "8B0061312066AC0F2A272D0B33E613109A4EBED68EEBA47BF0F5076E5ABD6643",
+      "bytes": 1764
+    },
+    {
+      "name": "beets-qualified-omarchy-rollback-20270101T223706.json",
+      "sha256": "FDE624E6F4881540AD0DB1DBB6F64B1B93F04EF2E9FD43DD365EC06F8F377277",
+      "bytes": 2904
+    },
+    {
+      "name": "beets-lab-release-fresh-verification-20270101T223855.json",
+      "sha256": "1E107D74EA22DBB50348A924AAF079816FAF7FB77D404AF08D01841E1A71C3FA",
+      "bytes": 3434
+    },
+    {
+      "name": "beets-release-pr-merge-readback-20270101.json",
+      "sha256": "D69FA8F873FC8E70D2551D4229A8309F4C3B27CFC15E4F0B7740E2C9BF2816F3",
+      "bytes": 2837
+    },
+    {
+      "name": "legion2-taskbar-native-20270101T223958.json",
+      "sha256": "D636B706929BFAB3FF5CB6B9DF6C07E418C923763081E1288428327FCD916610",
+      "bytes": 769
+    },
+    {
+      "name": "windows-full-gate-result.json",
+      "sha256": "FA91B52ED1CD86546990B5CD05D6AD169092B0FDD790F5E8A2D8A52FF1419F7E",
+      "bytes": 4407
+    },
+    {
+      "name": "beets-plan-release-exit-completion-readback.yaml",
+      "sha256": "540D410BE53576642691EEFA0105F933247275FC77A7A252DDA1EFD8101E43EC",
+      "bytes": 3459
+    }
+  ]
+}
